@@ -55,6 +55,21 @@ tags:
     visible: Media 7 giorni 82,0 kg
     timeout: 10000
 
+# Una pesata di ieri dal foglio con la scelta del giorno: la media di oggi si aggiorna.
+- tapOn:
+    id: aggiungi-pesata
+- tapOn:
+    id: giorno-precedente
+- tapOn:
+    id: tasto-8
+- tapOn:
+    id: tasto-4
+- tapOn:
+    id: salva-peso
+- extendedWaitUntil:
+    visible: Media 7 giorni 83,0 kg
+    timeout: 10000
+
 # In Oggi: albume 200 g e le proteine in g/kg.
 - tapOn:
     id: tab-oggi

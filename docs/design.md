@@ -85,6 +85,7 @@ Il tema scuro è il predefinito; il chiaro segue l'impostazione del telefono o l
 | `fibre` | `#3DC47E` | `#187A45` | |
 | `daControllare` | `#FFB224` | `#8F5E00` | campi a bassa confidenza, valori da verificare |
 | `errore` | `#FF9466` | `#B5470F` | sempre con icona e testo |
+| `scrim` | `rgba(0, 0, 0, 0.6)` | `rgba(20, 25, 29, 0.45)` | sfondo oscurato dietro ogni foglio e dialogo; nessun nero scritto a mano |
 
 Le proteine, i carboidrati e i grassi hanno luminosità diverse (non solo tinte diverse), così restano distinguibili anche per chi non vede bene i colori. Sulle tavole del canvas il blu è `#4C9AFF`: il valore corretto è quello della tabella.
 
@@ -184,7 +185,7 @@ Idea di Enrico: quando si inserisce un alimento a mano, il modulo ha la forma de
 - **Piano**: per ogni tipo di giornata, i pasti (numero e nomi liberi) con alimenti e grammi, e gli obiettivi.
 - **Pasti della giornata** (Profilo, RF-40): una scheda compatta per pasto, senza etichette sopra i campi: nome e orario (96 px, "--:--") sulla stessa riga, sotto le azioni a destra (su, giù, "Archivia", elimina solo se il pasto è vuoto), tutte da 44 px; gli archiviati in fondo con "Ripristina".
 - **Dispensa**: gli alimenti personali, le ricette e i pasti salvati. È il nome scelto da Enrico per il catalogo personale.
-- **Andamento**: grafico del peso con l'asse zoomato sull'intervallo reale, punti delle pesate, linea della media mobile a 7 giorni e variazione settimanale (RF-70); niente riempimenti sotto la linea.
+- **Andamento**: grafico del peso con l'asse zoomato sull'intervallo reale, punti delle pesate, linea della media mobile a 7 giorni e variazione settimanale (RF-70); niente riempimenti sotto la linea; la linea si spezza dove la media manca per più di un giorno (vuoti oltre 7 giorni senza pesate) e sotto il grafico stanno i riferimenti "30 giorni fa" e "oggi". "Aggiungi una pesata" apre il foglio del peso con le frecce "Giorno precedente/successivo" (oggi e i 13 giorni prima, mai il futuro).
 - **Scheda alimento**: nome, stato e cottura in secondo piano, etichetta con i valori per 100 g e la loro fonte; da qui il foglio di inserimento.
 
 ## Linguaggio

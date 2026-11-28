@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { movingAverage } from '@/domain/weight';
 
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
@@ -123,5 +124,26 @@ describe('pesate', () => {
         stamp,
       ),
     ).rejects.toThrow(/weight_entry_source_valid/);
+  });
+});
+
+describe('pesata per un giorno passato', () => {
+  it('una pesata aggiunta per ieri cambia la media di oggi, calcolata alla lettura', async () => {
+    await setWeight(db, USER, '2026-11-22', 82, NOW);
+    const before = movingAverage(await weights(db, USER, '2026-11-01', '2026-11-22'), '2026-11-22');
+    expect(before).toBe(82);
+    await setWeight(db, USER, '2026-11-21', 84, later(1));
+    const after = movingAverage(await weights(db, USER, '2026-11-01', '2026-11-22'), '2026-11-22');
+    expect(after).toBe(83);
+  });
+
+  it('correggere una pesata passata la sostituisce senza toccare quella di oggi', async () => {
+    await setWeight(db, USER, '2026-11-22', 82, NOW);
+    await setWeight(db, USER, '2026-11-20', 85, later(1));
+    await setWeight(db, USER, '2026-11-20', 84, later(2));
+    expect(await weights(db, USER, '2026-11-01', '2026-11-30')).toEqual([
+      { date: '2026-11-20', kg: 84 },
+      { date: '2026-11-22', kg: 82 },
+    ]);
   });
 });

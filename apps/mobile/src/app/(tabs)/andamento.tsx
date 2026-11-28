@@ -26,6 +26,8 @@ import { useTheme } from '@/theme/useTheme';
 
 const CHART_DAYS = 30;
 const LIST_SIZE = 14;
+// La pesata si può scrivere per oggi e per i 13 giorni prima.
+const BACKFILL_DAYS = 13;
 // Il grafico parte 29 giorni prima, e la media del primo giorno guarda altri 6 indietro.
 const HISTORY_DAYS = CHART_DAYS - 1 + 6;
 
@@ -45,7 +47,13 @@ export default function TrendScreen() {
   const [recent, setRecent] = useState<WeightPoint[]>([]);
   const [latest, setLatest] = useState<WeightPoint[]>([]);
   // Il giorno della pesata che si sta scrivendo o correggendo.
-  const [editing, setEditing] = useState<{ date: string; kg?: number } | null>(null);
+  const [editing, setEditing] = useState<{
+    date: string;
+    kg?: number;
+    pick?: boolean;
+  } | null>(null);
+  const weightOn = (date: string) => recent.find((entry) => entry.date === date)?.kg;
+  const moveDay = (date: string) => setEditing({ date, kg: weightOn(date), pick: true });
   const saving = useRef(false);
 
   const load = useCallback(async () => {
@@ -149,6 +157,13 @@ export default function TrendScreen() {
               {formatChange(change)}
             </TaraText>
           )}
+          <Button
+            kind="secondary"
+            label="Aggiungi una pesata"
+            onPress={() => setEditing({ date: today, kg: todayWeight, pick: true })}
+            accessibilityLabel="Aggiungi una pesata: scegli il giorno"
+            testID="aggiungi-pesata"
+          />
         </View>
 
         <View style={styles.section}>
@@ -206,6 +221,16 @@ export default function TrendScreen() {
             visible
             title={editing.date === today ? 'Peso di oggi' : dayLabel(editing.date)}
             startKg={editing.kg}
+            picker={
+              editing.pick
+                ? {
+                    canPrevious: editing.date > addDays(today, -BACKFILL_DAYS),
+                    canNext: editing.date < today,
+                    onPrevious: () => moveDay(addDays(editing.date, -1)),
+                    onNext: () => moveDay(addDays(editing.date, 1)),
+                  }
+                : undefined
+            }
             onConfirm={(kg) =>
               void write((owner) => setWeight(db, owner, editing.date, kg, new Date()))
             }

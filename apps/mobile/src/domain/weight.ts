@@ -150,3 +150,19 @@ export function chartSeries(
   const margin = Math.max((high - low) * 0.15, 0.5);
   return { points, average, min: low - margin, max: high + margin };
 }
+
+/**
+ * Spezza la linea della media dove gli indici saltano (più di un giorno senza media, cioè
+ * vuoti oltre 7 giorni senza pesate): ogni pezzo è una linea continua, e un pezzo solo non si
+ * disegna come linea.
+ */
+export function averageSegments(average: readonly ChartPoint[]): ChartPoint[][] {
+  const segments: ChartPoint[][] = [];
+  for (const point of average) {
+    const current = segments.at(-1);
+    const previous = current?.at(-1);
+    if (current && previous && point.index - previous.index === 1) current.push(point);
+    else segments.push([point]);
+  }
+  return segments;
+}

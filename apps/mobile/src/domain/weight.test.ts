@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  averageSegments,
   chartSeries,
   formatChange,
   movingAverage,
@@ -191,5 +192,30 @@ describe('chartSeries', () => {
     const series = chartSeries([], '2026-11-22', 30);
     expect(series.points).toEqual([]);
     expect(series.average).toEqual([]);
+  });
+});
+
+describe('averageSegments', () => {
+  it('tiene unita una media senza buchi', () => {
+    const average = [1, 2, 3].map((index) => ({ index, kg: 80 }));
+    expect(averageSegments(average)).toEqual([average]);
+  });
+
+  it('spezza la linea dove gli indici saltano', () => {
+    const at = (index: number) => ({ index, kg: 80 + index });
+    expect(averageSegments([at(0), at(1), at(10), at(11), at(12), at(20)])).toEqual([
+      [at(0), at(1)],
+      [at(10), at(11), at(12)],
+      [at(20)],
+    ]);
+  });
+
+  it('con un vuoto oltre 7 giorni nelle pesate la media di chartSeries si spezza', () => {
+    const series = chartSeries([w('2026-10-25', 82), w('2026-11-22', 83)], '2026-11-22', 30);
+    expect(averageSegments(series.average)).toHaveLength(2);
+  });
+
+  it('è vuota senza media', () => {
+    expect(averageSegments([])).toEqual([]);
   });
 });

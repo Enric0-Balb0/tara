@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import { formatNumber } from '@/domain/format';
-import type { ChartPoint, ChartSeries } from '@/domain/weight';
+import { averageSegments, type ChartPoint, type ChartSeries } from '@/domain/weight';
 import { space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -12,6 +12,7 @@ import { TaraText } from './TaraText';
 const HEIGHT = 160;
 const PAD = 8;
 const AXIS = 44;
+const TIME = 20;
 
 interface Props {
   series: ChartSeries;
@@ -30,8 +31,14 @@ export function WeightChart({ series, days, accessibilityLabel }: Props) {
   const span = series.max - series.min || 1;
   const x = (index: number) => AXIS + PAD + (index / Math.max(days - 1, 1)) * (plotWidth - 2 * PAD);
   const y = (kg: number) => PAD + (1 - (kg - series.min) / span) * (HEIGHT - 2 * PAD);
-  const line = series.average
-    .map((point: ChartPoint, i) => `${i === 0 ? 'M' : 'L'}${x(point.index)} ${y(point.kg)}`)
+  // Un pezzo di linea per ogni tratto continuo della media: i vuoti non si uniscono.
+  const line = averageSegments(series.average)
+    .filter((segment) => segment.length > 1)
+    .map((segment) =>
+      segment
+        .map((point: ChartPoint, i) => `${i === 0 ? 'M' : 'L'}${x(point.index)} ${y(point.kg)}`)
+        .join(' '),
+    )
     .join(' ');
 
   return (
@@ -52,7 +59,7 @@ export function WeightChart({ series, days, accessibilityLabel }: Props) {
             stroke={colors.border}
             strokeWidth={1}
           />
-          {series.average.length > 1 ? (
+          {line !== '' ? (
             <Path
               d={line}
               stroke={colors.text}
@@ -83,11 +90,27 @@ export function WeightChart({ series, days, accessibilityLabel }: Props) {
           {formatNumber(series.min, 1)}
         </TaraText>
       </View>
+      <View style={styles.time} pointerEvents="none">
+        <TaraText variant="minimum" color="textSecondary">
+          {`${days} giorni fa`}
+        </TaraText>
+        <TaraText variant="minimum" color="textSecondary">
+          oggi
+        </TaraText>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { height: HEIGHT },
+  box: { height: HEIGHT + TIME },
+  time: {
+    position: 'absolute',
+    left: AXIS + PAD,
+    right: PAD,
+    top: HEIGHT,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
   axis: { position: 'absolute', left: 0, width: AXIS - space.xs, alignItems: 'flex-end' },
 });

@@ -66,7 +66,7 @@ export function SavedMealSheet({
     <>
       <Animated.View entering={fadeIn} exiting={fadeOut} style={StyleSheet.absoluteFill}>
         <Pressable
-          style={[StyleSheet.absoluteFill, styles.backdrop]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
           onPress={onClose}
           accessible={false}
           importantForAccessibility="no"
@@ -153,7 +153,6 @@ export function SavedMealSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: 'black', opacity: 0.6 },
   sheet: {
     position: 'absolute',
     left: 0,
