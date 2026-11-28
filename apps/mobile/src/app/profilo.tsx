@@ -24,8 +24,28 @@ export default function ProfileScreen() {
   const confirmSignOut = () =>
     Alert.alert('Vuoi uscire?', 'Per rientrare ti servirà un nuovo codice via email.', [
       { text: 'Annulla', style: 'cancel' },
-      { text: 'Esci', style: 'destructive', onPress: () => void signOut() },
+      { text: 'Esci', style: 'destructive', onPress: () => void signOut({ wipe: false }) },
     ]);
+
+  // Toglie dal telefono i dati dell'utente (RNF-09b); quelli già sincronizzati si riscaricano
+  // al prossimo accesso, gli altri si perdono: la conferma lo dice.
+  const confirmWipe = () =>
+    Alert.alert(
+      'Esci e cancella i dati',
+      'I dati di Tara su questo telefono verranno cancellati. Quelli non ancora sincronizzati andranno persi.',
+      [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Esci e cancella',
+          style: 'destructive',
+          onPress: () =>
+            void signOut({ wipe: true }).catch((error: unknown) => {
+              console.error('Pulizia del telefono non riuscita', error);
+              Alert.alert('Non sono riuscito a cancellare i dati', 'Non sei uscito. Riprova.');
+            }),
+        },
+      ],
+    );
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={styles.placeholder}>
@@ -76,6 +96,11 @@ export default function ProfileScreen() {
           </TaraText>
         </View>
         <Button kind="secondary" label="Esci" onPress={confirmSignOut} />
+        <Button
+          kind="quiet"
+          label="Esci e cancella i dati da questo telefono"
+          onPress={confirmWipe}
+        />
       </View>
 
       <View style={styles.section}>

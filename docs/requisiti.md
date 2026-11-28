@@ -264,12 +264,16 @@ I valori di tempo sono obiettivi proposti, da confermare dopo i primi test sul d
 | RNF-06 | Costo registrato per ogni chiamata AI; tetto di spesa mensile configurabile per utente. | S | F1 |
 | RNF-07 | CI con test automatici; eval set per l'estrazione etichette (accuratezza per campo) e per la stima da foto (errore % su kcal e proteine), eseguiti a ogni cambio di modello o prompt. | M | F1 |
 | RNF-08 | Backup giornaliero del database; export completo dei dati dell'utente in CSV o JSON. | M | F1 |
-| RNF-09 | Con più utenti: consenso esplicito, export e cancellazione dei dati. Dieta, peso e integratori possono rientrare tra i dati sanitari del GDPR (art. 9). | M | F5 |
+| RNF-09a | Consenso esplicito al trattamento dei dati di salute (dieta, peso, acqua, target, ricette e pasti, trattati tutti come dati dell'art. 9 del GDPR) con dichiarazione di età ≥ 18, versionato con l'informativa e revocabile dal Profilo; la revoca blocca l'uso finché non si riconcede e propone export ed eliminazione. | M | F1 (architettura) · F5 (testi) |
+| RNF-09b | Cancellazione dell'account e dei dati, dal telefono (elenco unico `PERSONAL_TABLES`, anche con "Esci e cancella i dati da questo telefono") e dal server. | M | F1 (architettura) · F5 (testi) |
+| RNF-09c | Export completo dei dati dell'utente in JSON (formato `tara-export`, versione 1), senza righe eliminate né di altri utenti. | M | F1 (architettura) · F5 (testi) |
 | RNF-10 | Rispetto di licenze e attribuzioni delle fonti dati (vedi Fonti dati). | M | F0 |
 | RNF-11 | Notifiche programmate sul dispositivo, consegnate anche senza rete e senza dipendere dal backend. | M | F2 |
 | RNF-12 | Foto progressi cifrate a riposo, visibili solo all'utente e mai inviate a un modello AI. | M | F2 |
 | RNF-13 | Processo da team anche con un solo sviluppatore: ogni modifica passa da PR con CI verde (lint, format, type check `strict`, test con coverage ≥ 80%, scansione dei segreti), Conventional Commits verificati, dipendenze bloccate da lockfile e aggiornate da Dependabot; dettagli in `docs/processo.md`. | M | F0 |
 | RNF-14 | Delivery continua: ogni merge su `main` con CI verde produce artefatti versionati e riproducibili (immagine del backend dalla F0; build e aggiornamenti OTA dell'app con EAS dalla F1) e il deploy parte dalla stessa pipeline. | M | F0 |
+| RNF-15 | Database e sessione cifrati sul telefono; niente backup Android dei dati dell'app. | M | F1 |
+| RNF-16 | I log del backend non contengono dati personali (barcode, query, token, email) né indirizzi IP. | M | F1 |
 
 ## Architettura
 

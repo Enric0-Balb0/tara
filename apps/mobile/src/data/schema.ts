@@ -397,3 +397,33 @@ export async function initDatabase(db: SqlDatabase): Promise<void> {
     });
   }
 }
+
+/**
+ * Le tabelle con una colonna `user_id`: i dati personali sul telefono (RNF-09). L'ordine è
+ * quello della pulizia, dai figli ai genitori, così le chiavi esterne non bloccano nessun
+ * DELETE (un test lo verifica sullo schema). `sync_state` e `nutrient` non ne fanno parte.
+ *
+ * Due casi da conoscere:
+ * - `food` ha `user_id` NULL per i generici del catalogo: si tolgono solo gli alimenti
+ *   dell'utente.
+ * - `nutrient_value` non ha `user_id`: appartiene all'utente tramite il suo `food`, quindi
+ *   `privacyStore` lo gestisce insieme a `food` (lo prova un test).
+ */
+export const PERSONAL_TABLES: readonly string[] = [
+  'diary_entry',
+  'plan_item',
+  'day_type_target',
+  'day_plan',
+  'day_type_water',
+  'day_type',
+  'meal_slot',
+  'favorite_food',
+  'recipe_item',
+  'recipe',
+  'food',
+  'saved_meal_item',
+  'saved_meal',
+  'water_entry',
+  'weight_entry',
+  'user_setting',
+];

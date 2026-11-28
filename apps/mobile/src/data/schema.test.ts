@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { initDatabase, MIGRATIONS, SCHEMA_VERSION } from './schema';
+import { initDatabase, MIGRATIONS, PERSONAL_TABLES, SCHEMA_VERSION } from './schema';
 import type { SqlDatabase } from './sql';
 import { openTestDatabase } from './testing/nodeDatabase';
 
@@ -213,5 +213,30 @@ describe('migrazione alla versione 14', () => {
     await insert('p4', 'NULL, NULL');
     await insert('p5', '170, NULL');
     await insert('p6', "170, 'vasetto'");
+  });
+});
+
+describe('PERSONAL_TABLES', () => {
+  it('coincide con le tabelle che hanno user_id', async () => {
+    const withUserId = await db.getAllAsync<{ name: string }>(
+      `SELECT m.name FROM sqlite_master m
+       WHERE m.type = 'table'
+         AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) WHERE name = 'user_id')
+       ORDER BY m.name`,
+    );
+    expect([...PERSONAL_TABLES].sort()).toEqual(withUserId.map((t) => t.name));
+  });
+
+  it('mette ogni tabella prima di quelle a cui fa riferimento (ordine della pulizia)', async () => {
+    for (const table of PERSONAL_TABLES) {
+      const refs = await db.getAllAsync<{ table: string }>(
+        'SELECT "table" FROM pragma_foreign_key_list(?)',
+        table,
+      );
+      for (const ref of refs) {
+        const parent = PERSONAL_TABLES.indexOf(ref.table);
+        if (parent >= 0) expect(PERSONAL_TABLES.indexOf(table)).toBeLessThan(parent);
+      }
+    }
   });
 });
