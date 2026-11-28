@@ -582,7 +582,7 @@ export default function TodayScreen() {
       >
         <KeyboardAvoidingView behavior="padding" style={styles.dialog}>
           <Pressable
-            style={[StyleSheet.absoluteFill, styles.backdrop]}
+            style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
             onPress={() => setSavingMeal(null)}
             accessible={false}
             importantForAccessibility="no"
@@ -658,6 +658,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dialog: { flex: 1, justifyContent: 'center', padding: space.l },
-  backdrop: { backgroundColor: 'black', opacity: 0.6 },
   dialogCard: { borderRadius: radius.field, borderWidth: 1, padding: space.l, gap: space.m },
 });
