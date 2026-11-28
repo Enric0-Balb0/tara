@@ -1,6 +1,11 @@
+import logging
 from functools import lru_cache
+from urllib.parse import parse_qs, urlsplit
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
 
 
 def to_sqlalchemy_url(url: str) -> str:
@@ -31,6 +36,21 @@ class Settings(BaseSettings):
     """Indirizzo del progetto Supabase (`https://<ref>.supabase.co`), non un segreto: da qui
     l'API ricava la JWKS pubblica e l'emittente dei token. Senza, gli endpoint autenticati
     rispondono 503."""
+
+    @model_validator(mode="after")
+    def _warn_without_certificate_check(self) -> "Settings":
+        """Avviso, non errore, finché il segreto di produzione non passa a `verify-full`.
+
+        Il testo non cita l'URL: contiene la password.
+        """
+        if self.environment == "production":
+            modes = parse_qs(urlsplit(self.database_url).query).get("sslmode", [])
+            if "verify-full" not in modes:
+                logger.warning(
+                    "Connessione al database senza verifica del certificato "
+                    "(sslmode=verify-full): vedi docs/processo.md"
+                )
+        return self
 
     @property
     def sqlalchemy_database_url(self) -> str:

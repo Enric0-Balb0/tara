@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from tara_api import __version__, foods, products, users
 from tara_api.config import get_settings
 from tara_api.db.session import get_session
+from tara_api.request_log import RequestLogMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,7 @@ _URL_CREDENTIALS = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)[^\s/@]*:\S*@")
 app = FastAPI(title="Tara API", version=__version__)
 # Lo snapshot del catalogo pesa qualche MB in JSON: compresso si scarica anche in 4G.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(RequestLogMiddleware)
 app.include_router(foods.router)
 app.include_router(products.router)
 app.include_router(users.router)
