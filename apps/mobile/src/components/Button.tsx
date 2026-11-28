@@ -55,7 +55,6 @@ export function Button({
         variant="bodyStrong"
         color={textColor}
         numberOfLines={1}
-        adjustsFontSizeToFit
         style={loading ? styles.hidden : null}
       >
         {label}
