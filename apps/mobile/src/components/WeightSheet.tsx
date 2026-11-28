@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -27,7 +27,9 @@ import { TaraText } from './TaraText';
 
 interface Props {
   visible: boolean;
-  /** Il giorno della pesata, come "Peso di oggi" o "domenica 22 novembre". */
+  /** Il giorno della pesata (AAAA-MM-GG): cambiandolo il tastierino riparte. */
+  dayKey: string;
+  /** Il titolo del giorno, come "Peso di oggi" o "domenica 22 novembre". */
   title: string;
   /** Il peso già registrato quel giorno: il foglio parte da lì e compare "Elimina". */
   startKg?: number;
@@ -54,17 +56,25 @@ export function WeightSheet(props: Props) {
   return visible ? <OpenSheet {...props} /> : null;
 }
 
-function OpenSheet({ title, startKg, picker, onConfirm, onDelete, onClose }: Props) {
+function OpenSheet({ dayKey, title, startKg, picker, onConfirm, onDelete, onClose }: Props) {
   const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const [input, setInput] = useState<WeightInput>(() => startWeightInput(startKg));
 
   // Cambiando giorno il tastierino riparte dalla pesata di quel giorno, se c'è.
-  const [seenDay, setSeenDay] = useState(title);
-  if (seenDay !== title) {
-    setSeenDay(title);
+  const [seenDay, setSeenDay] = useState(dayKey);
+  if (seenDay !== dayKey) {
+    setSeenDay(dayKey);
     setInput(startWeightInput(startKg));
   }
+
+  // Su iOS la live region non c'è: il nuovo giorno si annuncia a voce.
+  const shownDay = useRef(dayKey);
+  useEffect(() => {
+    if (shownDay.current === dayKey) return;
+    shownDay.current = dayKey;
+    AccessibilityInfo.announceForAccessibility(title);
+  }, [dayKey, title]);
 
   const fadeIn = FadeIn.duration(durations.quick);
   const fadeOut = FadeOut.duration(durations.quick);
