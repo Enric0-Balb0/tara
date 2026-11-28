@@ -177,6 +177,8 @@ Peso, misure, attività e sensazioni soggettive stanno insieme perché servono a
 | RF-73 | Foto progressi con pose standard (fronte, lato, retro), sagoma guida e confronto affiancato tra due date. | S | F2 |
 | RF-74 | Percentuale di grasso opzionale, sempre associata al metodo di misura (plicometria, bilancia, DEXA). | C | F2 |
 
+Nota su RF-70 *(scelta MVP)*: le pesate passate si inseriscono fino a 13 giorni prima di oggi (oggi compreso, 14 giorni in tutto), mai in un giorno futuro; oltre, la pesata non si può aggiungere dall'app.
+
 ### Cardio e NEAT
 
 | ID | Requisito | Priorità | Fase |

@@ -150,3 +150,38 @@ export function chartSeries(
   const margin = Math.max((high - low) * 0.15, 0.5);
   return { points, average, min: low - margin, max: high + margin };
 }
+
+/** Quanti giorni prima di oggi si può scrivere una pesata. */
+export const BACKFILL_DAYS = 13;
+
+/**
+ * Dove può andare il selettore del giorno nel foglio del peso: oggi e i 13 giorni prima,
+ * nessun giorno futuro.
+ */
+export function backfillRange(
+  date: string,
+  today: string,
+): { canPrevious: boolean; canNext: boolean } {
+  return { canPrevious: date > addDays(today, -BACKFILL_DAYS), canNext: date < today };
+}
+
+/**
+ * Spezza la linea della media dove gli indici saltano (più di un giorno senza media, cioè
+ * vuoti oltre 7 giorni senza pesate): ogni pezzo è una linea continua, e un pezzo solo non si
+ * disegna come linea.
+ *
+ * Un pezzo di un solo punto non si disegna (non c'è un tratto da tracciare): succede solo in
+ * testa, quando l'unica pesata utile cade 1-6 giorni prima della finestra e quindi non c'è
+ * nemmeno il punto della pesata da mostrare. In mezzo e in coda un tratto dura almeno 7 giorni,
+ * oppure c'è il punto di oggi.
+ */
+export function averageSegments(average: readonly ChartPoint[]): ChartPoint[][] {
+  const segments: ChartPoint[][] = [];
+  for (const point of average) {
+    const current = segments.at(-1);
+    const previous = current?.at(-1);
+    if (current && previous && point.index - previous.index === 1) current.push(point);
+    else segments.push([point]);
+  }
+  return segments;
+}

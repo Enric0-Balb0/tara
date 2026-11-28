@@ -24,6 +24,7 @@ const EXPECTED: Record<Scheme, Record<ColorToken, string>> = {
     fiber: '#3DC47E',
     review: '#FFB224',
     error: '#FF9466',
+    scrim: 'rgba(0, 0, 0, 0.6)',
   },
   light: {
     background: '#F3F5F7',
@@ -41,6 +42,7 @@ const EXPECTED: Record<Scheme, Record<ColorToken, string>> = {
     fiber: '#187A45',
     review: '#8F5E00',
     error: '#B5470F',
+    scrim: 'rgba(20, 25, 29, 0.45)',
   },
 };
 

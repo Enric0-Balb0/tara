@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -27,10 +27,14 @@ import { TaraText } from './TaraText';
 
 interface Props {
   visible: boolean;
-  /** Il giorno della pesata, come "Peso di oggi" o "domenica 22 novembre". */
+  /** Il giorno della pesata (AAAA-MM-GG): cambiandolo il tastierino riparte. */
+  dayKey: string;
+  /** Il titolo del giorno, come "Peso di oggi" o "domenica 22 novembre". */
   title: string;
   /** Il peso già registrato quel giorno: il foglio parte da lì e compare "Elimina". */
   startKg?: number;
+  /** Se c'è, sotto il titolo compare la scelta del giorno (frecce "Giorno precedente/successivo"). */
+  picker?: { canPrevious: boolean; canNext: boolean; onPrevious: () => void; onNext: () => void };
   onConfirm: (kg: number) => void;
   onDelete?: () => void;
   onClose: () => void;
@@ -52,10 +56,25 @@ export function WeightSheet(props: Props) {
   return visible ? <OpenSheet {...props} /> : null;
 }
 
-function OpenSheet({ title, startKg, onConfirm, onDelete, onClose }: Props) {
+function OpenSheet({ dayKey, title, startKg, picker, onConfirm, onDelete, onClose }: Props) {
   const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const [input, setInput] = useState<WeightInput>(() => startWeightInput(startKg));
+
+  // Cambiando giorno il tastierino riparte dalla pesata di quel giorno, se c'è.
+  const [seenDay, setSeenDay] = useState(dayKey);
+  if (seenDay !== dayKey) {
+    setSeenDay(dayKey);
+    setInput(startWeightInput(startKg));
+  }
+
+  // Su iOS la live region non c'è: il nuovo giorno si annuncia a voce.
+  const shownDay = useRef(dayKey);
+  useEffect(() => {
+    if (shownDay.current === dayKey) return;
+    shownDay.current = dayKey;
+    AccessibilityInfo.announceForAccessibility(title);
+  }, [dayKey, title]);
 
   const fadeIn = FadeIn.duration(durations.quick);
   const fadeOut = FadeOut.duration(durations.quick);
@@ -74,7 +93,7 @@ function OpenSheet({ title, startKg, onConfirm, onDelete, onClose }: Props) {
     <>
       <Animated.View entering={fadeIn} exiting={fadeOut} style={StyleSheet.absoluteFill}>
         <Pressable
-          style={[StyleSheet.absoluteFill, styles.backdrop]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
           onPress={onClose}
           accessible={false}
           importantForAccessibility="no"
@@ -95,9 +114,43 @@ function OpenSheet({ title, startKg, onConfirm, onDelete, onClose }: Props) {
       >
         <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
         <View style={styles.headerRow}>
-          <TaraText variant="section" accessibilityRole="header">
-            {title}
-          </TaraText>
+          {picker ? (
+            <View style={styles.picker}>
+              <PressableScale
+                testID="giorno-precedente"
+                disabled={!picker.canPrevious}
+                onPress={picker.onPrevious}
+                accessibilityLabel="Giorno precedente"
+                style={styles.close}
+              >
+                <Icon name="chevronLeft" color="text" />
+              </PressableScale>
+              <TaraText
+                testID="giorno-pesata"
+                variant="section"
+                accessibilityRole="header"
+                accessibilityLiveRegion="polite"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={styles.pickerTitle}
+              >
+                {title}
+              </TaraText>
+              <PressableScale
+                testID="giorno-successivo"
+                disabled={!picker.canNext}
+                onPress={picker.onNext}
+                accessibilityLabel="Giorno successivo"
+                style={styles.close}
+              >
+                <Icon name="chevronRight" color="text" />
+              </PressableScale>
+            </View>
+          ) : (
+            <TaraText variant="section" accessibilityRole="header">
+              {title}
+            </TaraText>
+          )}
           <PressableScale onPress={onClose} accessibilityLabel="Chiudi" style={styles.close}>
             <Icon name="close" color="textSecondary" />
           </PressableScale>
@@ -177,7 +230,6 @@ function OpenSheet({ title, startKg, onConfirm, onDelete, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: 'black', opacity: 0.6 },
   sheet: {
     position: 'absolute',
     left: 0,
@@ -193,6 +245,8 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  picker: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  pickerTitle: { flexShrink: 1 },
   close: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
   readoutPanel: {
     borderRadius: radius.panel,

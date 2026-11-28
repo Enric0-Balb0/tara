@@ -5,6 +5,7 @@ import {
   DEFAULT_MEAL_SLOTS,
   dayLabel,
   dayHeading,
+  shortDayLabel,
   defaultSavedMealName,
   foodCountLabel,
   entryAmount,
@@ -94,6 +95,11 @@ describe('date', () => {
       title: 'Ieri',
       subtitle: 'mercoledì 31 dicembre 2025',
     });
+  });
+
+  it('shortDayLabel è giorno e mese in tre lettere', () => {
+    expect(shortDayLabel('2026-10-30')).toBe('30 ott');
+    expect(shortDayLabel('2026-11-02')).toBe('2 nov');
   });
 
   it('dayLabel è la data per esteso, in minuscolo come nel testo', () => {

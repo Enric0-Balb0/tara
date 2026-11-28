@@ -12,9 +12,10 @@ import { WeightSheet } from '@/components/WeightSheet';
 import { useSession } from '@/data/SessionProvider';
 import type { SqlDatabase } from '@/data/sql';
 import { deleteWeight, latestWeights, setWeight, weights } from '@/data/weightStore';
-import { addDays, dayLabel, toLocalDate } from '@/domain/diary';
+import { addDays, dayLabel, shortDayLabel, toLocalDate } from '@/domain/diary';
 import { formatNumber } from '@/domain/format';
 import {
+  backfillRange,
   chartSeries,
   formatChange,
   movingAverage,
@@ -45,7 +46,13 @@ export default function TrendScreen() {
   const [recent, setRecent] = useState<WeightPoint[]>([]);
   const [latest, setLatest] = useState<WeightPoint[]>([]);
   // Il giorno della pesata che si sta scrivendo o correggendo.
-  const [editing, setEditing] = useState<{ date: string; kg?: number } | null>(null);
+  const [editing, setEditing] = useState<{
+    date: string;
+    kg?: number;
+    pick?: boolean;
+  } | null>(null);
+  const weightOn = (date: string) => recent.find((entry) => entry.date === date)?.kg;
+  const moveDay = (date: string) => setEditing({ date, kg: weightOn(date), pick: true });
   const saving = useRef(false);
 
   const load = useCallback(async () => {
@@ -149,6 +156,15 @@ export default function TrendScreen() {
               {formatChange(change)}
             </TaraText>
           )}
+          {todayWeight === undefined ? null : (
+            <Button
+              kind="secondary"
+              label="Aggiungi una pesata"
+              onPress={() => setEditing({ date: today, kg: todayWeight, pick: true })}
+              accessibilityLabel="Aggiungi una pesata: scegli il giorno"
+              testID="aggiungi-pesata"
+            />
+          )}
         </View>
 
         <View style={styles.section}>
@@ -162,7 +178,8 @@ export default function TrendScreen() {
               <WeightChart
                 series={series}
                 days={CHART_DAYS}
-                accessibilityLabel={`Grafico del peso degli ultimi 30 giorni: ${series.points.length} pesate${range}`}
+                endDate={today}
+                accessibilityLabel={`Grafico del peso degli ultimi 30 giorni, dal ${shortDayLabel(addDays(today, 1 - CHART_DAYS))} a oggi: ${series.points.length} pesate${range}`}
               />
               <View style={styles.legend}>
                 <TaraText variant="minimum" color="textSecondary">
@@ -204,8 +221,18 @@ export default function TrendScreen() {
         {editing ? (
           <WeightSheet
             visible
+            dayKey={editing.date}
             title={editing.date === today ? 'Peso di oggi' : dayLabel(editing.date)}
             startKg={editing.kg}
+            picker={
+              editing.pick
+                ? {
+                    ...backfillRange(editing.date, today),
+                    onPrevious: () => moveDay(addDays(editing.date, -1)),
+                    onNext: () => moveDay(addDays(editing.date, 1)),
+                  }
+                : undefined
+            }
             onConfirm={(kg) =>
               void write((owner) => setWeight(db, owner, editing.date, kg, new Date()))
             }

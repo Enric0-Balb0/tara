@@ -1,7 +1,8 @@
 # Peso (RF-70, RF-57; serve il backend per l'accesso e il primo download): in Andamento
 # premo Pesati e scrivo 82,4 con il tastierino; la media a 7 giorni dice 82,4 kg. Poi
 # correggo la pesata a 82,0 e in Oggi, dopo aver registrato albume 200 g, compaiono le
-# proteine in g/kg.
+# proteine in g/kg. In mezzo, una pesata di ieri dal foglio con la scelta del giorno: la media
+# di oggi passa a 83,0 kg.
 appId: com.enricobalbo.tara
 name: Peso
 tags:
@@ -53,6 +54,21 @@ tags:
     id: salva-peso
 - extendedWaitUntil:
     visible: Media 7 giorni 82,0 kg
+    timeout: 10000
+
+# Una pesata di ieri dal foglio con la scelta del giorno: la media di oggi si aggiorna.
+- tapOn:
+    id: aggiungi-pesata
+- tapOn:
+    id: giorno-precedente
+- tapOn:
+    id: tasto-8
+- tapOn:
+    id: tasto-4
+- tapOn:
+    id: salva-peso
+- extendedWaitUntil:
+    visible: Media 7 giorni 83,0 kg
     timeout: 10000
 
 # In Oggi: albume 200 g e le proteine in g/kg.

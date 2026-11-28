@@ -139,7 +139,7 @@ function OpenSheet({
         {/* Lo sfondo chiude al tocco ma non è un controllo per il lettore dello schermo: c'è
             già il pulsante "Chiudi", e due controlli con lo stesso nome confonderebbero. */}
         <Pressable
-          style={[StyleSheet.absoluteFill, styles.backdrop]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
           onPress={onClose}
           accessible={false}
           importantForAccessibility="no"
@@ -360,7 +360,6 @@ function OpenSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: 'black', opacity: 0.6 },
   sheet: {
     position: 'absolute',
     left: 0,
