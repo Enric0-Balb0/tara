@@ -1,7 +1,8 @@
 # Colori dei macro (RF-59; serve il backend per l'accesso): da Profilo apro "Colori dei
-# macro", scelgo il viola per le proteine, torno indietro e riapro: il viola resta
-# selezionato. Alla fine ripristino i predefiniti, così gli altri flussi trovano i colori
-# di sempre.
+# macro"; una tinta che non si legge nel tema viene corretta e la schermata lo dice; scelgo il
+# fucsia per le proteine, torno indietro e riapro, poi riavvio l'app senza cancellarne lo
+# stato: il fucsia resta selezionato, quindi è salvato nel database e non solo in memoria.
+# Alla fine ripristino i predefiniti, così gli altri flussi trovano i colori di sempre.
 appId: com.enricobalbo.tara
 name: Colori dei macro
 tags:
@@ -24,21 +25,50 @@ tags:
 - assertVisible: 'Proteine: rosso predefinito, selezionato'
 - takeScreenshot: screenshots/colori-predefiniti
 
-# Il bordeaux è troppo scuro per il tema scuro: si schiarisce e la schermata lo dice
-# (nel tema chiaro si legge già, e la didascalia dice solo "Bordeaux").
+# Correzione per la leggibilità: nel tema chiaro Limone (grassi) è troppo chiaro e si
+# scurisce, nel tema scuro Bordeaux (proteine) è troppo scuro e si schiarisce. Scelgo
+# entrambi e asserisco la didascalia giusta per il tema dell'emulatore.
+- scrollUntilVisible:
+    element:
+      id: colore-fat-limone
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: colore-fat-limone
+- scrollUntilVisible:
+    element:
+      id: colore-protein-bordeaux
+    direction: UP
+    centerElement: true
 - tapOn:
     id: colore-protein-bordeaux
-- assertVisible:
-    id: colore-protein
-- takeScreenshot: screenshots/colori-bordeaux
+- runFlow:
+    when:
+      notVisible:
+        id: colore-fat
+        text: Limone
+    commands:
+      - assertVisible:
+          id: colore-fat
+          text: Limone, corretto per la leggibilità
+- runFlow:
+    when:
+      visible:
+        id: colore-fat
+        text: Limone
+    commands:
+      - assertVisible:
+          id: colore-protein
+          text: Bordeaux, corretto per la leggibilità
+- takeScreenshot: screenshots/colori-corretti
 
 - tapOn:
-    id: colore-protein-viola
-- assertVisible: 'Proteine: viola, selezionato'
+    id: colore-protein-fucsia
+- assertVisible: 'Proteine: fucsia, selezionato'
 - assertNotVisible: 'Proteine: rosso predefinito, selezionato'
-- takeScreenshot: screenshots/colori-viola
+- takeScreenshot: screenshots/colori-fucsia
 
-# Indietro e di nuovo dentro: la scelta è salvata.
+# Indietro e di nuovo dentro.
 - tapOn:
     id: colori-indietro
 - extendedWaitUntil:
@@ -51,7 +81,23 @@ tags:
     visible:
       id: colori-indietro
     timeout: 10000
-- assertVisible: 'Proteine: viola, selezionato'
+- assertVisible: 'Proteine: fucsia, selezionato'
+
+# Riavvio senza cancellare lo stato: la scelta arriva dal database.
+- runFlow: subflows/riavvia.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+- tapOn: Profilo
+- tapOn:
+    id: colori-macro
+- extendedWaitUntil:
+    visible:
+      id: colori-indietro
+    timeout: 10000
+- assertVisible: 'Proteine: fucsia, selezionato'
+- takeScreenshot: screenshots/colori-dopo-riavvio
 
 # Ripristino, con conferma.
 - scrollUntilVisible:
@@ -59,6 +105,7 @@ tags:
       id: colori-ripristina
     direction: DOWN
     centerElement: true
+- takeScreenshot: screenshots/colori-fondo
 - tapOn:
     id: colori-ripristina
 - tapOn: Ripristina

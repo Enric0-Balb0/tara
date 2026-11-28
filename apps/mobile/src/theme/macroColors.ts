@@ -28,47 +28,49 @@ const tint = (id: string, name: string, dark: string, light: string): MacroTint 
   light,
 });
 
+// Ogni macro ha la sua famiglia di tinte (angolo di tinta CIELAB) e, nel tema scuro, la sua
+// fascia di luminosità: proteine 0,26–0,34, carboidrati 0,40–0,47, grassi da 0,55. Dentro una
+// tavolozza le tinte distano almeno ΔE 10, tra macro diversi almeno 15 (vedi i test). Nel tema
+// chiaro i colori devono essere scuri (luminosità ≤ 0,16 per 4,5:1 sul fondo): lì i macro si
+// distinguono per tinta, non per luminosità.
 export const MACRO_PALETTES: Record<MacroToken, readonly MacroTint[]> = {
-  // Scuro: luminosità tra 0,29 e 0,34 (bordeaux corretto: 0,27).
+  // Rossi, rosa e aranci.
   protein: [
-    tint('corallo', 'Corallo', '#FF7055', '#C2412D'),
-    tint('fuoco', 'Fuoco', '#FF5A5F', '#C8102E'),
-    tint('lampone', 'Lampone', '#FF5C8A', '#C2185B'),
-    tint('rosa', 'Rosa', '#FF66A3', '#B0306A'),
-    tint('viola', 'Viola', '#A784FF', '#6D28D9'),
-    tint('arancio', 'Arancio', '#FF732E', '#B94A00'),
+    tint('fucsia', 'Fucsia', '#F443B2', '#CF0B92'),
+    tint('rosa', 'Rosa', '#F370AB', '#8A0A53'),
+    tint('lampone', 'Lampone', '#FF3F85', '#CD1863'),
     // Troppo scuro nel tema scuro: si schiarisce, e la schermata lo dice.
     tint('bordeaux', 'Bordeaux', '#B02A48', '#8E1B32'),
+    tint('terracotta', 'Terracotta', '#D37162', '#BA4A3D'),
+    tint('arancio', 'Arancio', '#E8642F', '#C73E02'),
   ],
-  // Scuro: tra 0,40 e 0,47.
+  // Azzurri, blu e viola.
   carbs: [
-    tint('azzurro', 'Azzurro', '#52BFFF', '#0069A8'),
-    tint('cobalto', 'Cobalto', '#85ABFF', '#2449C2'),
-    tint('ciano', 'Ciano', '#30C2D4', '#00727F'),
-    tint('lavanda', 'Lavanda', '#B49BFF', '#5B3CC4'),
-    tint('petrolio', 'Petrolio', '#38C9B4', '#00756A'),
-    tint('indaco', 'Indaco', '#9CA8FF', '#3730A3'),
-    tint('acciaio', 'Acciaio', '#8EB4D9', '#3B5F85'),
+    tint('ciano', 'Ciano', '#63B9DB', '#007898'),
+    tint('azzurro', 'Azzurro', '#65B1E9', '#055A83'),
+    tint('cobalto', 'Cobalto', '#9BA8DE', '#004590'),
+    tint('pervinca', 'Pervinca', '#9CA3FA', '#5C5F91'),
+    tint('viola', 'Viola', '#BE97FC', '#513B77'),
+    tint('lilla', 'Lilla', '#CFA8E5', '#8D58AF'),
   ],
-  // Scuro: da 0,55 in su.
+  // Gialli, ambre e ocre.
   fat: [
-    tint('oro', 'Oro', '#FFD34D', '#8A6A00'),
-    tint('ambra', 'Ambra', '#FFB84D', '#9A5B00'),
+    tint('pesca', 'Pesca', '#FDB67A', '#92643D'),
+    tint('ambra', 'Ambra', '#FEB857', '#704909'),
+    tint('sabbia', 'Sabbia', '#DAC38D', '#544516'),
     // Troppo chiaro nel tema chiaro: si scurisce, e la schermata lo dice.
     tint('limone', 'Limone', '#F5E04A', '#C9A800'),
-    tint('lime', 'Lime', '#C6E85A', '#5A7300'),
-    tint('sabbia', 'Sabbia', '#E8C88A', '#7D6338'),
-    tint('pesca', 'Pesca', '#FFB98A', '#A04E1A'),
-    tint('crema', 'Crema', '#F2E3A0', '#7A6A2E'),
+    tint('oliva', 'Oliva', '#CCC96C', '#727132'),
+    tint('cedro', 'Cedro', '#E5E46B', '#4F5100'),
   ],
+  // Verdi.
   fiber: [
-    tint('prato', 'Prato', '#5BD15B', '#2E7D32'),
-    tint('smeraldo', 'Smeraldo', '#2ECC8F', '#00795A'),
-    tint('salvia', 'Salvia', '#9CC49A', '#4A6B48'),
-    tint('oliva', 'Oliva', '#B5C24A', '#5F6B00'),
-    tint('pino', 'Pino', '#4FB286', '#1E6B4C'),
-    tint('menta', 'Menta', '#6FE3B0', '#157A5A'),
-    tint('erba', 'Erba', '#A6D84E', '#4D7000'),
+    tint('erba', 'Erba', '#6A9B25', '#4D7B03'),
+    tint('prato', 'Prato', '#2DA21C', '#078100'),
+    tint('muschio', 'Muschio', '#639A53', '#065701'),
+    tint('menta', 'Menta', '#7FBA86', '#43714A'),
+    tint('salvia', 'Salvia', '#569A7C', '#025138'),
+    tint('smeraldo', 'Smeraldo', '#02B9A0', '#0A7C6B'),
   ],
 };
 

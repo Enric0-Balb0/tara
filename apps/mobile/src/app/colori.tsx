@@ -74,7 +74,10 @@ export default function MacroColorsScreen() {
           Colori dei macro
         </TaraText>
       </View>
+      {/* La ScrollView occupa lo spazio che resta: in fondo lo spazio sicuro della barra dei
+          gesti più quello del tema, così l'ultimo pulsante non finisce sotto la barra. */}
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={[styles.content, { paddingBottom: space.l + insets.bottom }]}
         testID="colori"
       >
@@ -102,6 +105,8 @@ export default function MacroColorsScreen() {
                     key={swatch.id ?? 'predefinito'}
                     onPress={() => choose(macro, swatch.id)}
                     accessibilityLabel={swatchLabel(macro, swatch)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: swatch.selected }}
                     testID={`colore-${macro}-${swatch.id ?? 'predefinito'}`}
                     // La scelta si riconosce anche dall'anello e dalla spunta, non solo dal colore.
                     style={[
@@ -133,6 +138,7 @@ export default function MacroColorsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  scroll: { flex: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   iconButton: {
     width: touch.min,

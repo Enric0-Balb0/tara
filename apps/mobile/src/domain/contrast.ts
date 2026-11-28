@@ -56,3 +56,29 @@ export function ensureContrast(color: string, background: string, min = 4.5): st
   }
   return toHex([target, target, target]);
 }
+
+const D65 = [0.95047, 1, 1.08883] as const;
+
+function labF(t: number): number {
+  return t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116;
+}
+
+/** Coordinate CIELAB (illuminante D65) di un colore sRGB. */
+function toLab(hex: string): [number, number, number] {
+  const [r, g, b] = parseHex(hex).map(channel) as [number, number, number];
+  const x = 0.4124564 * r + 0.3575761 * g + 0.1804375 * b;
+  const y = 0.2126729 * r + 0.7151522 * g + 0.072175 * b;
+  const z = 0.0193339 * r + 0.119192 * g + 0.9503041 * b;
+  const [fx, fy, fz] = [x / D65[0], y / D65[1], z / D65[2]].map(labF) as [number, number, number];
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
+/**
+ * Differenza tra due colori come la vede l'occhio, ΔE76 in CIELAB: sotto 2 non si distinguono,
+ * sopra 10 sono colori diversi. Tiene distinte le tinte dei macro (RF-59).
+ */
+export function deltaE76(a: string, b: string): number {
+  const [l1, a1, b1] = toLab(a);
+  const [l2, a2, b2] = toLab(b);
+  return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
+}

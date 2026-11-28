@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { contrastRatio, relativeLuminance } from '@/domain/contrast';
+import { contrastRatio, deltaE76, relativeLuminance } from '@/domain/contrast';
 
 import { colors, MACRO_TOKENS, type MacroToken, type Scheme } from './colors';
 import {
@@ -17,40 +17,36 @@ const SCHEMES: Scheme[] = ['dark', 'light'];
 // Valori della tabella "Colori personalizzati" di docs/design.md: cambiano solo insieme al documento.
 const EXPECTED: Record<MacroToken, [string, string, string, string][]> = {
   protein: [
-    ['corallo', 'Corallo', '#FF7055', '#C2412D'],
-    ['fuoco', 'Fuoco', '#FF5A5F', '#C8102E'],
-    ['lampone', 'Lampone', '#FF5C8A', '#C2185B'],
-    ['rosa', 'Rosa', '#FF66A3', '#B0306A'],
-    ['viola', 'Viola', '#A784FF', '#6D28D9'],
-    ['arancio', 'Arancio', '#FF732E', '#B94A00'],
+    ['fucsia', 'Fucsia', '#F443B2', '#CF0B92'],
+    ['rosa', 'Rosa', '#F370AB', '#8A0A53'],
+    ['lampone', 'Lampone', '#FF3F85', '#CD1863'],
     ['bordeaux', 'Bordeaux', '#B02A48', '#8E1B32'],
+    ['terracotta', 'Terracotta', '#D37162', '#BA4A3D'],
+    ['arancio', 'Arancio', '#E8642F', '#C73E02'],
   ],
   carbs: [
-    ['azzurro', 'Azzurro', '#52BFFF', '#0069A8'],
-    ['cobalto', 'Cobalto', '#85ABFF', '#2449C2'],
-    ['ciano', 'Ciano', '#30C2D4', '#00727F'],
-    ['lavanda', 'Lavanda', '#B49BFF', '#5B3CC4'],
-    ['petrolio', 'Petrolio', '#38C9B4', '#00756A'],
-    ['indaco', 'Indaco', '#9CA8FF', '#3730A3'],
-    ['acciaio', 'Acciaio', '#8EB4D9', '#3B5F85'],
+    ['ciano', 'Ciano', '#63B9DB', '#007898'],
+    ['azzurro', 'Azzurro', '#65B1E9', '#055A83'],
+    ['cobalto', 'Cobalto', '#9BA8DE', '#004590'],
+    ['pervinca', 'Pervinca', '#9CA3FA', '#5C5F91'],
+    ['viola', 'Viola', '#BE97FC', '#513B77'],
+    ['lilla', 'Lilla', '#CFA8E5', '#8D58AF'],
   ],
   fat: [
-    ['oro', 'Oro', '#FFD34D', '#8A6A00'],
-    ['ambra', 'Ambra', '#FFB84D', '#9A5B00'],
+    ['pesca', 'Pesca', '#FDB67A', '#92643D'],
+    ['ambra', 'Ambra', '#FEB857', '#704909'],
+    ['sabbia', 'Sabbia', '#DAC38D', '#544516'],
     ['limone', 'Limone', '#F5E04A', '#C9A800'],
-    ['lime', 'Lime', '#C6E85A', '#5A7300'],
-    ['sabbia', 'Sabbia', '#E8C88A', '#7D6338'],
-    ['pesca', 'Pesca', '#FFB98A', '#A04E1A'],
-    ['crema', 'Crema', '#F2E3A0', '#7A6A2E'],
+    ['oliva', 'Oliva', '#CCC96C', '#727132'],
+    ['cedro', 'Cedro', '#E5E46B', '#4F5100'],
   ],
   fiber: [
-    ['prato', 'Prato', '#5BD15B', '#2E7D32'],
-    ['smeraldo', 'Smeraldo', '#2ECC8F', '#00795A'],
-    ['salvia', 'Salvia', '#9CC49A', '#4A6B48'],
-    ['oliva', 'Oliva', '#B5C24A', '#5F6B00'],
-    ['pino', 'Pino', '#4FB286', '#1E6B4C'],
-    ['menta', 'Menta', '#6FE3B0', '#157A5A'],
-    ['erba', 'Erba', '#A6D84E', '#4D7000'],
+    ['erba', 'Erba', '#6A9B25', '#4D7B03'],
+    ['prato', 'Prato', '#2DA21C', '#078100'],
+    ['muschio', 'Muschio', '#639A53', '#065701'],
+    ['menta', 'Menta', '#7FBA86', '#43714A'],
+    ['salvia', 'Salvia', '#569A7C', '#025138'],
+    ['smeraldo', 'Smeraldo', '#02B9A0', '#0A7C6B'],
   ],
 };
 
@@ -66,10 +62,11 @@ describe('tavolozze dei macro', () => {
     );
   });
 
-  it.each(MACRO_TOKENS)('%s ha da 6 a 8 tinte con id unici, oltre al predefinito', (macro) => {
+  // Sei tinte più il predefinito: sette campioni da 44 con 4 di spazio (332 dp) stanno in una
+  // riga della scheda su un telefono da 412 dp.
+  it.each(MACRO_TOKENS)('%s ha sei tinte con id unici, oltre al predefinito', (macro) => {
     const ids = MACRO_PALETTES[macro].map((tint) => tint.id);
-    expect(ids.length).toBeGreaterThanOrEqual(6);
-    expect(ids.length).toBeLessThanOrEqual(8);
+    expect(ids).toHaveLength(6);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -102,6 +99,34 @@ describe('tavolozze dei macro', () => {
     const [protein, carbs, fat] = [band('protein'), band('carbs'), band('fat')];
     expect(Math.min(...carbs) - Math.max(...protein)).toBeGreaterThanOrEqual(0.05);
     expect(Math.min(...fat) - Math.max(...carbs)).toBeGreaterThanOrEqual(0.05);
+  });
+});
+
+// Le distanze si misurano sui colori che l'app usa davvero, già corretti, in ogni tema: dentro
+// una tavolozza i campioni non si confondono (ΔE76 ≥ 10), e due macro non hanno mai lo stesso
+// colore, qualunque cosa si scelga (≥ 15).
+describe('distanze tra le tinte', () => {
+  it.each(SCHEMES)('nel tema %s le tinte di una tavolozza distano almeno 10', (scheme) => {
+    for (const macro of MACRO_TOKENS) {
+      const swatches = reachable(scheme, macro);
+      for (const [i, a] of swatches.entries()) {
+        for (const b of swatches.slice(i + 1)) {
+          expect(deltaE76(a, b), `${macro} ${a} ${b}`).toBeGreaterThanOrEqual(10);
+        }
+      }
+    }
+  });
+
+  it.each(SCHEMES)('nel tema %s le tinte di macro diversi distano almeno 15', (scheme) => {
+    for (const [i, macro] of MACRO_TOKENS.entries()) {
+      for (const other of MACRO_TOKENS.slice(i + 1)) {
+        for (const a of reachable(scheme, macro)) {
+          for (const b of reachable(scheme, other)) {
+            expect(deltaE76(a, b), `${macro} ${a} ${other} ${b}`).toBeGreaterThanOrEqual(15);
+          }
+        }
+      }
+    }
   });
 });
 
@@ -138,8 +163,8 @@ describe('readableMacroColor', () => {
 describe('parseMacroColorChoice', () => {
   it('tiene solo le tinte che esistono nella tavolozza del macro', () => {
     expect(
-      parseMacroColorChoice({ protein: 'viola', carbs: 'oro', fat: 42, fiber: 'menta', x: 'a' }),
-    ).toEqual({ protein: 'viola', fiber: 'menta' });
+      parseMacroColorChoice({ protein: 'fucsia', carbs: 'ambra', fat: 42, fiber: 'menta', x: 'a' }),
+    ).toEqual({ protein: 'fucsia', fiber: 'menta' });
   });
 
   it('senza un oggetto non sceglie niente', () => {
@@ -155,10 +180,10 @@ describe('themeColors', () => {
   });
 
   it('sostituisce solo i macro scelti, con il valore del tema', () => {
-    const dark = themeColors('dark', { protein: 'viola', fat: 'oro' });
-    expect(dark).toEqual({ ...colors.dark, protein: '#A784FF', fat: '#FFD34D' });
-    const light = themeColors('light', { protein: 'viola' });
-    expect(light).toEqual({ ...colors.light, protein: '#6D28D9' });
+    const dark = themeColors('dark', { protein: 'fucsia', fat: 'ambra' });
+    expect(dark).toEqual({ ...colors.dark, protein: '#F443B2', fat: '#FEB857' });
+    const light = themeColors('light', { protein: 'fucsia' });
+    expect(light).toEqual({ ...colors.light, protein: '#CF0B92' });
   });
 
   it('usa il colore corretto per la leggibilità', () => {
@@ -173,7 +198,7 @@ describe('themeColors', () => {
 
 describe('macroSwatches', () => {
   it('mette prima il predefinito, poi le tinte, e segna la scelta', () => {
-    const swatches = macroSwatches('dark', 'protein', { protein: 'viola' });
+    const swatches = macroSwatches('dark', 'protein', { protein: 'fucsia' });
     expect(swatches[0]).toEqual({
       id: null,
       name: 'rosso',
@@ -182,7 +207,7 @@ describe('macroSwatches', () => {
       selected: false,
     });
     expect(swatches.map((s) => s.id)).toEqual([null, ...EXPECTED.protein.map(([id]) => id)]);
-    expect(swatches.filter((s) => s.selected).map((s) => s.id)).toEqual(['viola']);
+    expect(swatches.filter((s) => s.selected).map((s) => s.id)).toEqual(['fucsia']);
   });
 
   it('senza scelta è selezionato il predefinito', () => {
@@ -202,7 +227,7 @@ describe('macroSwatches', () => {
     expect(corrected('light')).toEqual(['fat:limone']);
   });
 
-  it('il nome della tinta è minuscolo, per l’etichetta «Proteine: viola»', () => {
-    expect(macroSwatches('dark', 'protein', {})[5]?.name).toBe('viola');
+  it('il nome della tinta è minuscolo, per l’etichetta «Proteine: fucsia»', () => {
+    expect(macroSwatches('dark', 'protein', {})[1]?.name).toBe('fucsia');
   });
 });

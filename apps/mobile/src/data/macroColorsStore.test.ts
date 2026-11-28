@@ -30,16 +30,16 @@ describe('colori dei macro', () => {
   });
 
   it('salva la scelta per utente, in JSON sotto macro_colors', async () => {
-    await setMacroColorChoice(db, USER, { protein: 'viola' }, NOW);
-    expect(await macroColorChoice(db, USER)).toEqual({ protein: 'viola' });
+    await setMacroColorChoice(db, USER, { protein: 'fucsia' }, NOW);
+    expect(await macroColorChoice(db, USER)).toEqual({ protein: 'fucsia' });
     expect(await macroColorChoice(db, OTHER)).toEqual({});
     expect(await stored()).toEqual({
-      value: '{"protein":"viola"}',
+      value: '{"protein":"fucsia"}',
       updated_at: NOW.toISOString(),
     });
 
-    await setMacroColorChoice(db, USER, { protein: 'rosa', fat: 'oro' }, later(1));
-    expect(await macroColorChoice(db, USER)).toEqual({ protein: 'rosa', fat: 'oro' });
+    await setMacroColorChoice(db, USER, { protein: 'rosa', fat: 'ambra' }, later(1));
+    expect(await macroColorChoice(db, USER)).toEqual({ protein: 'rosa', fat: 'ambra' });
     expect((await stored())?.updated_at).toBe(later(1).toISOString());
   });
 
@@ -51,7 +51,7 @@ describe('colori dei macro', () => {
   });
 
   it('rifiuta una tinta che non è nella tavolozza del macro', async () => {
-    await expect(setMacroColorChoice(db, USER, { carbs: 'oro' }, NOW)).rejects.toThrow(/tinta/i);
+    await expect(setMacroColorChoice(db, USER, { carbs: 'ambra' }, NOW)).rejects.toThrow(/tinta/i);
     expect(await stored()).toBeNull();
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { contrastRatio, ensureContrast } from './contrast';
+import { contrastRatio, deltaE76, ensureContrast } from './contrast';
 
 describe('contrastRatio', () => {
   it('vale 21 tra nero e bianco', () => {
@@ -42,5 +42,18 @@ describe('ensureContrast', () => {
     expect(
       contrastRatio(ensureContrast('#777777', '#808080', 3), '#808080'),
     ).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('deltaE76', () => {
+  it('vale 0 tra due colori uguali e 100 tra nero e bianco', () => {
+    expect(deltaE76('#FF6B70', '#ff6b70')).toBe(0);
+    expect(deltaE76('#000000', '#FFFFFF')).toBeCloseTo(100, 1);
+  });
+
+  it('misura la distanza in CIELAB (D65), con i valori di riferimento', () => {
+    // Rosso e blu puri: L* 53,24 a* 80,09 b* 67,20 e L* 32,30 a* 79,19 b* −107,86.
+    expect(deltaE76('#FF0000', '#0000FF')).toBeCloseTo(176.3, 0);
+    expect(deltaE76('#0000FF', '#FF0000')).toBeCloseTo(deltaE76('#FF0000', '#0000FF'));
   });
 });
