@@ -1,0 +1,28 @@
+{
+  "code": "8076809513722",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "8076809513722",
+    "product_name": "Whole grain penne",
+    "product_name_it": "Penne integrali",
+    "brands": "Marca Prova,Altra Marca",
+    "quantity": "500 g",
+    "product_quantity_unit": "g",
+    "serving_quantity": "80",
+    "serving_quantity_unit": "g",
+    "nutriments": {
+      "energy-kcal_100g": 352,
+      "energy-kj_100g": 1490,
+      "energy_100g": 1490,
+      "fat_100g": 2.5,
+      "saturated-fat_100g": 0.5,
+      "carbohydrates_100g": 64,
+      "sugars_100g": 3.2,
+      "fiber_100g": 7.1,
+      "proteins_100g": 13.5,
+      "salt_100g": 0.013,
+      "sodium_100g": 0.0052
+    }
+  }
+}
