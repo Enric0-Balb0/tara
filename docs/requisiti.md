@@ -69,7 +69,7 @@ Un nuovo prodotto entra nel catalogo da barcode, foto dell'etichetta o inserimen
 | --- | --- | --- | --- |
 | RF-10 | Scansione barcode con catena di ricerca: catalogo personale → Open Food Facts → foto etichetta → inserimento manuale. | M | F1 |
 | RF-11 | I dati di Open Food Facts arrivano in un form precompilato; alla conferma se ne salva una copia nel catalogo personale. | M | F1 |
-| RF-12 | Se mancano kcal, proteine, carboidrati o grassi, l'app apre direttamente l'acquisizione dell'etichetta. | M | F1 |
+| RF-12 | Se mancano kcal, proteine, carboidrati o grassi, l'app apre direttamente l'acquisizione dell'etichetta. L'energia conta come presente anche se Open Food Facts dà solo i kJ: il proxy non converte, l'app ricava i kcal e li segna come stimati. | M | F1 |
 
 ### Etichetta e inserimento manuale
 

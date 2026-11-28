@@ -17,13 +17,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tara_api.auth import AuthenticatedUser, current_user
-from tara_api.config import Settings
+from tara_api.config import Settings, get_settings
 from tara_api.main import app
 from tara_api.products import (
     FOUND_TTL_SECONDS,
+    MAX_ENTRIES,
     NOT_FOUND_TTL_SECONDS,
     NUTRIENT_FIELDS,
+    CachedProduct,
     InMemoryProductCache,
+    _client_for,
     get_off_client,
     get_product_cache,
 )
@@ -213,6 +216,14 @@ def test_a_liquid_has_ml_base_unit_and_serving(api: TestClient) -> None:
         ({"quantity": "500 g"}, "g"),
         ({"quantity": "33 cl"}, "ml"),
         ({"quantity": "1.5 l"}, "ml"),
+        ({"quantity": "1,5 L"}, "ml"),
+        ({"quantity": "750 g"}, "g"),
+        ({"quantity": "5 dl"}, "ml"),
+        ({"quantity": "1 litro"}, "ml"),
+        ({"quantity": "2 litri"}, "ml"),
+        ({"quantity": "1 litre"}, "ml"),
+        ({"quantity": "1 Litres"}, "ml"),
+        ({"quantity": "500 ml."}, "ml"),
         ({"quantity": "250ml"}, "ml"),
         ({"quantity": "2 pezzi"}, "g"),
         ({"quantity": "12 oz", "product_quantity_unit": "ml"}, "ml"),
@@ -234,6 +245,9 @@ def test_base_unit_rules(
         {"serving_quantity": 30, "serving_quantity_unit": "oz"},
         {"serving_quantity": "n/d", "serving_quantity_unit": "g"},
         {"serving_quantity": 0, "serving_quantity_unit": "g"},
+        # unità diversa da `base_unit`: convertire richiederebbe una densità inventata
+        {"quantity": "500 g", "serving_quantity": 200, "serving_quantity_unit": "ml"},
+        {"quantity": "1 l", "serving_quantity": 200, "serving_quantity_unit": "g"},
     ],
 )
 def test_an_unusable_serving_is_left_out(
@@ -253,6 +267,10 @@ def test_non_numeric_and_negative_nutrients_are_treated_as_absent(
             "proteins_100g": -3,
             "fat_100g": True,
             "carbohydrates_100g": "12.5",
+            "fiber_100g": 10**400,  # fuori dall'intervallo dei double: OverflowError
+            "sugars_100g": float("nan"),
+            "salt_100g": "Infinity",
+            "sat-fat": 1,
         }
     )
 
@@ -260,6 +278,18 @@ def test_non_numeric_and_negative_nutrients_are_treated_as_absent(
 
     assert body["values"] == {"carbs_g": 12.5}
     assert body["missing_macros"] == ["energy_kcal", "protein_g", "fat_g"]
+
+
+def test_energy_only_in_kj_counts_as_present_without_converting(
+    api: TestClient, off: OffStub
+) -> None:
+    off.reply_product(nutriments={"energy-kj_100g": 1500, "proteins_100g": 10})
+
+    body = fetch(api, COMPLETE).json()
+
+    assert body["values"] == {"energy_kj": 1500.0, "protein_g": 10.0}
+    assert "energy_kcal" not in body["values"]
+    assert body["missing_macros"] == ["carbs_g", "fat_g"]
 
 
 def test_a_product_without_any_name_has_a_null_name(api: TestClient, off: OffStub) -> None:
@@ -299,6 +329,31 @@ def test_an_invalid_barcode_is_rejected_with_422(
     assert off.requests == []
 
 
+def test_a_gtin_14_with_a_leading_zero_loses_it(api: TestClient, off: OffStub) -> None:
+    body = fetch(api, "00123456789012").json()
+
+    assert body["barcode"] == UPC_AS_EAN
+    assert off.requests[0].url.path.endswith(f"/{UPC_AS_EAN}.json")
+
+
+def test_a_gtin_14_with_a_leading_zero_shares_the_cache_with_the_ean_13(
+    api: TestClient, off: OffStub
+) -> None:
+    fetch(api, "00123456789012")
+    fetch(api, UPC_AS_EAN)
+
+    assert len(off.requests) == 1
+
+
+def test_an_ean_8_is_left_intact(api: TestClient, off: OffStub) -> None:
+    off.reply_product()
+
+    body = fetch(api, "01234567").json()
+
+    assert body["barcode"] == "01234567"
+    assert off.requests[0].url.path.endswith("/01234567.json")
+
+
 @pytest.mark.parametrize("barcode", ["12345678", "12345678901234"])
 def test_the_length_bounds_are_accepted(api: TestClient, off: OffStub, barcode: str) -> None:
     off.override = lambda _r: httpx2.Response(
@@ -327,10 +382,13 @@ def test_an_off_status_zero_with_http_200_is_404(api: TestClient, off: OffStub) 
     assert fetch(api, MISSING).status_code == 404
 
 
-def test_an_off_404_without_json_is_still_404(api: TestClient, off: OffStub) -> None:
-    off.override = lambda _r: httpx2.Response(404, content=b"Not found")
+def test_an_off_404_without_json_is_503_and_not_cached(api: TestClient, off: OffStub) -> None:
+    off.override = lambda _r: httpx2.Response(404, content=b"<html>Not found</html>")
 
+    assert fetch(api, MISSING).status_code == 503
+    off.override = None
     assert fetch(api, MISSING).status_code == 404
+    assert len(off.requests) == 2
 
 
 def _raise(exc: Exception) -> Responder:
@@ -398,6 +456,40 @@ def test_a_missing_product_is_cached_for_1_hour(
     assert len(off.requests) == 2
 
 
+def test_the_cache_drops_the_oldest_entries_beyond_its_limit(clock: FakeClock) -> None:
+    cache = InMemoryProductCache(clock=clock, max_entries=3)
+    for key in ("a", "b", "c", "d"):
+        cache.put(key, CachedProduct(None))
+
+    assert cache.get("a") is None
+    assert all(cache.get(key) is not None for key in ("b", "c", "d"))
+
+
+def test_reading_an_entry_keeps_it_among_the_newest(clock: FakeClock) -> None:
+    cache = InMemoryProductCache(clock=clock, max_entries=3)
+    for key in ("a", "b", "c"):
+        cache.put(key, CachedProduct(None))
+    cache.get("a")
+    cache.put("d", CachedProduct(None))
+
+    assert cache.get("a") is not None
+    assert cache.get("b") is None
+
+
+def test_put_removes_expired_entries_nobody_read_again(clock: FakeClock) -> None:
+    cache = InMemoryProductCache(clock=clock, max_entries=100)
+    cache.put("old", CachedProduct(None))
+    clock.now += NOT_FOUND_TTL_SECONDS + 1
+    cache.put("new", CachedProduct(None))
+
+    assert len(cache) == 1
+    assert cache.get("new") is not None
+
+
+def test_the_default_cache_limit_is_2000_entries() -> None:
+    assert MAX_ENTRIES == 2000
+
+
 def test_the_ttls_are_the_agreed_ones() -> None:
     assert FOUND_TTL_SECONDS == 24 * 3600
     assert NOT_FOUND_TTL_SECONDS == 3600
@@ -436,11 +528,32 @@ def test_authentication_is_checked_before_the_barcode(api: TestClient) -> None:
 
 
 def test_the_default_client_uses_the_configured_user_agent_and_a_short_timeout() -> None:
+    _client_for.cache_clear()
     client = get_off_client(Settings(_env_file=None, off_user_agent="Tara/9 (prova)"))
+    try:
+        assert client.headers["User-Agent"] == "Tara/9 (prova)"
+        assert client.timeout.connect == 2.0
+        assert client.timeout.read == 4.0
+        assert client.follow_redirects is False
+    finally:
+        client.close()
+        _client_for.cache_clear()
 
-    assert client.headers["User-Agent"] == "Tara/9 (prova)"
-    assert client.timeout.read is not None
-    assert client.timeout.read <= 5
+
+def test_the_off_base_url_is_configurable(api: TestClient, off: OffStub) -> None:
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        _env_file=None, off_base_url="https://off.example.test/"
+    )
+
+    fetch(api, COMPLETE)
+
+    assert str(off.requests[0].url).startswith(
+        f"https://off.example.test/api/v2/product/{COMPLETE}"
+    )
+
+
+def test_the_default_off_base_url_is_the_public_site() -> None:
+    assert Settings(_env_file=None).off_base_url == "https://world.openfoodfacts.org"
 
 
 def test_the_default_cache_is_a_process_wide_singleton() -> None:

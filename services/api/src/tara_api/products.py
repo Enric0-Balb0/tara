@@ -13,6 +13,7 @@ import math
 import re
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -29,12 +30,14 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1", tags=["prodotti"])
 
-OFF_URL: Final = "https://world.openfoodfacts.org/api/v2/product/{barcode}.json"
+OFF_PATH: Final = "/api/v2/product/{barcode}.json"
 OFF_FIELDS: Final = (
     "code,product_name,product_name_it,brands,quantity,product_quantity_unit,"
     "serving_quantity,serving_quantity_unit,nutriments"
 )
-OFF_TIMEOUT_SECONDS: Final = 4.0
+OFF_TIMEOUT = httpx2.Timeout(4.0, connect=2.0)
+"""Per fase (connessione, lettura, scrittura, pool), non per l'intera richiesta."""
+MAX_ENTRIES: Final = 2000
 FOUND_TTL_SECONDS: Final = 24 * 3600
 NOT_FOUND_TTL_SECONDS: Final = 3600
 """Cache negativa: un prodotto appena aggiunto a Open Food Facts compare entro un'ora."""
@@ -64,7 +67,7 @@ TO_MILLIGRAMS: Final = frozenset({"sodium_mg"})
 MACROS: Final = ("energy_kcal", "protein_g", "carbs_g", "fat_g")
 
 _BARCODE = re.compile(r"[0-9]{8,14}")
-_LIQUID_QUANTITY = re.compile(r"(?:\d|\s)(?:ml|cl|l)$")
+_LIQUID_QUANTITY = re.compile(r"(?:\d|\s)(?:ml|cl|dl|l|litr[oi]|litres?)\b\W*$")
 
 
 class ProductNotFoundError(Exception):
@@ -108,12 +111,20 @@ class ProductCache(Protocol):
 
 
 class InMemoryProductCache:
-    """Cache per processo con scadenza: 24 h se trovato, 1 h se non trovato."""
+    """Cache per processo con scadenza (24 h se trovato, 1 h se non trovato) e al più
+    `max_entries` voci: oltre il limite esce la meno usata di recente (LRU)."""
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self, clock: Callable[[], float] = time.monotonic, max_entries: int = MAX_ENTRIES
+    ) -> None:
         self._clock = clock
-        self._entries: dict[str, tuple[float, CachedProduct]] = {}
+        self._max_entries = max_entries
+        self._entries: OrderedDict[str, tuple[float, CachedProduct]] = OrderedDict()
         self._lock = threading.Lock()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._entries)
 
     def get(self, barcode: str) -> CachedProduct | None:
         with self._lock:
@@ -124,12 +135,19 @@ class InMemoryProductCache:
             if self._clock() >= expires_at:
                 del self._entries[barcode]
                 return None
+            self._entries.move_to_end(barcode)
             return entry
 
     def put(self, barcode: str, entry: CachedProduct) -> None:
         ttl = FOUND_TTL_SECONDS if entry.product is not None else NOT_FOUND_TTL_SECONDS
         with self._lock:
-            self._entries[barcode] = (self._clock() + ttl, entry)
+            now = self._clock()
+            for key in [key for key, (expires_at, _) in self._entries.items() if now >= expires_at]:
+                del self._entries[key]
+            self._entries[barcode] = (now + ttl, entry)
+            self._entries.move_to_end(barcode)
+            while len(self._entries) > self._max_entries:
+                self._entries.popitem(last=False)
 
 
 _cache = InMemoryProductCache()
@@ -143,9 +161,9 @@ def get_product_cache() -> ProductCache:
 @lru_cache
 def _client_for(user_agent: str) -> httpx2.Client:
     return httpx2.Client(
-        timeout=OFF_TIMEOUT_SECONDS,
+        timeout=OFF_TIMEOUT,
         headers={"User-Agent": user_agent},
-        follow_redirects=True,
+        follow_redirects=False,
     )
 
 
@@ -161,9 +179,12 @@ def get_off_client(
 
 
 def normalize_barcode(raw: str) -> str:
-    """Un UPC-A (12 cifre) è l'EAN-13 con lo zero davanti; altri barcode restano come sono."""
+    """Un GTIN-14 con lo zero davanti è un EAN-13, un UPC-A (12 cifre) è l'EAN-13 con lo zero
+    davanti; gli altri barcode (EAN-8 compreso) restano come sono."""
     if not _BARCODE.fullmatch(raw):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, INVALID_BARCODE_DETAIL)
+    if len(raw) == 14 and raw[0] == "0":
+        raw = raw[1:]
     return "0" + raw if len(raw) == 12 else raw
 
 
@@ -173,7 +194,7 @@ def _number(raw: Any) -> float | None:
         return None
     try:
         value = float(raw)
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
     return value if math.isfinite(value) and value >= 0 else None
 
@@ -190,12 +211,19 @@ def _base_unit(product: dict[str, Any]) -> Literal["g", "ml"]:
     return "g"
 
 
-def _serving(product: dict[str, Any]) -> float | None:
+def _serving(product: dict[str, Any], base_unit: str) -> float | None:
     unit = _text(product.get("serving_quantity_unit"))
     amount = _number(product.get("serving_quantity"))
-    if unit is None or unit.lower() not in ("g", "ml") or amount is None or amount == 0:
+    if unit is None or unit.lower() != base_unit or amount is None or amount == 0:
         return None
     return amount
+
+
+def _has_macro(values: dict[str, float], code: str) -> bool:
+    """L'energia c'è anche solo in kJ: l'app ricava i kcal e li segna come stimati."""
+    if code == "energy_kcal":
+        return "energy_kcal" in values or "energy_kj" in values
+    return code in values
 
 
 def map_product(barcode: str, product: dict[str, Any]) -> Product:
@@ -207,25 +235,28 @@ def map_product(barcode: str, product: dict[str, Any]) -> Product:
         if amount is not None:
             values[code] = round(amount * 1000, 1) if code in TO_MILLIGRAMS else amount
     brands = _text(product.get("brands"))
+    base_unit = _base_unit(product)
     return Product(
         barcode=barcode,
         name=_text(product.get("product_name_it")) or _text(product.get("product_name")),
         brand=_text(brands.split(",")[0]) if brands else None,
-        base_unit=_base_unit(product),
-        serving_g=_serving(product),
+        base_unit=base_unit,
+        serving_g=_serving(product, base_unit),
         values=values,
-        missing_macros=[code for code in MACROS if code not in values],
+        missing_macros=[code for code in MACROS if not _has_macro(values, code)],
     )
 
 
 # --- Open Food Facts -----------------------------------------------------------------------
 
 
-def fetch_product(client: httpx2.Client, barcode: str) -> Product:
+def fetch_product(client: httpx2.Client, base_url: str, barcode: str) -> Product:
     """Scarica e mappa un prodotto. `ProductNotFoundError` se non esiste,
     `ProductUnavailableError` per ogni altro problema (rete, timeout, risposta strana)."""
     try:
-        response = client.get(OFF_URL.format(barcode=barcode), params={"fields": OFF_FIELDS})
+        response = client.get(
+            base_url.rstrip("/") + OFF_PATH.format(barcode=barcode), params={"fields": OFF_FIELDS}
+        )
     except httpx2.HTTPError as exc:
         logger.warning("Open Food Facts non raggiungibile: %s", type(exc).__name__)
         raise ProductUnavailableError from exc
@@ -237,8 +268,8 @@ def fetch_product(client: httpx2.Client, barcode: str) -> Product:
     try:
         body = response.json()
     except ValueError as exc:
-        if response.status_code == 404:
-            raise ProductNotFoundError from exc
+        # L'API v2 risponde in JSON anche per un prodotto inesistente: un 404 in HTML viene
+        # da instradamento o manutenzione e non va in cache come "non trovato".
         raise ProductUnavailableError from exc
     if not isinstance(body, dict):
         raise ProductUnavailableError
@@ -263,6 +294,7 @@ def fetch_product(client: httpx2.Client, barcode: str) -> Product:
 def get_product(
     barcode: str,
     _user: CurrentUser,
+    settings: Annotated[Settings, Depends(get_settings)],
     client: Annotated[httpx2.Client, Depends(get_off_client)],
     cache: Annotated[ProductCache, Depends(get_product_cache)],
 ) -> Product:
@@ -272,7 +304,7 @@ def get_product(
     cached = cache.get(normalized)
     if cached is None:
         try:
-            cached = CachedProduct(fetch_product(client, normalized))
+            cached = CachedProduct(fetch_product(client, settings.off_base_url, normalized))
         except ProductNotFoundError:
             cached = CachedProduct(None)
         except ProductUnavailableError as exc:
