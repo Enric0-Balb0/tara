@@ -92,6 +92,12 @@ export function dayLabel(date: string): string {
   return `${WEEKDAYS[parsed.getUTCDay()] ?? ''} ${parsed.getUTCDate()} ${MONTHS[parsed.getUTCMonth()] ?? ''}`;
 }
 
+/** "30 ott": giorno e mese in tre lettere, per i riferimenti stretti come sotto un grafico. */
+export function shortDayLabel(date: string): string {
+  const parsed = parseDate(date);
+  return `${parsed.getUTCDate()} ${(MONTHS[parsed.getUTCMonth()] ?? '').slice(0, 3)}`;
+}
+
 /** "1 alimento", "3 alimenti": quanti alimenti ha un pasto salvato. */
 export function foodCountLabel(count: number): string {
   return count === 1 ? '1 alimento' : `${count} alimenti`;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   averageSegments,
+  backfillRange,
   chartSeries,
   formatChange,
   movingAverage,
@@ -64,6 +65,14 @@ describe('weeklyChange', () => {
     expect(weeklyChange([w('2026-11-22', 82)], '2026-11-22')).toBeNull();
     expect(weeklyChange([w('2026-11-15', 82)], '2026-11-22')).toBeNull();
     expect(weeklyChange([], '2026-11-22')).toBeNull();
+  });
+
+  it('una pesata a oggi − 10 cambia la variazione e non la media di oggi', () => {
+    const today = [w('2026-11-22', 82)];
+    expect(weeklyChange(today, '2026-11-22')).toBeNull();
+    const withPast = [w('2026-11-12', 83), ...today];
+    expect(movingAverage(withPast, '2026-11-22')).toBe(movingAverage(today, '2026-11-22'));
+    expect(weeklyChange(withPast, '2026-11-22')?.kg).toBeCloseTo(-1, 10);
   });
 });
 
@@ -215,7 +224,40 @@ describe('averageSegments', () => {
     expect(averageSegments(series.average)).toHaveLength(2);
   });
 
+  it('con pesate a 7 giorni di distanza la linea resta unita', () => {
+    const series = chartSeries([w('2026-11-01', 82), w('2026-11-08', 83)], '2026-11-22', 30);
+    expect(averageSegments(series.average)).toHaveLength(1);
+  });
+
+  it('con pesate a 8 giorni di distanza la linea si spezza', () => {
+    const series = chartSeries([w('2026-11-01', 82), w('2026-11-09', 83)], '2026-11-22', 30);
+    expect(averageSegments(series.average)).toHaveLength(2);
+  });
+
   it('è vuota senza media', () => {
     expect(averageSegments([])).toEqual([]);
+  });
+});
+
+describe('backfillRange', () => {
+  it('oggi: si può solo tornare indietro', () => {
+    expect(backfillRange('2026-11-28', '2026-11-28')).toEqual({
+      canPrevious: true,
+      canNext: false,
+    });
+  });
+
+  it('13 giorni prima: si può solo avanzare', () => {
+    expect(backfillRange('2026-11-15', '2026-11-28')).toEqual({
+      canPrevious: false,
+      canNext: true,
+    });
+  });
+
+  it('in mezzo si può andare in entrambe le direzioni', () => {
+    expect(backfillRange('2026-11-16', '2026-11-28')).toEqual({
+      canPrevious: true,
+      canNext: true,
+    });
   });
 });
