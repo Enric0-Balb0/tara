@@ -91,7 +91,42 @@ Le proteine, i carboidrati e i grassi hanno luminosità diverse (non solo tinte 
 
 **Etichetta** (uguale nei due temi): carta `#FFFFFF`, inchiostro `#000000`, testo secondario `#4D545A`, righe nere da 1, 3 e 6–8 px come sulle etichette vere.
 
-**Colori personalizzabili** (decisione di Enrico): dalle impostazioni l'utente può cambiare i colori dei macro. I valori della tabella sono i predefiniti. L'app rifiuta un colore che non raggiunge 4,5:1 sulla superficie del tema, oppure ne propone la variante più chiara o più scura che lo raggiunge *(scelta di progetto)*.
+**Colori personalizzati** (RF-59, decisione di Enrico): in Profilo, "Colori dei macro", l'utente sceglie per ogni macro il predefinito (i valori della tabella sopra, chiamati come i dischi: rosso, blu, giallo, verde) o una delle sette tinte della sua tavolozza. Niente colore libero *(scelta di progetto)*: con le tavolozze ogni macro resta nella sua fascia di luminosità del tema scuro (proteine fino a 0,34, carboidrati da 0,40 a 0,47, grassi da 0,55), così proteine, carboidrati e grassi si distinguono per luminosità qualunque combinazione si scelga; le fibre non hanno fascia.
+
+- **Un solo punto di applicazione**: la scelta vive in `user_setting` (chiave `macro_colors`, JSON `{ protein?, carbs?, fat?, fiber? }` con l'id della tinta; tutti predefiniti è `{}`) e la applica `useTheme()`, che sostituisce `protein`, `carbs`, `fat` e `fiber` del tema. Testo, barre, righello e grafici la seguono senza toccare i componenti.
+- **Contrasto**: una tinta sotto 4,5:1 sulla superficie o sul fondo del tema si corregge da sola (schiarita nel tema scuro, scurita nel chiaro, a passi del 5%, fino a 4,5:1 su entrambi) e la schermata lo dice: "Bordeaux, corretto per la leggibilità". Oggi succede a Bordeaux nel tema scuro (`#B02A48` → `#CC7588`) e a Limone nel chiaro (`#C9A800` → `#836D00`): restano riconoscibili come la tinta scelta, l'app li rende leggibili. Ogni colore raggiungibile ha anche ≥ 3:1 sul `rialzo`, il binario delle barre.
+- **La schermata**: per ogni macro il nome nel colore scelto e sotto la tinta ("Viola", "Predefinito, rosso"), poi i campioni, tondi da 32 in un tocco da 44, nel colore del tema attuale già corretto. Il selezionato ha un anello `testo` e una spunta `superficie`, non solo il colore; il lettore dello schermo legge "Proteine: viola, selezionato". La scelta si salva al tocco; "Ripristina i colori predefiniti" compare se c'è almeno una scelta e chiede conferma.
+
+| Macro | Tinta | Scuro | Chiaro |
+| --- | --- | --- | --- |
+| proteine | Corallo | `#FF7055` | `#C2412D` |
+| | Fuoco | `#FF5A5F` | `#C8102E` |
+| | Lampone | `#FF5C8A` | `#C2185B` |
+| | Rosa | `#FF66A3` | `#B0306A` |
+| | Viola | `#A784FF` | `#6D28D9` |
+| | Arancio | `#FF732E` | `#B94A00` |
+| | Bordeaux | `#B02A48` (corretto `#CC7588`) | `#8E1B32` |
+| carboidrati | Azzurro | `#52BFFF` | `#0069A8` |
+| | Cobalto | `#85ABFF` | `#2449C2` |
+| | Ciano | `#30C2D4` | `#00727F` |
+| | Lavanda | `#B49BFF` | `#5B3CC4` |
+| | Petrolio | `#38C9B4` | `#00756A` |
+| | Indaco | `#9CA8FF` | `#3730A3` |
+| | Acciaio | `#8EB4D9` | `#3B5F85` |
+| grassi | Oro | `#FFD34D` | `#8A6A00` |
+| | Ambra | `#FFB84D` | `#9A5B00` |
+| | Limone | `#F5E04A` | `#C9A800` (corretto `#836D00`) |
+| | Lime | `#C6E85A` | `#5A7300` |
+| | Sabbia | `#E8C88A` | `#7D6338` |
+| | Pesca | `#FFB98A` | `#A04E1A` |
+| | Crema | `#F2E3A0` | `#7A6A2E` |
+| fibre | Prato | `#5BD15B` | `#2E7D32` |
+| | Smeraldo | `#2ECC8F` | `#00795A` |
+| | Salvia | `#9CC49A` | `#4A6B48` |
+| | Oliva | `#B5C24A` | `#5F6B00` |
+| | Pino | `#4FB286` | `#1E6B4C` |
+| | Menta | `#6FE3B0` | `#157A5A` |
+| | Erba | `#A6D84E` | `#4D7000` |
 
 ### Carattere
 

@@ -1,0 +1,70 @@
+# Colori dei macro (RF-59; serve il backend per l'accesso): da Profilo apro "Colori dei
+# macro", scelgo il viola per le proteine, torno indietro e riapro: il viola resta
+# selezionato. Alla fine ripristino i predefiniti, così gli altri flussi trovano i colori
+# di sempre.
+appId: com.enricobalbo.tara
+name: Colori dei macro
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+
+- tapOn: Profilo
+- tapOn:
+    id: colori-macro
+- extendedWaitUntil:
+    visible:
+      id: colori-indietro
+    timeout: 10000
+- assertVisible: 'Proteine: rosso predefinito, selezionato'
+- takeScreenshot: screenshots/colori-predefiniti
+
+# Il bordeaux è troppo scuro per il tema scuro: si schiarisce e la schermata lo dice
+# (nel tema chiaro si legge già, e la didascalia dice solo "Bordeaux").
+- tapOn:
+    id: colore-protein-bordeaux
+- assertVisible:
+    id: colore-protein
+- takeScreenshot: screenshots/colori-bordeaux
+
+- tapOn:
+    id: colore-protein-viola
+- assertVisible: 'Proteine: viola, selezionato'
+- assertNotVisible: 'Proteine: rosso predefinito, selezionato'
+- takeScreenshot: screenshots/colori-viola
+
+# Indietro e di nuovo dentro: la scelta è salvata.
+- tapOn:
+    id: colori-indietro
+- extendedWaitUntil:
+    visible:
+      id: colori-macro
+    timeout: 10000
+- tapOn:
+    id: colori-macro
+- extendedWaitUntil:
+    visible:
+      id: colori-indietro
+    timeout: 10000
+- assertVisible: 'Proteine: viola, selezionato'
+
+# Ripristino, con conferma.
+- scrollUntilVisible:
+    element:
+      id: colori-ripristina
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: colori-ripristina
+- tapOn: Ripristina
+- scrollUntilVisible:
+    element:
+      id: colore-protein-predefinito
+    direction: UP
+    centerElement: true
+- assertVisible: 'Proteine: rosso predefinito, selezionato'
