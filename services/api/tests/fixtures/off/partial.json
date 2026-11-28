@@ -1,0 +1,16 @@
+{
+  "code": "5000000000017",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5000000000017",
+    "product_name": "Mystery bar",
+    "brands": "",
+    "quantity": "45 g",
+    "nutriments": {
+      "energy-kcal_100g": 410,
+      "proteins_100g": 0,
+      "sodium_100g": 0.2
+    }
+  }
+}
