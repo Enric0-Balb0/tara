@@ -47,15 +47,20 @@ NUTRIENT_FIELDS: Final = {
     "energy_kcal": "energy-kcal_100g",
     "energy_kj": "energy-kj_100g",
     "fat_g": "fat_100g",
-    "saturated_fat_g": "saturated-fat_100g",
+    "sat_fat_g": "saturated-fat_100g",
     "carbs_g": "carbohydrates_100g",
     "sugars_g": "sugars_100g",
     "fiber_g": "fiber_100g",
     "protein_g": "proteins_100g",
     "salt_g": "salt_100g",
-    "sodium_g": "sodium_100g",
+    "sodium_mg": "sodium_100g",
 }
-"""Codice dell'API -> campo di `nutriments` di Open Food Facts, sempre per 100 g o 100 ml."""
+"""Codice dell'API -> campo di `nutriments` di Open Food Facts, sempre per 100 g o 100 ml.
+
+I codici sono quelli della tabella `nutrient` dell'app (`apps/mobile/src/data/schema.ts`).
+"""
+TO_MILLIGRAMS: Final = frozenset({"sodium_mg"})
+"""Open Food Facts dà il sodio in grammi; l'app lo tiene in mg (stesso valore, altra unità)."""
 MACROS: Final = ("energy_kcal", "protein_g", "carbs_g", "fat_g")
 
 _BARCODE = re.compile(r"[0-9]{8,14}")
@@ -200,7 +205,7 @@ def map_product(barcode: str, product: dict[str, Any]) -> Product:
     for code, field in NUTRIENT_FIELDS.items():
         amount = _number(source.get(field))
         if amount is not None:
-            values[code] = amount
+            values[code] = round(amount * 1000, 1) if code in TO_MILLIGRAMS else amount
     brands = _text(product.get("brands"))
     return Product(
         barcode=barcode,

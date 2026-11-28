@@ -22,6 +22,7 @@ from tara_api.main import app
 from tara_api.products import (
     FOUND_TTL_SECONDS,
     NOT_FOUND_TTL_SECONDS,
+    NUTRIENT_FIELDS,
     InMemoryProductCache,
     get_off_client,
     get_product_cache,
@@ -129,13 +130,13 @@ def test_a_complete_product_is_mapped_from_the_off_fields(api: TestClient) -> No
             "energy_kcal": 352.0,
             "energy_kj": 1490.0,
             "fat_g": 2.5,
-            "saturated_fat_g": 0.5,
+            "sat_fat_g": 0.5,
             "carbs_g": 64.0,
             "sugars_g": 3.2,
             "fiber_g": 7.1,
             "protein_g": 13.5,
             "salt_g": 0.013,
-            "sodium_g": 0.0052,
+            "sodium_mg": 5.2,
         },
         "missing_macros": [],
     }
@@ -156,17 +157,36 @@ def test_the_request_to_off_uses_the_v2_api_with_selected_fields(
 def test_absent_fields_have_no_key_and_missing_macros_are_listed(api: TestClient) -> None:
     body = fetch(api, PARTIAL).json()
 
-    assert body["values"] == {"energy_kcal": 410.0, "protein_g": 0.0, "sodium_g": 0.2}
+    assert body["values"] == {"energy_kcal": 410.0, "protein_g": 0.0, "sodium_mg": 200.0}
     assert body["missing_macros"] == ["carbs_g", "fat_g"]
     assert body["serving_g"] is None
     assert body["brand"] is None
     assert body["name"] == "Mystery bar"
 
 
+def test_the_value_codes_are_the_ones_of_the_app_nutrient_table(api: TestClient) -> None:
+    # Fonte: tabella `nutrient` in apps/mobile/src/data/schema.ts. Se cambia lì, cambia qui.
+    allowed = {
+        "energy_kcal",
+        "energy_kj",
+        "fat_g",
+        "sat_fat_g",
+        "carbs_g",
+        "sugars_g",
+        "fiber_g",
+        "protein_g",
+        "salt_g",
+        "sodium_mg",
+    }
+
+    assert set(NUTRIENT_FIELDS) == allowed
+    assert set(fetch(api, COMPLETE).json()["values"]) == allowed
+
+
 def test_sodium_alone_does_not_derive_salt(api: TestClient) -> None:
     values = fetch(api, PARTIAL).json()["values"]
 
-    assert values["sodium_g"] == 0.2
+    assert values["sodium_mg"] == 200.0
     assert "salt_g" not in values
 
 
@@ -174,7 +194,7 @@ def test_salt_alone_does_not_derive_sodium(api: TestClient) -> None:
     values = fetch(api, LIQUID).json()["values"]
 
     assert values["salt_g"] == 0.1
-    assert "sodium_g" not in values
+    assert "sodium_mg" not in values
 
 
 def test_a_liquid_has_ml_base_unit_and_serving(api: TestClient) -> None:
