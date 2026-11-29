@@ -15,6 +15,8 @@ def get_engine() -> Engine:
     # di Supabase Free dà 15 connessioni per utente, divise con migrazioni e caricamenti.
     return create_engine(
         get_settings().sqlalchemy_database_url,
+        # Mai i valori dei parametri negli errori: sono ciò che l'utente ha cercato o mangiato.
+        hide_parameters=True,
         pool_pre_ping=True,
         pool_size=3,
         max_overflow=2,

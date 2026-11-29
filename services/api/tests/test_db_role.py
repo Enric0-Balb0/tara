@@ -94,6 +94,61 @@ def test_database_url_points_to_the_session_pooler_with_tls() -> None:
     assert url.query == {"sslmode": "require"}
 
 
+def test_database_url_with_ca_verifies_the_certificate() -> None:
+    url = make_url(Project().database_url(PASSWORD, root_cert=db_role.CONTAINER_CA))
+    assert url.query == {
+        "sslmode": "verify-full",
+        "sslrootcert": "/app/certs/supabase-ca.crt",
+    }
+
+
+def test_ca_path_is_percent_encoded_in_the_url() -> None:
+    url = Project().database_url(PASSWORD, root_cert="C:/Mio Repo/#tara/certs/supabase-ca.crt")
+
+    assert "sslrootcert=C:/Mio%20Repo/%23tara/certs/supabase-ca.crt" in url
+    assert make_url(url).query["sslrootcert"] == "C:/Mio Repo/#tara/certs/supabase-ca.crt"
+
+
+def test_rotate_with_ca_stores_the_container_path_and_checks_with_the_local_file() -> None:
+    seen: dict[str, str] = {}
+
+    def keep(name: str) -> Any:
+        def run(value: str) -> Any:
+            seen[name] = value
+            return 7 if name == "check" else None
+
+        return run
+
+    steps = Steps(keep("sql"), keep("secret"), keep("copy"), keep("check"))
+    rotate(Project(), steps, PASSWORD, ca_file="C:/repo/services/api/certs/supabase-ca.crt")
+
+    assert "sslrootcert=/app/certs/supabase-ca.crt" in seen["secret"]
+    assert "sslmode=verify-full" in seen["secret"]
+    assert seen["copy"] == seen["secret"]
+    assert "sslrootcert=C:/repo/services/api/certs/supabase-ca.crt" in seen["check"]
+
+
+def test_rotate_without_flag_keeps_require() -> None:
+    seen: list[str] = []
+
+    def check(url: str) -> int:
+        seen.append(url)
+        return 1
+
+    steps = Steps(lambda _: None, lambda u: seen.append(u), lambda _: None, check)
+    rotate(Project(), steps, PASSWORD)
+    assert all("sslmode=require" in u and "verify-full" not in u for u in seen)
+
+
+def test_main_verify_full_requires_the_ca_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    monkeypatch.setenv("SUPABASE_ACCESS_TOKEN", TOKEN)
+    with pytest.raises(SystemExit) as exc:
+        db_role.main(["--verify-full", "--ca-file", str(tmp_path / "manca.crt")])
+    assert "manca.crt" in str(exc.value)
+
+
 def test_rotation_sql_carries_only_the_verifier() -> None:
     sql = rotation_sql(scram_verifier(PASSWORD))
     assert sql.startswith("alter role tara with password 'SCRAM-SHA-256$")
