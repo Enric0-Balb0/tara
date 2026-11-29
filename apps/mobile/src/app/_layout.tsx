@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { CatalogProvider } from '@/data/CatalogProvider';
 import { ConsentProvider, useConsent } from '@/data/ConsentProvider';
+import { consentGate } from '@/data/consentGate';
 import { initDatabase } from '@/data/schema';
 import { SessionProvider, useSession } from '@/data/SessionProvider';
 import { FONT_FILES } from '@/theme/fonts';
@@ -49,8 +50,7 @@ function Screens() {
   const { colors } = useTheme();
   const { session } = useSession();
   const { needed } = useConsent();
-  const signedIn = session !== null;
-  const open = signedIn && !needed;
+  const gate = consentGate(session !== null, needed);
   return (
     <Stack
       screenOptions={{
@@ -61,7 +61,7 @@ function Screens() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Protected guard={open}>
+      <Stack.Protected guard={gate === 'app'}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="profilo" options={{ title: 'Profilo' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy e consensi' }} />
@@ -74,10 +74,10 @@ function Screens() {
         <Stack.Screen name="pasto/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="design" options={{ title: 'Componenti' }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && needed}>
+      <Stack.Protected guard={gate === 'consenso'}>
         <Stack.Screen name="consenso" options={{ headerShown: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
+      <Stack.Protected guard={gate === 'accesso'}>
         <Stack.Screen name="accesso" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>

@@ -420,9 +420,10 @@ export async function initDatabase(db: SqlDatabase): Promise<void> {
 }
 
 /**
- * Le tabelle con una colonna `user_id`: i dati personali sul telefono (RNF-09). L'ordine è
- * quello della pulizia, dai figli ai genitori, così le chiavi esterne non bloccano nessun
- * DELETE (un test lo verifica sullo schema). `sync_state` e `nutrient` non ne fanno parte.
+ * Le tabelle con una colonna `user_id`: i dati personali sul telefono, da pulire (RNF-09b) ed
+ * esportare (RNF-09c). L'ordine è quello della pulizia, dai figli ai genitori, così le chiavi
+ * esterne non bloccano nessun DELETE (un test lo verifica sullo schema). `sync_state` e
+ * `nutrient` non ne fanno parte.
  *
  * Due casi da conoscere:
  * - `food` ha `user_id` NULL per i generici del catalogo: si tolgono solo gli alimenti

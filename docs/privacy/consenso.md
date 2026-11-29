@@ -23,7 +23,7 @@ Due caselle, entrambe obbligatorie e mai già selezionate:
 1. "Acconsento al trattamento dei miei dati di salute per usare Tara"
 2. "Ho almeno 18 anni"
 
-"Continua" è attivo solo con entrambe le caselle. "Rifiuto" chiede conferma ("Senza consenso non puoi usare Tara") ed esce dall'account; i dati sul telefono restano.
+"Continua" è attivo solo con entrambe le caselle. "Rifiuto" chiede conferma ("Senza consenso non puoi usare Tara") con tre pulsanti: "Annulla"; "Esci", che esce dall'account e lascia i dati sul telefono; "Esci e cancella i dati", che esce e cancella dal telefono tutti i dati dell'utente, consensi compresi. Senza consenso il Profilo non è raggiungibile: la pulizia del telefono si offre qui.
 
 ## Cosa si registra
 
@@ -40,11 +40,11 @@ Una riga di `consent_record` sul telefono (migrazione 15), in seguito sincronizz
 | `revoked_at` | Data e ora della revoca, NULL finché vale |
 | `created_at`, `updated_at`, `deleted_at` | Come le altre tabelle sincronizzate |
 
-Le righe sono append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova. Così resta la prova di chi ha acconsentito, a quale versione e quando (art. 7.1 GDPR).
+Le righe sono append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova. Così resta la prova di chi ha acconsentito, a quale versione e quando (art. 7.1 GDPR). Oggi la prova sta solo sul telefono e "Esci e cancella i dati" la cancella con il resto; con la sincronizzazione resterà anche sul server (decisione in P3).
 
 ## Revoca
 
-Profilo → Privacy e consensi → "Revoca il consenso", con una conferma. Dopo la revoca l'app torna alla schermata del consenso; i dati restano sul telefono. L'export (P5) e l'eliminazione dell'account (P3) arriveranno nella stessa schermata.
+Profilo → Privacy e consensi → "Revoca il consenso", con una conferma. Dopo la revoca l'app torna alla schermata del consenso; i dati restano sul telefono, e da lì "Rifiuto" → "Esci e cancella i dati" li cancella. L'export (P5) e l'eliminazione dell'account (P3) arriveranno nella stessa schermata.
 
 ## Finalità future
 

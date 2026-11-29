@@ -224,6 +224,82 @@ describe('exportPersonalData', () => {
     expect(data.tables.water_entry).toHaveLength(1);
   });
 
+  // Le funzioni di eliminazione segnano deleted_at solo sul genitore: i figli di un genitore
+  // eliminato sono eliminati anche loro, e l'export non li deve contenere.
+  describe('esclude i figli di un genitore eliminato', () => {
+    beforeEach(async () => {
+      await seedCatalog();
+      await seed(USER, 'a');
+    });
+    const deleteRow = (table: string, id: string) =>
+      db.runAsync(`UPDATE ${table} SET deleted_at = ? WHERE id = ?`, STAMP, id);
+
+    it('una ricetta eliminata non esce: né recipe, né recipe_item, né nutrient_value', async () => {
+      await deleteRow('food', 'food-a');
+      const data = await exportPersonalData(db, USER, NOW);
+      expect(data.tables.food).toEqual([]);
+      expect(data.tables.recipe).toEqual([]);
+      expect(data.tables.recipe_item).toEqual([]);
+      expect(data.tables.nutrient_value).toEqual([]);
+    });
+
+    it('i valori di un alimento personale eliminato non escono', async () => {
+      await db.runAsync(
+        `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, created_at, updated_at)
+         VALUES ('own-a', ?, 'Skyr', 'not_applicable', 'g', 'skyr', 'manual', ?, ?)`,
+        USER,
+        STAMP,
+        STAMP,
+      );
+      await db.runAsync(
+        `INSERT INTO nutrient_value (food_id, nutrient_code, amount_per_100, provenance, confidence)
+         VALUES ('own-a', 'protein_g', 11, 'label', 1)`,
+      );
+      await deleteRow('food', 'own-a');
+      const data = await exportPersonalData(db, USER, NOW);
+      expect(data.tables.food?.map((r) => r.id)).toEqual(['food-a']);
+      expect(data.tables.nutrient_value?.map((r) => r.food_id)).toEqual(['food-a']);
+    });
+
+    it('un tipo di giornata eliminato porta via target, acqua, piano e giorni assegnati', async () => {
+      // Deve restare almeno un tipo di giornata (trigger day_type_keep_last).
+      await db.runAsync(
+        `INSERT INTO day_type (id, user_id, name, position, updated_at)
+         VALUES ('dt-a2', ?, 'Riposo a', 1, ?)`,
+        USER,
+        STAMP,
+      );
+      await deleteRow('day_type', 'dt-a');
+      const data = await exportPersonalData(db, USER, NOW);
+      expect(data.tables.day_type?.map((r) => r.id)).toEqual(['dt-a2']);
+      expect(data.tables.day_type_target).toEqual([]);
+      expect(data.tables.day_type_water).toEqual([]);
+      expect(data.tables.plan_item).toEqual([]);
+      expect(data.tables.day_plan).toEqual([]);
+    });
+
+    it('un pasto salvato eliminato non porta le sue voci', async () => {
+      await deleteRow('saved_meal', 'meal-a');
+      const data = await exportPersonalData(db, USER, NOW);
+      expect(data.tables.saved_meal).toEqual([]);
+      expect(data.tables.saved_meal_item).toEqual([]);
+    });
+
+    it('un pasto della giornata eliminato non porta voci del diario né del piano', async () => {
+      await deleteRow('meal_slot', 'slot-a');
+      const data = await exportPersonalData(db, USER, NOW);
+      expect(data.tables.meal_slot).toEqual([]);
+      expect(data.tables.diary_entry).toEqual([]);
+      expect(data.tables.plan_item).toEqual([]);
+    });
+
+    it('con i genitori vivi esce tutto', async () => {
+      const data = await exportPersonalData(db, USER, NOW);
+      for (const table of PERSONAL_TABLES) expect(data.tables[table], table).toHaveLength(1);
+      expect(data.tables.nutrient_value).toHaveLength(1);
+    });
+  });
+
   it('ha format tara-export versione 1', async () => {
     await seed(USER, 'a');
     const data = await exportPersonalData(db, USER, NOW);

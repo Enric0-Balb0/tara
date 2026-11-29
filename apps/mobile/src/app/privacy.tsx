@@ -2,10 +2,12 @@ import { useRef } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { showPrompt } from '@/components/showPrompt';
 import { TaraText } from '@/components/TaraText';
 import { POLICY_URL } from '@/config';
 import { useConsent } from '@/data/ConsentProvider';
 import { formatDate, formatTime } from '@/domain/format';
+import { REVOKE_PROMPT } from '@/domain/privacyPrompts';
 import { radius, space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -31,26 +33,17 @@ export default function PrivacyScreen() {
       : `Dato il ${formatDate(granted)} alle ${formatTime(granted)}`;
 
   const confirmRevoke = () =>
-    Alert.alert(
-      'Revocare il consenso?',
-      'Senza consenso Tara si ferma finché non lo dai di nuovo. I tuoi dati restano su questo telefono.',
-      [
-        { text: 'Annulla', style: 'cancel' },
-        {
-          text: 'Revoca',
-          style: 'destructive',
-          onPress: () => {
-            if (revoking.current) return;
-            revoking.current = true;
-            void revoke().catch((error: unknown) => {
-              revoking.current = false;
-              console.error('Revoca non salvata', error);
-              Alert.alert('Non sono riuscito a revocare il consenso', 'Riprova.');
-            });
-          },
-        },
-      ],
-    );
+    showPrompt(REVOKE_PROMPT, {
+      revoke: () => {
+        if (revoking.current) return;
+        revoking.current = true;
+        void revoke().catch((error: unknown) => {
+          revoking.current = false;
+          console.error('Revoca non salvata', error);
+          Alert.alert('Non sono riuscito a revocare il consenso', 'Riprova.');
+        });
+      },
+    });
 
   return (
     <ScrollView

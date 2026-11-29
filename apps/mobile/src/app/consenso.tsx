@@ -5,10 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
+import { showPrompt } from '@/components/showPrompt';
 import { TaraText } from '@/components/TaraText';
 import { POLICY_URL } from '@/config';
 import { useConsent } from '@/data/ConsentProvider';
+import { signOutFailure } from '@/data/session';
 import { useSession } from '@/data/SessionProvider';
+import { REFUSE_PROMPT } from '@/domain/privacyPrompts';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -43,20 +46,23 @@ export default function ConsentScreen() {
     } catch (error) {
       console.error('Consenso non salvato', error);
       setFailed(true);
+    } finally {
+      // Di solito la guardia smonta la schermata; se resta, si può toccare di nuovo.
       pressed.current = false;
       setBusy(false);
     }
   }
 
+  // Si esce tenendo i dati sul telefono, oppure cancellandoli (RNF-09b): senza consenso
+  // il Profilo non è raggiungibile, quindi la pulizia si offre qui.
+  const leave = (wipe: boolean) => () =>
+    void signOut({ wipe }).catch((error: unknown) => {
+      console.error('Uscita non riuscita', error);
+      const { title, message } = signOutFailure(error);
+      Alert.alert(title, message);
+    });
   const refuse = () =>
-    Alert.alert(
-      'Senza consenso non puoi usare Tara',
-      'Uscirai dall’account. I dati su questo telefono restano: potrai rientrare e acconsentire quando vuoi.',
-      [
-        { text: 'Annulla', style: 'cancel' },
-        { text: 'Esci', style: 'destructive', onPress: () => void signOut({ wipe: false }) },
-      ],
-    );
+    showPrompt(REFUSE_PROMPT, { signOut: leave(false), signOutAndWipe: leave(true) });
 
   return (
     <ScrollView

@@ -14,7 +14,7 @@ import { API_URL } from '@/config';
 
 import { registerMe } from './me';
 import { wipePersonalData } from './privacyStore';
-import { nextSession, readStoredSession } from './session';
+import { nextSession, readStoredSession, runSignOut } from './session';
 import type { SqlDatabase } from './sql';
 import { AUTH_STORAGE_KEY, supabase } from './supabase';
 
@@ -23,7 +23,8 @@ interface SessionState {
   session: Session | null;
   /**
    * Esce da questo telefono; il catalogo resta. Con `wipe` toglie prima i dati dell'utente
-   * dal telefono (RNF-09b): se la pulizia fallisce non esce e lancia l'errore.
+   * dal telefono (RNF-09b): se la pulizia fallisce non esce. Gli errori sono `SignOutError`,
+   * da mostrare con `signOutFailure`.
    */
   signOut: (options: { wipe: boolean }) => Promise<void>;
 }
@@ -62,13 +63,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const userId = session?.user.id ?? null;
   const signOut = useCallback(
-    async ({ wipe }: { wipe: boolean }) => {
-      // La pulizia viene prima: se fallisce la sessione resta e i dati non sono a metà.
-      if (wipe && userId !== null) await wipePersonalData(db, userId);
-      // scope local: la sessione sparisce subito da questo telefono, anche offline; la
-      // revoca del token sul server è un tentativo in più.
-      await supabase.auth.signOut({ scope: 'local' });
-    },
+    ({ wipe }: { wipe: boolean }) =>
+      runSignOut({
+        wipe,
+        userId,
+        wipeData: (id) => wipePersonalData(db, id),
+        // scope local: supabase-js toglie la sessione da questo telefono prima della richiesta,
+        // anche offline; l'errore restituito riguarda solo la revoca del token sul server, che
+        // è un tentativo in più. Conta solo un'eccezione.
+        endSession: async () => {
+          await supabase.auth.signOut({ scope: 'local' });
+        },
+      }),
     [db, userId],
   );
 

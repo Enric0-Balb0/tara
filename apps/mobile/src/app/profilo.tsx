@@ -4,10 +4,13 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
+import { showPrompt } from '@/components/showPrompt';
 import { TaraText } from '@/components/TaraText';
 import { useCatalog } from '@/data/CatalogProvider';
 import { describeCatalog } from '@/data/catalogStatus';
+import { signOutFailure } from '@/data/session';
 import { useSession } from '@/data/SessionProvider';
+import { WIPE_PROMPT } from '@/domain/privacyPrompts';
 import { CIQUAL_ATTRIBUTION } from '@/domain/sources';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -20,32 +23,24 @@ export default function ProfileScreen() {
   const status = describeCatalog(catalog.info, catalog.last, catalog.syncing);
   const rowStyle = [styles.row, { backgroundColor: colors.surface, borderColor: colors.border }];
 
+  // Un'uscita non riuscita lo dice, distinguendo la pulizia dall'uscita (session.ts).
+  const leave = (wipe: boolean) => () =>
+    void signOut({ wipe }).catch((error: unknown) => {
+      console.error('Uscita non riuscita', error);
+      const { title, message } = signOutFailure(error);
+      Alert.alert(title, message);
+    });
+
   // Uscire toglie solo la sessione: il catalogo sul telefono resta per il prossimo accesso.
   const confirmSignOut = () =>
     Alert.alert('Vuoi uscire?', 'Per rientrare ti servirà un nuovo codice via email.', [
       { text: 'Annulla', style: 'cancel' },
-      { text: 'Esci', style: 'destructive', onPress: () => void signOut({ wipe: false }) },
+      { text: 'Esci', style: 'destructive', onPress: leave(false) },
     ]);
 
-  // Toglie dal telefono i dati dell'utente (RNF-09b); quelli già sincronizzati si riscaricano
-  // al prossimo accesso, gli altri si perdono: la conferma lo dice.
-  const confirmWipe = () =>
-    Alert.alert(
-      'Esci e cancella i dati',
-      'I dati di Tara su questo telefono verranno cancellati. Quelli non ancora sincronizzati andranno persi.',
-      [
-        { text: 'Annulla', style: 'cancel' },
-        {
-          text: 'Esci e cancella',
-          style: 'destructive',
-          onPress: () =>
-            void signOut({ wipe: true }).catch((error: unknown) => {
-              console.error('Pulizia del telefono non riuscita', error);
-              Alert.alert('Non sono riuscito a cancellare i dati', 'Non sei uscito. Riprova.');
-            }),
-        },
-      ],
-    );
+  // Toglie dal telefono i dati dell'utente (RNF-09b). Oggi non c'è sincronizzazione: i dati
+  // stanno solo qui e si perdono tutti, la conferma lo dice.
+  const confirmWipe = () => showPrompt(WIPE_PROMPT, { signOutAndWipe: leave(true) });
   return (
     // Scorre: con le voci di sviluppo il profilo non sta più in uno schermo piccolo.
     <ScrollView

@@ -25,7 +25,7 @@ Per qualsiasi domanda sui tuoi dati, o per esercitare i tuoi diritti, scrivi al 
 
 **Dati dell'account.** L'indirizzo email con cui accedi, un identificativo dell'utente (pseudonimo) e i token della sessione, che restano sul telefono finché non esci.
 
-**Dati tecnici.** I server dei fornitori (sezione 6) registrano l'indirizzo IP e l'ora delle richieste, per sicurezza e per far funzionare il servizio.
+**Dati tecnici.** I server dei fornitori (sezione 6) registrano l'indirizzo IP e l'ora delle richieste, per sicurezza e per far funzionare il servizio. I log del server di Tara registrano solo il tipo di richiesta (per esempio "ricerca di un prodotto per codice a barre", senza il codice), l'esito, la durata e un identificativo casuale della richiesta: niente codici a barre, ricerche, token, email né indirizzi IP.
 
 **Il consenso.** Quando acconsenti, Tara registra la versione di questa informativa, la data e l'ora e la tua dichiarazione di avere almeno 18 anni. Se revochi, registra la data della revoca.
 
@@ -50,13 +50,14 @@ Senza il consenso ai dati di salute Tara non può funzionare: puoi rifiutarlo, m
 - **Sul tuo telefono.** Oggi tutti i dati che inserisci stanno nel database dell'app sul telefono.
 - **Nell'Unione europea, con la sincronizzazione.** Quando arriverà la sincronizzazione tra dispositivi, una copia dei tuoi dati starà nel database di Supabase nella regione `eu-central-1` (Francoforte, Germania), protetta in modo che ogni utente veda solo i propri dati. Il server dell'app (Render, Francoforte) li riceve solo in transito.
 - L'email dell'account sta in Supabase Auth, nella stessa regione.
+- **Backup automatico di Android.** Oggi il backup automatico di Android può includere i dati dell'app nel backup Google del tuo account (Google Drive), se lo hai attivo sul telefono. "Esci e cancella i dati da questo telefono" non tocca quella copia: la puoi eliminare dalle impostazioni di backup del tuo account Google. Il backup dei dati di Tara verrà disattivato con un prossimo aggiornamento.
 
 ## 6. Fornitori (responsabili del trattamento)
 
 | Fornitore | Che cosa fa | Dati | Dove |
 |---|---|---|---|
 | Supabase Inc. | Accesso (Supabase Auth) e, con la sincronizzazione, il database | Email, IP, in futuro i dati sincronizzati | UE (Francoforte); assistenza dagli Stati Uniti con le clausole contrattuali tipo (SCC) |
-| Render Services Inc. | Server dell'app | Dati in transito, IP, log tecnici | UE (Francoforte); certificata EU-US Data Privacy Framework |
+| Render Services Inc. | Server dell'app | Dati in transito, IP, log tecnici | UE (Francoforte); certificazione EU-US Data Privacy Framework da verificare |
 | Fornitore delle email (oggi quello di Supabase) | Invio del codice di accesso | Email e codice | Secondo il fornitore |
 
 **Open Food Facts** non riceve dati personali: quando cerchi un codice a barre, il server di Tara chiede il prodotto inviando solo il codice a barre, senza la tua email, il tuo identificativo o il tuo IP.
@@ -68,10 +69,10 @@ Le funzioni con intelligenza artificiale non sono ancora attive. Prima di attiva
 | Dato | Conservazione |
 |---|---|
 | Dati di salute e dell'account | Finché tieni l'account. Con "Esci e cancella i dati da questo telefono" spariscono dal telefono; con l'eliminazione dell'account spariscono anche dai server. |
-| Registrazioni del consenso | Finché tieni l'account, come prova del consenso dato e revocato. |
+| Registrazioni del consenso | Oggi solo sul telefono, come prova del consenso dato e revocato, fino a "Esci e cancella i dati da questo telefono", che le cancella insieme agli altri dati. Con la sincronizzazione staranno anche sul server, finché tieni l'account. |
 | Righe eliminate, tenute per la sincronizzazione | Al massimo 30 giorni (previsto con la sincronizzazione). |
 | Backup dei server | Al massimo 30 giorni (previsto con la sincronizzazione). |
-| Log tecnici | Pochi giorni, senza il contenuto dei tuoi dati, secondo i fornitori. |
+| Log tecnici | Pochi giorni, secondo i fornitori. I log del server di Tara non contengono il contenuto dei tuoi dati (codici a barre, ricerche, token, email) né il tuo indirizzo IP. |
 | Registro degli accessi di Supabase Auth | Secondo il piano di Supabase. |
 
 ## 8. I tuoi diritti
@@ -89,7 +90,7 @@ Nell'app, in Profilo → Privacy e consensi, trovi lo stato del tuo consenso e l
 
 ## 9. Revoca del consenso
 
-Puoi revocare il consenso quando vuoi, con la stessa facilità con cui l'hai dato: Profilo → Privacy e consensi → Revoca il consenso. Dopo la revoca Tara si ferma e ti chiede di nuovo il consenso al prossimo uso; i dati già inseriti restano sul telefono finché non li cancelli. La revoca non rende illecito quello che è stato fatto prima (art. 7, paragrafo 3, GDPR).
+Puoi revocare il consenso quando vuoi, con la stessa facilità con cui l'hai dato: Profilo → Privacy e consensi → Revoca il consenso. Dopo la revoca Tara si ferma e ti chiede di nuovo il consenso al prossimo uso; i dati già inseriti restano sul telefono finché non li cancelli: dalla schermata del consenso puoi uscire e cancellarli subito ("Rifiuto" → "Esci e cancella i dati"). La revoca non rende illecito quello che è stato fatto prima (art. 7, paragrafo 3, GDPR).
 
 ## 10. Reclamo al Garante
 

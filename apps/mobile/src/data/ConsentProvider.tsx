@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useMemo, useSta
 
 import { type ConsentRow, CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
 
+import { syncConsent } from './consentGate';
 import { grantConsent, latestConsent, revokeConsent } from './consentStore';
 import { useSession } from './SessionProvider';
 import type { SqlDatabase } from './sql';
@@ -34,12 +35,10 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
   );
   const [state, setState] = useState(() => ({ userId, latest: read(userId) }));
 
-  // Un altro utente (o nessuno): si rilegge subito, nello stesso render.
-  let latest = state.latest;
-  if (state.userId !== userId) {
-    latest = read(userId);
-    setState({ userId, latest });
-  }
+  // Un altro utente (o nessuno): si rilegge subito, nello stesso render (consentGate.ts).
+  const current = syncConsent(state, userId, read);
+  if (current !== state) setState(current);
+  const latest = current.latest;
 
   const grant = useCallback(async () => {
     if (userId === null) return;

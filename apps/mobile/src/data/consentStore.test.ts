@@ -64,6 +64,17 @@ describe('consenso ai dati di salute', () => {
     expect(rows).toHaveLength(2);
   });
 
+  it("conta l'ordine di inserimento, non l'orologio: un consenso nuovo con l'ora indietro vale", async () => {
+    await grantConsent(db, USER, NOW);
+    await revokeConsent(db, USER, later(60));
+    // L'orologio del telefono torna indietro di un giorno prima del nuovo consenso.
+    await grantConsent(db, USER, later(-24 * 60));
+    const row = latestConsent(db, USER);
+    expect(row?.granted_at).toBe(later(-24 * 60).toISOString());
+    expect(row?.revoked_at).toBeNull();
+    expect(needsConsent(row, CURRENT_POLICY_VERSION)).toBe(false);
+  });
+
   it("l'utente B non vede né revoca il consenso di A", async () => {
     await grantConsent(db, USER, NOW);
     expect(latestConsent(db, OTHER)).toBeNull();

@@ -1,7 +1,13 @@
 import type { Session } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 
-import { nextSession, readStoredSession } from './session';
+import {
+  nextSession,
+  readStoredSession,
+  runSignOut,
+  SignOutError,
+  signOutFailure,
+} from './session';
 
 /** Sessione minima come la salva supabase-js nel localStorage. */
 function session(email = 'enrico@example.com', accessToken = 'access-1'): Session {
@@ -78,5 +84,84 @@ describe('nextSession', () => {
 
   it('senza sessione salvata una sessione iniziale vuota lascia fuori', () => {
     expect(nextSession(null, 'INITIAL_SESSION', null)).toBeNull();
+  });
+});
+
+describe('runSignOut', () => {
+  const steps = () => {
+    const calls: string[] = [];
+    return {
+      calls,
+      wipeData: async (userId: string) => {
+        calls.push(`wipe ${userId}`);
+      },
+      endSession: async () => {
+        calls.push('signOut');
+      },
+    };
+  };
+
+  it('con wipe pulisce prima ed esce dopo', async () => {
+    const s = steps();
+    await runSignOut({ wipe: true, userId: 'u-1', ...s });
+    expect(s.calls).toEqual(['wipe u-1', 'signOut']);
+  });
+
+  it('senza wipe, o senza utente, esce soltanto', async () => {
+    const a = steps();
+    await runSignOut({ wipe: false, userId: 'u-1', ...a });
+    expect(a.calls).toEqual(['signOut']);
+    const b = steps();
+    await runSignOut({ wipe: true, userId: null, ...b });
+    expect(b.calls).toEqual(['signOut']);
+  });
+
+  it('se la pulizia fallisce non esce e lo dice', async () => {
+    const s = steps();
+    const failure = await runSignOut({
+      wipe: true,
+      userId: 'u-1',
+      wipeData: () => Promise.reject(new Error('disco')),
+      endSession: s.endSession,
+    }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(SignOutError);
+    expect(failure).toMatchObject({ step: 'wipe', wiped: false });
+    expect(s.calls).toEqual([]);
+    expect(signOutFailure(failure)).toEqual({
+      title: 'Non sono riuscito a cancellare i dati',
+      message: 'Non sei uscito. Riprova.',
+    });
+  });
+
+  it("se la pulizia riesce e l'uscita no, dice che i dati sono già cancellati", async () => {
+    const s = steps();
+    const failure = await runSignOut({
+      wipe: true,
+      userId: 'u-1',
+      wipeData: s.wipeData,
+      endSession: () => Promise.reject(new Error('rete')),
+    }).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ step: 'signOut', wiped: true });
+    expect(signOutFailure(failure)).toEqual({
+      title: 'Uscita non riuscita',
+      message: 'I dati sono stati cancellati, ma non sono riuscito a farti uscire: riprova.',
+    });
+  });
+
+  it("un'uscita semplice fallita, o un errore qualsiasi, chiede di riprovare", async () => {
+    const failure = await runSignOut({
+      wipe: false,
+      userId: 'u-1',
+      wipeData: async () => undefined,
+      endSession: () => Promise.reject(new Error('rete')),
+    }).catch((error: unknown) => error);
+    expect(signOutFailure(failure)).toEqual({
+      title: 'Uscita non riuscita',
+      message: 'Non sono riuscito a farti uscire: riprova.',
+    });
+    expect(signOutFailure(new Error('altro'))).toEqual({
+      title: 'Uscita non riuscita',
+      message: 'Non sono riuscito a farti uscire: riprova.',
+    });
   });
 });

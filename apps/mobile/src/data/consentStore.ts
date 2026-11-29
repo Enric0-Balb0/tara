@@ -41,13 +41,14 @@ export async function revokeConsent(db: SqlDatabase, userId: string, now: Date):
 /**
  * L'ultimo consenso dell'utente, o null. Sincrona, come la sessione: la guardia di
  * `_layout.tsx` decide al primo render, senza mostrare Oggi per un istante a chi non ha
- * ancora acconsentito.
+ * ancora acconsentito. L'ultimo è l'ultimo inserito (rowid), non quello con l'ora più recente:
+ * con l'orologio del telefono spostato indietro un consenso nuovo vale lo stesso.
  */
 export function latestConsent(db: SqlSyncReader, userId: string): ConsentRow | null {
   return db.getFirstSync<ConsentRow>(
     `SELECT * FROM consent_record
      WHERE user_id = ? AND purpose = 'health_data' AND deleted_at IS NULL
-     ORDER BY granted_at DESC, id DESC LIMIT 1`,
+     ORDER BY rowid DESC LIMIT 1`,
     userId,
   );
 }

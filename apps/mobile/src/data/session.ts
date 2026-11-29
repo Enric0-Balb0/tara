@@ -31,3 +31,58 @@ export function nextSession(
   if (event === 'SIGNED_OUT') return null;
   return session ?? current;
 }
+
+/** Il passo di "Esci" che è fallito, e se a quel punto i dati erano già stati cancellati. */
+export class SignOutError extends Error {
+  constructor(
+    readonly step: 'wipe' | 'signOut',
+    readonly wiped: boolean,
+    cause: unknown,
+  ) {
+    super(step === 'wipe' ? 'Pulizia del telefono non riuscita' : 'Uscita non riuscita', {
+      cause,
+    });
+    this.name = 'SignOutError';
+  }
+}
+
+/**
+ * Uscita, con la pulizia del telefono prima se richiesta (RNF-09b): se la pulizia fallisce
+ * non si esce, così i dati non restano a metà con l'utente fuori. Ogni fallimento diventa un
+ * `SignOutError` che dice quale passo è andato male.
+ */
+export async function runSignOut(options: {
+  wipe: boolean;
+  userId: string | null;
+  wipeData: (userId: string) => Promise<void>;
+  endSession: () => Promise<void>;
+}): Promise<void> {
+  const { wipe, userId, wipeData, endSession } = options;
+  const wiping = wipe && userId !== null;
+  if (wiping) {
+    try {
+      await wipeData(userId);
+    } catch (error) {
+      throw new SignOutError('wipe', false, error);
+    }
+  }
+  try {
+    await endSession();
+  } catch (error) {
+    throw new SignOutError('signOut', wiping, error);
+  }
+}
+
+/** Titolo e testo dell'avviso per un'uscita non riuscita. */
+export function signOutFailure(error: unknown): { title: string; message: string } {
+  if (error instanceof SignOutError && error.step === 'wipe') {
+    return { title: 'Non sono riuscito a cancellare i dati', message: 'Non sei uscito. Riprova.' };
+  }
+  if (error instanceof SignOutError && error.wiped) {
+    return {
+      title: 'Uscita non riuscita',
+      message: 'I dati sono stati cancellati, ma non sono riuscito a farti uscire: riprova.',
+    };
+  }
+  return { title: 'Uscita non riuscita', message: 'Non sono riuscito a farti uscire: riprova.' };
+}
