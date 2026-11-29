@@ -1,6 +1,7 @@
 import pytest
 
 from tara_api.config import Settings, to_sqlalchemy_url
+from tests.conftest import LogCollector
 
 
 @pytest.mark.parametrize(
@@ -25,33 +26,33 @@ VERIFY_FULL_URL = "postgresql://tara.ref:s3cr3t-pw@pooler:5432/postgres?sslmode=
 REQUIRE_URL = "postgresql://tara.ref:s3cr3t-pw@pooler:5432/postgres?sslmode=require"
 
 
-def config_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
-    return [r.getMessage() for r in caplog.records if r.name == "tara_api.config"]
+def config_warnings(logs: LogCollector) -> list[str]:
+    return logs.messages("tara_api.config")
 
 
-def test_production_warns_without_verify_full(caplog: pytest.LogCaptureFixture) -> None:
+def test_production_warns_without_verify_full(logs: LogCollector) -> None:
     Settings(environment="production", database_url=REQUIRE_URL)
 
-    (message,) = config_warnings(caplog)
+    (message,) = config_warnings(logs)
     assert "sslmode=verify-full" in message
     assert "docs/processo.md" in message
 
 
-def test_production_with_verify_full_does_not_warn(caplog: pytest.LogCaptureFixture) -> None:
+def test_production_with_verify_full_does_not_warn(logs: LogCollector) -> None:
     Settings(environment="production", database_url=VERIFY_FULL_URL)
 
-    assert config_warnings(caplog) == []
+    assert config_warnings(logs) == []
 
 
-def test_development_does_not_warn(caplog: pytest.LogCaptureFixture) -> None:
+def test_development_does_not_warn(logs: LogCollector) -> None:
     Settings(environment="development", database_url=REQUIRE_URL)
 
-    assert config_warnings(caplog) == []
+    assert config_warnings(logs) == []
 
 
-def test_warning_does_not_contain_database_url(caplog: pytest.LogCaptureFixture) -> None:
+def test_warning_does_not_contain_database_url(logs: LogCollector) -> None:
     Settings(environment="production", database_url=REQUIRE_URL)
 
-    text = caplog.text
+    text = logs.text()
     assert "s3cr3t-pw" not in text
     assert "pooler" not in text

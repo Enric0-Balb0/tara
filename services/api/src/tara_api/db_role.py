@@ -32,11 +32,14 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import psycopg
 
 DESCRIPTION = "Imposta una password nuova per il ruolo tara su Supabase senza mostrarla."
 ROLE = "tara"
+CONTAINER_CA = "/app/certs/supabase-ca.crt"
+LOCAL_CA = "certs/supabase-ca.crt"
 SCRAM_ITERATIONS = 4096
 TOKEN_PATTERN = re.compile(r"sbp_[A-Za-z0-9_]+")
 
@@ -50,12 +53,17 @@ class Project:
     ref: str = "fbwlepzrrvtngvbyktiv"
     pooler_host: str = "aws-1-eu-central-1.pooler.supabase.com"
 
-    def database_url(self, password: str) -> str:
-        """URL del session pooler: porta 5432 e TLS obbligatorio, come in produzione."""
-        return (
-            f"postgresql://{ROLE}.{self.ref}:{password}@{self.pooler_host}:5432"
-            "/postgres?sslmode=require"
+    def database_url(self, password: str, root_cert: str | None = None) -> str:
+        """URL del session pooler: porta 5432 e TLS obbligatorio, come in produzione.
+
+        Con `root_cert` il certificato del server viene verificato (`verify-full`).
+        """
+        ssl = (
+            "sslmode=require"
+            if root_cert is None
+            else f"sslmode=verify-full&sslrootcert={root_cert}"
         )
+        return f"postgresql://{ROLE}.{self.ref}:{password}@{self.pooler_host}:5432/postgres?{ssl}"
 
 
 def new_password(length: int = 24) -> str:
@@ -153,21 +161,37 @@ class Steps:
     check: Callable[[str], int]
 
 
-def rotate(project: Project, steps: Steps, password: str) -> int:
-    url = project.database_url(password)
+def rotate(project: Project, steps: Steps, password: str, ca_file: str | None = None) -> int:
+    """Con `ca_file` il segreto usa `verify-full` e il percorso del CA nell'immagine; la prova
+    locale usa invece il file sul PC."""
+    url = project.database_url(password, CONTAINER_CA if ca_file else None)
     steps.run_sql(rotation_sql(scram_verifier(password)))
     # Da qui la password vecchia non vale più: la nuova si salva prima di provare il pooler,
     # così un errore durante la prova non la perde.
     steps.store_secret(url)
     steps.copy(url)
-    return steps.check(url)
+    return steps.check(project.database_url(password, ca_file) if ca_file else url)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--project-ref", default=Project.ref, help="riferimento del progetto")
     parser.add_argument("--pooler-host", default=Project.pooler_host, help="host del pooler")
+    parser.add_argument(
+        "--verify-full",
+        action="store_true",
+        help="scrive nel segreto sslmode=verify-full con il CA dell'immagine (default: require)",
+    )
+    parser.add_argument("--ca-file", default=LOCAL_CA, help="CA di Supabase sul PC, per la prova")
     args = parser.parse_args(argv)
+    ca_file = None
+    if args.verify_full:
+        ca_path = Path(args.ca_file)
+        if not ca_path.is_file():
+            raise SystemExit(
+                f"manca il certificato: {args.ca_file} (vedi services/api/certs/README.md)"
+            )
+        ca_file = ca_path.resolve().as_posix()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     project = Project(args.project_ref, args.pooler_host)
@@ -190,7 +214,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         check=wait_for_pooler,
     )
     try:
-        foods = rotate(project, steps, password)
+        foods = rotate(project, steps, password, ca_file)
     except (RotationError, subprocess.CalledProcessError) as exc:
         raise SystemExit(redact(str(exc), password, token)) from None
     print(

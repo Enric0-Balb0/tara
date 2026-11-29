@@ -173,7 +173,7 @@ def main(argv: Sequence[str] | None = None, engine: Engine | None = None) -> Non
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    engine = engine or create_engine(get_settings().sqlalchemy_database_url)
+    engine = engine or create_engine(get_settings().sqlalchemy_database_url, hide_parameters=True)
     summary = run(args.path, engine)
     print(
         f"alimenti inseriti {summary['inserted']}, aggiornati {summary['updated']}, "

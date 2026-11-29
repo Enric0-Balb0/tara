@@ -1,5 +1,8 @@
 import logging
 import re
+import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 from urllib.parse import quote, quote_plus
 
@@ -17,11 +20,40 @@ from tara_api.request_log import RequestLogMiddleware
 
 logger = logging.getLogger(__name__)
 
+
+def configure_logging() -> None:
+    """Solo il logger `tara_api`: INFO su stderr, senza toccare la radice (RNF-16).
+
+    Con la radice a WARNING le righe di richiesta non uscirebbero; abbassarla farebbe
+    uscire anche `httpx2`, che a INFO scrive l'URL di Open Food Facts con il barcode.
+    """
+    app_logger = logging.getLogger("tara_api")
+    app_logger.setLevel(logging.INFO)
+    app_logger.propagate = False
+    if not any(getattr(h, "_tara", False) for h in app_logger.handlers):
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(logging.Formatter("%(levelname)s %(name)s %(message)s"))
+        handler._tara = True  # type: ignore[attr-defined]
+        app_logger.addHandler(handler)
+    for noisy in ("httpx", "httpx2", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+
+configure_logging()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # Legge le impostazioni all'avvio: l'avviso su verify-full esce subito.
+    get_settings()
+    yield
+
+
 # Userinfo of any URL ("scheme://user:password@"): stripped from logs even when the
 # password is not the configured one.
 _URL_CREDENTIALS = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)[^\s/@]*:\S*@")
 
-app = FastAPI(title="Tara API", version=__version__)
+app = FastAPI(title="Tara API", version=__version__, lifespan=lifespan)
 # Lo snapshot del catalogo pesa qualche MB in JSON: compresso si scarica anche in 4G.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(RequestLogMiddleware)

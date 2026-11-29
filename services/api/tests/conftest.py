@@ -6,6 +6,7 @@ container in CI): i vincoli dello schema sono il punto e un database finto non l
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 
 import pytest
@@ -54,3 +55,37 @@ def client(session: Session) -> Iterator[TestClient]:
         yield TestClient(app)
     finally:
         app.dependency_overrides.clear()
+
+
+class LogCollector(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__(logging.DEBUG)
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.records.append(record)
+
+    def messages(self, prefix: str = "") -> list[str]:
+        return [r.getMessage() for r in self.records if r.name.startswith(prefix)]
+
+    def text(self) -> str:
+        """Tutto ciò che qualunque logger ha emesso, messaggio e traceback compresi."""
+        formatter = logging.Formatter()
+        return "\n".join(formatter.format(r) for r in self.records)
+
+
+@pytest.fixture
+def logs() -> Iterator[LogCollector]:
+    """Cattura i record di TUTTI i logger: radice e `tara_api` (che non propaga)."""
+    collector = LogCollector()
+    targets = [logging.getLogger(), logging.getLogger("tara_api")]
+    old_levels = [t.level for t in targets]
+    for t in targets:
+        t.addHandler(collector)
+        t.setLevel(logging.DEBUG)
+    try:
+        yield collector
+    finally:
+        for t, level in zip(targets, old_levels, strict=True):
+            t.removeHandler(collector)
+            t.setLevel(level)
