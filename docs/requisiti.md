@@ -141,7 +141,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | RF-56 | Suggerimento settimanale di aggiustamento del target in base al tasso reale rispetto a quello della fase (usa RF-71). | S | F2 |
 | RF-57 | Proteine mostrate anche in g/kg di peso corporeo (sulla media mobile) e per pasto. Fatto il 23/11 solo il g/kg del giorno sulla media mobile a 7 giorni; il valore per pasto è rimandato. | S | F1 |
 | RF-58 | Limiti giornalieri opzionali per sodio, potassio e caffeina; caffeina tracciata come nutriente, anche da integratori e bevande. | S | F2 |
-| RF-59 | Colori dei macro personalizzabili; un colore sotto 4,5:1 di contrasto viene corretto. | C | F1 |
+| RF-59 | Colori dei macro personalizzabili, scelti per ogni macro da una tavolozza (sei tinte più il predefinito, niente colore libero; tinte di macro diversi distanti almeno ΔE 15, e nel tema scuro anche per luminosità); una tinta sotto 4,5:1 di contrasto viene corretta e lo si dice. Fatto il 28/11. | C | F1 |
 
 ### Acqua
 
@@ -367,7 +367,7 @@ day_type_target      id, day_type_id, valid_from, kcal, protein_g, carbs_g, fat_
 day_plan             id, user_id, date, day_type_id
 water_entry          id, user_id, date, ml, created_at, updated_at, deleted_at
 day_type_water       id, user_id, day_type_id, ml, updated_at, deleted_at  (uno attivo per tipo)
-user_setting         user_id, key, value, updated_at  (es. water_increments)
+user_setting         user_id, key, value, updated_at  (es. water_increments, macro_colors)
 
 -- Integratori
 supplement_stack_item  id, user_id, food_id, dose, unit, moment, day_rule, valid_from, valid_to

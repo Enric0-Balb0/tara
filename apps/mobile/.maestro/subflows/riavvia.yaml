@@ -1,0 +1,34 @@
+# Riavvia Tara senza cancellarne lo stato: database, sessione e impostazioni restano. Serve a
+# verificare che qualcosa sia salvato davvero, non solo tenuto in memoria.
+# - Build preview: stopApp e launchApp senza clearState.
+# - Development build (DEV_SERVER_URL): stopApp e di nuovo il deep link del dev client; il
+#   menu sviluppatore può non ricomparire, quindi lo si chiude solo se c'è.
+appId: com.enricobalbo.tara
+---
+- stopApp
+- runFlow:
+    when:
+      true: ${typeof DEV_SERVER_URL === 'undefined' || DEV_SERVER_URL === ''}
+    commands:
+      - launchApp:
+          clearState: false
+- runFlow:
+    when:
+      true: ${typeof DEV_SERVER_URL !== 'undefined' && DEV_SERVER_URL !== ''}
+    commands:
+      - openLink: tara://expo-development-client/?url=${encodeURIComponent(DEV_SERVER_URL)}
+      - extendedWaitUntil:
+          visible: Continue
+          timeout: 20000
+          optional: true
+      # Se il menu sviluppatore ricompare si chiude come in avvio.yaml; altrimenti niente
+      # back, che uscirebbe dall'app.
+      - runFlow:
+          when:
+            visible: Continue
+          commands:
+            - tapOn: Continue
+            - scrollUntilVisible:
+                element: Tools button
+            - tapOn: Tools button
+            - back

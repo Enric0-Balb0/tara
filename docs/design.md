@@ -87,11 +87,43 @@ Il tema scuro è il predefinito; il chiaro segue l'impostazione del telefono o l
 | `errore` | `#FF9466` | `#B5470F` | sempre con icona e testo |
 | `scrim` | `rgba(0, 0, 0, 0.6)` | `rgba(20, 25, 29, 0.45)` | sfondo oscurato dietro ogni foglio e dialogo; nessun nero scritto a mano |
 
-Le proteine, i carboidrati e i grassi hanno luminosità diverse (non solo tinte diverse), così restano distinguibili anche per chi non vede bene i colori. Sulle tavole del canvas il blu è `#4C9AFF`: il valore corretto è quello della tabella.
+Nel tema scuro le proteine, i carboidrati e i grassi hanno luminosità diverse (non solo tinte diverse), così restano distinguibili anche per chi non vede bene i colori. Nel tema chiaro non si può: per 4,5:1 sul fondo `#F3F5F7` un colore deve avere luminosità relativa ≤ 0,16, e i quattro macro stanno tutti tra 0,12 e 0,16. Lì li distinguono la tinta e, come sempre, l'etichetta accanto ("Mai solo il colore"). Sulle tavole del canvas il blu è `#4C9AFF`: il valore corretto è quello della tabella.
 
 **Etichetta** (uguale nei due temi): carta `#FFFFFF`, inchiostro `#000000`, testo secondario `#4D545A`, righe nere da 1, 3 e 6–8 px come sulle etichette vere.
 
-**Colori personalizzabili** (decisione di Enrico): dalle impostazioni l'utente può cambiare i colori dei macro. I valori della tabella sono i predefiniti. L'app rifiuta un colore che non raggiunge 4,5:1 sulla superficie del tema, oppure ne propone la variante più chiara o più scura che lo raggiunge *(scelta di progetto)*.
+**Colori personalizzati** (RF-59, decisione di Enrico): in Profilo, "Colori dei macro", l'utente sceglie per ogni macro il predefinito (i valori della tabella sopra, chiamati come i dischi: rosso, blu, giallo, verde) o una delle sei tinte della sua tavolozza: sette campioni, in una riga su un telefono da 412 dp. Niente colore libero *(scelta di progetto)*: ogni macro ha la sua famiglia di tinte (proteine rossi, rosa e aranci; carboidrati azzurri, blu e viola; grassi gialli, ambre e ocre; fibre verdi) e, nel tema scuro, la sua fascia di luminosità (proteine da 0,26 a 0,34, carboidrati da 0,40 a 0,47, grassi da 0,55; le fibre non hanno fascia). Così i macro restano distinguibili qualunque combinazione si scelga:
+
+- **Distanze** (ΔE76 in CIELAB, misurate sui colori già corretti, in tutti e due i temi): almeno 10 tra due campioni della stessa tavolozza, predefinito compreso, e almeno 15 tra due colori di macro diversi. Nel tema scuro proteine, carboidrati e grassi differiscono anche in luminosità di almeno 0,05. Lo controllano i test di `macroColors.test.ts`; una tinta nuova che non li passa va cambiata.
+- **Un solo punto di applicazione**: la scelta vive in `user_setting` (chiave `macro_colors`, JSON `{ protein?, carbs?, fat?, fiber? }` con l'id della tinta; tutti predefiniti è `{}`) e la applica `useTheme()`, che sostituisce `protein`, `carbs`, `fat` e `fiber` del tema. Testo, barre, righello e grafici la seguono senza toccare i componenti.
+- **Contrasto**: una tinta sotto 4,5:1 sulla superficie o sul fondo del tema si corregge da sola (schiarita nel tema scuro, scurita nel chiaro, a passi del 5%, fino a 4,5:1 su entrambi) e la schermata lo dice: "Bordeaux, corretto per la leggibilità". Oggi succede a Bordeaux nel tema scuro (`#B02A48` → `#CC7588`) e a Limone nel chiaro (`#C9A800` → `#836D00`): restano riconoscibili come la tinta scelta, l'app li rende leggibili. Ogni colore raggiungibile ha anche ≥ 3:1 sul `rialzo`, il binario delle barre.
+- **La schermata**: per ogni macro il nome nel colore scelto e sotto la tinta ("Fucsia", "Predefinito, rosso"), poi i campioni, tondi da 32 in un tocco da 44, nel colore del tema attuale già corretto. Il selezionato ha un anello `testo` e una spunta `superficie`, non solo il colore; il lettore dello schermo legge "Proteine: fucsia, selezionato" (ruolo radio, stato selezionato). In fondo alla schermata c'è lo spazio sicuro della barra dei gesti. La scelta si salva al tocco; "Ripristina i colori predefiniti" compare se c'è almeno una scelta e chiede conferma.
+
+| Macro | Tinta | Scuro | Chiaro |
+| --- | --- | --- | --- |
+| proteine | Fucsia | `#F443B2` | `#CF0B92` |
+|  | Rosa | `#F370AB` | `#8A0A53` |
+|  | Lampone | `#FF3F85` | `#CD1863` |
+|  | Bordeaux | `#B02A48` (corretto `#CC7588`) | `#8E1B32` |
+|  | Terracotta | `#D37162` | `#BA4A3D` |
+|  | Arancio | `#E8642F` | `#C73E02` |
+| carboidrati | Ciano | `#63B9DB` | `#007898` |
+|  | Azzurro | `#65B1E9` | `#055A83` |
+|  | Cobalto | `#9BA8DE` | `#004590` |
+|  | Pervinca | `#9CA3FA` | `#5C5F91` |
+|  | Viola | `#BE97FC` | `#513B77` |
+|  | Lilla | `#CFA8E5` | `#8D58AF` |
+| grassi | Pesca | `#FDB67A` | `#92643D` |
+|  | Ambra | `#FEB857` | `#704909` |
+|  | Sabbia | `#DAC38D` | `#544516` |
+|  | Limone | `#F5E04A` | `#C9A800` (corretto `#836D00`) |
+|  | Oliva | `#CCC96C` | `#727132` |
+|  | Cedro | `#E5E46B` | `#4F5100` |
+| fibre | Erba | `#6A9B25` | `#4D7B03` |
+|  | Prato | `#2DA21C` | `#078100` |
+|  | Muschio | `#639A53` | `#065701` |
+|  | Menta | `#7FBA86` | `#43714A` |
+|  | Salvia | `#569A7C` | `#025138` |
+|  | Smeraldo | `#02B9A0` | `#0A7C6B` |
 
 ### Carattere
 

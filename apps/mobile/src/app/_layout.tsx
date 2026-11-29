@@ -7,6 +7,7 @@ import { CatalogProvider } from '@/data/CatalogProvider';
 import { initDatabase } from '@/data/schema';
 import { SessionProvider, useSession } from '@/data/SessionProvider';
 import { FONT_FILES } from '@/theme/fonts';
+import { MacroColorsProvider } from '@/theme/MacroColorsProvider';
 import { textStyles } from '@/theme/typography';
 import { useTheme } from '@/theme/useTheme';
 
@@ -25,7 +26,10 @@ export default function RootLayout() {
       <CatalogProvider>
         <SessionProvider>
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-          <Screens />
+          {/* I colori dei macro scelti dall'utente valgono per tutte le schermate (RF-59). */}
+          <MacroColorsProvider>
+            <Screens />
+          </MacroColorsProvider>
         </SessionProvider>
       </CatalogProvider>
     </SQLiteProvider>
@@ -51,6 +55,7 @@ function Screens() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="profilo" options={{ title: 'Profilo' }} />
         <Stack.Screen name="pasti" options={{ headerShown: false }} />
+        <Stack.Screen name="colori" options={{ headerShown: false }} />
         <Stack.Screen name="cerca" options={{ title: 'Cerca un alimento' }} />
         <Stack.Screen name="alimento/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="nuovo-alimento" options={{ headerShown: false }} />

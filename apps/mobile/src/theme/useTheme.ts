@@ -1,7 +1,10 @@
+import { useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { type ColorToken, colors, type Scheme } from './colors';
+import type { ColorToken, Scheme } from './colors';
+import { themeColors } from './macroColors';
+import { MacroColorsContext } from './MacroColorsProvider';
 
 export interface Theme {
   scheme: Scheme;
@@ -10,8 +13,14 @@ export interface Theme {
   reduceMotion: boolean;
 }
 
-/** Tema corrente: il chiaro solo se il telefono lo chiede, altrimenti lo scuro. */
+/**
+ * Tema corrente: il chiaro solo se il telefono lo chiede, altrimenti lo scuro. I colori dei
+ * macro sono quelli scelti dall'utente (RF-59), già corretti per la leggibilità: è l'unico
+ * punto in cui si applicano.
+ */
 export function useTheme(): Theme {
   const scheme: Scheme = useColorScheme() === 'light' ? 'light' : 'dark';
-  return { scheme, colors: colors[scheme], reduceMotion: useReducedMotion() };
+  const choice = useContext(MacroColorsContext)?.choice;
+  const palette = useMemo(() => themeColors(scheme, choice ?? {}), [scheme, choice]);
+  return { scheme, colors: palette, reduceMotion: useReducedMotion() };
 }
