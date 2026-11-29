@@ -12,6 +12,11 @@ export interface SqlDatabase {
   getAllAsync<T>(source: string, ...params: SqlValue[]): Promise<T[]>;
   getFirstAsync<T>(source: string, ...params: SqlValue[]): Promise<T | null>;
   /**
+   * Lettura sincrona, solo per ciò che decide la prima schermata (il consenso): niente
+   * attesa e niente schermata sbagliata per un istante. Il resto passa dalle versioni Async.
+   */
+  getFirstSync<T>(source: string, ...params: SqlValue[]): T | null;
+  /**
    * Solo le query fatte su `txn` stanno nella transazione. In expo-sqlite `txn` è una
    * connessione nuova: le pragma della connessione principale (es. `foreign_keys`) lì
    * non valgono, quindi l'SQL della transazione non deve dipenderne.
@@ -24,3 +29,6 @@ export interface SqlDatabase {
    */
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 }
+
+/** Quanto basta per una lettura sincrona. */
+export type SqlSyncReader = Pick<SqlDatabase, 'getFirstSync'>;

@@ -4,6 +4,7 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 
 import { CatalogProvider } from '@/data/CatalogProvider';
+import { ConsentProvider, useConsent } from '@/data/ConsentProvider';
 import { initDatabase } from '@/data/schema';
 import { SessionProvider, useSession } from '@/data/SessionProvider';
 import { FONT_FILES } from '@/theme/fonts';
@@ -25,22 +26,31 @@ export default function RootLayout() {
     <SQLiteProvider databaseName="tara.db" onInit={initDatabase}>
       <CatalogProvider>
         <SessionProvider>
-          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-          {/* I colori dei macro scelti dall'utente valgono per tutte le schermate (RF-59). */}
-          <MacroColorsProvider>
-            <Screens />
-          </MacroColorsProvider>
+          <ConsentProvider>
+            <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+            {/* I colori dei macro scelti dall'utente valgono per tutte le schermate (RF-59). */}
+            <MacroColorsProvider>
+              <Screens />
+            </MacroColorsProvider>
+          </ConsentProvider>
         </SessionProvider>
       </CatalogProvider>
     </SQLiteProvider>
   );
 }
 
-/** Tutta l'app è chiusa finché non si accede (RNF-04); da fuori si vede solo l'accesso. */
+/**
+ * Tutta l'app è chiusa finché non si accede (RNF-04); da fuori si vede solo l'accesso. Dopo
+ * l'accesso, senza un consenso valido ai dati di salute (RNF-09a) si vede solo il consenso:
+ * nessuna tab è raggiungibile. Sessione e consenso si leggono in modo sincrono, quindi la
+ * prima schermata è già quella giusta.
+ */
 function Screens() {
   const { colors } = useTheme();
   const { session } = useSession();
+  const { needed } = useConsent();
   const signedIn = session !== null;
+  const open = signedIn && !needed;
   return (
     <Stack
       screenOptions={{
@@ -51,9 +61,10 @@ function Screens() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Protected guard={signedIn}>
+      <Stack.Protected guard={open}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="profilo" options={{ title: 'Profilo' }} />
+        <Stack.Screen name="privacy" options={{ title: 'Privacy e consensi' }} />
         <Stack.Screen name="pasti" options={{ headerShown: false }} />
         <Stack.Screen name="colori" options={{ headerShown: false }} />
         <Stack.Screen name="cerca" options={{ title: 'Cerca un alimento' }} />
@@ -62,6 +73,9 @@ function Screens() {
         <Stack.Screen name="ricetta" options={{ headerShown: false }} />
         <Stack.Screen name="pasto/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="design" options={{ title: 'Componenti' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && needed}>
+        <Stack.Screen name="consenso" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="accesso" options={{ headerShown: false }} />

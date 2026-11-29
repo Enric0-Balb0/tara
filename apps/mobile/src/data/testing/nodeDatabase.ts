@@ -42,6 +42,10 @@ export function openTestDatabase(): SqlDatabase {
         guard();
         return (sqlite.prepare(source).get(...params) as T | undefined) ?? null;
       },
+      getFirstSync<T>(source: string, ...params: SqlValue[]) {
+        guard();
+        return (sqlite.prepare(source).get(...params) as T | undefined) ?? null;
+      },
       async withExclusiveTransactionAsync(task) {
         guard();
         const { foreign_keys } = sqlite.prepare('PRAGMA foreign_keys').get() as {

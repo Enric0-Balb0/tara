@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
@@ -47,7 +47,11 @@ export default function ProfileScreen() {
       ],
     );
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+    // Scorre: con le voci di sviluppo il profilo non sta più in uno schermo piccolo.
+    <ScrollView
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={styles.screen}
+    >
       <View style={styles.placeholder}>
         <TaraText variant="section">Profilo</TaraText>
         <TaraText color="textSecondary" style={styles.center}>
@@ -95,6 +99,15 @@ export default function ProfileScreen() {
             {session?.user.email ?? '–'}
           </TaraText>
         </View>
+        <PressableScale
+          testID="privacy-consensi"
+          onPress={() => router.push('/privacy')}
+          accessibilityLabel="Privacy e consensi"
+          style={rowStyle}
+        >
+          <TaraText>Privacy e consensi</TaraText>
+          <Icon name="chevronRight" color="textSecondary" />
+        </PressableScale>
         <Button kind="secondary" label="Esci" onPress={confirmSignOut} />
         <Button
           kind="quiet"
@@ -143,12 +156,12 @@ export default function ProfileScreen() {
           </PressableScale>
         </View>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: space.l },
+  screen: { flexGrow: 1, padding: space.l },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.s },
   center: { textAlign: 'center' },
   section: { gap: space.s, marginTop: space.l },

@@ -162,6 +162,16 @@ async function seed(user: string, tag: string) {
     '[250]',
     STAMP,
   );
+  await db.runAsync(
+    `INSERT INTO consent_record (id, user_id, purpose, policy_version, age_confirmed, granted_at,
+       created_at, updated_at)
+     VALUES (?, ?, 'health_data', '2026-11-28', 1, ?, ?, ?)`,
+    `cr-${tag}`,
+    user,
+    STAMP,
+    STAMP,
+    STAMP,
+  );
 }
 
 async function seedCatalog() {

@@ -377,6 +377,27 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE food ADD COLUMN serving_name TEXT
     CONSTRAINT food_serving_name_needs_grams CHECK (serving_name IS NULL OR serving_g IS NOT NULL);
   `,
+  // 15: consenso esplicito ai dati di salute con la dichiarazione dei 18 anni (RNF-09a).
+  // Append-only: un nuovo consenso è una riga nuova, la revoca valorizza revoked_at.
+  `
+  CREATE TABLE consent_record (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL,
+    purpose TEXT NOT NULL CONSTRAINT consent_purpose_valid CHECK (purpose IN ('health_data')),
+    policy_version TEXT NOT NULL,
+    age_confirmed INTEGER NOT NULL
+      CONSTRAINT consent_age_confirmed_valid CHECK (age_confirmed IN (0, 1)),
+    granted_at TEXT NOT NULL,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    -- Tara è solo per maggiorenni: il consenso ai dati di salute vale con i 18 anni dichiarati.
+    CONSTRAINT consent_health_needs_age CHECK (purpose <> 'health_data' OR age_confirmed = 1)
+  ) STRICT;
+
+  CREATE INDEX consent_record_user ON consent_record (user_id, purpose);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -426,4 +447,5 @@ export const PERSONAL_TABLES: readonly string[] = [
   'water_entry',
   'weight_entry',
   'user_setting',
+  'consent_record',
 ];

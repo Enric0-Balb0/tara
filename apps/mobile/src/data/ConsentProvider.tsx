@@ -1,0 +1,67 @@
+import { useSQLiteContext } from 'expo-sqlite';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+
+import { type ConsentRow, CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
+
+import { grantConsent, latestConsent, revokeConsent } from './consentStore';
+import { useSession } from './SessionProvider';
+import type { SqlDatabase } from './sql';
+
+interface ConsentState {
+  /** L'ultimo consenso dell'utente che ha fatto l'accesso, o null. */
+  latest: ConsentRow | null;
+  /** true se, dopo l'accesso, l'app deve mostrare solo la schermata del consenso. */
+  needed: boolean;
+  grant: () => Promise<void>;
+  revoke: () => Promise<void>;
+}
+
+const ConsentContext = createContext<ConsentState | null>(null);
+
+/**
+ * Consenso ai dati di salute dell'utente che ha fatto l'accesso (RNF-09a). Si legge in modo
+ * sincrono, come la sessione: la guardia di `_layout.tsx` sa subito se aprire l'app o la
+ * schermata del consenso, senza mostrare Oggi per un istante. Si rilegge quando cambia
+ * l'utente e dopo ogni consenso o revoca.
+ */
+export function ConsentProvider({ children }: { children: ReactNode }) {
+  const db: SqlDatabase = useSQLiteContext();
+  const { session } = useSession();
+  const userId = session?.user.id ?? null;
+  const read = useCallback(
+    (id: string | null) => (id === null ? null : latestConsent(db, id)),
+    [db],
+  );
+  const [state, setState] = useState(() => ({ userId, latest: read(userId) }));
+
+  // Un altro utente (o nessuno): si rilegge subito, nello stesso render.
+  let latest = state.latest;
+  if (state.userId !== userId) {
+    latest = read(userId);
+    setState({ userId, latest });
+  }
+
+  const grant = useCallback(async () => {
+    if (userId === null) return;
+    await grantConsent(db, userId, new Date());
+    setState({ userId, latest: read(userId) });
+  }, [db, read, userId]);
+
+  const revoke = useCallback(async () => {
+    if (userId === null) return;
+    await revokeConsent(db, userId, new Date());
+    setState({ userId, latest: read(userId) });
+  }, [db, read, userId]);
+
+  const value = useMemo(
+    () => ({ latest, needed: needsConsent(latest, CURRENT_POLICY_VERSION), grant, revoke }),
+    [latest, grant, revoke],
+  );
+  return <ConsentContext.Provider value={value}>{children}</ConsentContext.Provider>;
+}
+
+export function useConsent(): ConsentState {
+  const state = useContext(ConsentContext);
+  if (state === null) throw new Error('useConsent va usato dentro ConsentProvider');
+  return state;
+}

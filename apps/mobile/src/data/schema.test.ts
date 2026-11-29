@@ -28,6 +28,7 @@ describe('initDatabase', () => {
       "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
     );
     expect(tables.map((t) => t.name)).toEqual([
+      'consent_record',
       'day_plan',
       'day_type',
       'day_type_target',
@@ -50,7 +51,7 @@ describe('initDatabase', () => {
     ]);
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(14);
+    expect(SCHEMA_VERSION).toBe(15);
   });
 
   it('chi trova il database occupato aspetta invece di fallire subito', async () => {
@@ -216,7 +217,36 @@ describe('migrazione alla versione 14', () => {
   });
 });
 
+describe('migrazione alla versione 15', () => {
+  it('migra un database della versione 14 senza perdere i dati', async () => {
+    const old = openTestDatabase();
+    for (const migration of MIGRATIONS.slice(0, 14)) await old.execAsync(migration);
+    await old.execAsync('PRAGMA user_version = 14');
+    await old.runAsync(
+      `INSERT INTO weight_entry (id, user_id, date, kg, created_at, updated_at)
+       VALUES ('w1', 'u1', '2026-11-28', 82.4, '2026-11-28T08:00:00.000Z', '2026-11-28T08:00:00.000Z')`,
+    );
+    await old.runAsync(
+      "INSERT INTO food (id, name, state, base_unit, search_text, serving_g) VALUES ('f1', 'Skyr', 'not_applicable', 'g', 'skyr', 170)",
+    );
+    await initDatabase(old);
+    const version = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+    expect(version?.user_version).toBe(15);
+    expect(await old.getFirstAsync("SELECT kg FROM weight_entry WHERE id = 'w1'")).toEqual({
+      kg: 82.4,
+    });
+    expect(await old.getFirstAsync("SELECT serving_g FROM food WHERE id = 'f1'")).toEqual({
+      serving_g: 170,
+    });
+    expect(await old.getAllAsync('SELECT id FROM consent_record')).toEqual([]);
+  });
+});
+
 describe('PERSONAL_TABLES', () => {
+  it("comprende i consensi, che sono dati dell'utente", () => {
+    expect(PERSONAL_TABLES).toContain('consent_record');
+  });
+
   it('coincide con le tabelle che hanno user_id', async () => {
     const withUserId = await db.getAllAsync<{ name: string }>(
       `SELECT m.name FROM sqlite_master m
