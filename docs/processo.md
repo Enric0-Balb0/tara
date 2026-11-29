@@ -232,7 +232,13 @@ Queste impostazioni non stanno nel repository e si fanno una volta dalla pagina 
   1. Scarica il CA dal pannello Supabase (*Database → Settings → SSL Configuration*), lo salva in `services/api/certs/supabase-ca.crt` (vedi il README lì) e lo committa in una PR. Dopo il deploy l'immagine lo contiene in `/app/certs/supabase-ca.crt`.
   2. Prova la connessione da una finestra PowerShell dedicata, con un URL locale che punta al file del repository (`...?sslmode=verify-full&sslrootcert=<percorso>/services/api/certs/supabase-ca.crt`), mai incollato in chat.
   3. Solo se funziona: `uv run python -m tara_api.db_role --verify-full`. Scrive nel segreto GitHub `sslmode=verify-full&sslrootcert=/app/certs/supabase-ca.crt`, prova il pooler con il file locale e copia la stringa per Render. Senza il flag resta `sslmode=require`, così una rotazione normale della password non annulla `verify-full` per sbaglio una volta adottato (in quel caso va usato sempre il flag).
-  4. I comandi locali contro il database di produzione (`catalog_load`) usano il percorso locale del CA, non quello dell'immagine.
+  4. I comandi locali contro il database di produzione (`catalog_load`) usano il percorso locale del CA, non quello dell'immagine. Esempio, nella finestra PowerShell dedicata (URL segnaposto, il valore vero non va scritto altrove):
+
+     ```powershell
+     $env:TARA_DATABASE_URL = 'postgresql://…?sslmode=verify-full&sslrootcert=C:/…/services/api/certs/supabase-ca.crt'
+     uv run python -m tara_api.catalog_load ../../pipelines/catalog/data/build/ciqual-2025/catalogo.jsonl
+     Remove-Item Env:TARA_DATABASE_URL
+     ```
 - Log del backend: una riga per richiesta con metodo, template della rotta, stato, durata e id casuale; mai IP, query, header o percorso grezzo. Uvicorn gira con `--no-access-log`.
 - Chiavi dei modelli AI della pipeline: in `pipelines/catalog/.env` (modello in `.env.example`). Si incollano solo lì, mai in chat, nei commit o nelle issue; gitleaks blocca i commit che le contengono.
 

@@ -102,6 +102,13 @@ def test_database_url_with_ca_verifies_the_certificate() -> None:
     }
 
 
+def test_ca_path_is_percent_encoded_in_the_url() -> None:
+    url = Project().database_url(PASSWORD, root_cert="C:/Mio Repo/#tara/certs/supabase-ca.crt")
+
+    assert "sslrootcert=C:/Mio%20Repo/%23tara/certs/supabase-ca.crt" in url
+    assert make_url(url).query["sslrootcert"] == "C:/Mio Repo/#tara/certs/supabase-ca.crt"
+
+
 def test_rotate_with_ca_stores_the_container_path_and_checks_with_the_local_file() -> None:
     seen: dict[str, str] = {}
 

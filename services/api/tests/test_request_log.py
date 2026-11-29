@@ -107,9 +107,35 @@ def test_engine_hides_sql_parameters() -> None:
     assert get_engine().hide_parameters is True
 
 
+@pytest.fixture
+def restore_uvicorn_logging() -> Iterator[None]:
+    names = ("uvicorn", "uvicorn.error", "uvicorn.access")
+    saved = [
+        (lg, lg.handlers[:], lg.level, lg.propagate, lg.disabled)
+        for lg in map(logging.getLogger, names)
+    ]
+    try:
+        yield
+    finally:
+        for lg, handlers, level, propagate, disabled in saved:
+            lg.handlers[:] = handlers
+            lg.setLevel(level)
+            lg.propagate = propagate
+            lg.disabled = disabled
+
+
+@pytest.mark.usefixtures("restore_uvicorn_logging")
 def test_production_logging_reaches_stderr_without_third_party_noise() -> None:
     """Dopo la configurazione di uvicorn, senza altri aiuti, le righe di richiesta escono."""
     uvicorn.config.Config(app=app, access_log=False).configure_logging()
+    captured = LogCollector()
+    app_logger = logging.getLogger("tara_api")
+    app_logger.addHandler(captured)
+    try:
+        client.get("/health")
+    finally:
+        app_logger.removeHandler(captured)
+    assert any("route=/health" in m for m in captured.messages("tara_api.request"))
 
     assert logging.getLogger("tara_api.request").isEnabledFor(logging.INFO)
     for noisy in ("httpx", "httpx2", "httpcore"):

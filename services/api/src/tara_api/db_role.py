@@ -33,6 +33,7 @@ import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 import psycopg
 
@@ -61,7 +62,7 @@ class Project:
         ssl = (
             "sslmode=require"
             if root_cert is None
-            else f"sslmode=verify-full&sslrootcert={root_cert}"
+            else f"sslmode=verify-full&sslrootcert={quote(root_cert, safe='/:')}"
         )
         return f"postgresql://{ROLE}.{self.ref}:{password}@{self.pooler_host}:5432/postgres?{ssl}"
 
