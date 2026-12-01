@@ -12,7 +12,7 @@ from sqlalchemy import delete, func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from tara_api.auth import CurrentUser
+from tara_api.auth import AuthenticatedUser, CurrentUser
 from tara_api.config import Settings, get_settings
 from tara_api.db.models import AccountDeletion, AppUser
 from tara_api.db.session import get_session
@@ -26,14 +26,34 @@ class Me(BaseModel):
     email: str | None
 
 
+GONE_DETAIL = "Account eliminato"
+
+
+def active_user(
+    user: CurrentUser, session: Annotated[Session, Depends(get_session)]
+) -> AuthenticatedUser:
+    """L'utente del token, se il suo account non è stato cancellato: il token resta valido
+    fino alla scadenza, ma non può ricreare i dati personali (RNF-09b). Va usata da ogni
+    endpoint che legge o crea dati personali; `DELETE /v1/me` usa `CurrentUser`, per
+    restare ripetibile."""
+    deleted = session.get(AccountDeletion, user.id)
+    if deleted is not None:
+        raise HTTPException(status.HTTP_410_GONE, GONE_DETAIL)
+    return user
+
+
+ActiveUser = Annotated[AuthenticatedUser, Depends(active_user)]
+
+
 @router.get(
     "/me",
     responses={
         401: {"description": "Token mancante o non valido"},
+        410: {"description": "Account cancellato"},
         503: {"description": "Verifica del token non disponibile"},
     },
 )
-def me(user: CurrentUser, session: Annotated[Session, Depends(get_session)]) -> Me:
+def me(user: ActiveUser, session: Annotated[Session, Depends(get_session)]) -> Me:
     """L'utente del token. Al primo accesso crea la sua riga in `app_user`, proprietaria
     dei dati personali; le chiamate successive non cambiano niente."""
     session.execute(insert(AppUser).values(id=user.id).on_conflict_do_nothing())

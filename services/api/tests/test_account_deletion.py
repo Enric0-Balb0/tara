@@ -17,8 +17,8 @@ from sqlalchemy.orm import Session
 
 from tara_api.auth import AuthenticatedUser, current_user
 from tara_api.config import Settings, get_settings
-from tara_api.db.models import AccountDeletion, AppUser, Food
-from tara_api.enums import FoodSource
+from tara_api.db.models import AccountDeletion, AppUser, Food, FoodName, Nutrient, NutrientValue
+from tara_api.enums import FoodSource, Language, NameOrigin, Provenance
 from tara_api.main import app
 from tara_api.supabase_admin import get_admin_client
 from tests.conftest import LogCollector
@@ -63,13 +63,27 @@ def api(client: TestClient, admin: AdminStub) -> Iterator[TestClient]:
 def seed(session: Session) -> None:
     session.add_all([AppUser(id=USER_ID), AppUser(id=OTHER_ID)])
     session.flush()
-    session.add_all(
-        [
-            Food(user_id=USER_ID, name="Mio", source=FoodSource.MANUAL),
-            Food(user_id=OTHER_ID, name="Altrui", source=FoodSource.MANUAL),
-            Food(user_id=None, name="Generico", source=FoodSource.CIQUAL, source_code="1"),
-        ]
-    )
+    foods = [
+        Food(user_id=USER_ID, name="Mio", source=FoodSource.MANUAL),
+        Food(user_id=OTHER_ID, name="Altrui", source=FoodSource.MANUAL),
+        Food(user_id=None, name="Generico", source=FoodSource.CIQUAL, source_code="1"),
+    ]
+    session.add_all(foods)
+    session.flush()
+    nutrient = session.scalars(select(Nutrient).limit(1)).one()
+    for food in foods:
+        session.add(
+            FoodName(food_id=food.id, lang=Language.IT, name="nome", origin=NameOrigin.USER)
+        )
+        session.add(
+            NutrientValue(
+                food_id=food.id,
+                nutrient_code=nutrient.code,
+                amount_per_100=1,
+                provenance=Provenance.LABEL,
+                confidence=1.0,
+            )
+        )
     session.flush()
 
 
@@ -87,6 +101,11 @@ def test_delete_me_removes_every_personal_row(api: TestClient, session: Session)
     assert count(session, AppUser, AppUser.id == OTHER_ID) == 1
     assert count(session, Food, Food.user_id == OTHER_ID) == 1
     assert count(session, Food, Food.user_id.is_(None)) == 1
+    personal = select(Food.id).where(Food.user_id == USER_ID)
+    assert count(session, FoodName, FoodName.food_id.in_(personal)) == 0
+    assert count(session, NutrientValue, NutrientValue.food_id.in_(personal)) == 0
+    assert count(session, FoodName) == 2
+    assert count(session, NutrientValue) == 2
 
 
 def test_delete_me_calls_admin_api_once(
@@ -195,3 +214,46 @@ def test_account_deletion_table_has_row_level_security(session: Session) -> None
     )
 
     assert enabled is True
+
+
+def test_delete_me_without_app_user_row_returns_204_and_records(
+    api: TestClient, session: Session, admin: AdminStub
+) -> None:
+    assert api.delete("/v1/me").status_code == 204
+
+    assert count(session, AccountDeletion, AccountDeletion.user_id == USER_ID) == 1
+    assert len(admin.requests) == 1
+
+
+def test_deleted_account_cannot_recreate_its_row(api: TestClient, session: Session) -> None:
+    seed(session)
+    api.delete("/v1/me")
+
+    response = api.get("/v1/me")
+
+    assert response.status_code == 410
+    assert response.json() == {"detail": "Account eliminato"}
+    assert count(session, AppUser, AppUser.id == USER_ID) == 0
+
+
+def test_delete_me_still_completes_for_a_deleted_account(
+    api: TestClient, session: Session, admin: AdminStub
+) -> None:
+    seed(session)
+    admin.respond = lambda _r: httpx2.Response(500)
+    api.delete("/v1/me")
+    admin.respond = lambda _r: httpx2.Response(200, json={})
+
+    assert api.delete("/v1/me").status_code == 204
+    assert len(admin.requests) == 2
+
+
+def test_invalid_admin_url_returns_503_without_logging_it(
+    api: TestClient, logs: LogCollector
+) -> None:
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        supabase_url="https://ref.supabase.co:abc", supabase_secret_key=SECRET
+    )
+
+    assert api.delete("/v1/me").status_code == 503
+    assert "ref.supabase.co" not in logs.text()

@@ -42,7 +42,7 @@ def delete_auth_user(
     headers = {"apikey": secret_key, "Authorization": f"Bearer {secret_key}"}
     try:
         response = client.delete(url, headers=headers)
-    except httpx2.HTTPError as exc:
+    except (httpx2.HTTPError, httpx2.InvalidURL) as exc:
         logger.warning("Admin API di Supabase non raggiungibile: %s", type(exc).__name__)
         raise AuthUserDeletionError from None
     if response.status_code == NOT_FOUND or response.is_success:
