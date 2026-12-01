@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { REFUSE_PROMPT, REVOKE_PROMPT, WIPE_PROMPT } from './privacyPrompts';
+import { DELETE_ACCOUNT_PROMPT, REFUSE_PROMPT, REVOKE_PROMPT, WIPE_PROMPT } from './privacyPrompts';
 
 describe('rifiuto del consenso', () => {
   it('offre di uscire tenendo i dati o cancellandoli, oltre ad annullare', () => {
@@ -33,6 +33,16 @@ describe('revoca del consenso', () => {
     expect(REVOKE_PROMPT.buttons.map(({ text, action }) => [text, action])).toEqual([
       ['Annulla', 'cancel'],
       ['Revoca', 'revoke'],
+    ]);
+  });
+});
+
+describe('eliminazione dell’account', () => {
+  it('la prima conferma avverte che è definitiva e porta alla seconda', () => {
+    expect(DELETE_ACCOUNT_PROMPT.message).toMatch(/non si possono recuperare/i);
+    expect(DELETE_ACCOUNT_PROMPT.buttons.map(({ text, action }) => [text, action])).toEqual([
+      ['Annulla', 'cancel'],
+      ['Continua', 'deleteAccount'],
     ]);
   });
 });

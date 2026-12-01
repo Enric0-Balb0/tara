@@ -4,7 +4,7 @@
  * `action` alla sua funzione.
  */
 
-export type PromptAction = 'cancel' | 'signOut' | 'signOutAndWipe' | 'revoke';
+export type PromptAction = 'cancel' | 'signOut' | 'signOutAndWipe' | 'revoke' | 'deleteAccount';
 
 export interface PromptButton {
   text: string;
@@ -49,4 +49,15 @@ export const REVOKE_PROMPT: Prompt = {
   message:
     'Senza consenso Tara si ferma finché non lo dai di nuovo. I tuoi dati restano su questo telefono: dalla schermata successiva puoi anche uscire e cancellarli.',
   buttons: [CANCEL, { text: 'Revoca', style: 'destructive', action: 'revoke' }],
+};
+
+/**
+ * "Elimina l'account" in Privacy e consensi, prima conferma; la seconda chiede di scrivere
+ * ELIMINA (`accountDeletion.ts`).
+ */
+export const DELETE_ACCOUNT_PROMPT: Prompt = {
+  title: 'Eliminare l’account?',
+  message:
+    'Cancelliamo il tuo account e tutti i dati collegati, sul server e su questo telefono. Non si possono recuperare. Se vuoi tenerli, prima scarica i tuoi dati.',
+  buttons: [CANCEL, { text: 'Continua', style: 'destructive', action: 'deleteAccount' }],
 };
