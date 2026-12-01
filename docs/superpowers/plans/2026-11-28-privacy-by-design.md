@@ -22,7 +22,7 @@
 - **Consenso:** "health_data" obbligatorio, insieme alla dichiarazione di avere almeno 18 anni. Revocabile dal Profilo; la revoca blocca l'uso finché non si riconcede, e propone export ed eliminazione.
 - **Versione dell'informativa:** `CURRENT_POLICY_VERSION = '2026-11-28'`, uguale alla riga `Versione: 2026-11-28` di `docs/privacy/informativa.md`.
 - **Segreti:** la chiave segreta di Supabase (Admin API) non va mai nell'app, nel repository o in chat. Vive come `TARA_SUPABASE_SECRET_KEY` nelle variabili di Render, impostata da Enrico.
-- **Migrazioni:** migrazioni nuove solo in coda. Telefono: la 15 è `consent_record`, il barcode del piano di ripresa diventa la 16. Backend: Alembic riletta a mano, RLS su ogni tabella nuova (lo verifica un test).
+- **Migrazioni:** migrazioni nuove solo in coda. Telefono: la 15 è `consent_record`, la 16 è `consent_record.app_version`, il barcode del piano di ripresa diventa la 17. Backend: Alembic riletta a mano, RLS su ogni tabella nuova (lo verifica un test).
 - **Processo:** Conventional Commits in inglese senza trailer AI; PR con il modello del repository; CI ed e2e verdi prima del merge.
 - **Requisiti nello stesso commit del codice:**
   - RNF-09 diventa RNF-09a (consenso), RNF-09b (cancellazione) e RNF-09c (export), con fase F1 per l'architettura e F5 per i testi definitivi;
