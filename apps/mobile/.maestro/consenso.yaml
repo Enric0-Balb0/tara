@@ -1,0 +1,137 @@
+# Consenso ai dati di salute (RNF-09a): dopo l'accesso si vede solo la schermata del consenso;
+# "Continua" resta spento finché non si spuntano entrambe le caselle, poi si arriva a Oggi.
+# Dal Profilo, Privacy e consensi, la revoca riporta alla schermata del consenso; "Rifiuto"
+# offre anche di cancellare i dati, e "Esci e cancella" dal Profilo riporta all'accesso.
+# Si entra senza subflows/accedi.yaml, che accetterebbe il consenso da solo: stessi passi, a
+# mano, fino al codice (EMAIL, OTP da scripts/e2e.mjs).
+appId: com.enricobalbo.tara
+name: Consenso ai dati di salute
+---
+- runFlow: subflows/avvio.yaml
+- extendedWaitUntil:
+    visible: Accedi a Tara
+    timeout: 30000
+- tapOn:
+    id: campo-email
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-email
+      TESTO: ${EMAIL}
+- hideKeyboard
+- tapOn: Ho già un codice
+- extendedWaitUntil:
+    visible:
+      id: campo-codice
+    timeout: 10000
+- tapOn:
+    id: campo-codice
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-codice
+      TESTO: ${OTP}
+- hideKeyboard
+- tapOn: Verifica
+
+# Solo il consenso: nessuna tab.
+- extendedWaitUntil:
+    visible:
+      id: schermata-consenso
+    timeout: 30000
+- assertVisible: I tuoi dati
+- assertNotVisible:
+    id: tab-oggi
+- takeScreenshot: screenshots/consenso
+
+# Senza le due caselle "Continua" è spento: il tocco non fa niente.
+- assertVisible:
+    id: consenso-continua
+    enabled: false
+- tapOn:
+    id: consenso-salute
+- assertVisible:
+    id: consenso-salute
+    checked: true
+- assertVisible:
+    id: consenso-continua
+    enabled: false
+- tapOn:
+    id: consenso-continua
+- assertVisible:
+    id: schermata-consenso
+
+# Con entrambe si arriva a Oggi.
+- tapOn:
+    id: consenso-eta
+- assertVisible:
+    id: consenso-continua
+    enabled: true
+- tapOn:
+    id: consenso-continua
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 10000
+
+# Profilo, Privacy e consensi: lo stato e la revoca.
+- tapOn: Profilo
+- tapOn:
+    id: privacy-consensi
+- assertVisible:
+    id: stato-consenso
+- assertVisible: Informativa versione 2026-11-28
+- assertVisible: Arriva con il prossimo aggiornamento
+- takeScreenshot: screenshots/privacy
+- tapOn: Revoca il consenso
+- extendedWaitUntil:
+    visible: "Revocare il consenso?"
+    timeout: 10000
+- tapOn: Revoca
+- extendedWaitUntil:
+    visible:
+      id: schermata-consenso
+    timeout: 10000
+# Le caselle ripartono vuote: "Continua" è di nuovo spento.
+- assertVisible:
+    id: consenso-continua
+    enabled: false
+
+# "Rifiuto" offre di uscire tenendo i dati o cancellandoli: senza consenso il Profilo non si
+# raggiunge, quindi la pulizia del telefono sta qui. "Annulla" resta sulla schermata.
+- tapOn: Rifiuto
+- extendedWaitUntil:
+    visible: Senza consenso non puoi usare Tara
+    timeout: 10000
+- assertVisible: Esci
+- assertVisible: Esci e cancella i dati
+- takeScreenshot: screenshots/consenso-rifiuto
+- tapOn: Annulla
+- assertVisible:
+    id: schermata-consenso
+
+# Di nuovo il consenso, poi "Esci e cancella" dal Profilo: si torna all'accesso. Il rientro
+# con il consenso richiesto di nuovo non si prova qui (il codice di scripts/e2e.mjs vale una
+# volta sola): lo copre il test di consentGate.
+- tapOn:
+    id: consenso-salute
+- tapOn:
+    id: consenso-eta
+- tapOn:
+    id: consenso-continua
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 10000
+- tapOn: Profilo
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Esci e cancella i dati da questo telefono
+- extendedWaitUntil:
+    visible: Tutti i tuoi dati di Tara su questo telefono verranno cancellati per sempre.*
+    timeout: 10000
+- tapOn: Esci e cancella
+- extendedWaitUntil:
+    visible: Accedi a Tara
+    timeout: 10000

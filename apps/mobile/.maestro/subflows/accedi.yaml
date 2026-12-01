@@ -29,3 +29,21 @@ appId: com.enricobalbo.tara
       TESTO: ${OTP}
 - hideKeyboard
 - tapOn: Verifica
+# Dopo l'accesso, al primo avvio (avvio.yaml pulisce lo stato) l'app chiede il consenso ai
+# dati di salute (RNF-09a): si spuntano le due caselle e si continua. Si aspetta la schermata
+# del consenso oppure Oggi, così il subflow resta verde anche con il consenso già dato.
+- extendedWaitUntil:
+    visible:
+      id: schermata-consenso|diario
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: schermata-consenso
+    commands:
+      - tapOn:
+          id: consenso-salute
+      - tapOn:
+          id: consenso-eta
+      - tapOn:
+          id: consenso-continua

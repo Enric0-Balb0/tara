@@ -377,6 +377,27 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE food ADD COLUMN serving_name TEXT
     CONSTRAINT food_serving_name_needs_grams CHECK (serving_name IS NULL OR serving_g IS NOT NULL);
   `,
+  // 15: consenso esplicito ai dati di salute con la dichiarazione dei 18 anni (RNF-09a).
+  // Append-only: un nuovo consenso è una riga nuova, la revoca valorizza revoked_at.
+  `
+  CREATE TABLE consent_record (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL,
+    purpose TEXT NOT NULL CONSTRAINT consent_purpose_valid CHECK (purpose IN ('health_data')),
+    policy_version TEXT NOT NULL,
+    age_confirmed INTEGER NOT NULL
+      CONSTRAINT consent_age_confirmed_valid CHECK (age_confirmed IN (0, 1)),
+    granted_at TEXT NOT NULL,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    -- Tara è solo per maggiorenni: il consenso ai dati di salute vale con i 18 anni dichiarati.
+    CONSTRAINT consent_health_needs_age CHECK (purpose <> 'health_data' OR age_confirmed = 1)
+  ) STRICT;
+
+  CREATE INDEX consent_record_user ON consent_record (user_id, purpose);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -397,3 +418,35 @@ export async function initDatabase(db: SqlDatabase): Promise<void> {
     });
   }
 }
+
+/**
+ * Le tabelle con una colonna `user_id`: i dati personali sul telefono, da pulire (RNF-09b) ed
+ * esportare (RNF-09c). L'ordine è quello della pulizia, dai figli ai genitori, così le chiavi
+ * esterne non bloccano nessun DELETE (un test lo verifica sullo schema). `sync_state` e
+ * `nutrient` non ne fanno parte.
+ *
+ * Due casi da conoscere:
+ * - `food` ha `user_id` NULL per i generici del catalogo: si tolgono solo gli alimenti
+ *   dell'utente.
+ * - `nutrient_value` non ha `user_id`: appartiene all'utente tramite il suo `food`, quindi
+ *   `privacyStore` lo gestisce insieme a `food` (lo prova un test).
+ */
+export const PERSONAL_TABLES: readonly string[] = [
+  'diary_entry',
+  'plan_item',
+  'day_type_target',
+  'day_plan',
+  'day_type_water',
+  'day_type',
+  'meal_slot',
+  'favorite_food',
+  'recipe_item',
+  'recipe',
+  'food',
+  'saved_meal_item',
+  'saved_meal',
+  'water_entry',
+  'weight_entry',
+  'user_setting',
+  'consent_record',
+];

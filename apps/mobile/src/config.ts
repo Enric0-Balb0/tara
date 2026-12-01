@@ -11,3 +11,10 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8000'
  */
 export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 export const SUPABASE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
+
+/**
+ * Repository del progetto (da `git remote get-url origin`) e informativa privacy letta da lì,
+ * sul branch main, finché non ha un URL stabile (Task P6 del piano privacy).
+ */
+export const REPOSITORY = { owner: 'Enric0-Balb0', name: 'tara' } as const;
+export const POLICY_URL = `https://github.com/${REPOSITORY.owner}/${REPOSITORY.name}/blob/main/docs/privacy/informativa.md`;

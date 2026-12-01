@@ -1,0 +1,105 @@
+Versione: 2026-11-28
+
+> Bozza scritta per un'app personale, non un parere legale: va riletta da un professionista prima di aprire Tara a persone diverse dallo sviluppatore o di pubblicarla sugli store.
+
+# Informativa sul trattamento dei dati personali di Tara
+
+Tara è un'app per tenere il diario alimentare, il peso, l'acqua e gli obiettivi di chi si allena. Questa informativa spiega quali dati tratta, perché, dove li tiene, per quanto tempo e quali diritti hai (artt. 13 e 14 del Regolamento UE 2016/679, "GDPR").
+
+## 1. Titolare del trattamento
+
+[TITOLARE: nome e contatto da completare prima della pubblicazione]
+
+Per qualsiasi domanda sui tuoi dati, o per esercitare i tuoi diritti, scrivi al contatto qui sopra.
+
+## 2. Quali dati trattiamo
+
+**Dati relativi alla salute (art. 9 GDPR).** Per prudenza Tara tratta come dati di salute tutto ciò che inserisci nell'app:
+
+- il diario alimentare, con alimenti, quantità, date e pasti;
+- il peso e il suo andamento, comprese le proteine per chilo;
+- l'acqua bevuta;
+- i tipi di giornata (per esempio Allenamento e Riposo), i target di calorie e macronutrienti e il piano alimentare;
+- le ricette, i pasti salvati, gli alimenti personali e i preferiti, che possono rivelare abitudini o scelte alimentari legate alla salute o alle convinzioni;
+- le impostazioni dell'app (per esempio gli incrementi dell'acqua e i pasti della giornata).
+
+**Dati dell'account.** L'indirizzo email con cui accedi, un identificativo dell'utente (pseudonimo) e i token della sessione, che restano sul telefono finché non esci.
+
+**Dati tecnici.** I server dei fornitori (sezione 6) registrano l'indirizzo IP e l'ora delle richieste, per sicurezza e per far funzionare il servizio. I log del server di Tara registrano solo il tipo di richiesta (per esempio "ricerca di un prodotto per codice a barre", senza il codice), l'esito, la durata e un identificativo casuale della richiesta: niente codici a barre, ricerche, token, email né indirizzi IP.
+
+**Il consenso.** Quando acconsenti, Tara registra la versione di questa informativa, la data e l'ora e la tua dichiarazione di avere almeno 18 anni. Se revochi, registra la data della revoca.
+
+Tara **non** usa i tuoi dati per pubblicità o marketing, non li vende e non prende decisioni automatiche che abbiano effetti giuridici su di te: i suggerimenti dell'app sono proposte che confermi tu.
+
+## 3. Perché li trattiamo (finalità)
+
+- Far funzionare l'app: registrare quello che mangi e bevi, il peso e gli obiettivi, e mostrarti totali, andamenti e progressi.
+- Gestire l'accesso al tuo account, con un codice via email.
+- Proteggere il servizio e correggere i malfunzionamenti, senza leggere il contenuto dei tuoi dati di salute.
+
+## 4. Base giuridica
+
+- **Dati di salute:** il tuo **consenso esplicito** (art. 9, paragrafo 2, lettera a, GDPR), che dai nella schermata "I tuoi dati" dopo il primo accesso, separato dall'accesso stesso e mai già selezionato.
+- **Account e funzionamento del servizio:** l'esecuzione del servizio che hai chiesto (art. 6, paragrafo 1, lettera b, GDPR).
+- **Sicurezza:** il legittimo interesse a tenere il servizio sicuro (art. 6, paragrafo 1, lettera f, GDPR), limitato ai dati tecnici.
+
+Senza il consenso ai dati di salute Tara non può funzionare: puoi rifiutarlo, ma allora non puoi usare l'app.
+
+## 5. Dove stanno i dati
+
+- **Sul tuo telefono.** Oggi tutti i dati che inserisci stanno nel database dell'app sul telefono.
+- **Nell'Unione europea, con la sincronizzazione.** Quando arriverà la sincronizzazione tra dispositivi, una copia dei tuoi dati starà nel database di Supabase nella regione `eu-central-1` (Francoforte, Germania), protetta in modo che ogni utente veda solo i propri dati. Il server dell'app (Render, Francoforte) li riceve solo in transito.
+- L'email dell'account sta in Supabase Auth, nella stessa regione.
+- **Backup automatico di Android.** Oggi il backup automatico di Android può includere i dati dell'app nel backup Google del tuo account (Google Drive), se lo hai attivo sul telefono. "Esci e cancella i dati da questo telefono" non tocca quella copia: la puoi eliminare dalle impostazioni di backup del tuo account Google. Il backup dei dati di Tara verrà disattivato con un prossimo aggiornamento.
+
+## 6. Fornitori (responsabili del trattamento)
+
+| Fornitore | Che cosa fa | Dati | Dove |
+|---|---|---|---|
+| Supabase Inc. | Accesso (Supabase Auth) e, con la sincronizzazione, il database | Email, IP, in futuro i dati sincronizzati | UE (Francoforte); assistenza dagli Stati Uniti con le clausole contrattuali tipo (SCC) |
+| Render Services Inc. | Server dell'app | Dati in transito, IP, log tecnici | UE (Francoforte); certificazione EU-US Data Privacy Framework da verificare |
+| Fornitore delle email (oggi quello di Supabase) | Invio del codice di accesso | Email e codice | Secondo il fornitore |
+
+**Open Food Facts** non riceve dati personali: quando cerchi un codice a barre, il server di Tara chiede il prodotto inviando solo il codice a barre, senza la tua email, il tuo identificativo o il tuo IP.
+
+Le funzioni con intelligenza artificiale non sono ancora attive. Prima di attivarle questa informativa verrà aggiornata e ti verrà chiesto un consenso separato.
+
+## 7. Per quanto tempo li conserviamo
+
+| Dato | Conservazione |
+|---|---|
+| Dati di salute e dell'account | Finché tieni l'account. Con "Esci e cancella i dati da questo telefono" spariscono dal telefono; con l'eliminazione dell'account spariscono anche dai server. |
+| Registrazioni del consenso | Oggi solo sul telefono, come prova del consenso dato e revocato, fino a "Esci e cancella i dati da questo telefono", che le cancella insieme agli altri dati. Con la sincronizzazione staranno anche sul server, finché tieni l'account. |
+| Righe eliminate, tenute per la sincronizzazione | Al massimo 30 giorni (previsto con la sincronizzazione). |
+| Backup dei server | Al massimo 30 giorni (previsto con la sincronizzazione). |
+| Log tecnici | Pochi giorni, secondo i fornitori. I log del server di Tara non contengono il contenuto dei tuoi dati (codici a barre, ricerche, token, email) né il tuo indirizzo IP. |
+| Registro degli accessi di Supabase Auth | Secondo il piano di Supabase. |
+
+## 8. I tuoi diritti
+
+Puoi chiedere in qualsiasi momento (artt. 15-22 GDPR):
+
+- l'**accesso** ai tuoi dati e una copia;
+- la **rettifica** dei dati sbagliati: quasi tutto si corregge direttamente nell'app;
+- la **cancellazione** dei dati e dell'account;
+- la **limitazione** del trattamento;
+- la **portabilità**: una copia dei tuoi dati in un formato leggibile da una macchina (JSON);
+- l'**opposizione**, nei casi previsti dalla legge.
+
+Nell'app, in Profilo → Privacy e consensi, trovi lo stato del tuo consenso e la revoca; l'esportazione dei dati e l'eliminazione dell'account arrivano con i prossimi aggiornamenti. Nel frattempo puoi chiederle al contatto della sezione 1.
+
+## 9. Revoca del consenso
+
+Puoi revocare il consenso quando vuoi, con la stessa facilità con cui l'hai dato: Profilo → Privacy e consensi → Revoca il consenso. Dopo la revoca Tara si ferma e ti chiede di nuovo il consenso al prossimo uso; i dati già inseriti restano sul telefono finché non li cancelli: dalla schermata del consenso puoi uscire e cancellarli subito ("Rifiuto" → "Esci e cancella i dati"). La revoca non rende illecito quello che è stato fatto prima (art. 7, paragrafo 3, GDPR).
+
+## 10. Reclamo al Garante
+
+Se pensi che il trattamento dei tuoi dati violi il GDPR puoi presentare un reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it) o all'autorità del Paese europeo in cui vivi o lavori.
+
+## 11. Minori
+
+Tara è solo per chi ha **almeno 18 anni**: lo dichiari quando dai il consenso. I contenuti su dieta, peso e obiettivi corporei non sono adatti ai minori.
+
+## 12. Modifiche a questa informativa
+
+La versione è nella prima riga di questo documento. Se cambiano le finalità o i dati trattati, Tara ti chiede di nuovo il consenso alla nuova versione prima di continuare; per le modifiche minori ti avvisa nell'app.

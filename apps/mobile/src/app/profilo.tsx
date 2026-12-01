@@ -1,13 +1,16 @@
 import { useRouter } from 'expo-router';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
+import { showPrompt } from '@/components/showPrompt';
 import { TaraText } from '@/components/TaraText';
 import { useCatalog } from '@/data/CatalogProvider';
 import { describeCatalog } from '@/data/catalogStatus';
+import { signOutFailure } from '@/data/session';
 import { useSession } from '@/data/SessionProvider';
+import { WIPE_PROMPT } from '@/domain/privacyPrompts';
 import { CIQUAL_ATTRIBUTION } from '@/domain/sources';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -20,14 +23,30 @@ export default function ProfileScreen() {
   const status = describeCatalog(catalog.info, catalog.last, catalog.syncing);
   const rowStyle = [styles.row, { backgroundColor: colors.surface, borderColor: colors.border }];
 
+  // Un'uscita non riuscita lo dice, distinguendo la pulizia dall'uscita (session.ts).
+  const leave = (wipe: boolean) => () =>
+    void signOut({ wipe }).catch((error: unknown) => {
+      console.error('Uscita non riuscita', error);
+      const { title, message } = signOutFailure(error);
+      Alert.alert(title, message);
+    });
+
   // Uscire toglie solo la sessione: il catalogo sul telefono resta per il prossimo accesso.
   const confirmSignOut = () =>
     Alert.alert('Vuoi uscire?', 'Per rientrare ti servirà un nuovo codice via email.', [
       { text: 'Annulla', style: 'cancel' },
-      { text: 'Esci', style: 'destructive', onPress: () => void signOut() },
+      { text: 'Esci', style: 'destructive', onPress: leave(false) },
     ]);
+
+  // Toglie dal telefono i dati dell'utente (RNF-09b). Oggi non c'è sincronizzazione: i dati
+  // stanno solo qui e si perdono tutti, la conferma lo dice.
+  const confirmWipe = () => showPrompt(WIPE_PROMPT, { signOutAndWipe: leave(true) });
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+    // Scorre: con le voci di sviluppo il profilo non sta più in uno schermo piccolo.
+    <ScrollView
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={styles.screen}
+    >
       <View style={styles.placeholder}>
         <TaraText variant="section">Profilo</TaraText>
         <TaraText color="textSecondary" style={styles.center}>
@@ -75,7 +94,21 @@ export default function ProfileScreen() {
             {session?.user.email ?? '–'}
           </TaraText>
         </View>
+        <PressableScale
+          testID="privacy-consensi"
+          onPress={() => router.push('/privacy')}
+          accessibilityLabel="Privacy e consensi"
+          style={rowStyle}
+        >
+          <TaraText>Privacy e consensi</TaraText>
+          <Icon name="chevronRight" color="textSecondary" />
+        </PressableScale>
         <Button kind="secondary" label="Esci" onPress={confirmSignOut} />
+        <Button
+          kind="quiet"
+          label="Esci e cancella i dati da questo telefono"
+          onPress={confirmWipe}
+        />
       </View>
 
       <View style={styles.section}>
@@ -118,12 +151,12 @@ export default function ProfileScreen() {
           </PressableScale>
         </View>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: space.l },
+  screen: { flexGrow: 1, padding: space.l },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.s },
   center: { textAlign: 'center' },
   section: { gap: space.s, marginTop: space.l },

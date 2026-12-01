@@ -1,0 +1,33 @@
+/**
+ * Logica della guardia del consenso (RNF-09a), senza React: `ConsentProvider` la usa a ogni
+ * render, i test la provano sul database vero.
+ */
+
+import type { ConsentRow } from '@/domain/consent';
+
+/** Il consenso letto per un utente (null: nessuno ha fatto l'accesso). */
+export interface ConsentSnapshot {
+  userId: string | null;
+  latest: ConsentRow | null;
+}
+
+/**
+ * Lo stato per l'utente di adesso: lo stesso oggetto se l'utente non è cambiato, altrimenti
+ * il suo consenso riletto. Il consenso di un utente non vale mai per un altro.
+ */
+export function syncConsent(
+  state: ConsentSnapshot,
+  userId: string | null,
+  read: (userId: string) => ConsentRow | null,
+): ConsentSnapshot {
+  if (state.userId === userId) return state;
+  return { userId, latest: userId === null ? null : read(userId) };
+}
+
+export type GateScreen = 'accesso' | 'consenso' | 'app';
+
+/** Cosa apre `_layout.tsx`: l'accesso, solo il consenso, oppure l'app. */
+export function consentGate(signedIn: boolean, needed: boolean): GateScreen {
+  if (!signedIn) return 'accesso';
+  return needed ? 'consenso' : 'app';
+}
