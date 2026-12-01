@@ -2,7 +2,7 @@ import logging
 from functools import lru_cache
 from urllib.parse import parse_qs, urlsplit
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     """Indirizzo del progetto Supabase (`https://<ref>.supabase.co`), non un segreto: da qui
     l'API ricava la JWKS pubblica e l'emittente dei token. Senza, gli endpoint autenticati
     rispondono 503."""
+    supabase_secret_key: SecretStr | None = None
+    """Chiave segreta di Supabase (`sb_secret_...`) per l'Admin API, che cancella l'utente
+    insieme ai suoi dati (RNF-09b). Solo nelle variabili del servizio: senza, `DELETE /v1/me`
+    risponde 503 e non cancella niente."""
 
     @model_validator(mode="after")
     def _warn_without_certificate_check(self) -> "Settings":
