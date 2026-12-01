@@ -55,6 +55,18 @@ class AppUser(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class AccountDeletion(Base):
+    """Traccia degli account cancellati (RNF-09b): resta dopo la cancellazione dei dati per
+    riapplicarla se si ripristina un backup precedente. Contiene solo l'id e la data, niente
+    chiave esterna: la riga di `app_user` non c'è più.
+    """
+
+    __tablename__ = "account_deletion"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Category(Base):
     """Tassonomia fissa delle categorie (RF-05), con un livello di gerarchia o più."""
 

@@ -223,6 +223,7 @@ Queste impostazioni non stanno nel repository e si fanno una volta dalla pagina 
   | `RENDER_DEPLOY_HOOK_URL` | GitHub Actions | Avvia il deploy su Render |
   | Token GitHub classico con `read:packages` | Credenziali del registry su Render | Scarica l'immagine privata da GHCR; scadenza di un anno, poi va ruotato |
   | Chiave segreta Supabase `tara_e2e` (`sb_secret_…`) | Solo nella variabile d'ambiente utente `TARA_E2E_SUPABASE_SECRET_KEY` del PC di Enrico | Genera i codici di accesso dei test e2e (`scripts/e2e.mjs`); mai nell'app, nel repository o in chat. Se trapela, si crea una chiave nuova e si cancella la vecchia nel pannello di Supabase |
+  | `TARA_SUPABASE_SECRET_KEY` | Solo nelle variabili del servizio Render (con `TARA_SUPABASE_URL`) | Chiave segreta Supabase (`sb_secret_…`) con cui `DELETE /v1/me` cancella l'utente da Supabase Auth (RNF-09b). Mai nell'app, nel repository o in chat; senza, l'endpoint risponde 503 «Cancellazione non configurata» e non cancella niente. Se trapela, si crea una chiave nuova e si cancella la vecchia nel pannello di Supabase |
 
   Su Render va impostato anche `PORT=8000`; l'health check punta a `/health`.
 
