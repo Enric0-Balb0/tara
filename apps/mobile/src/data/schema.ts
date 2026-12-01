@@ -398,6 +398,11 @@ export const MIGRATIONS: readonly string[] = [
 
   CREATE INDEX consent_record_user ON consent_record (user_id, purpose);
   `,
+  // 16: versione dell'app che ha registrato il consenso (RNF-09a), per la prova. NULL nei
+  // consensi già dati prima di questa migrazione e quando la versione non è disponibile.
+  `
+  ALTER TABLE consent_record ADD COLUMN app_version TEXT;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -51,7 +51,7 @@ describe('initDatabase', () => {
     ]);
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(15);
+    expect(SCHEMA_VERSION).toBe(16);
   });
 
   it('chi trova il database occupato aspetta invece di fallire subito', async () => {
@@ -231,7 +231,7 @@ describe('migrazione alla versione 15', () => {
     );
     await initDatabase(old);
     const version = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(version?.user_version).toBe(15);
+    expect(version?.user_version).toBe(SCHEMA_VERSION);
     expect(await old.getFirstAsync("SELECT kg FROM weight_entry WHERE id = 'w1'")).toEqual({
       kg: 82.4,
     });
@@ -239,6 +239,26 @@ describe('migrazione alla versione 15', () => {
       serving_g: 170,
     });
     expect(await old.getAllAsync('SELECT id FROM consent_record')).toEqual([]);
+  });
+});
+
+describe('migrazione alla versione 16', () => {
+  it("aggiunge app_version ai consensi già dati, che restano validi con la versione NULL", async () => {
+    const old = openTestDatabase();
+    for (const migration of MIGRATIONS.slice(0, 15)) await old.execAsync(migration);
+    await old.execAsync('PRAGMA user_version = 15');
+    await old.runAsync(
+      `INSERT INTO consent_record (id, user_id, purpose, policy_version, age_confirmed, granted_at,
+         created_at, updated_at)
+       VALUES ('c1', 'u1', 'health_data', '2026-11-28', 1, '2026-11-28T08:00:00.000Z',
+         '2026-11-28T08:00:00.000Z', '2026-11-28T08:00:00.000Z')`,
+    );
+    await initDatabase(old);
+    const version = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+    expect(version?.user_version).toBe(16);
+    expect(await old.getFirstAsync("SELECT app_version FROM consent_record WHERE id = 'c1'")).toEqual(
+      { app_version: null },
+    );
   });
 });
 

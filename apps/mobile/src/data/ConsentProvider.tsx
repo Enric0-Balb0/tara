@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
@@ -42,7 +43,7 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
 
   const grant = useCallback(async () => {
     if (userId === null) return;
-    await grantConsent(db, userId, new Date());
+    await grantConsent(db, userId, new Date(), Constants.expoConfig?.version ?? null);
     setState({ userId, latest: read(userId) });
   }, [db, read, userId]);
 

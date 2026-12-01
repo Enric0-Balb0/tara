@@ -9,6 +9,7 @@ const valid: ConsentRow = {
   user_id: '0195f1a2-0000-7000-8000-000000000001',
   purpose: 'health_data',
   policy_version: CURRENT_POLICY_VERSION,
+  app_version: '1.0.0',
   age_confirmed: 1,
   granted_at: '2026-11-28T09:30:00.000Z',
   revoked_at: null,

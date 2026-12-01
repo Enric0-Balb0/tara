@@ -9,16 +9,25 @@ import { newId } from '@/domain/ids';
 
 import type { SqlDatabase, SqlSyncReader } from './sql';
 
-/** Registra il consenso alla versione corrente, con la dichiarazione dei 18 anni. */
-export async function grantConsent(db: SqlDatabase, userId: string, now: Date): Promise<void> {
+/**
+ * Registra il consenso alla versione corrente dell'informativa, con la dichiarazione dei 18
+ * anni e la versione dell'app (null se non è disponibile).
+ */
+export async function grantConsent(
+  db: SqlDatabase,
+  userId: string,
+  now: Date,
+  appVersion: string | null,
+): Promise<void> {
   const stamp = now.toISOString();
   await db.runAsync(
-    `INSERT INTO consent_record (id, user_id, purpose, policy_version, age_confirmed,
-       granted_at, created_at, updated_at)
-     VALUES (?, ?, 'health_data', ?, 1, ?, ?, ?)`,
+    `INSERT INTO consent_record (id, user_id, purpose, policy_version, app_version,
+       age_confirmed, granted_at, created_at, updated_at)
+     VALUES (?, ?, 'health_data', ?, ?, 1, ?, ?, ?)`,
     newId(now.getTime()),
     userId,
     CURRENT_POLICY_VERSION,
+    appVersion,
     stamp,
     stamp,
     stamp,
