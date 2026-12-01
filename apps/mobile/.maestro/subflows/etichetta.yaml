@@ -1,5 +1,10 @@
 # Scrive TESTO nella riga CAMPO dell'etichetta da compilare: la porta sullo schermo (le
 # righe in basso stanno sotto la tastiera), la tocca e scrive con il controllo di scrivi.
+# Come vedi.yaml prova prima verso il basso e poi verso l'alto: dopo il campo precedente il
+# modulo può essere già sceso oltre la riga cercata. Con la tastiera aperta del modulo resta
+# visibile solo una fascia sopra il pulsante Salva, e Maestro scorre trascinando al centro
+# dello schermo, cioè sul pulsante o sulla tastiera: se il campo non è ancora arrivato,
+# chiude la tastiera e riprova su tutta l'altezza.
 appId: com.enricobalbo.tara
 ---
 - scrollUntilVisible:
@@ -7,6 +12,37 @@ appId: com.enricobalbo.tara
       id: ${CAMPO}
     direction: DOWN
     centerElement: true
+    timeout: 6000
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: ${CAMPO}
+    direction: UP
+    centerElement: true
+    timeout: 6000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: ${CAMPO}
+    commands:
+      - hideKeyboard
+      - scrollUntilVisible:
+          element:
+            id: ${CAMPO}
+          direction: DOWN
+          centerElement: true
+          timeout: 6000
+          optional: true
+      - scrollUntilVisible:
+          element:
+            id: ${CAMPO}
+          direction: UP
+          centerElement: true
+          timeout: 6000
+          optional: true
+- assertVisible:
+    id: ${CAMPO}
 - tapOn:
     id: ${CAMPO}
 - runFlow:
