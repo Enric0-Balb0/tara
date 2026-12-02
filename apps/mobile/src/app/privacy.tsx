@@ -10,11 +10,13 @@ import {
   CONFIRM_WORD,
   deleteAccount,
   deleteAccountFailure,
+  freshAccessToken,
   isDeletionConfirmed,
   runAccountDeletion,
 } from '@/data/accountDeletion';
 import { useConsent } from '@/data/ConsentProvider';
 import { useSession } from '@/data/SessionProvider';
+import { supabase } from '@/data/supabase';
 import { formatDate, formatTime } from '@/domain/format';
 import { DELETE_ACCOUNT_PROMPT, REVOKE_PROMPT } from '@/domain/privacyPrompts';
 import { radius, space } from '@/theme/layout';
@@ -63,10 +65,19 @@ export default function PrivacyScreen() {
     showPrompt(DELETE_ACCOUNT_PROMPT, { deleteAccount: () => setConfirmingDelete(true) });
 
   const eraseAccount = async () => {
-    const token = session?.access_token;
-    if (token === undefined || deleting.current) return;
+    if (session === null || deleting.current) return;
     deleting.current = true;
     setBusy(true);
+    const token = await freshAccessToken(() => supabase.auth.getSession());
+    if (token === null) {
+      deleting.current = false;
+      setBusy(false);
+      Alert.alert(
+        'Account non eliminato',
+        deleteAccountFailure({ kind: 'failed', reason: 'unauthorized' }),
+      );
+      return;
+    }
     const outcome = await runAccountDeletion({
       remove: () => deleteAccount(token, { apiUrl: API_URL }),
       wipeAndSignOut: () => signOut({ wipe: true }),
@@ -135,6 +146,7 @@ export default function PrivacyScreen() {
               autoCorrect={false}
               editable={!busy}
               testID="campo-elimina"
+              autoFocus
             />
             <Button
               label="Elimina per sempre"
@@ -146,6 +158,7 @@ export default function PrivacyScreen() {
             <Button
               kind="quiet"
               label="Annulla"
+              testID="annulla-eliminazione"
               disabled={busy}
               onPress={() => {
                 setConfirmingDelete(false);

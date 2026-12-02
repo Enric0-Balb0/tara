@@ -53,12 +53,29 @@ export async function deleteAccount(
   } catch {
     return { kind: 'failed', reason: 'offline' };
   }
-  if (response.status === 204) return { kind: 'ok' };
+  // 410: il server aveva già eliminato l'account (un 204 perso, o un nuovo tentativo dopo una
+  // pulizia del telefono non riuscita): il lavoro è fatto, resta il telefono.
+  if (response.status === 204 || response.status === 410) return { kind: 'ok' };
   if (response.status === 401) return { kind: 'failed', reason: 'unauthorized' };
   if (response.status === 503 && (await detailOf(response)) === NOT_CONFIGURED_DETAIL) {
     return { kind: 'failed', reason: 'not_configured' };
   }
   return { kind: 'failed', reason: 'server' };
+}
+
+/**
+ * Il token al momento della richiesta: `getSession` di supabase-js lo rinnova se è scaduto, a
+ * differenza della sessione tenuta nello stato di React. Null se manca o la lettura fallisce.
+ */
+export async function freshAccessToken(
+  getSession: () => Promise<{ data: { session: { access_token: string } | null } }>,
+): Promise<string | null> {
+  try {
+    const { data } = await getSession();
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export type DeletionOutcome =
@@ -91,6 +108,7 @@ export function deleteAccountFailure(
   if (outcome.kind === 'deleted_local_failed') {
     return 'L’account è stato eliminato, ma non sono riuscito a cancellare i dati da questo telefono: esci e cancella i dati dal Profilo.';
   }
+  if (outcome.reason === 'unauthorized') return 'Sessione scaduta: esci, rientra e riprova.';
   if (outcome.reason === 'not_configured') {
     return 'Cancellazione non configurata sul server: l’account non è stato eliminato.';
   }

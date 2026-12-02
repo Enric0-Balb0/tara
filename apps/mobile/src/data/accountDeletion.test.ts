@@ -4,6 +4,7 @@ import {
   CONFIRM_WORD,
   deleteAccount,
   deleteAccountFailure,
+  freshAccessToken,
   isDeletionConfirmed,
   runAccountDeletion,
 } from './accountDeletion';
@@ -52,6 +53,11 @@ describe('deleteAccount', () => {
       kind: 'failed',
       reason: 'offline',
     });
+  });
+
+  it('410: l’account era già stato eliminato dal server, vale come 204', async () => {
+    const { fetch } = server(status(410, { detail: 'Account eliminato' }));
+    expect(await deleteAccount('t', { apiUrl: 'http://api.test', fetch })).toEqual({ kind: 'ok' });
   });
 
   it('401: sessione non valida', async () => {
@@ -113,6 +119,17 @@ describe('runAccountDeletion', () => {
     expect(wipeAndSignOut).toHaveBeenCalledOnce();
   });
 
+  it('dopo un 410 pulisce il telefono ed esce, come dopo un 204', async () => {
+    const { fetch } = server(status(410, { detail: 'Account eliminato' }));
+    const wipeAndSignOut = vi.fn(async () => {});
+    const outcome = await runAccountDeletion({
+      remove: () => deleteAccount('t', { apiUrl: 'http://api.test', fetch }),
+      wipeAndSignOut,
+    });
+    expect(outcome).toEqual({ kind: 'deleted' });
+    expect(wipeAndSignOut).toHaveBeenCalledOnce();
+  });
+
   it('su un errore non pulisce né esce', async () => {
     const wipeAndSignOut = vi.fn(async () => {});
     const outcome = await runAccountDeletion({
@@ -136,8 +153,14 @@ describe('runAccountDeletion', () => {
 });
 
 describe('deleteAccountFailure', () => {
+  it('401: dice di uscire e rientrare', () => {
+    expect(deleteAccountFailure({ kind: 'failed', reason: 'unauthorized' })).toBe(
+      'Sessione scaduta: esci, rientra e riprova.',
+    );
+  });
+
   it('dice sempre che l’account non è stato eliminato', () => {
-    for (const reason of ['offline', 'unauthorized', 'server'] as const) {
+    for (const reason of ['offline', 'server'] as const) {
       expect(deleteAccountFailure({ kind: 'failed', reason })).toBe(
         'Non è stato possibile eliminare l’account, riprova.',
       );
@@ -167,5 +190,21 @@ describe('conferma scritta', () => {
     expect(isDeletionConfirmed('  elimina ')).toBe(true);
     expect(isDeletionConfirmed('ELIMINAx')).toBe(false);
     expect(isDeletionConfirmed('')).toBe(false);
+  });
+});
+
+describe('freshAccessToken', () => {
+  it('legge il token al momento, dalla sessione che supabase-js rinnova', async () => {
+    const getSession = async () => ({ data: { session: { access_token: 'nuovo' } } });
+    expect(await freshAccessToken(getSession)).toBe('nuovo');
+  });
+
+  it('senza sessione o con un errore dà null', async () => {
+    expect(await freshAccessToken(async () => ({ data: { session: null } }))).toBeNull();
+    expect(
+      await freshAccessToken(async () => {
+        throw new Error('storage');
+      }),
+    ).toBeNull();
   });
 });
