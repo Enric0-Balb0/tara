@@ -45,7 +45,11 @@ export interface DayImage {
   dayType: string | null;
   hasPlan: boolean;
   totals: { label: string; total: string; plan: string | null }[];
-  meals: { name: string; summary: string; items: { name: string; quantity: string }[] }[];
+  meals: {
+    name: string;
+    summary: string;
+    items: { name: string; quantity: string }[];
+  }[];
   water: string | null;
   sources: string[];
   canShare: boolean;
@@ -64,7 +68,10 @@ const ROWS: Record<
 // Provenienza salvata nello snapshot, e la fonte da citare, nell'ordine in cui compare.
 const SOURCES: { provenances: readonly string[]; text: string }[] = [
   { provenances: ['reference'], text: CIQUAL_ATTRIBUTION },
-  { provenances: ['open_food_facts'], text: '© Open Food Facts contributors, ODbL' },
+  {
+    provenances: ['open_food_facts'],
+    text: '© Open Food Facts contributors, ODbL',
+  },
   { provenances: ['manual', 'label'], text: 'Inserito a mano' },
   { provenances: ['estimated'], text: 'Calcolato da ricette' },
 ];

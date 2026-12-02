@@ -24,6 +24,7 @@ const ICONS = {
   plan: ['M5 4h14v16H5z', 'M9 9h6M9 13h6M9 17h3'],
   pantry: ['M7 3h10v4H7z', 'M6 7h12v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z', 'M9 12h6'],
   trend: ['M4 18l5-6 4 3 7-9'],
+  share: ['M12 15V4M8 8l4-4 4 4', 'M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7'],
   profile: ['M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0', 'M4 20c1.5-4 5-5 8-5s6.5 1 8 5'],
 } as const;
 

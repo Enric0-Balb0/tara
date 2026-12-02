@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { buildDayImage, type DayImageInput } from './dayImage';
 import { CIQUAL_ATTRIBUTION } from './sources';
 
-const value = (amount: number, provenance = 'reference') => ({ amount, provenance, confidence: 1 });
+const value = (amount: number, provenance = 'reference') => ({
+  amount,
+  provenance,
+  confidence: 1,
+});
 
 const snapshot = (provenance = 'reference') => ({
   energy_kcal: value(100, provenance),
@@ -73,7 +77,13 @@ describe('buildDayImage', () => {
       ...base,
       entries: [
         ...base.entries,
-        { mealSlotId: 'b', foodName: 'Ignoto', quantity: 10, unit: 'g', snapshot: noEnergy },
+        {
+          mealSlotId: 'b',
+          foodName: 'Ignoto',
+          quantity: 10,
+          unit: 'g',
+          snapshot: noEnergy,
+        },
       ],
     });
     expect(image.totals[0]?.total).toBe('≥ 400');
@@ -114,7 +124,10 @@ describe('buildDayImage', () => {
       'Inserito a mano',
       'Calcolato da ricette',
     ]);
-    const manualOnly = buildDayImage({ ...base, entries: [entry('a', 'A', 1, 'manual')] });
+    const manualOnly = buildDayImage({
+      ...base,
+      entries: [entry('a', 'A', 1, 'manual')],
+    });
     expect(manualOnly.sources).toEqual(['Inserito a mano']);
   });
 
