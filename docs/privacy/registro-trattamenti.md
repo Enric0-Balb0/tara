@@ -1,0 +1,147 @@
+# Registro delle attività di trattamento
+
+Ultima revisione: 02/12/2026
+
+> Bozza tecnica, non un parere legale. Va riletta da un professionista prima di aprire Tara ad altre persone.
+
+Registro tenuto ai sensi dell'art. 30, paragrafo 1, GDPR. L'esenzione del paragrafo 5 non vale per Tara, perché tratta dati dell'art. 9. Finché l'unico utente è lo sviluppatore, che tratta i propri dati, probabilmente vale l'esenzione domestica (art. 2, paragrafo 2, lettera c): il registro si tiene comunque, per essere pronti alla F5.
+
+## Titolare
+
+| Campo | Valore |
+| --- | --- |
+| Titolare | [TITOLARE: nome e contatto da completare prima della F5, uguali all'informativa] |
+| Rappresentante (art. 27) | Non serve: il titolare è in Italia |
+| Responsabile della protezione dei dati (art. 37) | Non serve: nessun trattamento su larga scala |
+| Contitolari | Nessuno |
+
+## Misure di sicurezza comuni (art. 32)
+
+Valgono per tutti i trattamenti, salvo dove indicato.
+
+- **In transito:** HTTPS tra app, API e Supabase. Tra API e database `sslmode=require`; la verifica del certificato (`verify-full`) è pronta nel codice, manca il certificato CA di Supabase.
+- **Sul server:** sicurezza per riga attiva su ogni tabella, imposta da un test (senza policy: blocca i ruoli diversi dal proprietario, non separa gli utenti dell'API); Data API di Supabase spenta, quindi l'app parla solo con l'API; token verificati con la chiave pubblica di Supabase (JWKS), senza segreti condivisi.
+- **Isolamento tra utenti:** oggi applicativo (`WHERE user_id = …`). Prima della sincronizzazione: ruolo del database senza proprietà delle tabelle e policy per utente (previsto).
+- **Sul telefono:** dati filtrati per utente; "Esci e cancella i dati da questo telefono" e "Elimina l'account" tolgono davvero le righe dell'utente. Cifratura del database (SQLCipher), sessione in SecureStore ed esclusione dal backup di Android sono previste (RNF-15), con la prossima development build.
+- **Log:** nessun dato personale (RNF-16). Una riga per richiesta con metodo, template della rotta, stato, durata e un id generato dal server; access log di uvicorn spento; parametri SQL nascosti negli errori.
+- **Segreti:** solo nei segreti di GitHub e nelle variabili di Render; gitleaks su ogni commit e sulla storia completa. La chiave segreta di Supabase per la cancellazione sta solo su Render.
+- **Accesso amministrativo:** regole in `docs/processo.md`, sezione "Accesso ai dati personali"; registro in `registro-accessi.md`.
+
+## Trattamenti attivi
+
+### T1. Account e accesso
+
+| Campo | Contenuto |
+| --- | --- |
+| Finalità | Creare e gestire l'account; accedere con un codice via email |
+| Base giuridica | Esecuzione del servizio richiesto (art. 6, paragrafo 1, lettera b) |
+| Interessati | Utenti di Tara |
+| Dati | Email; identificativo pseudonimo dell'utente (`user_id`, il `sub` di Supabase); data del primo accesso (`app_user`); token di sessione sul telefono; IP e orari nel registro di Supabase Auth |
+| Destinatari | Supabase (Auth); il fornitore delle email (vedi T6) |
+| Trasferimenti extra-UE | Dati in UE; accessi di assistenza di Supabase dagli Stati Uniti con le SCC del DPA (vedi `fornitori.md`) |
+| Conservazione | Fino all'eliminazione dell'account. Registro di Supabase Auth secondo il piano di Supabase (da verificare) |
+| Misure specifiche | Iscrizioni chiuse: gli account li crea lo sviluppatore. Nessuna password |
+
+### T2. Diario e dati di salute
+
+| Campo | Contenuto |
+| --- | --- |
+| Finalità | Registrare alimenti, quantità, peso, acqua, target, piano, ricette e pasti salvati; mostrare totali, andamenti e progressi |
+| Base giuridica | Consenso esplicito ai dati di salute (art. 9, paragrafo 2, lettera a) e art. 6, paragrafo 1, lettera b |
+| Interessati | Utenti di Tara, maggiorenni per autodichiarazione |
+| Dati | Dati relativi alla salute (art. 9): diario con alimenti, quantità, date e pasti; peso e proteine per chilo; acqua; tipi di giornata, target e piano; ricette, pasti salvati, alimenti personali, preferiti e impostazioni, trattati con le stesse misure perché possono rivelare salute o convinzioni |
+| Destinatari | Nessuno di Tara: oggi i dati stanno sul telefono; se il backup automatico di Android è attivo, Google (Drive dell'utente) riceve una copia del database e della sessione, finché non si imposta `allowBackup: false` (RNF-15). Con la sincronizzazione: Supabase (database) e Render (in transito) |
+| Trasferimenti extra-UE | Nessuno da parte di Tara oggi; per il backup Google dell'utente, secondo Google (da verificare). Con la sincronizzazione, come T1 |
+| Conservazione | Fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Le righe eliminate restano come `deleted_at` per la sincronizzazione: scadenza a 30 giorni prevista con la sincronizzazione |
+| Misure specifiche | Nessuna scrittura nel diario senza conferma dell'utente; export in JSON (`tara-export`, versione 1) pronto nel codice, il pulsante arriva con un prossimo aggiornamento |
+
+### T3. Prova del consenso
+
+| Campo | Contenuto |
+| --- | --- |
+| Finalità | Dimostrare chi ha acconsentito, a quale versione dell'informativa, quando e con quale versione dell'app (art. 7, paragrafo 1); applicare la revoca |
+| Base giuridica | Obbligo di dimostrare il consenso (art. 7, paragrafo 1, con l'art. 6, paragrafo 1, lettera c). Da verificare con un professionista |
+| Interessati | Utenti di Tara |
+| Dati | `consent_record`: finalità (`health_data`), versione dell'informativa, dichiarazione di avere almeno 18 anni, data del consenso e della revoca, versione dell'app |
+| Destinatari | Nessuno di Tara: oggi solo sul telefono; se il backup automatico di Android è attivo, Google (Drive dell'utente) riceve una copia del database e della sessione, finché non si imposta `allowBackup: false` (RNF-15) |
+| Trasferimenti extra-UE | Nessuno da parte di Tara; per il backup Google dell'utente, come T2 |
+| Conservazione | Sul telefono fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Con la sincronizzazione anche sul server, finché esiste l'account |
+| Misure specifiche | Righe append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova |
+
+### T4. Eliminazione dell'account e traccia delle eliminazioni
+
+| Campo | Contenuto |
+| --- | --- |
+| Finalità | Eseguire la cancellazione (art. 17); riapplicarla se si ripristina un backup precedente; far rifiutare dagli endpoint che leggono o scrivono dati personali (oggi `/v1/me`) i token emessi prima dell'eliminazione, che restano validi fino alla scadenza |
+| Base giuridica | Adempimento dell'obbligo di cancellazione (art. 17 con l'art. 6, paragrafo 1, lettera c) e legittimo interesse a non far rinascere un account cancellato (art. 6, paragrafo 1, lettera f). Da verificare con un professionista |
+| Interessati | Utenti che hanno eliminato l'account |
+| Dati | `account_deletion`: identificativo pseudonimo e data dell'eliminazione. Nessuna email, nessun dato di salute |
+| Destinatari | Supabase (database; Admin API per togliere l'utente da Supabase Auth) |
+| Trasferimenti extra-UE | Come T1 |
+| Conservazione | Senza scadenza, finché può esistere un backup da cui l'account rinascerebbe e un token vecchio da rifiutare. Da rivedere quando i backup avranno una conservazione definita |
+| Misure specifiche | `DELETE /v1/me` cancella in una transazione la riga di `app_user`, con a cascata i dati personali sul server, e scrive la traccia; poi cancella l'utente da Supabase Auth. Se l'ultimo passo fallisce la chiamata si ripete e arriva in fondo. Il telefono si pulisce solo dopo la conferma del server |
+
+### T5. Ricerca di un prodotto per codice a barre
+
+| Campo | Contenuto |
+| --- | --- |
+| Finalità | Trovare i valori nutrizionali di un prodotto confezionato (RF-10) |
+| Base giuridica | Art. 6, paragrafo 1, lettera b. Il codice a barre, legato all'utente che lo cerca, può rivelare abitudini alimentari: si tratta come T2 |
+| Interessati | Utenti di Tara |
+| Dati | Codice a barre nella richiesta all'API, insieme al token dell'utente |
+| Destinatari | Open Food Facts riceve solo il codice a barre, dal server di Tara, con lo User-Agent del progetto: nessun token, email, `user_id` o IP dell'utente |
+| Trasferimenti extra-UE | Nessuno |
+| Conservazione | Cache in memoria per codice a barre, senza utente: 24 ore se il prodotto esiste, un'ora se non esiste. Non entra nei log di Tara; se i log del bordo di Render registrano il percorso, e per quanto tempo: da verificare |
+| Misure specifiche | Il telefono non chiama mai Open Food Facts direttamente |
+
+### T6. Invio del codice di accesso via email
+
+| Campo | Contenuto |
+| --- | --- |
+| Finalità | Mandare il codice monouso per accedere |
+| Base giuridica | Art. 6, paragrafo 1, lettera b |
+| Interessati | Utenti di Tara |
+| Dati | Email e codice |
+| Destinatari | Oggi il servizio email predefinito di Supabase; previsto Brevo, con tracciamento di aperture e clic spento e nessun contatto salvato |
+| Trasferimenti extra-UE | Da verificare per il fornitore in uso (vedi `fornitori.md`) |
+| Conservazione | Secondo il fornitore (da verificare) |
+| Misure specifiche | Nessuna email di marketing |
+
+### T7. Sicurezza e log tecnici
+
+| Campo | Contenuto |
+| --- | --- |
+| Finalità | Proteggere il servizio, trovare e correggere i malfunzionamenti |
+| Base giuridica | Legittimo interesse (art. 6, paragrafo 1, lettera f), limitato ai dati tecnici |
+| Interessati | Utenti di Tara e chiunque chiami l'API |
+| Dati | Log di Tara: metodo, template della rotta, stato, durata, id della richiesta generato dal server. Log dei fornitori: IP e orari (Render, Supabase) |
+| Destinatari | Render, Supabase |
+| Trasferimenti extra-UE | Come T1 e `fornitori.md` |
+| Conservazione | Secondo i fornitori: durata dei log di Render Free e di Supabase da verificare |
+| Misure specifiche | Un test verifica che una richiesta con codice a barre, query o token non lasci nei log né codice, né IP, né header `Authorization` |
+
+### T8. Richieste degli interessati
+
+| Campo | Contenuto |
+| --- | --- |
+| Finalità | Rispondere alle richieste di accesso, rettifica, cancellazione, limitazione, portabilità e opposizione (artt. 15-22) |
+| Base giuridica | Art. 6, paragrafo 1, lettera c |
+| Interessati | Chi scrive al titolare |
+| Dati | Email e contenuto della richiesta |
+| Destinatari | Nessuno |
+| Trasferimenti extra-UE | Dipende dalla casella email del titolare (da verificare) |
+| Conservazione | Il tempo di rispondere (entro un mese, art. 12, paragrafo 3) più un anno, come prova della risposta. Proposta da confermare |
+| Misure specifiche | Quasi tutto si fa nell'app: rettifica, revoca, eliminazione dell'account; export con un prossimo aggiornamento |
+
+## Trattamenti previsti, non attivi
+
+Entrano nel registro con la loro riga quando partono.
+
+| Trattamento | Quando | Note |
+| --- | --- | --- |
+| Sincronizzazione dei dati di salute sul server | Passo 4 della F1 | Supabase (`eu-central-1`); prima, ruolo del database con policy per utente e test tra utenti diversi |
+| Backup del database | Con la sincronizzazione | Cifrati prima di lasciare la macchina, destinazione UE, al massimo 30 giorni, mai come artefatto di GitHub; dopo un ripristino si riapplica `account_deletion` |
+| Funzioni AI (etichette, voce, foto dei pasti) | F3 e F4 | Consenso separato, DPIA definitiva, fornitore a pagamento con DPA e senza addestramento sui dati, foto senza EXIF, nessun identificativo nel payload |
+| Foto delle etichette nel set di valutazione | Con RF-13 | Solo dati dello sviluppatore o consenso separato `eval_dataset` |
+| Crash reporting | Da decidere | Spento per default, consenso `diagnostics`, nessun dato di salute negli eventi |
+| Foto progressi | F2 | Solo sul telefono, cifrate, mai inviate all'AI (RNF-12) |

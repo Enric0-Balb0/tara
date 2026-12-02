@@ -126,7 +126,7 @@ Regole per le migrazioni:
 **Database di produzione, una volta per progetto.** Si fa da una finestra di PowerShell dedicata, da chiudere alla fine. La stringa di connessione non va mai in `.env`: lì la leggerebbero anche server locale e migrazioni autogenerate.
 
 ```powershell
-# Estensioni e ruolo tara (SQL editor di Supabase o MCP, come postgres): infra/supabase/bootstrap.sql
+# Estensioni e ruolo tara (SQL editor di Supabase, come postgres): infra/supabase/bootstrap.sql
 cd services/api
 uv run python -m tara_api.db_role   # password di tara: segreto GitHub e appunti per Render
 $env:TARA_DATABASE_URL = Get-Clipboard   # postgresql://tara.<ref>:…@…pooler.supabase.com:5432/postgres?sslmode=require
@@ -229,7 +229,7 @@ Queste impostazioni non stanno nel repository e si fanno una volta dalla pagina 
 
   Su Render serve anche `TARA_SUPABASE_URL=https://fbwlepzrrvtngvbyktiv.supabase.co`, che non è un segreto: da lì l'API scarica la JWKS pubblica del progetto e verifica i token di Supabase Auth senza segreti condivisi (RNF-04). Senza, gli endpoint autenticati come `/v1/me` rispondono 503; una richiesta senza token riceve comunque 401, quindi la collezione Postman del CD resta verde. La imposta Enrico (*Environment* del servizio, *Save, rebuild, and deploy*).
 - Cambio della password del database: `uv run python -m tara_api.db_role` da `services/api`. Chiede un access token personale di Supabase (*Account → Access Tokens*, da revocare dopo). Genera una password nuova e manda a Supabase solo la sua impronta SCRAM, poi aggiorna il segreto GitHub e copia la stringa negli appunti. Su Render va incollata a mano in `TARA_DATABASE_URL` (*Save, rebuild, and deploy*); alla fine si svuotano gli appunti. Password e token non compaiono mai nell'output.
-- Verifica del certificato del database (RNF-16). Finché `TARA_DATABASE_URL` non ha `sslmode=verify-full` l'API in produzione scrive un warning all'avvio. Ordine sicuro, passo per Enrico:
+- Verifica del certificato del database (audit L12). Finché `TARA_DATABASE_URL` non ha `sslmode=verify-full` l'API in produzione scrive un warning all'avvio. Ordine sicuro, passo per Enrico:
   1. Scarica il CA dal pannello Supabase (*Database → Settings → SSL Configuration*), lo salva in `services/api/certs/supabase-ca.crt` (vedi il README lì) e lo committa in una PR. Dopo il deploy l'immagine lo contiene in `/app/certs/supabase-ca.crt`.
   2. Prova la connessione da una finestra PowerShell dedicata, con un URL locale che punta al file del repository (`...?sslmode=verify-full&sslrootcert=<percorso>/services/api/certs/supabase-ca.crt`), mai incollato in chat.
   3. Solo se funziona: `uv run python -m tara_api.db_role --verify-full`. Scrive nel segreto GitHub `sslmode=verify-full&sslrootcert=/app/certs/supabase-ca.crt`, prova il pooler con il file locale e copia la stringa per Render. Senza il flag resta `sslmode=require`, così una rotazione normale della password non annulla `verify-full` per sbaglio una volta adottato (in quel caso va usato sempre il flag).
@@ -242,6 +242,18 @@ Queste impostazioni non stanno nel repository e si fanno una volta dalla pagina 
      ```
 - Log del backend: una riga per richiesta con metodo, template della rotta, stato, durata e id casuale; mai IP, query, header o percorso grezzo. Uvicorn gira con `--no-access-log`.
 - Chiavi dei modelli AI della pipeline: in `pipelines/catalog/.env` (modello in `.env.example`). Si incollano solo lì, mai in chat, nei commit o nelle issue; gitleaks blocca i commit che le contengono.
+
+## Accesso ai dati personali
+
+Sono dati personali di produzione: le tabelle con `user_id` o legate a un utente (oggi `app_user`, `account_deletion` e gli alimenti personali di `food`; con la sincronizzazione tutte le tabelle sincronizzate, compreso `consent_record`), gli schemi di Supabase Auth (`auth.users` e le sessioni) e i log di Supabase Auth e di Render, che contengono email e IP. Il catalogo dei generici e lo schema non lo sono. Le regole valgono già oggi, anche se l'unico utente è Enrico, così l'abitudine c'è prima che arrivino i dati degli amici.
+
+- **Niente strumenti AI sui dati personali di produzione.** Nessuna interrogazione delle tabelle personali di produzione con assistenti di programmazione, server MCP o chat, nemmeno per un conteggio o un debug veloce. Una query fatta da un assistente manda il risultato al suo fornitore: per i dati di salute di altre persone è una comunicazione a un terzo senza base giuridica né DPA. Lo stesso vale per i log di Supabase Auth e di Render: si leggono nel pannello, non si incollano in chat.
+- **Server MCP di Supabase solo in sola lettura, oppure su un progetto di sviluppo.** Con il progetto di produzione l'MCP serve per schema, advisor e catalogo, in sola lettura; le scritture (migrazioni, `bootstrap.sql`, prove) passano dal CD, dall'SQL editor del pannello o da un progetto Supabase di sviluppo senza dati veri. Il server MCP ufficiale ha le opzioni `--read-only` e `--project-ref`; per il connettore di claude.ai la sola lettura è **da verificare**: finché non è chiaro, vale la regola sopra e l'MCP non tocca le tabelle personali.
+- **Un registro degli accessi.** Ogni accesso amministrativo ai dati personali di produzione (lettura, modifica, export, anche un conteggio) va in `docs/privacy/registro-accessi.md` prima di chiudere la sessione: data, strumento, tabelle, motivo, numero di utenti. Il file è pubblico: niente email, id, valori o risultati.
+- **Accesso minimo.** Quando serve davvero (una richiesta di un utente, la verifica di una cancellazione, un incidente) si usa l'SQL editor del pannello di Supabase o una finestra di PowerShell dedicata, con la query più stretta possibile: conteggi ed esistenza invece del contenuto.
+- **I dati restano dove sono.** Mai dati personali di produzione in issue, PR, commit, log dei workflow, fixture dei test o file locali fuori da una finestra dedicata. I test usano dati sintetici.
+
+Una violazione di queste regole che espone dati di altri è un data breach: si segue `docs/privacy/data-breach.md`.
 
 ## Preparare una nuova macchina
 
