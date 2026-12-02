@@ -46,7 +46,7 @@ describe('syncConsent', () => {
   });
 
   it('utente A con consenso, poi utente B senza: B vede solo il consenso', async () => {
-    await grantConsent(db, A, NOW);
+    await grantConsent(db, A, NOW, null);
     const asA = syncConsent({ userId: null, latest: null }, A, read);
     expect(asA.latest?.user_id).toBe(A);
     expect(screen(asA)).toBe('app');
@@ -64,7 +64,7 @@ describe('syncConsent', () => {
   });
 
   it('dopo "Esci e cancella" il consenso si chiede di nuovo al rientro', async () => {
-    await grantConsent(db, A, NOW);
+    await grantConsent(db, A, NOW, null);
     const asA = syncConsent({ userId: null, latest: null }, A, read);
     expect(screen(asA)).toBe('app');
     await wipePersonalData(db, A);

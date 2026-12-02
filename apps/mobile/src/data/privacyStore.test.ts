@@ -163,9 +163,9 @@ async function seed(user: string, tag: string) {
     STAMP,
   );
   await db.runAsync(
-    `INSERT INTO consent_record (id, user_id, purpose, policy_version, age_confirmed, granted_at,
-       created_at, updated_at)
-     VALUES (?, ?, 'health_data', '2026-11-28', 1, ?, ?, ?)`,
+    `INSERT INTO consent_record (id, user_id, purpose, policy_version, app_version, age_confirmed,
+       granted_at, created_at, updated_at)
+     VALUES (?, ?, 'health_data', '2026-11-28', '1.0.0', 1, ?, ?, ?)`,
     `cr-${tag}`,
     user,
     STAMP,
@@ -197,6 +197,12 @@ async function count(table: string, user?: string): Promise<number> {
 }
 
 describe('exportPersonalData', () => {
+  it("include la versione dell'app registrata con il consenso", async () => {
+    await seed(USER, 'a');
+    const exported = await exportPersonalData(db, USER, NOW);
+    expect(exported.tables.consent_record?.[0]).toMatchObject({ app_version: '1.0.0' });
+  });
+
   it('contiene ogni tabella personale e nessuna riga di altri utenti', async () => {
     await seedCatalog();
     await seed(USER, 'a');

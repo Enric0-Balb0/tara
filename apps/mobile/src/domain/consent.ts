@@ -15,6 +15,8 @@ export interface ConsentRow {
   user_id: string;
   purpose: ConsentPurpose;
   policy_version: string;
+  /** Versione dell'app che ha registrato il consenso; null prima della migrazione 16. */
+  app_version: string | null;
   /** 1 se l'utente ha dichiarato di avere almeno 18 anni. */
   age_confirmed: number;
   granted_at: string;

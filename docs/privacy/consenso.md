@@ -27,7 +27,7 @@ Due caselle, entrambe obbligatorie e mai già selezionate:
 
 ## Cosa si registra
 
-Una riga di `consent_record` sul telefono (migrazione 15), in seguito sincronizzata:
+Una riga di `consent_record` sul telefono (migrazioni 15 e 16), in seguito sincronizzata:
 
 | Campo | Valore |
 |---|---|
@@ -35,6 +35,7 @@ Una riga di `consent_record` sul telefono (migrazione 15), in seguito sincronizz
 | `user_id` | L'utente che ha acconsentito |
 | `purpose` | `health_data` |
 | `policy_version` | La versione dell'informativa accettata |
+| `app_version` | La versione dell’app che ha registrato il consenso (NULL nei consensi dati prima della migrazione 16) |
 | `age_confirmed` | 1: l'utente ha dichiarato di avere almeno 18 anni. Il vincolo `consent_health_needs_age` rifiuta un consenso ai dati di salute senza questa dichiarazione |
 | `granted_at` | Data e ora del consenso |
 | `revoked_at` | Data e ora della revoca, NULL finché vale |

@@ -1,29 +1,45 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { showPrompt } from '@/components/showPrompt';
 import { TaraText } from '@/components/TaraText';
-import { POLICY_URL } from '@/config';
+import { TextField } from '@/components/TextField';
+import { API_URL, POLICY_URL } from '@/config';
+import {
+  CONFIRM_WORD,
+  deleteAccount,
+  deleteAccountFailure,
+  freshAccessToken,
+  isDeletionConfirmed,
+  runAccountDeletion,
+} from '@/data/accountDeletion';
 import { useConsent } from '@/data/ConsentProvider';
+import { useSession } from '@/data/SessionProvider';
+import { supabase } from '@/data/supabase';
 import { formatDate, formatTime } from '@/domain/format';
-import { REVOKE_PROMPT } from '@/domain/privacyPrompts';
+import { DELETE_ACCOUNT_PROMPT, REVOKE_PROMPT } from '@/domain/privacyPrompts';
 import { radius, space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
-/** Testo delle voci che arrivano con i prossimi task del piano privacy (P3, P5). */
+/** Testo della voce che arriva con il prossimo task del piano privacy (P5). */
 const COMING = 'Arriva con il prossimo aggiornamento';
 
 /**
  * Privacy e consensi (RNF-09a), dal Profilo: lo stato del consenso ai dati di salute e la
  * revoca. Dopo la revoca la guardia di `_layout.tsx` riporta alla schermata del consenso; i
- * dati restano sul telefono. Export (RNF-09c) ed eliminazione dell'account (RNF-09b)
- * arrivano qui con i task P5 e P3.
+ * dati restano sul telefono. L'eliminazione dell'account (RNF-09b) chiede due conferme, la
+ * seconda scrivendo ELIMINA; l'export (RNF-09c) arriva qui con il task P5.
  */
 export default function PrivacyScreen() {
   const { colors } = useTheme();
   const { latest, revoke } = useConsent();
+  const { session, signOut } = useSession();
   const revoking = useRef(false);
+  const deleting = useRef(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
   const panel = [styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }];
 
   const granted = latest === null ? null : new Date(latest.granted_at);
@@ -44,6 +60,36 @@ export default function PrivacyScreen() {
         });
       },
     });
+
+  const confirmDelete = () =>
+    showPrompt(DELETE_ACCOUNT_PROMPT, { deleteAccount: () => setConfirmingDelete(true) });
+
+  const eraseAccount = async () => {
+    if (session === null || deleting.current) return;
+    deleting.current = true;
+    setBusy(true);
+    const token = await freshAccessToken(() => supabase.auth.getSession());
+    if (token === null) {
+      deleting.current = false;
+      setBusy(false);
+      Alert.alert(
+        'Account non eliminato',
+        deleteAccountFailure({ kind: 'failed', reason: 'unauthorized' }),
+      );
+      return;
+    }
+    const outcome = await runAccountDeletion({
+      remove: () => deleteAccount(token, { apiUrl: API_URL }),
+      wipeAndSignOut: () => signOut({ wipe: true }),
+    });
+    if (outcome.kind === 'deleted') return; // la guardia di `_layout.tsx` porta all'accesso
+    deleting.current = false;
+    setBusy(false);
+    if (outcome.kind === 'deleted_local_failed') {
+      console.error('Pulizia dopo l’eliminazione non riuscita', outcome.cause);
+    }
+    Alert.alert('Account non eliminato', deleteAccountFailure(outcome));
+  };
 
   return (
     <ScrollView
@@ -86,12 +132,43 @@ export default function PrivacyScreen() {
             {COMING}
           </TaraText>
         </View>
-        <View accessible accessibilityLabel={`Elimina l’account. ${COMING}`} style={panel}>
-          <TaraText>Elimina l’account</TaraText>
-          <TaraText variant="caption" color="textSecondary">
-            {COMING}
-          </TaraText>
-        </View>
+        {confirmingDelete ? (
+          <View style={panel} testID="conferma-eliminazione">
+            <TaraText variant="bodyStrong">Elimina l’account</TaraText>
+            <TaraText variant="caption" color="textSecondary">
+              Per confermare scrivi {CONFIRM_WORD}.
+            </TaraText>
+            <TextField
+              label={`Scrivi ${CONFIRM_WORD}`}
+              value={typed}
+              onChangeText={setTyped}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              editable={!busy}
+              testID="campo-elimina"
+              autoFocus
+            />
+            <Button
+              label="Elimina per sempre"
+              onPress={() => void eraseAccount()}
+              disabled={!isDeletionConfirmed(typed) || busy}
+              loading={busy}
+              testID="elimina-per-sempre"
+            />
+            <Button
+              kind="quiet"
+              label="Annulla"
+              testID="annulla-eliminazione"
+              disabled={busy}
+              onPress={() => {
+                setConfirmingDelete(false);
+                setTyped('');
+              }}
+            />
+          </View>
+        ) : (
+          <Button kind="secondary" label="Elimina l’account" onPress={confirmDelete} />
+        )}
       </View>
     </ScrollView>
   );
