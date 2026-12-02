@@ -4,6 +4,7 @@ import { clearCatalog, getFood, replaceCatalog, searchFoods } from './catalogSto
 import {
   createFood,
   deleteFood,
+  foodByBarcode,
   type PersonalFoodInput,
   personalFoods,
   updateFood,
@@ -259,5 +260,131 @@ describe('preferiti e recenti degli alimenti personali', () => {
     expect(await favorites(db, USER)).toEqual([]);
     expect(await recentFoods(db, USER, 10)).toEqual([]);
     expect(await entriesForDay(db, USER, '2026-11-21')).toHaveLength(1);
+  });
+});
+
+describe('barcode degli alimenti personali (RF-10)', () => {
+  const CODE = '3017620422003';
+
+  it('si salva normalizzato e si ritrova da come lo scrive chi lo cerca', async () => {
+    const id = await createFood(db, USER, { ...SKYR, barcode: '036000291452' }, NOW);
+    expect(await db.getFirstAsync('SELECT barcode FROM food WHERE id = ?', id)).toEqual({
+      barcode: '0036000291452',
+    });
+    expect(await foodByBarcode(db, USER, '036000291452')).toEqual({ id, name: 'Skyr bianco' });
+    expect(await foodByBarcode(db, USER, '0036000291452')).toEqual({ id, name: 'Skyr bianco' });
+    expect(await foodByBarcode(db, USER, '03600029145 2')).toEqual({ id, name: 'Skyr bianco' });
+  });
+
+  it('è dell\'utente: un altro non lo vede, un alimento eliminato non c\'è più', async () => {
+    const id = await createFood(db, USER, { ...SKYR, barcode: CODE }, NOW);
+    expect(await foodByBarcode(db, OTHER, CODE)).toBeNull();
+    await deleteFood(db, USER, id, later(1));
+    expect(await foodByBarcode(db, USER, CODE)).toBeNull();
+    await createFood(db, USER, { ...SKYR, barcode: CODE }, later(2));
+  });
+
+  it('un barcode non valido non trova niente', async () => {
+    expect(await foodByBarcode(db, USER, '123')).toBeNull();
+  });
+
+  it('rifiuta un barcode già usato da un altro alimento dell\'utente', async () => {
+    const first = await createFood(db, USER, { ...SKYR, barcode: CODE }, NOW);
+    await expect(
+      createFood(db, USER, { ...SKYR, name: 'Altro', barcode: CODE }, later(1)),
+    ).rejects.toMatchObject({ name: 'BarcodeTakenError', foodId: first });
+    expect(await personalFoods(db, USER)).toHaveLength(1);
+  });
+
+  it('un altro utente può avere lo stesso barcode', async () => {
+    await createFood(db, USER, { ...SKYR, barcode: CODE }, NOW);
+    await createFood(db, OTHER, { ...SKYR, barcode: CODE }, later(1));
+  });
+
+  it('rifiuta un barcode non valido', async () => {
+    await expect(createFood(db, USER, { ...SKYR, barcode: '12ab' }, NOW)).rejects.toThrow(
+      /Barcode non valido/,
+    );
+  });
+
+  it('updateFood lo lascia com\'è se non è indicato, lo cambia o lo toglie se lo è', async () => {
+    const id = await createFood(db, USER, { ...SKYR, barcode: CODE }, NOW);
+    const barcodeOf = async () =>
+      (await db.getFirstAsync<{ barcode: string | null }>('SELECT barcode FROM food WHERE id = ?', id))
+        ?.barcode;
+    await updateFood(db, USER, id, { ...SKYR, name: 'Skyr 2' }, later(1));
+    expect(await barcodeOf()).toBe(CODE);
+    await updateFood(db, USER, id, { ...SKYR, barcode: '96385074' }, later(2));
+    expect(await barcodeOf()).toBe('96385074');
+    await updateFood(db, USER, id, { ...SKYR, barcode: null }, later(3));
+    expect(await barcodeOf()).toBeNull();
+  });
+
+  it('updateFood rifiuta il barcode di un altro alimento e non cambia niente', async () => {
+    const other = await createFood(db, USER, { ...SKYR, name: 'Altro', barcode: CODE }, NOW);
+    const id = await createFood(db, USER, SKYR, later(1));
+    await expect(
+      updateFood(db, USER, id, { ...SKYR, name: 'Cambiato', barcode: CODE }, later(2)),
+    ).rejects.toMatchObject({ name: 'BarcodeTakenError', foodId: other });
+    expect((await getFood(db, id))?.name).toBe('Skyr bianco');
+  });
+
+  it('updateFood con il proprio barcode non è un conflitto', async () => {
+    const id = await createFood(db, USER, { ...SKYR, barcode: CODE }, NOW);
+    expect(await updateFood(db, USER, id, { ...SKYR, barcode: CODE }, later(1))).toBe(true);
+  });
+});
+
+describe('provenienza per valore (RF-11)', () => {
+  it('salva open_food_facts sui valori non toccati e manual sugli altri, con la fonte della scheda', async () => {
+    const id = await createFood(
+      db,
+      USER,
+      {
+        ...SKYR,
+        provenances: { energy_kcal: 'open_food_facts', protein_g: 'manual', fat_g: 'open_food_facts' },
+      },
+      NOW,
+    );
+    const food = await getFood(db, id);
+    const by = Object.fromEntries(food!.nutrients.map((n) => [n.code, [n.provenance, n.confidence]]));
+    expect(by.energy_kcal).toEqual(['open_food_facts', 0.9]);
+    expect(by.fat_g).toEqual(['open_food_facts', 0.9]);
+    expect(by.protein_g).toEqual(['manual', 1]);
+    // Non indicato: scritto a mano; derivato: stimato.
+    expect(by.carbs_g).toEqual(['manual', 1]);
+    expect(by.sodium_mg).toEqual(['estimated', 1]);
+    expect(food?.source).toBe('open_food_facts');
+  });
+
+  it('senza valori di Open Food Facts la fonte resta manual', async () => {
+    const id = await createFood(db, USER, { ...SKYR, provenances: { energy_kcal: 'manual' } }, NOW);
+    expect((await getFood(db, id))?.source).toBe('manual');
+  });
+
+  it('un valore ricavato da un altro è stimato anche se il campo veniva da Open Food Facts', async () => {
+    const id = await createFood(
+      db,
+      USER,
+      {
+        ...SKYR,
+        values: { energy_kj: 1000, energy_kcal: 239, fat_g: 1, carbs_g: 2, protein_g: 3 },
+        derived: ['energy_kcal'],
+        provenances: { energy_kj: 'open_food_facts', energy_kcal: 'open_food_facts' },
+      },
+      NOW,
+    );
+    const by = Object.fromEntries(
+      (await getFood(db, id))!.nutrients.map((n) => [n.code, n.provenance]),
+    );
+    expect(by.energy_kcal).toBe('estimated');
+    expect(by.energy_kj).toBe('open_food_facts');
+  });
+
+  it('updateFood riscrive i valori con le provenienze indicate', async () => {
+    const id = await createFood(db, USER, { ...SKYR, provenances: { fat_g: 'open_food_facts' } }, NOW);
+    await updateFood(db, USER, id, { ...SKYR, provenances: { fat_g: 'manual' } }, later(1));
+    const fat = (await getFood(db, id))!.nutrients.find((n) => n.code === 'fat_g');
+    expect(fat).toMatchObject({ provenance: 'manual', confidence: 1 });
   });
 });

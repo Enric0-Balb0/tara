@@ -51,7 +51,7 @@ describe('initDatabase', () => {
     ]);
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(16);
+    expect(SCHEMA_VERSION).toBe(17);
   });
 
   it('chi trova il database occupato aspetta invece di fallire subito', async () => {
@@ -255,10 +255,55 @@ describe('migrazione alla versione 16', () => {
     );
     await initDatabase(old);
     const version = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(version?.user_version).toBe(16);
+    expect(version?.user_version).toBe(SCHEMA_VERSION);
     expect(await old.getFirstAsync("SELECT app_version FROM consent_record WHERE id = 'c1'")).toEqual(
       { app_version: null },
     );
+  });
+});
+
+describe('migrazione alla versione 17', () => {
+  const insert = (id: string, user: string | null, barcode: string | null, extra = '') =>
+    db.runAsync(
+      `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, created_at,
+         updated_at, barcode, deleted_at)
+       VALUES (?, ?, 'Skyr', 'not_applicable', 'g', 'skyr', 'manual', 'x', 'x', ?, ${extra || 'NULL'})`,
+      id,
+      user,
+      barcode,
+    );
+
+  it('migra un database della versione 16: gli alimenti restano, senza barcode', async () => {
+    const old = openTestDatabase();
+    for (const migration of MIGRATIONS.slice(0, 16)) await old.execAsync(migration);
+    await old.execAsync('PRAGMA user_version = 16');
+    await old.runAsync(
+      "INSERT INTO food (id, name, state, base_unit, search_text) VALUES ('f1', 'Skyr', 'not_applicable', 'g', 'skyr')",
+    );
+    await initDatabase(old);
+    expect(await old.getFirstAsync("SELECT barcode FROM food WHERE id = 'f1'")).toEqual({
+      barcode: null,
+    });
+  });
+
+  it('un barcode è unico per utente tra gli alimenti non eliminati (food_barcode_once)', async () => {
+    await insert('a', 'u1', '3017620422003');
+    await expect(insert('b', 'u1', '3017620422003')).rejects.toThrow(/food_barcode_once|food.user_id, food.barcode/);
+    await insert('c', 'u2', '3017620422003');
+  });
+
+  it('un alimento eliminato libera il barcode, senza barcode nessun limite', async () => {
+    await insert('a', 'u1', '3017620422003', "'2026-11-28T08:00:00.000Z'");
+    await insert('b', 'u1', '3017620422003');
+    await insert('c', 'u1', null);
+    await insert('d', 'u1', null);
+  });
+
+  it('il barcode è fatto di sole cifre, da 8 a 14 (food_barcode_valid)', async () => {
+    await expect(insert('a', 'u1', '123')).rejects.toThrow(/food_barcode_valid/);
+    await expect(insert('b', 'u1', '30176204220ab')).rejects.toThrow(/food_barcode_valid/);
+    await expect(insert('c', 'u1', '123456789012345')).rejects.toThrow(/food_barcode_valid/);
+    await insert('d', 'u1', '96385074');
   });
 });
 
