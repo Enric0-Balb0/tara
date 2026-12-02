@@ -20,7 +20,7 @@ Per ogni fornitore: che ruolo ha rispetto ai dati degli utenti di Tara (responsa
 | Google (Gemini API) | Nessuno oggi | Nessuno | — | Solo per tradurre il catalogo |
 | Fornitori AI per gli utenti | Responsabile | Foto e testo dei pasti | Da scegliere | Previsto (F3, F4) |
 | Assistenti AI di sviluppo | Nessuno, per regola | Nessuno | — | Attivo |
-| Google (backup di Android) | Titolare autonomo per il servizio dell'utente | Dati dell'app nel backup Google dell'utente | — | Attivo finché non si spegne il backup (RNF-15) |
+| Google (backup di Android) | Titolare autonomo per il servizio scelto dall'utente (da verificare) | Dati dell'app nel backup Google dell'utente | — | Attivo finché non si spegne il backup (RNF-15) |
 
 ## Schede
 
@@ -29,7 +29,7 @@ Per ogni fornitore: che ruolo ha rispetto ai dati degli utenti di Tara (responsa
 - **Che cosa fa:** accesso (Supabase Auth) e database Postgres. Con la sincronizzazione conterrà tutti i dati di salute.
 - **Dati oggi:** email e registro degli accessi con IP in Supabase Auth; nel database `app_user` (id e data del primo accesso) e `account_deletion` (id e data dell'eliminazione).
 - **Regione:** `eu-central-1` (AWS, Francoforte).
-- **DPA:** pubblico, accettato con i termini del servizio, con le clausole contrattuali tipo (SCC) e l'elenco dei sub-responsabili (versione dell'01/06/2026 nell'audit). **Da verificare** la versione del DPA in vigore e l'elenco aggiornato dei sub-responsabili.
+- **DPA:** pubblico, accettato con i termini del servizio, con le clausole contrattuali tipo (SCC), secondo l'audit; elenco dei sub-responsabili dell'01/06/2026 (audit). Versione del DPA non verificata: **da verificare** la versione in vigore e l'elenco aggiornato dei sub-responsabili.
 - **Trasferimenti:** assistenza e alcuni sub-responsabili dagli Stati Uniti, con le SCC. Supabase pubblica una valutazione d'impatto del trasferimento (TIA), secondo l'audit.
 - **Conservazione presso il fornitore:** durata del registro degli accessi di Supabase Auth sul piano Free **da verificare**. Backup automatici non promessi sul piano Free.
 - **Sicurezza:** cifratura AES-256 a riposo dichiarata da Supabase. Data API spenta nel progetto di Tara.
@@ -105,7 +105,7 @@ Cosa non esce mai verso questi fornitori: email, `user_id`, token, metadati EXIF
 
 ### Google (backup automatico di Android)
 
-- **Situazione:** finché `allowBackup` non è spento, il backup automatico di Android può copiare il database e la sessione dell'app nel Google Drive dell'utente, se l'utente lo ha attivo. È un servizio che l'utente ha scelto con Google, non un fornitore di Tara.
+- **Situazione:** finché `allowBackup` non è spento, il backup automatico di Android può copiare il database e la sessione dell'app nel Google Drive dell'utente, se l'utente lo ha attivo. È un servizio che l'utente ha scelto con Google, non un fornitore di Tara: il ruolo di Google come titolare autonomo è **da verificare**.
 - **Previsto:** backup disattivato per i dati di Tara (RNF-15), con la prossima development build. Fino ad allora l'informativa lo dichiara.
 
 ## Da verificare prima della F5
@@ -117,3 +117,4 @@ Cosa non esce mai verso questi fornitori: email, `user_id`, token, metadati EXIF
 5. Expo: DPA per il piano Free, se si attiva EAS Update o Observe.
 6. GitHub: visibilità degli artefatti nei repository pubblici.
 7. Gemini e altri fornitori AI: termini al momento della scelta.
+8. Google, backup automatico di Android: ruolo (titolare autonomo) e luogo dei dati.

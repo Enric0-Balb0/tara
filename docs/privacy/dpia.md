@@ -26,7 +26,7 @@ La piccola scala non esenta. Questa bozza copre la F5 senza AI; la sezione 6 ele
 
 1. Accesso con un codice via email (Supabase Auth).
 2. Consenso esplicito ai dati di salute e dichiarazione di avere almeno 18 anni, prima di qualsiasi altra schermata.
-3. Tutti i dati di salute si scrivono e restano nel database SQLite del telefono.
+3. Tutti i dati di salute si scrivono nel database SQLite del telefono. Finché non si imposta `allowBackup: false` (RNF-15), il backup automatico di Android, se l'utente lo ha attivo, ne copia il database e la sessione nel suo Google Drive (R3).
 4. Il server vede solo: l'identificativo dell'account, le ricerche per codice a barre (inoltrate a Open Food Facts senza dati dell'utente) e la richiesta di eliminazione.
 
 **Flusso con la sincronizzazione (passo 4 della F1).** Una copia dei dati di salute va nel database di Supabase a Francoforte, attraverso l'API su Render. Questa DPIA va aggiornata prima che la sincronizzazione esca.
@@ -38,7 +38,7 @@ La piccola scala non esenta. Questa bozza copre la F5 senza AI; la sezione 6 ele
 - **Finalità determinata:** tenere il proprio diario e vedere i progressi. Nessuna pubblicità, profilazione commerciale, vendita o decisione automatica con effetti giuridici.
 - **Base giuridica:** consenso esplicito (art. 9, paragrafo 2, lettera a) per i dati di salute; esecuzione del servizio (art. 6, paragrafo 1, lettera b) per l'account.
 - **Minimizzazione:**
-  - local-first: i dati di salute non lasciano il telefono finché non c'è la sincronizzazione;
+  - local-first: i dati di salute non lasciano il telefono finché non c'è la sincronizzazione, salvo il backup automatico di Android dell'utente (R3);
   - `app_user` contiene solo id e data del primo accesso; l'email sta solo in Supabase Auth;
   - Open Food Facts riceve solo il codice a barre;
   - log senza dati personali né IP (RNF-16);
@@ -54,13 +54,13 @@ Probabilità e gravità: bassa, media, alta. "Residuo" è il rischio dopo le mis
 
 | # | Rischio | Origine | Probabilità | Gravità | Misure in essere | Misure previste | Residuo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| R1 | Un utente vede i dati di un altro | Bug nel filtro per utente, sul server o sul telefono | Bassa oggi (niente dati di salute sul server); media con la sincronizzazione | Alta | Filtro per `user_id` in ogni query; sicurezza per riga attiva; Data API spenta; "Esci e cancella" toglie solo le righe dell'utente uscito | Ruolo del database con policy per utente e test tra utenti diversi, prima della sincronizzazione | Basso oggi |
-| R2 | Furto o perdita del telefono, copia del database | Database e sessione in chiaro sul telefono | Media | Alta | Cifratura di piattaforma di Android (telefono bloccato) | SQLCipher, sessione in SecureStore, backup Android spento (RNF-15) | Medio fino alla development build, poi basso |
+| R1 | Un utente vede i dati di un altro | Bug nel filtro per utente, sul server o sul telefono | Bassa oggi (niente dati di salute sul server); media con la sincronizzazione | Alta | Filtro per `user_id` in ogni query; RLS attiva su ogni tabella (senza policy né `FORCE`: blocca i ruoli diversi dal proprietario, non separa gli utenti dell'API); Data API spenta; "Esci e cancella" toglie solo le righe dell'utente uscito | Ruolo del database con policy per utente e test tra utenti diversi, prima della sincronizzazione | Basso oggi |
+| R2 | Furto o perdita del telefono, copia del database | Database e sessione in chiaro sul telefono | Media | Alta | Cifratura di piattaforma di Android: dipende dal dispositivo e dal blocco schermo, non verificata da Tara | SQLCipher, sessione in SecureStore, backup Android spento (RNF-15) | Medio fino alla development build, poi basso |
 | R3 | Dati nel backup Google dell'utente, ripristinabili altrove | `allowBackup` attivo per default | Media | Media | Dichiarato nell'informativa | `allowBackup: false` (RNF-15) | Medio fino alla development build |
 | R4 | Accesso abusivo al database di produzione | Credenziali trapelate, man-in-the-middle tra Render e Supabase | Bassa | Alta | Segreti solo su GitHub e Render; gitleaks; rotazione con `db_role`; TLS | `sslmode=verify-full` con il CA di Supabase | Basso |
 | R5 | Dati di salute nei log o nei dati di un fornitore | Log con IP e percorsi, errori con parametri SQL | Bassa | Media | Log solo con template della rotta, stato, durata, id; access log spento; parametri SQL nascosti | — | Basso |
 | R6 | Dati di terzi inviati al fornitore di un assistente AI | Query su produzione dal server MCP di Supabase | Media senza regole | Alta | Regola in `docs/processo.md` e registro degli accessi | MCP in sola lettura o su un progetto di sviluppo | Basso |
-| R7 | Cancellazione incompleta o account che rinasce | Errore a metà cancellazione; ripristino di un backup | Bassa | Media | Transazione con cascata; Admin API idempotente; `account_deletion` rifiuta i token vecchi (410) | Riapplicare `account_deletion` dopo ogni ripristino; scadenza delle righe eliminate | Basso |
+| R7 | Cancellazione incompleta o account che rinasce | Errore a metà cancellazione; ripristino di un backup | Bassa | Media | Transazione con cascata; Admin API idempotente; `account_deletion` fa rifiutare i token vecchi (410) dagli endpoint che leggono o scrivono dati personali (oggi `/v1/me`) | Riapplicare `account_deletion` dopo ogni ripristino; scadenza delle righe eliminate | Basso |
 | R8 | Consenso non valido o non dimostrabile | Caselle preselezionate, prova persa | Bassa | Media | Caselle obbligatorie e vuote; `consent_record` con versione dell'informativa e dell'app | Prova anche sul server con la sincronizzazione (oggi "Esci e cancella" la cancella) | Basso |
 | R9 | Uso dell'app da parte di minori o di persone con disturbi alimentari | Contenuti su dieta, peso, peak week | Bassa (cerchia ristretta) | Alta | Autodichiarazione 18+ | Avvisi e rimando a un professionista per RF-141 e RF-95, testi neutri (`qualificazione-mdr.md`) | Medio, da rivalutare per gli store |
 | R10 | Indisponibilità o perdita dei dati | Telefono perso senza sincronizzazione; nessun backup del server | Media | Media | — | Export; sincronizzazione; backup cifrati | Medio |

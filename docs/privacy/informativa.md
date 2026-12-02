@@ -70,12 +70,12 @@ Le funzioni con intelligenza artificiale non sono ancora attive. Prima di attiva
 | Dato | Conservazione |
 |---|---|
 | Dati di salute e dell'account | Finché tieni l'account. Con "Esci e cancella i dati da questo telefono" spariscono dal telefono; con "Elimina l'account" spariscono subito dal server, email compresa, e poi dal telefono (sezione 8). |
-| Registrazioni del consenso | Oggi solo sul telefono, come prova del consenso dato e revocato, fino a "Esci e cancella i dati da questo telefono" o a "Elimina l'account", che le cancellano insieme agli altri dati. Con la sincronizzazione staranno anche sul server, finché tieni l'account. |
+| Registrazioni del consenso | Oggi solo sul telefono (e nel backup automatico di Android, se attivo: sezione 5), come prova del consenso dato e revocato, fino a "Esci e cancella i dati da questo telefono" o a "Elimina l'account", che le cancellano insieme agli altri dati. Con la sincronizzazione staranno anche sul server, finché tieni l'account. |
 | Righe eliminate, tenute per la sincronizzazione | Al massimo 30 giorni (previsto con la sincronizzazione). |
 | Backup dei server | Al massimo 30 giorni (previsto con la sincronizzazione). |
-| Log tecnici | Pochi giorni, secondo i fornitori. I log del server di Tara non contengono il contenuto dei tuoi dati (codici a barre, ricerche, token, email) né il tuo indirizzo IP. |
+| Log tecnici | Secondo i fornitori (durata da verificare). I log del server di Tara non contengono il contenuto dei tuoi dati (codici a barre, ricerche, token, email) né il tuo indirizzo IP. |
 | Registro degli accessi di Supabase Auth | Secondo il piano di Supabase. |
-| Traccia dell'eliminazione dell'account | Solo l'identificativo pseudonimo dell'account e la data dell'eliminazione, senza email né dati di salute. Senza scadenza, per due motivi: se un giorno si ripristina un backup del server fatto prima dell'eliminazione, l'eliminazione si applica di nuovo e i tuoi dati non tornano; e un token di accesso emesso prima dell'eliminazione, che resta valido fino alla sua scadenza, viene rifiutato. |
+| Traccia dell'eliminazione dell'account | Solo l'identificativo pseudonimo dell'account e la data dell'eliminazione, senza email né dati di salute. Senza scadenza, per due motivi: se un giorno si ripristina un backup del server fatto prima dell'eliminazione, l'eliminazione si applica di nuovo e i tuoi dati non tornano; e un token di accesso emesso prima dell'eliminazione, che resta valido fino alla sua scadenza, viene rifiutato dalle funzioni che leggono o scrivono dati personali (oggi la lettura del tuo account). |
 
 ## 8. I tuoi diritti
 

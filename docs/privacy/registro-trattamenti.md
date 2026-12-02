@@ -20,7 +20,7 @@ Registro tenuto ai sensi dell'art. 30, paragrafo 1, GDPR. L'esenzione del paragr
 Valgono per tutti i trattamenti, salvo dove indicato.
 
 - **In transito:** HTTPS tra app, API e Supabase. Tra API e database `sslmode=require`; la verifica del certificato (`verify-full`) è pronta nel codice, manca il certificato CA di Supabase.
-- **Sul server:** sicurezza per riga attiva su ogni tabella, imposta da un test; Data API di Supabase spenta, quindi l'app parla solo con l'API; token verificati con la chiave pubblica di Supabase (JWKS), senza segreti condivisi.
+- **Sul server:** sicurezza per riga attiva su ogni tabella, imposta da un test (senza policy: blocca i ruoli diversi dal proprietario, non separa gli utenti dell'API); Data API di Supabase spenta, quindi l'app parla solo con l'API; token verificati con la chiave pubblica di Supabase (JWKS), senza segreti condivisi.
 - **Isolamento tra utenti:** oggi applicativo (`WHERE user_id = …`). Prima della sincronizzazione: ruolo del database senza proprietà delle tabelle e policy per utente (previsto).
 - **Sul telefono:** dati filtrati per utente; "Esci e cancella i dati da questo telefono" e "Elimina l'account" tolgono davvero le righe dell'utente. Cifratura del database (SQLCipher), sessione in SecureStore ed esclusione dal backup di Android sono previste (RNF-15), con la prossima development build.
 - **Log:** nessun dato personale (RNF-16). Una riga per richiesta con metodo, template della rotta, stato, durata e un id generato dal server; access log di uvicorn spento; parametri SQL nascosti negli errori.
@@ -50,8 +50,8 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 | Base giuridica | Consenso esplicito ai dati di salute (art. 9, paragrafo 2, lettera a) e art. 6, paragrafo 1, lettera b |
 | Interessati | Utenti di Tara, maggiorenni per autodichiarazione |
 | Dati | Dati relativi alla salute (art. 9): diario con alimenti, quantità, date e pasti; peso e proteine per chilo; acqua; tipi di giornata, target e piano; ricette, pasti salvati, alimenti personali, preferiti e impostazioni, trattati con le stesse misure perché possono rivelare salute o convinzioni |
-| Destinatari | Nessuno: oggi i dati stanno solo sul telefono. Con la sincronizzazione: Supabase (database) e Render (in transito) |
-| Trasferimenti extra-UE | Nessuno oggi. Con la sincronizzazione, come T1 |
+| Destinatari | Nessuno di Tara: oggi i dati stanno sul telefono; se il backup automatico di Android è attivo, Google (Drive dell'utente) riceve una copia del database e della sessione, finché non si imposta `allowBackup: false` (RNF-15). Con la sincronizzazione: Supabase (database) e Render (in transito) |
+| Trasferimenti extra-UE | Nessuno da parte di Tara oggi; per il backup Google dell'utente, secondo Google (da verificare). Con la sincronizzazione, come T1 |
 | Conservazione | Fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Le righe eliminate restano come `deleted_at` per la sincronizzazione: scadenza a 30 giorni prevista con la sincronizzazione |
 | Misure specifiche | Nessuna scrittura nel diario senza conferma dell'utente; export in JSON (`tara-export`, versione 1) pronto nel codice, il pulsante arriva con un prossimo aggiornamento |
 
@@ -63,8 +63,8 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 | Base giuridica | Obbligo di dimostrare il consenso (art. 7, paragrafo 1, con l'art. 6, paragrafo 1, lettera c). Da verificare con un professionista |
 | Interessati | Utenti di Tara |
 | Dati | `consent_record`: finalità (`health_data`), versione dell'informativa, dichiarazione di avere almeno 18 anni, data del consenso e della revoca, versione dell'app |
-| Destinatari | Nessuno: oggi solo sul telefono |
-| Trasferimenti extra-UE | Nessuno |
+| Destinatari | Nessuno di Tara: oggi solo sul telefono; se il backup automatico di Android è attivo, Google (Drive dell'utente) riceve una copia del database e della sessione, finché non si imposta `allowBackup: false` (RNF-15) |
+| Trasferimenti extra-UE | Nessuno da parte di Tara; per il backup Google dell'utente, come T2 |
 | Conservazione | Sul telefono fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Con la sincronizzazione anche sul server, finché esiste l'account |
 | Misure specifiche | Righe append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova |
 
@@ -72,7 +72,7 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 
 | Campo | Contenuto |
 | --- | --- |
-| Finalità | Eseguire la cancellazione (art. 17); riapplicarla se si ripristina un backup precedente; rifiutare i token emessi prima dell'eliminazione, che restano validi fino alla scadenza |
+| Finalità | Eseguire la cancellazione (art. 17); riapplicarla se si ripristina un backup precedente; far rifiutare dagli endpoint che leggono o scrivono dati personali (oggi `/v1/me`) i token emessi prima dell'eliminazione, che restano validi fino alla scadenza |
 | Base giuridica | Adempimento dell'obbligo di cancellazione (art. 17 con l'art. 6, paragrafo 1, lettera c) e legittimo interesse a non far rinascere un account cancellato (art. 6, paragrafo 1, lettera f). Da verificare con un professionista |
 | Interessati | Utenti che hanno eliminato l'account |
 | Dati | `account_deletion`: identificativo pseudonimo e data dell'eliminazione. Nessuna email, nessun dato di salute |
@@ -91,7 +91,7 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 | Dati | Codice a barre nella richiesta all'API, insieme al token dell'utente |
 | Destinatari | Open Food Facts riceve solo il codice a barre, dal server di Tara, con lo User-Agent del progetto: nessun token, email, `user_id` o IP dell'utente |
 | Trasferimenti extra-UE | Nessuno |
-| Conservazione | Cache in memoria per codice a barre, senza utente: 24 ore se il prodotto esiste, un'ora se non esiste. Non entra nei log |
+| Conservazione | Cache in memoria per codice a barre, senza utente: 24 ore se il prodotto esiste, un'ora se non esiste. Non entra nei log di Tara; se i log del bordo di Render registrano il percorso, e per quanto tempo: da verificare |
 | Misure specifiche | Il telefono non chiama mai Open Food Facts direttamente |
 
 ### T6. Invio del codice di accesso via email

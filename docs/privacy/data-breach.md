@@ -6,7 +6,7 @@ Ultima revisione: 02/12/2026
 
 Una violazione è qualsiasi evento che porta, per errore o per un attacco, alla distruzione, alla perdita, alla modifica, alla divulgazione o all'accesso non autorizzato a dati personali (art. 4, punto 12). Non serve che qualcuno li abbia davvero letti: basta che abbia potuto.
 
-**Oggi.** I dati di salute stanno solo sui telefoni e l'unico utente è lo sviluppatore: probabilmente vale l'esenzione domestica e non c'è nessuno da notificare. La procedura si segue comunque e ogni evento finisce nel registro, così è collaudata quando arrivano gli amici.
+**Oggi.** I dati di salute stanno sui telefoni (e nel backup Google dell'utente, se il backup automatico di Android è attivo) e l'unico utente è lo sviluppatore: probabilmente vale l'esenzione domestica e non c'è nessuno da notificare. La procedura si segue comunque e ogni evento finisce nel registro, così è collaudata quando arrivano gli amici.
 
 ## Chi fa cosa
 
