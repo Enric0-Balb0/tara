@@ -1,0 +1,100 @@
+# Valutazione d'impatto sulla protezione dei dati (DPIA): bozza
+
+Ultima revisione: 02/12/2026 · Stato: **bozza**
+
+> Bozza tecnica, non un parere legale. Va completata e riletta da un professionista prima della F5, e rifatta prima delle funzioni AI.
+
+## 0. Serve una DPIA?
+
+| Fase | Obbligo | Perché |
+| --- | --- | --- |
+| Oggi, solo lo sviluppatore | No | Probabile esenzione domestica (art. 2, paragrafo 2, lettera c) |
+| F5, cerchia di amici, senza AI | **Fortemente raccomandata** | Due criteri delle linee guida WP248, recepite dal Garante (provvedimento n. 467 dell'11/10/2018): dati di natura molto personale (salute) e valutazione o previsione (TDEE adattivo RF-71, suggerimenti di target RF-56, avvisi sui micronutrienti RF-95). Due criteri indicano di norma un rischio elevato |
+| F3 e F4 con funzioni AI offerte ad altri | **Obbligatoria** | Elenco del Garante (Allegato 1 al provvedimento n. 467), punto 7: tecnologie innovative, tra cui i sistemi di intelligenza artificiale e gli assistenti vocali, insieme ad almeno un altro criterio WP248 (qui i dati di salute) |
+
+La piccola scala non esenta. Questa bozza copre la F5 senza AI; la sezione 6 elenca cosa aggiungere per l'AI.
+
+## 1. Descrizione del trattamento (art. 35, paragrafo 7, lettera a)
+
+**Che cosa fa Tara.** App Android, interamente in italiano, per tenere il diario alimentare di chi fa bodybuilding: alimenti pesati in grammi, peso, acqua, target di calorie e macronutrienti per tipo di giornata, ricette e pasti salvati. I valori nutrizionali vengono da fonti tabellari (CIQUAL, Open Food Facts, etichette), mai inventati.
+
+**Interessati.** Lo sviluppatore e, dalla F5, una cerchia ristretta di amici maggiorenni, con account creati a mano. Nessuna iscrizione libera.
+
+**Dati.** Vedi `registro-trattamenti.md`. In breve: dati di salute (diario, peso, acqua, target, piano, ricette e pasti), email, identificativo pseudonimo, prova del consenso, traccia degli account eliminati, dati tecnici.
+
+**Flusso oggi.**
+
+1. Accesso con un codice via email (Supabase Auth).
+2. Consenso esplicito ai dati di salute e dichiarazione di avere almeno 18 anni, prima di qualsiasi altra schermata.
+3. Tutti i dati di salute si scrivono e restano nel database SQLite del telefono.
+4. Il server vede solo: l'identificativo dell'account, le ricerche per codice a barre (inoltrate a Open Food Facts senza dati dell'utente) e la richiesta di eliminazione.
+
+**Flusso con la sincronizzazione (passo 4 della F1).** Una copia dei dati di salute va nel database di Supabase a Francoforte, attraverso l'API su Render. Questa DPIA va aggiornata prima che la sincronizzazione esca.
+
+**Strumenti:** Expo e React Native sul telefono; FastAPI su Render (Francoforte); Postgres e Supabase Auth su Supabase (`eu-central-1`). Fornitori in `fornitori.md`.
+
+## 2. Necessità e proporzionalità (art. 35, paragrafo 7, lettera b)
+
+- **Finalità determinata:** tenere il proprio diario e vedere i progressi. Nessuna pubblicità, profilazione commerciale, vendita o decisione automatica con effetti giuridici.
+- **Base giuridica:** consenso esplicito (art. 9, paragrafo 2, lettera a) per i dati di salute; esecuzione del servizio (art. 6, paragrafo 1, lettera b) per l'account.
+- **Minimizzazione:**
+  - local-first: i dati di salute non lasciano il telefono finché non c'è la sincronizzazione;
+  - `app_user` contiene solo id e data del primo accesso; l'email sta solo in Supabase Auth;
+  - Open Food Facts riceve solo il codice a barre;
+  - log senza dati personali né IP (RNF-16);
+  - dati per i LARN (RF-94, F3): anno di nascita, non la data, chiesto solo quando serve.
+- **Conservazione:** fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Righe eliminate per la sincronizzazione e backup: al massimo 30 giorni (previsto). Traccia delle eliminazioni senza scadenza, solo id e data.
+- **Diritti:** revoca del consenso e eliminazione dell'account dall'app; rettifica direttamente nell'app; export in JSON pronto nel codice, il pulsante arriva con un prossimo aggiornamento. Le altre richieste via email al titolare.
+- **Fornitori:** responsabili con DPA e regione UE; nessun fornitore AI per i dati degli utenti.
+- **Età:** solo maggiorenni, per autodichiarazione, per i rischi dei contenuti su dieta e peso per i minori.
+
+## 3. Rischi per i diritti e le libertà (art. 35, paragrafo 7, lettera c)
+
+Probabilità e gravità: bassa, media, alta. "Residuo" è il rischio dopo le misure già in essere; le misure previste lo abbassano ancora.
+
+| # | Rischio | Origine | Probabilità | Gravità | Misure in essere | Misure previste | Residuo |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| R1 | Un utente vede i dati di un altro | Bug nel filtro per utente, sul server o sul telefono | Bassa oggi (niente dati di salute sul server); media con la sincronizzazione | Alta | Filtro per `user_id` in ogni query; sicurezza per riga attiva; Data API spenta; "Esci e cancella" toglie solo le righe dell'utente uscito | Ruolo del database con policy per utente e test tra utenti diversi, prima della sincronizzazione | Basso oggi |
+| R2 | Furto o perdita del telefono, copia del database | Database e sessione in chiaro sul telefono | Media | Alta | Cifratura di piattaforma di Android (telefono bloccato) | SQLCipher, sessione in SecureStore, backup Android spento (RNF-15) | Medio fino alla development build, poi basso |
+| R3 | Dati nel backup Google dell'utente, ripristinabili altrove | `allowBackup` attivo per default | Media | Media | Dichiarato nell'informativa | `allowBackup: false` (RNF-15) | Medio fino alla development build |
+| R4 | Accesso abusivo al database di produzione | Credenziali trapelate, man-in-the-middle tra Render e Supabase | Bassa | Alta | Segreti solo su GitHub e Render; gitleaks; rotazione con `db_role`; TLS | `sslmode=verify-full` con il CA di Supabase | Basso |
+| R5 | Dati di salute nei log o nei dati di un fornitore | Log con IP e percorsi, errori con parametri SQL | Bassa | Media | Log solo con template della rotta, stato, durata, id; access log spento; parametri SQL nascosti | — | Basso |
+| R6 | Dati di terzi inviati al fornitore di un assistente AI | Query su produzione dal server MCP di Supabase | Media senza regole | Alta | Regola in `docs/processo.md` e registro degli accessi | MCP in sola lettura o su un progetto di sviluppo | Basso |
+| R7 | Cancellazione incompleta o account che rinasce | Errore a metà cancellazione; ripristino di un backup | Bassa | Media | Transazione con cascata; Admin API idempotente; `account_deletion` rifiuta i token vecchi (410) | Riapplicare `account_deletion` dopo ogni ripristino; scadenza delle righe eliminate | Basso |
+| R8 | Consenso non valido o non dimostrabile | Caselle preselezionate, prova persa | Bassa | Media | Caselle obbligatorie e vuote; `consent_record` con versione dell'informativa e dell'app | Prova anche sul server con la sincronizzazione (oggi "Esci e cancella" la cancella) | Basso |
+| R9 | Uso dell'app da parte di minori o di persone con disturbi alimentari | Contenuti su dieta, peso, peak week | Bassa (cerchia ristretta) | Alta | Autodichiarazione 18+ | Avvisi e rimando a un professionista per RF-141 e RF-95, testi neutri (`qualificazione-mdr.md`) | Medio, da rivalutare per gli store |
+| R10 | Indisponibilità o perdita dei dati | Telefono perso senza sincronizzazione; nessun backup del server | Media | Media | — | Export; sincronizzazione; backup cifrati | Medio |
+| R11 | Dati dello sviluppatore o log pubblici | Repository pubblico | Bassa | Bassa | Mai dati di altri nel repository o nei log | Valutare il repository privato dalla F5 | Basso |
+
+## 4. Misure (art. 35, paragrafo 7, lettera d)
+
+Le misure tecniche sono in `registro-trattamenti.md` ("Misure di sicurezza comuni"). Quelle organizzative:
+
+- regole di accesso ai dati di produzione (`docs/processo.md`) e registro degli accessi;
+- procedura per le violazioni (`data-breach.md`);
+- ogni modifica allo schema passa da una migrazione riletta e da un test che impone la sicurezza per riga;
+- ogni nuova finalità richiede un nuovo consenso e l'aggiornamento di questa DPIA.
+
+## 5. Conclusione provvisoria
+
+Con le misure in essere e quelle previste prima della sincronizzazione, il rischio residuo per la F5 senza AI sembra accettabile e non richiede la consultazione preventiva del Garante (art. 36). Restano medi R2 e R3 fino alla development build con RNF-15, R9 fino ai testi per gli store, R10 fino a sincronizzazione e backup. **Da verificare** con un professionista prima della F5.
+
+Condizioni per la F5: RNF-15 fatto, ruolo del database con policy per utente prima della sincronizzazione, backup cifrati, titolare e contatto nell'informativa.
+
+## 6. Da completare per le funzioni AI (F3, F4)
+
+Prima del rilascio di RF-13 (etichette), RF-100 (voce) e RF-101 (foto dei pasti) a persone diverse dallo sviluppatore:
+
+- descrizione del flusso verso il fornitore AI, con il payload esatto (niente identificativi, foto senza EXIF);
+- fornitore scelto con i criteri di `fornitori.md` e il suo DPA;
+- consenso separato `ai_processing`, revocabile senza perdere l'app;
+- nuovi rischi: volti e luoghi nelle foto; conservazione presso il fornitore; errori di stima presentati come certi; trasparenza dell'AI Act (art. 50), con l'indicazione "Stimato con l'AI";
+- riuso delle foto delle etichette per le valutazioni: solo dello sviluppatore o con il consenso `eval_dataset`;
+- parere sulla necessità della consultazione preventiva.
+
+## 7. Da verificare
+
+1. Esenzione domestica con gli amici: trattata come non applicabile per prudenza.
+2. Qualificazione come art. 9 di ogni singolo dato (per esempio l'acqua): approccio prudenziale.
+3. Misure di garanzia del Garante (art. 2-septies del Codice privacy) applicabili alle app consumer, e provvedimenti specifici su app di benessere: non trovati, ricerca da ripetere.
+4. AI Act: ruolo di fornitore per uso proprio; art. 50, paragrafo 2, sulle stime strutturate; stato dell'art. 4 dopo l'Omnibus digitale (Regolamento 2026/1744, da verificare su EUR-Lex).

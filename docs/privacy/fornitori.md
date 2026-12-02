@@ -1,0 +1,119 @@
+# Fornitori
+
+Ultima revisione: 02/12/2026
+
+> Bozza tecnica, non un parere legale. I fatti sui fornitori vengono dall'audit del 28/11/2026, che cita le fonti in fondo al documento. Non sono stati ricontrollati alla fonte in questa revisione: tutto quello che l'audit non ha confermato è segnato **da verificare**, e prima della F5 va ricontrollato tutto, con la data.
+
+Per ogni fornitore: che ruolo ha rispetto ai dati degli utenti di Tara (responsabile del trattamento, art. 28, oppure nessuno), che dati vede, dove, con quale contratto e con quali trasferimenti fuori dall'UE.
+
+## Riepilogo
+
+| Fornitore | Ruolo | Dati degli utenti | Regione | Stato |
+| --- | --- | --- | --- | --- |
+| Supabase | Responsabile | Email, IP; con la sincronizzazione tutti i dati di salute | UE, `eu-central-1` (Francoforte) | Attivo |
+| Render | Responsabile | Dati in transito, IP, log tecnici | UE (Francoforte) | Attivo |
+| Servizio email di Supabase | Sub-responsabile di Supabase | Email e codice di accesso | Da verificare | Attivo |
+| Brevo | Responsabile | Email e codice di accesso | Da verificare | Previsto |
+| GitHub | Nessuno, per regola | Nessuno | Stati Uniti | Attivo (codice, CI, immagini) |
+| Expo (EAS) | Nessuno oggi | Nessuno oggi | Stati Uniti | Attivo solo per le build |
+| Open Food Facts | Nessuno | Nessuno | Francia | Attivo |
+| Google (Gemini API) | Nessuno oggi | Nessuno | — | Solo per tradurre il catalogo |
+| Fornitori AI per gli utenti | Responsabile | Foto e testo dei pasti | Da scegliere | Previsto (F3, F4) |
+| Assistenti AI di sviluppo | Nessuno, per regola | Nessuno | — | Attivo |
+| Google (backup di Android) | Titolare autonomo per il servizio dell'utente | Dati dell'app nel backup Google dell'utente | — | Attivo finché non si spegne il backup (RNF-15) |
+
+## Schede
+
+### Supabase (Supabase Inc., Stati Uniti)
+
+- **Che cosa fa:** accesso (Supabase Auth) e database Postgres. Con la sincronizzazione conterrà tutti i dati di salute.
+- **Dati oggi:** email e registro degli accessi con IP in Supabase Auth; nel database `app_user` (id e data del primo accesso) e `account_deletion` (id e data dell'eliminazione).
+- **Regione:** `eu-central-1` (AWS, Francoforte).
+- **DPA:** pubblico, accettato con i termini del servizio, con le clausole contrattuali tipo (SCC) e l'elenco dei sub-responsabili (versione dell'01/06/2026 nell'audit). **Da verificare** la versione del DPA in vigore e l'elenco aggiornato dei sub-responsabili.
+- **Trasferimenti:** assistenza e alcuni sub-responsabili dagli Stati Uniti, con le SCC. Supabase pubblica una valutazione d'impatto del trasferimento (TIA), secondo l'audit.
+- **Conservazione presso il fornitore:** durata del registro degli accessi di Supabase Auth sul piano Free **da verificare**. Backup automatici non promessi sul piano Free.
+- **Sicurezza:** cifratura AES-256 a riposo dichiarata da Supabase. Data API spenta nel progetto di Tara.
+- **Note:** la chiave segreta usata per cancellare gli utenti (`TARA_SUPABASE_SECRET_KEY`) sta solo su Render.
+
+### Render (Render Services Inc., Stati Uniti)
+
+- **Che cosa fa:** esegue l'API di Tara (piano Free).
+- **Dati:** richieste in transito (con la sincronizzazione anche i dati di salute), IP nei log del proprio bordo, log dell'applicazione senza dati personali.
+- **Regione:** Francoforte.
+- **DPA:** sì (render.com/dpa), secondo l'audit.
+- **Trasferimenti:** il changelog di Render annuncia la certificazione EU-US Data Privacy Framework dal 06/01/2025. **Da verificare** sulla lista ufficiale (dataprivacyframework.gov) e se il DPA contiene anche le SCC.
+- **Conservazione presso il fornitore:** durata dei log sul piano Free **da verificare**.
+- **Note:** il DPF è stato confermato dal Tribunale dell'UE (T-553/23, 03/09/2025), ma l'appello è pendente (C-703/25 P). Se cadesse, servirebbero le SCC.
+
+### Servizio email di Supabase (oggi)
+
+- **Che cosa fa:** manda il codice di accesso con il server SMTP predefinito di Supabase.
+- **Dati:** email e codice.
+- **Sub-responsabile:** secondo l'audit passa da Postmark, nell'elenco dei sub-responsabili di Supabase. **Da verificare**, con la regione.
+- **Note:** il servizio predefinito ha limiti bassi e non permette di cambiare il testo dell'email. Sarà sostituito da Brevo prima della build per il telefono.
+
+### Brevo (Francia, previsto)
+
+- **Che cosa farà:** SMTP per il codice di accesso, configurato nel pannello di Supabase.
+- **Dati:** email e codice.
+- **Regione:** **da verificare**.
+- **DPA:** secondo l'audit è l'Appendice 3 dei termini d'uso. **Da verificare** la versione e i sub-responsabili.
+- **Trasferimenti:** **da verificare** nell'informativa di Brevo.
+- **Configurazione richiesta:** tracciamento di aperture e clic spento sulle email transazionali (pixel e link riscritti sono strumenti di tracciamento, art. 122 del Codice privacy); nessun contatto salvato. **Da verificare** nelle impostazioni dell'account quando lo si crea.
+
+### GitHub (Microsoft, Stati Uniti)
+
+- **Che cosa fa:** codice, CI e CD, registro delle immagini (GHCR, immagine privata).
+- **Dati degli utenti:** nessuno, e deve restare così. Il repository è pubblico, quindi i log dei workflow sono pubblici. Visibilità degli artefatti dei repository pubblici **da verificare**: per prudenza si considerano scaricabili da chiunque.
+- **Regola:** mai dati degli utenti nel repository, nei log o negli artefatti; mai backup su GitHub.
+- **Note:** il repository contiene dati dello sviluppatore (per esempio gli alimenti della sua dieta in `pipelines/catalog/data/revisioni.csv`). È una scelta su dati propri, mai da estendere ai dati di altri.
+
+### Expo / EAS (650 Industries, Stati Uniti)
+
+- **Che cosa fa oggi:** le build dell'app (EAS Build). Nessun dato degli utenti.
+- **In futuro:** EAS Update vede un id casuale dell'installazione e l'IP; EAS Observe vedrebbe gli eventi di crash. In quel caso Expo diventa responsabile.
+- **DPA:** secondo la pagina trust di Expo, solo per i clienti enterprise. **Da verificare** per il piano Free. Expo dichiara di aderire al DPF.
+- **Decisione:** niente EAS Update né crash reporting remoto con dati degli utenti senza un DPA. In alternativa un fornitore con DPA self-service (Sentry, **da verificare**).
+
+### Open Food Facts (associazione, Francia)
+
+- **Ruolo:** nessuno. Tara riceve dati aperti e non comunica dati degli utenti.
+- **Che cosa riceve:** solo il codice a barre, dal server di Tara su Render, con lo User-Agent `Tara/0.1 (progetto personale)`. Vede l'IP di Render, non quello dell'utente.
+- **Note:** le condizioni d'uso dell'API chiedono uno User-Agent con un contatto. Va aggiunto un indirizzo del progetto, mai quello di un utente (lacuna L24 dell'audit). Licenza ODbL: attribuzione (RNF-10).
+
+### Google (Gemini API)
+
+- **Uso oggi:** solo la pipeline del catalogo, che traduce i nomi dei generici. Nessun dato personale.
+- **Vincolo per le funzioni AI:** secondo i termini aggiuntivi in vigore dal 23/03/2026, citati nell'audit, solo i servizi a pagamento si possono usare per client offerti a utenti nello SEE, e sui servizi gratuiti input e output possono essere letti da revisori umani. Quindi il piano gratuito non va mai usato con i dati degli utenti. **Da verificare** sui termini al momento della scelta.
+
+### Fornitori AI per gli utenti (previsti, F3 e F4)
+
+Nessuno scelto. Criteri per entrare in questo elenco:
+
+- DPA firmato o accettato, con SCC o DPF per i trasferimenti;
+- nessun addestramento sui dati inviati;
+- conservazione zero o minima, dichiarata;
+- regione UE se disponibile;
+- piano a pagamento quando i termini del piano gratuito lo escludono.
+
+Cosa non esce mai verso questi fornitori: email, `user_id`, token, metadati EXIF delle foto, foto progressi, storico del diario e del peso.
+
+### Assistenti AI di sviluppo
+
+- **Uso:** lo sviluppo di Tara usa assistenti AI di programmazione, anche collegati a Supabase tramite il server MCP.
+- **Regola:** nessun dato personale di produzione passa da questi strumenti. Dettagli in `docs/processo.md`, sezione "Accesso ai dati personali". Così il fornitore dell'assistente non riceve dati degli utenti e non serve un DPA.
+
+### Google (backup automatico di Android)
+
+- **Situazione:** finché `allowBackup` non è spento, il backup automatico di Android può copiare il database e la sessione dell'app nel Google Drive dell'utente, se l'utente lo ha attivo. È un servizio che l'utente ha scelto con Google, non un fornitore di Tara.
+- **Previsto:** backup disattivato per i dati di Tara (RNF-15), con la prossima development build. Fino ad allora l'informativa lo dichiara.
+
+## Da verificare prima della F5
+
+1. Supabase: versione del DPA in vigore, sub-responsabili, durata del registro di Supabase Auth sul piano Free.
+2. Render: certificazione DPF attiva sulla lista ufficiale; SCC nel DPA; durata dei log sul piano Free.
+3. Servizio email di Supabase: sub-responsabile e regione.
+4. Brevo: regione dei dati, DPA, trasferimenti, tracciamento spento.
+5. Expo: DPA per il piano Free, se si attiva EAS Update o Observe.
+6. GitHub: visibilità degli artefatti nei repository pubblici.
+7. Gemini e altri fornitori AI: termini al momento della scelta.
