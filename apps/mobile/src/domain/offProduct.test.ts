@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseProduct, prefillFromProduct, provenancesOf } from './offProduct';
+import { parseProduct, prefillFromProduct, provenancesOf, serializeProduct } from './offProduct';
 
 const NUTELLA = {
   barcode: '3017620422003',
@@ -134,5 +134,12 @@ describe('provenancesOf: per campo, da Open Food Facts o scritto a mano', () => 
 
   it('senza base tutto è manual', () => {
     expect(provenancesOf({ fat_g: '1' }, {})).toEqual({ fat_g: 'manual' });
+  });
+});
+
+describe('serializeProduct: il prodotto passa tra le schermate come testo', () => {
+  it('rilegge ciò che ha scritto', () => {
+    const product = parseProduct(NUTELLA)!;
+    expect(parseProduct(JSON.parse(serializeProduct(product)))).toEqual(product);
   });
 });

@@ -116,3 +116,16 @@ export function provenancesOf(
   }
   return result;
 }
+
+/** Il prodotto come testo JSON nella forma del backend, per passarlo a un'altra schermata. */
+export function serializeProduct(product: OffProduct): string {
+  return JSON.stringify({
+    barcode: product.barcode,
+    name: product.name,
+    brand: product.brand,
+    base_unit: product.baseUnit,
+    serving_g: product.servingG,
+    values: product.values,
+    missing_macros: product.missingMacros,
+  });
+}
