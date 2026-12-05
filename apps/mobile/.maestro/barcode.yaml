@@ -1,0 +1,74 @@
+# Barcode (RF-10, RF-11, RF-12): senza fotocamera (emulatore) si scrive il codice a mano.
+# Codice di prova: 3017620422003, la Nutella di Ferrero, stabile su Open Food Facts da anni.
+# Prima lettura: nessun alimento tuo con quel codice, il backend risponde e il form si apre
+# precompilato; si salva e la scheda si apre. Seconda lettura: l'alimento è già nel catalogo
+# personale e si apre direttamente la scheda, senza rete.
+# Gira solo sulla development build con expo-camera e con il backend raggiungibile.
+appId: com.enricobalbo.tara
+name: Barcode
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+
+# Prima lettura: Open Food Facts precompila il form.
+- tapOn: Scansiona un codice a barre
+- extendedWaitUntil:
+    visible:
+      id: codice-a-mano
+    timeout: 10000
+- tapOn:
+    id: codice-a-mano
+- tapOn:
+    id: campo-codice
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-codice
+      TESTO: '3017620422003'
+- tapOn:
+    id: cerca-codice
+# Il backend su Render Free può svegliarsi in una cinquantina di secondi (timeout dell'app: 20 s).
+- extendedWaitUntil:
+    visible:
+      id: nuovo-alimento
+    timeout: 60000
+- assertVisible:
+    id: campo-barcode
+- copyTextFrom:
+    id: campo-barcode
+- assertTrue: ${maestro.copiedText === '3017620422003'}
+- copyTextFrom:
+    id: campo-nome
+- assertTrue: ${maestro.copiedText.length > 0}
+- takeScreenshot: screenshots/barcode-form
+- tapOn: Salva nel mio catalogo
+- extendedWaitUntil:
+    visible: 'Fonte: Open Food Facts'
+    timeout: 15000
+- takeScreenshot: screenshots/barcode-scheda
+- back
+
+# Seconda lettura: lo stesso codice apre subito la scheda dal catalogo personale.
+- tapOn: Scansiona un codice a barre
+- tapOn:
+    id: codice-a-mano
+- tapOn:
+    id: campo-codice
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-codice
+      TESTO: '3017620422003'
+- tapOn:
+    id: cerca-codice
+- extendedWaitUntil:
+    visible: 'Fonte: Open Food Facts'
+    timeout: 5000
+- assertNotVisible:
+    id: nuovo-alimento
