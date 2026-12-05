@@ -44,7 +44,12 @@ describe('lookupProduct (RF-10)', () => {
 
   it('503, altri errori e una risposta strana vuol dire Open Food Facts non risponde', async () => {
     for (const response of [json(503, {}), json(500, {}), json(422, {}), json(200, { x: 1 })]) {
-      expect(await lookupProduct('3017620422003', deps(() => Promise.resolve(response)))).toEqual({
+      expect(
+        await lookupProduct(
+          '3017620422003',
+          deps(() => Promise.resolve(response)),
+        ),
+      ).toEqual({
         kind: 'unavailable',
       });
     }
@@ -79,5 +84,19 @@ describe('lookupProduct (RF-10)', () => {
     const pending = lookupProduct('3017620422003', deps(never as unknown as typeof fetch));
     await vi.advanceTimersByTimeAsync(LOOKUP_TIMEOUT_MS + 1);
     expect(await pending).toEqual({ kind: 'unavailable' });
+  });
+
+  it('anche un token che non arriva rientra nel tempo massimo', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn();
+    const stuck = {
+      apiUrl: 'https://api.test',
+      getToken: () => new Promise<string | null>(() => undefined),
+      fetch: fetch as unknown as typeof globalThis.fetch,
+    };
+    const pending = lookupProduct('3017620422003', stuck);
+    await vi.advanceTimersByTimeAsync(LOOKUP_TIMEOUT_MS + 1);
+    expect(await pending).toEqual({ kind: 'unavailable' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

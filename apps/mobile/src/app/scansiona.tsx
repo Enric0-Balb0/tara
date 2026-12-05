@@ -1,7 +1,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -54,6 +54,22 @@ export default function ScanScreen() {
   const [searching, setSearching] = useState(false);
   // Una sola lettura per volta: la fotocamera ripete lo stesso codice a ogni fotogramma.
   const busy = useRef(false);
+  // Se si esce mentre il prodotto si cerca, il risultato non deve cambiare la schermata dopo.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+  // Il permesso si chiede una volta, all'apertura, se si può ancora chiedere.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (permission && !permission.granted && permission.canAskAgain && !asked.current) {
+      asked.current = true;
+      void requestPermission();
+    }
+  }, [permission, requestPermission]);
 
   async function handle(raw: string) {
     if (busy.current) return;
@@ -64,6 +80,7 @@ export default function ScanScreen() {
       busy.current = false;
       return;
     }
+    Vibration.vibrate(30);
     setError(null);
     if (collega) {
       setPendingBarcode(barcode);
@@ -71,6 +88,7 @@ export default function ScanScreen() {
       return;
     }
     if (userId === undefined) {
+      setError('Accedi per cercare il prodotto');
       busy.current = false;
       return;
     }
@@ -82,6 +100,7 @@ export default function ScanScreen() {
           getToken: () => freshAccessToken(() => supabase.auth.getSession()),
         }),
       );
+      if (left.current) return;
       if (outcome.kind === 'own') {
         router.replace({ pathname: '/alimento/[id]', params: { id: outcome.foodId } });
       } else if (outcome.kind === 'product') {
@@ -104,6 +123,7 @@ export default function ScanScreen() {
         setSearching(false);
       }
     } catch (cause: unknown) {
+      if (left.current) return;
       console.error('Barcode non risolto', cause);
       setError('Non sono riuscito a cercare il codice. Riprova.');
       busy.current = false;
@@ -124,12 +144,11 @@ export default function ScanScreen() {
         <CameraView
           style={StyleSheet.absoluteFill}
           facing="back"
-          barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }}
+          barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a'] }}
           onBarcodeScanned={
             searching || manualVisible
               ? undefined
               : ({ data }) => {
-                  Vibration.vibrate(30);
                   void handle(data);
                 }
           }

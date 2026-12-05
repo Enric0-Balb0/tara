@@ -18,12 +18,18 @@ tags:
 
 # Prima lettura: Open Food Facts precompila il form.
 - tapOn: Scansiona un codice a barre
+# Con la fotocamera consentita c'è il pulsante; senza permesso il campo è già aperto.
 - extendedWaitUntil:
     visible:
-      id: codice-a-mano
+      id: campo-codice|codice-a-mano
     timeout: 10000
-- tapOn:
-    id: codice-a-mano
+- runFlow:
+    when:
+      visible:
+        id: codice-a-mano
+    commands:
+      - tapOn:
+          id: codice-a-mano
 - tapOn:
     id: campo-codice
 - runFlow:
@@ -56,8 +62,17 @@ tags:
 
 # Seconda lettura: lo stesso codice apre subito la scheda dal catalogo personale.
 - tapOn: Scansiona un codice a barre
-- tapOn:
-    id: codice-a-mano
+- extendedWaitUntil:
+    visible:
+      id: campo-codice|codice-a-mano
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: codice-a-mano
+    commands:
+      - tapOn:
+          id: codice-a-mano
 - tapOn:
     id: campo-codice
 - runFlow:

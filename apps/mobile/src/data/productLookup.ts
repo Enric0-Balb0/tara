@@ -26,11 +26,17 @@ export async function lookupProduct(
   barcode: string,
   { apiUrl, getToken, fetch = globalThis.fetch, timeoutMs = LOOKUP_TIMEOUT_MS }: LookupDeps,
 ): Promise<LookupResult> {
-  const token = await getToken();
-  if (token === null) return { kind: 'unauthorized' };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    // Anche la lettura (o il rinnovo) del token sta dentro il tempo massimo.
+    const token = await Promise.race([
+      getToken(),
+      new Promise<never>((_, reject) => {
+        controller.signal.addEventListener('abort', () => reject(new Error('timeout')));
+      }),
+    ]);
+    if (token === null) return { kind: 'unauthorized' };
     const response = await fetch(`${apiUrl.replace(/\/+$/, '')}/v1/products/${barcode}`, {
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
       signal: controller.signal,
