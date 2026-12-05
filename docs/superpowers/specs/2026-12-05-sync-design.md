@@ -278,7 +278,7 @@ Il caso vero è un telefono nuovo o reinstallato: `ensureMealSlots` crea Colazio
 ### 6.9 Consenso ed export lato server (audit Task 4 e 7)
 
 - `consent_record` si sincronizza come le altre tabelle, ma il server accetta solo righe nuove e, su quelle esistenti, il passaggio di `revoked_at` da nullo a valorizzato. Tutto il resto è `rejected`.
-- **[scelta]** Il server rifiuta con 403 `Consenso mancante` push e pull di dati di salute se l'utente non ha un consenso `health_data` attivo. Le righe di consenso dello stesso lotto contano, così un telefono che ha appena acconsentito offline non si blocca.
+- **[scelta]** Il server rifiuta con 403 `Consenso mancante` push e pull di dati di salute se l'utente non ha un consenso `health_data` attivo. Il telefono invia le righe di consenso per prime, in una richiesta a parte che il server accetta sempre: così un telefono che ha appena acconsentito offline non si blocca, e una revoca arriva al server anche se poi i dati vengono rifiutati.
 - Export e cancellazione restano sempre permessi.
 - **[scelta]** Su un telefono nuovo la schermata del consenso compare di nuovo, prima del ripristino: il consenso resta una scelta fatta su quel telefono, con la sua `app_version`. Il server ne avrà due righe, ed è corretto.
 - **Revoca (D4, deciso):** la sync si ferma (403 `Consenso mancante` a push e pull) e i dati già sul server restano intatti finché l'utente non riconcede il consenso o elimina l'account; l'app propone già export ed eliminazione. Nessun job di cancellazione. Va fatta rileggere al professionista dell'informativa (F5).
