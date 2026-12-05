@@ -6,7 +6,7 @@
  */
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
-/** Sessione salvata da supabase-js (JSON nel localStorage), o null se manca o è rovinata. */
+/** Sessione salvata da supabase-js (JSON, già decifrato), o null se manca o è rovinata. */
 export function readStoredSession(raw: string | null): Session | null {
   if (raw === null) return null;
   let value: unknown;
