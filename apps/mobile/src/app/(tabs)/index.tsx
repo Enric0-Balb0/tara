@@ -123,6 +123,11 @@ export default function TodayScreen() {
   // La vista nascosta con l'immagine della giornata, catturata da "Condividi la giornata".
   const imageRef = useRef<DayImageHandle>(null);
   const sharing = useRef(false);
+  const dayRef = useRef(date);
+  useEffect(() => {
+    dayRef.current = date;
+  }, [date]);
+  const [isSharing, setIsSharing] = useState(false);
   const latest = useRef(0);
   // Una conferma alla volta: un doppio tocco su "Conferma" non registra due voci.
   const confirmingNow = useRef(false);
@@ -343,7 +348,7 @@ export default function TodayScreen() {
 
   const editingSlot = editing ? slots.find((slot) => slot.id === editing.mealSlotId) : undefined;
   const dayImage = buildDayImage({
-    date,
+    date: loadedDate ?? date,
     dayTypeName,
     target,
     slots,
@@ -357,8 +362,10 @@ export default function TodayScreen() {
   async function shareDay() {
     if (sharing.current || !dayImage.canShare || loadedDate !== date) return;
     sharing.current = true;
+    setIsSharing(true);
+    const shared = date;
     try {
-      await shareDayImage(imageRef, date);
+      await shareDayImage(imageRef, shared, () => shared === dayRef.current);
     } catch (error: unknown) {
       console.error('Giornata non condivisa', error);
       Alert.alert(
@@ -367,6 +374,7 @@ export default function TodayScreen() {
       );
     } finally {
       sharing.current = false;
+      setIsSharing(false);
     }
   }
   const hidden = editing !== null || confirming !== null;
@@ -408,7 +416,7 @@ export default function TodayScreen() {
               </PressableScale>
               <PressableScale
                 onPress={() => void shareDay()}
-                disabled={!dayImage.canShare}
+                disabled={!dayImage.canShare || loadedDate !== date || isSharing}
                 accessibilityLabel="Condividi la giornata"
                 style={styles.iconButton}
                 testID="condividi-giornata"

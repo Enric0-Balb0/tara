@@ -15,7 +15,9 @@ export default defineConfig({
     environment: 'node',
     coverage: {
       provider: 'v8',
-      include: ['src/domain/**/*.ts', 'src/theme/**/*.ts', 'src/data/**/*.ts'],
+      include: ['src/domain/**/*.ts', 'src/theme/**/*.ts', 'src/data/**/*.ts',
+        'src/components/shareDayImage.ts',
+      ],
       // useTheme usa React Native, fonts.ts i require dei .ttf: non girano in Node.
       // src/data/testing contiene solo gli strumenti dei test; supabase.ts è il client di
       // Supabase Auth, colla con expo-sqlite e AppState (la logica sta in domain/accesso.ts).

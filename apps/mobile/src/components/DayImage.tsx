@@ -5,7 +5,12 @@ import type { DayImage as DayImageContent } from '@/domain/dayImage';
 import { labelColors } from '@/theme/colors';
 import { space } from '@/theme/layout';
 
-import { TaraText } from './TaraText';
+import { TaraText as ScalingText } from './TaraText';
+
+/** L'immagine ha misure fisse: non segue la dimensione del carattere del telefono di chi la crea. */
+function TaraText(props: ComponentProps<typeof ScalingText>) {
+  return <ScalingText allowFontScaling={false} {...props} />;
+}
 
 /** L'elemento nativo della vista, come lo vede `ref` (in React Native `View` è solo un valore). */
 export type DayImageHandle =

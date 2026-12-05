@@ -10,11 +10,13 @@ import type { DayImageHandle } from './DayImage';
 export async function shareDayImage(
   target: RefObject<DayImageHandle | null>,
   date: string,
+  isStillCurrent: () => boolean = () => true,
 ): Promise<void> {
   const [{ captureRef }, Sharing] = await Promise.all([
     import('react-native-view-shot'),
     import('expo-sharing'),
   ]);
+  if (!isStillCurrent()) throw new Error('Giorno cambiato durante la condivisione');
   if (target.current === null) throw new Error('Immagine della giornata non pronta');
   if (!(await Sharing.isAvailableAsync())) throw new Error('Condivisione non disponibile');
   const uri = await captureRef(target, {
