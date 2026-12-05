@@ -1,0 +1,94 @@
+/**
+ * Il database dell'app con la transazione esclusiva che conosce la chiave (RNF-15).
+ * `withExclusiveTransactionAsync` di expo-sqlite apre una connessione nativa nuova e non le
+ * passa nessuna chiave: sul database cifrato fallirebbe. Qui la connessione nuova la apre
+ * chi chiama (`openConnection`) e riceve `PRAGMA key` come prima istruzione. Il resto va
+ * al database principale così com'è.
+ *
+ * Solo tipi strutturali: il modulo non importa expo-sqlite, così gira anche nei test in Node.
+ */
+
+import type { SqlDatabase, SqlValue } from './sql';
+
+/** Una connessione aperta per una transazione esclusiva (in expo-sqlite, `useNewConnection`). */
+export interface KeyedConnection {
+  execAsync(source: string): Promise<void>;
+  runAsync(source: string, ...params: SqlValue[]): Promise<{ changes: number }>;
+  getAllAsync<T>(source: string, ...params: SqlValue[]): Promise<T[]>;
+  getFirstAsync<T>(source: string, ...params: SqlValue[]): Promise<T | null>;
+  getFirstSync<T>(source: string, ...params: SqlValue[]): T | null;
+  closeAsync(): Promise<void>;
+}
+
+/** La parte del `SQLiteDatabase` di expo-sqlite che si delega così com'è. */
+export type KeyedSource = Omit<KeyedConnection, 'closeAsync'> &
+  Pick<SqlDatabase, 'withTransactionAsync'>;
+
+export interface KeyedDatabaseOptions {
+  /** `keyPragma(key)` di `dbKey.ts`; null per il database in chiaro. */
+  keyPragma: string | null;
+  /** Apre una connessione nuova allo stesso file, senza chiave: la mette questo modulo. */
+  openConnection: () => Promise<KeyedConnection>;
+}
+
+/** Dentro una transazione esclusiva SQLite non apre un'altra transazione. */
+function nestedTransaction(): Promise<never> {
+  return Promise.reject(
+    new Error('Transazione dentro una transazione esclusiva: non supportata da SQLite.'),
+  );
+}
+
+function transactionView(conn: KeyedConnection): SqlDatabase {
+  return {
+    execAsync: (source) => conn.execAsync(source),
+    runAsync: (source, ...params) => conn.runAsync(source, ...params),
+    getAllAsync: (source, ...params) => conn.getAllAsync(source, ...params),
+    getFirstAsync: (source, ...params) => conn.getFirstAsync(source, ...params),
+    getFirstSync: (source, ...params) => conn.getFirstSync(source, ...params),
+    withExclusiveTransactionAsync: nestedTransaction,
+    withTransactionAsync: nestedTransaction,
+  };
+}
+
+/**
+ * Avvolge il database dell'app. La transazione esclusiva ha la semantica di expo-sqlite
+ * (connessione nuova, quindi foreign_keys spento: vedi `sql.ts`): chiave, `BEGIN`, compito,
+ * `COMMIT`; se qualcosa fallisce `ROLLBACK` e l'errore originale. La connessione si chiude
+ * sempre.
+ */
+export function keyedDatabase(db: KeyedSource, options: KeyedDatabaseOptions): SqlDatabase {
+  const { keyPragma, openConnection } = options;
+  return {
+    execAsync: (source) => db.execAsync(source),
+    runAsync: (source, ...params) => db.runAsync(source, ...params),
+    getAllAsync: (source, ...params) => db.getAllAsync(source, ...params),
+    getFirstAsync: (source, ...params) => db.getFirstAsync(source, ...params),
+    getFirstSync: (source, ...params) => db.getFirstSync(source, ...params),
+    withTransactionAsync: (task) => db.withTransactionAsync(task),
+    async withExclusiveTransactionAsync(task) {
+      const conn = await openConnection();
+      let failure: { error: unknown } | null = null;
+      try {
+        if (keyPragma !== null) await conn.execAsync(keyPragma);
+        await conn.execAsync('BEGIN');
+        await task(transactionView(conn));
+        await conn.execAsync('COMMIT');
+      } catch (error) {
+        failure = { error };
+        try {
+          await conn.execAsync('ROLLBACK');
+        } catch {
+          // SQLite può aver già annullato la transazione (o non averla aperta): conta
+          // l'errore originale.
+        }
+      }
+      try {
+        await conn.closeAsync();
+      } catch (error) {
+        // Un errore di chiusura non copre quello del compito.
+        if (failure === null) throw error;
+      }
+      if (failure !== null) throw failure.error;
+    },
+  };
+}
