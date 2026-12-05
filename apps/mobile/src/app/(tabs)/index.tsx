@@ -15,6 +15,7 @@ import {
 
 import { Button } from '@/components/Button';
 import { DayGoals } from '@/components/DayGoals';
+import { DayImage, type DayImageHandle } from '@/components/DayImage';
 import { DiaryRow } from '@/components/DiaryRow';
 import { GramSheet } from '@/components/GramSheet';
 import { Icon } from '@/components/Icon';
@@ -22,6 +23,7 @@ import { MealSection } from '@/components/MealSection';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Segmented } from '@/components/Segmented';
+import { shareDayImage } from '@/components/shareDayImage';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { WaterRow } from '@/components/WaterRow';
@@ -67,6 +69,7 @@ import {
   toLocalDate,
   totals,
 } from '@/domain/diary';
+import { buildDayImage } from '@/domain/dayImage';
 import { movingAverage } from '@/domain/weight';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -117,6 +120,14 @@ export default function TodayScreen() {
   // "Salva come pasto": il pasto da salvare e il nome che si sta scrivendo (RF-30).
   const [savingMeal, setSavingMeal] = useState<{ slot: MealSlot; name: string } | null>(null);
   const savingNow = useRef(false);
+  // La vista nascosta con l'immagine della giornata, catturata da "Condividi la giornata".
+  const imageRef = useRef<DayImageHandle>(null);
+  const sharing = useRef(false);
+  const dayRef = useRef(date);
+  useEffect(() => {
+    dayRef.current = date;
+  }, [date]);
+  const [isSharing, setIsSharing] = useState(false);
   const latest = useRef(0);
   // Una conferma alla volta: un doppio tocco su "Conferma" non registra due voci.
   const confirmingNow = useRef(false);
@@ -336,7 +347,36 @@ export default function TodayScreen() {
   const dayTypeName = dayTypes.find((type) => type.id === dayTypeId)?.name;
 
   const editingSlot = editing ? slots.find((slot) => slot.id === editing.mealSlotId) : undefined;
+  const dayImage = buildDayImage({
+    date: loadedDate ?? date,
+    dayTypeName,
+    target,
+    slots,
+    entries,
+    waterMl: water.ml,
+    waterTarget: water.target,
+  });
   const heading = dayHeading(date, today);
+
+  // Il giorno in vista dev'essere già caricato: altrimenti l'immagine ritrarrebbe quello prima.
+  async function shareDay() {
+    if (sharing.current || !dayImage.canShare || loadedDate !== date) return;
+    sharing.current = true;
+    setIsSharing(true);
+    const shared = date;
+    try {
+      await shareDayImage(imageRef, shared, () => shared === dayRef.current);
+    } catch (error: unknown) {
+      console.error('Giornata non condivisa', error);
+      Alert.alert(
+        'Giornata non condivisa',
+        "Il telefono non è riuscito a creare l'immagine. Riprova.",
+      );
+    } finally {
+      sharing.current = false;
+      setIsSharing(false);
+    }
+  }
   const hidden = editing !== null || confirming !== null;
 
   return (
@@ -373,6 +413,15 @@ export default function TodayScreen() {
                 style={styles.iconButton}
               >
                 <Icon name="chevronRight" color="text" />
+              </PressableScale>
+              <PressableScale
+                onPress={() => void shareDay()}
+                disabled={!dayImage.canShare || loadedDate !== date || isSharing}
+                accessibilityLabel="Condividi la giornata"
+                style={styles.iconButton}
+                testID="condividi-giornata"
+              >
+                <Icon name="share" color="text" />
               </PressableScale>
               <Link href="/profilo" asChild>
                 <PressableScale accessibilityLabel="Profilo" style={styles.iconButton}>
@@ -514,6 +563,16 @@ export default function TodayScreen() {
         })}
       </ScrollView>
 
+      {/* L'immagine da condividere: montata ma fuori schermo e nascosta a chi legge lo schermo. */}
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.offscreen}
+      >
+        <DayImage ref={imageRef} content={dayImage} />
+      </View>
+
       {/* Nel Modal il foglio copre anche ricerca e tab, che stanno fuori dalla schermata. */}
       <Modal
         visible={editing !== null}
@@ -630,6 +689,7 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  offscreen: { position: 'absolute', left: -10000, top: 0 },
   content: {
     paddingHorizontal: space.l,
     paddingTop: space.xs,
