@@ -5,6 +5,7 @@
  * Modificarne uno non riscrive il diario, che ha i valori del momento (principio 7).
  */
 
+import { normalizeBarcode } from '@/domain/barcode';
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { newId } from '@/domain/ids';
 import { searchKey } from '@/domain/search';
@@ -23,6 +24,27 @@ export interface PersonalFoodInput {
   derived?: readonly string[];
   /** Porzione dichiarata (RF-02): grammi o ml e nome facoltativo; il nome senza grammi non c'è. */
   serving?: { grams: number; name: string | null } | null;
+  /**
+   * Da dove viene ogni valore scritto nel form (RF-11): `open_food_facts` se è ancora quello
+   * della scheda, `manual` se l'utente l'ha scritto o corretto. Un codice assente è `manual`.
+   */
+  provenances?: Readonly<Record<string, 'open_food_facts' | 'manual'>>;
+  /**
+   * Il barcode (RF-10), normalizzato al salvataggio. In `updateFood` `undefined` lo lascia
+   * com'è e `null` lo toglie.
+   */
+  barcode?: string | null;
+}
+
+/** I valori di Open Food Facts li trascrive un'altra persona: confidenza più bassa dell'etichetta. */
+const OPEN_FOOD_FACTS_CONFIDENCE = 0.9;
+
+/** Il barcode è già di un altro alimento dell'utente (`foodId`). */
+export class BarcodeTakenError extends Error {
+  override readonly name = 'BarcodeTakenError';
+  constructor(readonly foodId: string) {
+    super('Questo codice a barre è già di un altro alimento');
+  }
 }
 
 export interface PersonalFood {
@@ -53,22 +75,69 @@ function brandOf(input: PersonalFoodInput): string | null {
   return brand === '' ? null : brand;
 }
 
-// Scritti a mano dall'etichetta (`manual`) o calcolati da quelli (`estimated`, così in modifica
-// si ricalcolano); confidenza piena in entrambi i casi: la conversione è esatta.
+// Calcolati da altri valori (`estimated`, così in modifica si ricalcolano), della scheda di Open
+// Food Facts non toccata, o scritti a mano dall'etichetta (`manual`). Confidenza piena tranne
+// per Open Food Facts: la conversione dei calcolati è esatta.
 async function insertValues(db: SqlDatabase, foodId: string, input: PersonalFoodInput) {
   const derived = input.derived ?? [];
-  const rows = Object.entries(input.values).map(([code, amount]) => [
-    code,
-    amount,
-    derived.includes(code) ? 'estimated' : 'manual',
-  ]);
+  const rows = Object.entries(input.values).map(([code, amount]) => {
+    const provenance = derived.includes(code)
+      ? 'estimated'
+      : (input.provenances?.[code] ?? 'manual');
+    return [code, amount, provenance, provenance === 'open_food_facts' ? OPEN_FOOD_FACTS_CONFIDENCE : 1];
+  });
   await db.runAsync(
     `INSERT INTO nutrient_value (food_id, nutrient_code, amount_per_100, provenance, confidence)
-     SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), 1
+     SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
+       json_extract(value, '$[3]')
      FROM json_each(?)`,
     foodId,
     JSON.stringify(rows),
   );
+}
+
+function barcodeOf(input: PersonalFoodInput): string | null {
+  if (input.barcode === undefined || input.barcode === null) return null;
+  const barcode = normalizeBarcode(input.barcode);
+  if (barcode === null) throw new Error('Barcode non valido: servono da 8 a 14 cifre');
+  return barcode;
+}
+
+/** L'alimento dell'utente con questo barcode (anche scritto come UPC-A o con gli spazi), se c'è. */
+export async function foodByBarcode(
+  db: SqlDatabase,
+  userId: string,
+  raw: string,
+): Promise<{ id: string; name: string } | null> {
+  const barcode = normalizeBarcode(raw);
+  if (barcode === null) return null;
+  return db.getFirstAsync<{ id: string; name: string }>(
+    `SELECT id, name FROM food
+     WHERE user_id = ? AND barcode = ? AND deleted_at IS NULL`,
+    userId,
+    barcode,
+  );
+}
+
+async function assertBarcodeFree(
+  db: SqlDatabase,
+  userId: string,
+  barcode: string,
+  exceptId: string | null,
+) {
+  const taken = await foodByBarcode(db, userId, barcode);
+  if (taken !== null && taken.id !== exceptId) throw new BarcodeTakenError(taken.id);
+}
+
+/** Il source di un alimento nuovo: quello di Open Food Facts se almeno un valore ne è ancora. */
+function sourceOf(input: PersonalFoodInput): 'manual' | 'open_food_facts' {
+  const derived = input.derived ?? [];
+  return Object.entries(input.provenances ?? {}).some(
+    ([code, provenance]) =>
+      provenance === 'open_food_facts' && code in input.values && !derived.includes(code),
+  )
+    ? 'open_food_facts'
+    : 'manual';
 }
 
 export async function createFood(
@@ -79,20 +148,24 @@ export async function createFood(
 ): Promise<string> {
   const id = newId(now.getTime());
   const at = now.toISOString();
+  const barcode = barcodeOf(input);
   // Alimento e valori insieme: un valore rifiutato non lascia un alimento senza valori.
   await db.withTransactionAsync(async () => {
+    if (barcode !== null) await assertBarcodeFree(db, userId, barcode, null);
     await db.runAsync(
       `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, brand,
-         serving_g, serving_name, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'manual', ?, ?, ?, ?, ?)`,
+         serving_g, serving_name, barcode, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       userId,
       input.name.trim(),
       input.state,
       input.baseUnit,
       searchText(input),
+      sourceOf(input),
       brandOf(input),
       ...servingOf(input),
+      barcode,
       at,
       at,
     );
@@ -101,7 +174,7 @@ export async function createFood(
   return id;
 }
 
-/** Sostituisce nome, marca, stato, unità, porzione e valori; false se l'alimento non è dell'utente. */
+/** Sostituisce nome, marca, stato, unità, porzione, valori e (se indicato) barcode; false se l'alimento non è dell'utente. */
 export async function updateFood(
   db: SqlDatabase,
   userId: string,
@@ -110,10 +183,13 @@ export async function updateFood(
   now: Date,
 ): Promise<boolean> {
   let changed = false;
+  const barcode = barcodeOf(input);
   await db.withTransactionAsync(async () => {
+    if (barcode !== null) await assertBarcodeFree(db, userId, barcode, id);
     const { changes } = await db.runAsync(
       `UPDATE food SET name = ?, state = ?, base_unit = ?, search_text = ?, brand = ?,
-         serving_g = ?, serving_name = ?, updated_at = ?
+         serving_g = ?, serving_name = ?, barcode = CASE WHEN ? THEN ? ELSE barcode END,
+         updated_at = ?
        WHERE id = ? AND user_id = ? AND source IS NOT 'recipe' AND deleted_at IS NULL`,
       input.name.trim(),
       input.state,
@@ -121,6 +197,8 @@ export async function updateFood(
       searchText(input),
       brandOf(input),
       ...servingOf(input),
+      input.barcode === undefined ? 0 : 1,
+      barcode,
       now.toISOString(),
       id,
       userId,

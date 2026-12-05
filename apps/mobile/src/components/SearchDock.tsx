@@ -9,7 +9,7 @@ import { TaraText } from './TaraText';
 
 interface Props {
   onSearch: () => void;
-  /** Senza, lo scanner non c'è: arriva con i prodotti di marca (RF-10, F1). */
+  /** Senza, il pulsante dello scanner non c'è (RF-10). */
   onScan?: () => void;
 }
 

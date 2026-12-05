@@ -220,6 +220,19 @@ describe('exportPersonalData', () => {
     expect(JSON.stringify(data)).not.toContain(OTHER);
   });
 
+  it('esporta il barcode degli alimenti personali (RF-10)', async () => {
+    await seed(USER, 'a');
+    await db.runAsync(
+      `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, barcode, created_at, updated_at)
+       VALUES ('own-a', ?, 'Nutella', 'not_applicable', 'g', 'nutella', 'open_food_facts', '3017620422003', ?, ?)`,
+      USER,
+      STAMP,
+      STAMP,
+    );
+    const data = await exportPersonalData(db, USER, NOW);
+    expect(data.tables.food?.find((r) => r.id === 'own-a')?.barcode).toBe('3017620422003');
+  });
+
   it('esclude le righe con deleted_at', async () => {
     await seed(USER, 'a');
     await db.runAsync('UPDATE weight_entry SET deleted_at = ? WHERE user_id = ?', STAMP, USER);
