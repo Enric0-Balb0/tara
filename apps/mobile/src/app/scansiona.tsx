@@ -1,0 +1,270 @@
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Linking,
+  StyleSheet,
+  Vibration,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
+import { PressableScale } from '@/components/PressableScale';
+import { TaraText } from '@/components/TaraText';
+import { TextField } from '@/components/TextField';
+import { freshAccessToken } from '@/data/accountDeletion';
+import { resolveBarcode } from '@/data/barcodeChain';
+import { setPendingBarcode } from '@/data/pendingBarcode';
+import { lookupProduct } from '@/data/productLookup';
+import { useSession } from '@/data/SessionProvider';
+import type { SqlDatabase } from '@/data/sql';
+import { supabase } from '@/data/supabase';
+import { API_URL } from '@/config';
+import { normalizeBarcode } from '@/domain/barcode';
+import { serializeProduct } from '@/domain/offProduct';
+import { radius, space, touch } from '@/theme/layout';
+import { useTheme } from '@/theme/useTheme';
+
+const INVALID_CODE = 'Il codice a barre ha da 8 a 14 cifre';
+
+/**
+ * Scanner del codice a barre (RF-10). Legge un codice (EAN-13, EAN-8, UPC-A, UPC-E) e segue la
+ * catena di `resolveBarcode`: scheda dell'alimento personale, form precompilato da Open Food
+ * Facts, oppure form vuoto con il codice già scritto. Il codice si può anche scrivere a mano,
+ * senza fotocamera. Con `collega` (dal form del nuovo alimento) non cerca niente: restituisce
+ * il codice al form. Unica schermata che importa expo-camera.
+ */
+export default function ScanScreen() {
+  const collega = useLocalSearchParams<{ collega?: string }>().collega === '1';
+  const db: SqlDatabase = useSQLiteContext();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const { session } = useSession();
+  const userId = session?.user.id;
+  const [permission, requestPermission] = useCameraPermissions();
+  const [manual, setManual] = useState(false);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  // Una sola lettura per volta: la fotocamera ripete lo stesso codice a ogni fotogramma.
+  const busy = useRef(false);
+
+  async function handle(raw: string) {
+    if (busy.current) return;
+    busy.current = true;
+    const barcode = normalizeBarcode(raw);
+    if (barcode === null) {
+      setError(INVALID_CODE);
+      busy.current = false;
+      return;
+    }
+    setError(null);
+    if (collega) {
+      setPendingBarcode(barcode);
+      router.back();
+      return;
+    }
+    if (userId === undefined) {
+      busy.current = false;
+      return;
+    }
+    setSearching(true);
+    try {
+      const outcome = await resolveBarcode(db, userId, barcode, (b) =>
+        lookupProduct(b, {
+          apiUrl: API_URL,
+          getToken: () => freshAccessToken(() => supabase.auth.getSession()),
+        }),
+      );
+      if (outcome.kind === 'own') {
+        router.replace({ pathname: '/alimento/[id]', params: { id: outcome.foodId } });
+      } else if (outcome.kind === 'product') {
+        router.replace({
+          pathname: '/nuovo-alimento',
+          params: {
+            from: 'scansiona',
+            barcode: outcome.barcode,
+            prodotto: serializeProduct(outcome.product),
+          },
+        });
+      } else if (outcome.kind === 'empty') {
+        router.replace({
+          pathname: '/nuovo-alimento',
+          params: { from: 'scansiona', barcode: outcome.barcode, esito: outcome.reason },
+        });
+      } else {
+        setError(INVALID_CODE);
+        busy.current = false;
+        setSearching(false);
+      }
+    } catch (cause: unknown) {
+      console.error('Barcode non risolto', cause);
+      setError('Non sono riuscito a cercare il codice. Riprova.');
+      busy.current = false;
+      setSearching(false);
+    }
+  }
+
+  const granted = permission?.granted === true;
+  const denied = permission !== null && !granted;
+  const manualVisible = manual || denied;
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.screen, { backgroundColor: colors.background }]}
+      behavior="padding"
+    >
+      {granted ? (
+        <CameraView
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }}
+          onBarcodeScanned={
+            searching || manualVisible
+              ? undefined
+              : ({ data }) => {
+                  Vibration.vibrate(30);
+                  void handle(data);
+                }
+          }
+        />
+      ) : null}
+      {granted ? (
+        <View style={styles.reticleWrap} pointerEvents="none">
+          <View style={[styles.reticle, { borderColor: colors.background }]} />
+        </View>
+      ) : null}
+
+      <View style={[styles.topBar, { paddingTop: insets.top }]}>
+        <PressableScale
+          onPress={() => router.back()}
+          accessibilityLabel="Indietro"
+          style={[styles.back, { backgroundColor: colors.background }]}
+        >
+          <Icon name="chevronLeft" color="text" />
+        </PressableScale>
+      </View>
+
+      {denied ? (
+        <View style={styles.denied}>
+          <Icon name="scan" color="text" size={40} />
+          <TaraText variant="section" style={styles.center}>
+            Serve la fotocamera per leggere i codici a barre
+          </TaraText>
+          <TaraText color="textSecondary" style={styles.center}>
+            {permission.canAskAgain
+              ? 'Puoi consentirla adesso, oppure scrivere il codice a mano.'
+              : "Hai negato l'accesso alla fotocamera: puoi consentirlo dalle impostazioni, oppure scrivere il codice a mano."}
+          </TaraText>
+          {permission.canAskAgain ? (
+            <Button label="Consenti la fotocamera" onPress={() => void requestPermission()} />
+          ) : (
+            <Button label="Apri le impostazioni" onPress={() => void Linking.openSettings()} />
+          )}
+        </View>
+      ) : null}
+
+      <View
+        style={[
+          styles.panel,
+          {
+            backgroundColor: colors.background,
+            borderTopColor: colors.border,
+            paddingBottom: space.l + insets.bottom,
+          },
+        ]}
+      >
+        {searching ? (
+          <View style={styles.searching} accessibilityLiveRegion="polite" testID="cerco-prodotto">
+            <ActivityIndicator color={colors.text} />
+            <TaraText variant="bodyStrong">Cerco il prodotto…</TaraText>
+          </View>
+        ) : manualVisible ? (
+          <>
+            <TextField
+              label="Codice a barre"
+              value={code}
+              onChangeText={(text) => {
+                setCode(text);
+                setError(null);
+              }}
+              keyboardType="number-pad"
+              invalid={error !== null}
+              autoFocus={manual}
+              testID="campo-codice"
+            />
+            {error ? (
+              <TaraText variant="caption" color="error" accessibilityLiveRegion="polite">
+                {error}
+              </TaraText>
+            ) : null}
+            <Button
+              label={collega ? 'Usa questo codice' : 'Cerca il prodotto'}
+              onPress={() => void handle(code)}
+              testID="cerca-codice"
+            />
+            {granted ? (
+              <Button label="Usa la fotocamera" kind="quiet" onPress={() => setManual(false)} />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <TaraText color="textSecondary" style={styles.center}>
+              Inquadra il codice a barre del prodotto
+            </TaraText>
+            {error ? (
+              <TaraText variant="caption" color="error" accessibilityLiveRegion="polite">
+                {error}
+              </TaraText>
+            ) : null}
+            <Button
+              label="Inserisci il codice a mano"
+              kind="secondary"
+              onPress={() => setManual(true)}
+              testID="codice-a-mano"
+            />
+          </>
+        )}
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  topBar: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: space.l },
+  back: {
+    width: touch.min,
+    height: touch.min,
+    marginTop: space.s,
+    borderRadius: radius.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reticleWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  reticle: { width: 280, height: 160, borderWidth: 2, borderRadius: radius.panel },
+  denied: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.l,
+    padding: space.xxl,
+  },
+  center: { textAlign: 'center' },
+  panel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    gap: space.m,
+    padding: space.l,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  searching: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.m },
+});

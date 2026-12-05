@@ -1,6 +1,6 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,10 +11,13 @@ import { PressableScale } from '@/components/PressableScale';
 import { Segmented } from '@/components/Segmented';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { type EmptyReason, emptyFormNotice } from '@/data/barcodeChain';
 import { getFood } from '@/data/catalogStore';
-import { createFood, deleteFood, updateFood } from '@/data/foodsStore';
+import { BarcodeTakenError, createFood, deleteFood, updateFood } from '@/data/foodsStore';
+import { takePendingBarcode } from '@/data/pendingBarcode';
 import { useSession } from '@/data/SessionProvider';
 import type { SqlDatabase } from '@/data/sql';
+import { normalizeBarcode } from '@/domain/barcode';
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { formatNumber } from '@/domain/format';
 import {
@@ -25,7 +28,13 @@ import {
   readFoodForm,
   readServing,
 } from '@/domain/foodForm';
-import { space, touch } from '@/theme/layout';
+import {
+  type FieldBaseline,
+  parseProduct,
+  prefillFromProduct,
+  provenancesOf,
+} from '@/domain/offProduct';
+import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 // "n.a." non compare nell'interfaccia (docs/design.md): è ciò che si pesa così com'è.
@@ -53,6 +62,10 @@ export default function NewFoodScreen() {
     date?: string;
     plan?: string;
     ricetta?: string;
+    /** Dallo scanner (RF-10): il barcode letto, il prodotto di Open Food Facts (JSON) o l'esito. */
+    barcode?: string;
+    prodotto?: string;
+    esito?: string;
   }>();
   const editing = params.id;
   const db: SqlDatabase = useSQLiteContext();
@@ -62,22 +75,47 @@ export default function NewFoodScreen() {
   const { session } = useSession();
   const userId = session?.user.id;
 
+  // Il prodotto di Open Food Facts letto dallo scanner (RF-11): precompila il form.
+  const prefill = useMemo(() => {
+    if (params.prodotto === undefined) return null;
+    try {
+      const product = parseProduct(JSON.parse(params.prodotto) as unknown);
+      return product === null ? null : prefillFromProduct(product);
+    } catch {
+      return null;
+    }
+  }, [params.prodotto]);
+  const emptyReason: EmptyReason | null =
+    params.esito === 'not_found' ||
+    params.esito === 'unavailable' ||
+    params.esito === 'unauthorized'
+      ? params.esito
+      : null;
+  const notice = prefill?.notice ?? (emptyReason === null ? null : emptyFormNotice(emptyReason));
+
   // Dalla ricerca il nome arriva com'è scritto, di solito minuscolo: si alza la prima lettera.
   const [name, setName] = useState(() => {
+    if (prefill !== null) return prefill.name;
     const typed = params.name?.trim() ?? '';
     return typed.charAt(0).toUpperCase() + typed.slice(1);
   });
-  const [brand, setBrand] = useState('');
+  const [brand, setBrand] = useState(prefill?.brand ?? '');
   const [state, setState] = useState<FoodState>('not_applicable');
-  const [unit, setUnit] = useState<BaseUnit>('g');
-  const [servingName, setServingName] = useState('');
-  const [servingGrams, setServingGrams] = useState('');
-  const [texts, setTexts] = useState<FoodTexts>(emptyFoodTexts);
+  const [unit, setUnit] = useState<BaseUnit>(prefill?.unit ?? 'g');
+  const [servingName, setServingName] = useState(prefill?.servingName ?? '');
+  const [servingGrams, setServingGrams] = useState(prefill?.servingGrams ?? '');
+  const [texts, setTexts] = useState<FoodTexts>(() => prefill?.texts ?? emptyFoodTexts());
+  // I campi ancora com'erano in Open Food Facts hanno quella provenienza, gli altri `manual`.
+  const [baseline, setBaseline] = useState<FieldBaseline>(prefill?.baseline ?? {});
+  const [barcode, setBarcode] = useState(params.barcode ?? '');
+  const [barcodeOpen, setBarcodeOpen] = useState(params.barcode !== undefined);
+  const [barcodeError, setBarcodeError] = useState<string | null>(null);
   // In modifica il form si mostra quando l'alimento è letto, per non sovrascriverlo vuoto;
   // 'missing' se non c'è più (eliminato altrove) o non si legge.
   const [loaded, setLoaded] = useState<boolean | 'missing'>(editing === undefined);
   // I campi obbligatori si segnalano dopo il primo "Salva", non mentre si inizia a scrivere.
-  const [tried, setTried] = useState(false);
+  // Con valori mancanti il form si apre già con quei campi evidenziati (RF-12).
+  const [tried, setTried] = useState((prefill?.missing.length ?? 0) > 0);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
 
@@ -108,12 +146,26 @@ export default function NewFoodScreen() {
               )
             : '',
         );
-        setTexts(
-          foodTextsOf(
-            Object.fromEntries(food.nutrients.map((n) => [n.code, n.amountPer100])),
-            food.nutrients.filter((n) => n.provenance === 'estimated').map((n) => n.code),
+        const loadedTexts = foodTextsOf(
+          Object.fromEntries(food.nutrients.map((n) => [n.code, n.amountPer100])),
+          food.nutrients.filter((n) => n.provenance === 'estimated').map((n) => n.code),
+        );
+        setTexts(loadedTexts);
+        // Un valore di Open Food Facts non corretto resta tale anche modificando il resto.
+        setBaseline(
+          Object.fromEntries(
+            food.nutrients
+              .filter(
+                (n) => n.provenance === 'open_food_facts' && (loadedTexts[n.code] ?? '') !== '',
+              )
+              .map((n) => [
+                n.code,
+                { text: loadedTexts[n.code] ?? '', provenance: 'open_food_facts' as const },
+              ]),
           ),
         );
+        setBarcode(food.barcode ?? '');
+        setBarcodeOpen(food.barcode !== null);
         setLoaded(true);
       })
       .catch((error: unknown) => {
@@ -124,6 +176,18 @@ export default function NewFoodScreen() {
       current = false;
     };
   }, [db, editing]);
+
+  // Il barcode letto dallo scanner aperto da qui ("Aggiungi il codice a barre").
+  useFocusEffect(
+    useCallback(() => {
+      const scanned = takePendingBarcode();
+      if (scanned !== null) {
+        setBarcode(scanned);
+        setBarcodeOpen(true);
+        setBarcodeError(null);
+      }
+    }, []),
+  );
 
   const form = readFoodForm(name, texts);
   const serving = readServing(servingName, servingGrams);
@@ -143,6 +207,12 @@ export default function NewFoodScreen() {
   async function save() {
     setTried(true);
     if (!form.ok || !serving.ok || userId === undefined || busy.current) return;
+    const typedBarcode = barcode.trim();
+    const normalized = typedBarcode === '' ? null : normalizeBarcode(typedBarcode);
+    if (typedBarcode !== '' && normalized === null) {
+      setBarcodeError('Il codice a barre ha da 8 a 14 cifre');
+      return;
+    }
     busy.current = true;
     setSaving(true);
     const input = {
@@ -153,6 +223,9 @@ export default function NewFoodScreen() {
       values: form.values,
       derived: form.derived,
       serving: serving.serving,
+      provenances: provenancesOf(texts, baseline),
+      // In modifica `null` toglie il barcode; in creazione non c'è se non è scritto.
+      ...(normalized !== null || editing !== undefined ? { barcode: normalized } : {}),
     };
     try {
       if (editing !== undefined) {
@@ -165,8 +238,9 @@ export default function NewFoodScreen() {
         return;
       }
       const id = await createFood(db, userId, input, new Date());
-      if (params.from === 'cerca') {
+      if (params.from === 'cerca' || params.from === 'scansiona') {
         // Dalla ricerca si va alla scheda, con pasto e giorno da cui si era partiti.
+        // Lo stesso dallo scanner, che apre il form quando il prodotto non è ancora tuo.
         router.replace({
           pathname: '/alimento/[id]',
           params: {
@@ -179,10 +253,16 @@ export default function NewFoodScreen() {
         });
       } else router.back();
     } catch (error: unknown) {
-      console.error('Alimento non salvato', error);
-      Alert.alert('Alimento non salvato', 'Il telefono non è riuscito a salvarlo. Riprova.');
       busy.current = false;
       setSaving(false);
+      if (error instanceof BarcodeTakenError) {
+        const message = 'Questo codice a barre è già di un altro alimento del tuo catalogo.';
+        setBarcodeError(message);
+        Alert.alert('Codice a barre già usato', message);
+        return;
+      }
+      console.error('Alimento non salvato', error);
+      Alert.alert('Alimento non salvato', 'Il telefono non è riuscito a salvarlo. Riprova.');
     }
   }
 
@@ -242,6 +322,14 @@ export default function NewFoodScreen() {
             keyboardShouldPersistTaps="handled"
             testID="nuovo-alimento"
           >
+            {notice ? (
+              <View style={styles.check} accessibilityLiveRegion="polite" testID="avviso-prodotto">
+                <Icon name="alert" color="review" size={20} />
+                <TaraText color="review" style={styles.checkText}>
+                  {notice}
+                </TaraText>
+              </View>
+            ) : null}
             <View style={styles.names}>
               <View style={styles.name}>
                 <TextField
@@ -349,6 +437,50 @@ export default function NewFoodScreen() {
               ) : null}
             </View>
 
+            <View style={styles.serving}>
+              {barcodeOpen ? (
+                <>
+                  <TaraText variant="section">Codice a barre</TaraText>
+                  <View style={styles.names}>
+                    <View style={styles.name}>
+                      <TextField
+                        label="Codice"
+                        value={barcode}
+                        onChangeText={(text) => {
+                          setBarcode(text);
+                          setBarcodeError(null);
+                        }}
+                        keyboardType="number-pad"
+                        invalid={barcodeError !== null}
+                        testID="campo-barcode"
+                      />
+                    </View>
+                    <PressableScale
+                      onPress={() =>
+                        router.push({ pathname: '/scansiona', params: { collega: '1' } })
+                      }
+                      accessibilityLabel="Leggi il codice con la fotocamera"
+                      style={[styles.scan, { backgroundColor: colors.action }]}
+                    >
+                      <Icon name="scan" color="background" />
+                    </PressableScale>
+                  </View>
+                  {barcodeError ? (
+                    <TaraText variant="caption" color="error" accessibilityLiveRegion="polite">
+                      {barcodeError}
+                    </TaraText>
+                  ) : null}
+                </>
+              ) : (
+                <Button
+                  label="Aggiungi il codice a barre"
+                  kind="secondary"
+                  onPress={() => setBarcodeOpen(true)}
+                  testID="aggiungi-barcode"
+                />
+              )}
+            </View>
+
             {editing !== undefined ? (
               <Button label="Elimina alimento" kind="quiet" onPress={confirmDelete} />
             ) : null}
@@ -387,6 +519,14 @@ const styles = StyleSheet.create({
   name: { flex: 3, gap: space.xs },
   brand: { flex: 2 },
   serving: { gap: space.s },
+  scan: {
+    width: touch.primary,
+    height: touch.primary,
+    alignSelf: 'flex-end',
+    borderRadius: radius.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   check: { flexDirection: 'row', gap: space.s, alignItems: 'flex-start' },
   checkText: { flex: 1 },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.l },
