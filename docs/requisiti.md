@@ -258,13 +258,13 @@ I valori di tempo sono obiettivi proposti, da confermare dopo i primi test sul d
 | --- | --- | --- | --- |
 | RNF-01 | Interfaccia e nomi degli alimenti interamente in italiano. | M | F0 |
 | RNF-02 | Alimento noto registrato in ≤ 3 tap; ricerca nel catalogo < 200 ms; barcode già in catalogo → form in < 1 s; estrazione etichetta < 10 s. | M | F1 |
-| RNF-03 | Consultazione del catalogo personale e registrazione nel diario anche senza rete (es. sui mezzi), con sincronizzazione al ritorno della connessione. | S | F1 |
+| RNF-03 | Consultazione del catalogo personale e registrazione nel diario anche senza rete (es. sui mezzi), con sincronizzazione al ritorno della connessione: ogni modifica personale entra in una coda sul telefono e parte in sottofondo, senza mai bloccare l'interfaccia; un telefono nuovo o reinstallato ripristina i dati dal server prima di creare pasti e tipi di giornata predefiniti, e unisce per nome quelli che aveva già; "Esci e cancella i dati" avvisa se ci sono modifiche non ancora inviate. Design: `docs/superpowers/specs/2026-12-05-sync-design.md`. | M | F1 |
 | RNF-04 | `user_id` su ogni entità personale e autenticazione attiva anche con un solo utente: tutta l'app richiede l'accesso con un codice di 6 cifre via email, mentre gli endpoint del catalogo dei generici restano pubblici. Iscrizioni chiuse fino agli amici (F5). | M | F0 |
 | RNF-05 | Layer AI indipendente dal provider: output strutturati validati da schema, prompt versionati nel repository. | M | F1 |
 | RNF-06 | Costo registrato per ogni chiamata AI; tetto di spesa mensile configurabile per utente. | S | F1 |
 | RNF-07 | CI con test automatici; eval set per l'estrazione etichette (accuratezza per campo) e per la stima da foto (errore % su kcal e proteine), eseguiti a ogni cambio di modello o prompt. | M | F1 |
-| RNF-08 | Backup giornaliero del database; export completo dei dati dell'utente in CSV o JSON. | M | F1 |
-| RNF-09a | Consenso esplicito al trattamento dei dati di salute (dieta, peso, acqua, target, ricette e pasti, trattati tutti come dati dell'art. 9 del GDPR) con dichiarazione di età ≥ 18, versionato con l'informativa e revocabile dal Profilo; la revoca blocca l'uso finché non si riconcede e propone export ed eliminazione. | M | F1 (architettura) · F5 (testi) |
+| RNF-08 | Backup giornaliero del database, cifrato con `age` (chiave privata solo di Enrico), scritto ogni notte da GitHub Actions in un bucket S3 compatibile nell'UE e conservato 30 giorni; ripristino provato ogni tre mesi, con la riapplicazione delle cancellazioni degli account. Export completo dei dati dell'utente in JSON, dal telefono e dal server (`GET /v1/me/export`). | M | F1 |
+| RNF-09a | Consenso esplicito al trattamento dei dati di salute (dieta, peso, acqua, target, ricette e pasti, trattati tutti come dati dell'art. 9 del GDPR) con dichiarazione di età ≥ 18, versionato con l'informativa e revocabile dal Profilo; la revoca blocca l'uso finché non si riconcede e propone export ed eliminazione. Il consenso si registra anche sul server, solo in aggiunta; senza un consenso attivo il server rifiuta la sincronizzazione (403) e tiene intatti i dati già salvati finché l'utente riconcede o elimina l'account. | M | F1 (architettura) · F5 (testi) |
 | RNF-09b | Cancellazione dell'account e dei dati, dal telefono (elenco unico `PERSONAL_TABLES`, anche con "Esci e cancella i dati da questo telefono") e dal server. | M | F1 (architettura) · F5 (testi) |
 | RNF-09c | Export completo dei dati dell'utente in JSON (formato `tara-export`, versione 1), senza righe eliminate né di altri utenti. | M | F1 (architettura) · F5 (testi) |
 | RNF-10 | Rispetto di licenze e attribuzioni delle fonti dati (vedi Fonti dati). | M | F0 |
@@ -335,7 +335,9 @@ Lo schema di partenza ruota attorno a `food`: generici, prodotti di marca e rice
 
 ```
 -- Utenti
-app_user             id, created_at
+app_user             id, created_at, sync_seq, purged_seq   (contatori della sincronizzazione)
+account_deletion     user_id, deleted_at                      (cancellazioni, da riapplicare dopo un ripristino)
+sync_meta            epoch                                    (cambia a ogni ripristino da backup)
 
 -- Catalogo
 food                 id, user_id (null = catalogo condiviso), name, brand, category_code,
@@ -372,6 +374,12 @@ day_plan             id, user_id, date, day_type_id
 water_entry          id, user_id, date, ml, created_at, updated_at, deleted_at
 day_type_water       id, user_id, day_type_id, ml, updated_at, deleted_at  (uno attivo per tipo)
 user_setting         user_id, key, value, updated_at  (es. water_increments, macro_colors)
+consent_record       id, user_id, purpose, policy_version, app_version, age_confirmed,
+                     granted_at, revoked_at, created_at, updated_at, deleted_at
+
+-- Sul server ogni tabella sincronizzata ha in più server_seq (cursore del pull),
+-- origin_device (dispositivo dell'ultima scrittura) e received_at; food anche
+-- deleted_at e serving_name. Sul telefono: sync_outbox (coda delle modifiche).
 
 -- Integratori
 supplement_stack_item  id, user_id, food_id, dose, unit, moment, day_rule, valid_from, valid_to
@@ -421,7 +429,7 @@ Fasi in sequenza: ognuna parte solo quando la precedente supera il suo gate. Nes
 
 1. **F0 · Fondamenta** — repo, CI/CD, schema dati, autenticazione, backend online; import di CIQUAL 2025 con nomi tradotti in italiano. USDA è rimandato a quando manca un generico della dieta reale.
    *Gate:* la ricerca di un generico restituisce valori corretti. Il backend va online prima del gate, così la prova si fa su un telefono vero senza il PC; l'autenticazione arriva dopo il gate.
-2. **F1 · MVP «disinstallo FatSecret»** — catalogo, barcode con Open Food Facts, lettura etichetta, inserimento manuale; ricette, pasti salvati, diario con copia, preferiti e recenti; piano alimentare per tipo di giornata; target per tipo di giornata, contatore acqua, peso con media mobile.
+2. **F1 · MVP «disinstallo FatSecret»** — catalogo, barcode con Open Food Facts, lettura etichetta, inserimento manuale; ricette, pasti salvati, diario con copia, preferiti e recenti; piano alimentare per tipo di giornata; target per tipo di giornata, contatore acqua, peso con media mobile; sincronizzazione con il backend, ripristino su un telefono nuovo e backup giornaliero, prima della build per il telefono e del gate (decisione del 5/12/2026: i diari del gate devono avere una copia dal primo giorno).
    *Gate (vincolante):* due settimane di uso esclusivo, senza FatSecret.
 3. **F2 · Routine del bodybuilder** — stack integratori con notifiche, cardio e passi, fasi della dieta e TDEE adattivo; misure, foto progressi, biofeedback e check-in settimanale; inserimento testuale rapido e pianificazione dei pasti.
    *Gate:* routine completa gestita senza altre app.
@@ -444,7 +452,7 @@ L'hosting del backend va scelto entro la fine della fase F0, perché da lui dipe
 - [x] Provider di hosting del backend: Supabase Free (Postgres + pgvector, Auth, regione `eu-central-1`) e Render Free (Francoforte) per il container dell'API, finché l'uso è personale; upgrade ai piani a pagamento senza cambiare codice. Vincoli verificati il 01/11/2026:
   - Render Free ha 0,1 CPU e 512 MB, si addormenta dopo 15 minuti senza richieste e si risveglia in circa un minuto; non esegue comandi prima del deploy, quindi le migrazioni partono dal CD.
   - Render e GitHub Actions non hanno IPv6: verso Supabase si usa il *session pooler* sulla porta 5432, con `sslmode=require`.
-  - Su Postgres 17 il ruolo `postgres` di Supabase è privilegiato e solo la piattaforma ne cambia la password, quindi backend e migrazioni usano un ruolo proprio, `tara`, proprietario degli oggetti di Tara (verificato l'08/11/2026). Il ruolo dell'API senza permessi sullo schema, distinto da quello delle migrazioni, resta per la F1.
+  - Su Postgres 17 il ruolo `postgres` di Supabase è privilegiato e solo la piattaforma ne cambia la password, quindi backend e migrazioni usano un ruolo proprio, `tara`, proprietario degli oggetti di Tara (verificato l'08/11/2026). Il ruolo dell'API senza permessi sullo schema, distinto da quello delle migrazioni, entra con la sincronizzazione: `tara_api`, vincolato dalla sicurezza per riga con una policy per tabella su `app.user_id` (`ENABLE`, non `FORCE`, così `tara` può ancora migrare e fare il dump).
   - Supabase concede ogni tabella nuova di `public` alla chiave pubblica tramite la Data API: tutte le tabelle hanno la sicurezza per riga attiva senza policy (lo impone un test) e la Data API è spenta, perché l'app parla solo con FastAPI.
   - Un progetto Supabase Free senza attività per 7 giorni va in pausa e non ha backup automatici: un ping a `/ready` lo tiene attivo; prima di salvare diari reali (F1) servono backup pianificati.
   - Gli alimenti condivisi hanno ID derivati da fonte e codice, uguali in ogni database: un database ricreato da zero non rompe i riferimenti.
@@ -453,7 +461,7 @@ L'hosting del backend va scelto entro la fine della fase F0, perché da lui dipe
 - [ ] Acquisto della BDA dell'IEO per gli alimenti tipici italiani.
 - [ ] Tassonomia delle categorie: riuso di quella di Open Food Facts o una versione ridotta.
 - [x] Peso da cotto per singola preparazione o solo a livello di ricetta: a livello di ricetta, sovrascritto a ogni aggiornamento (RF-23); le voci di diario già registrate conservano i valori di prima (snapshot, RF-43).
-- [ ] Livello di supporto offline già nell'MVP.
+- [x] Livello di supporto offline già nell'MVP: completo. Si registra tutto offline e la coda parte al ritorno della rete (RNF-03, deciso il 5/12/2026).
 - [ ] Archiviazione delle foto progressi: solo sul dispositivo o anche sul backend, cifrate.
 - [ ] Apple Developer Program, solo quando entra il primo utente iPhone.
 
