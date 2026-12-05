@@ -1,6 +1,6 @@
-# Sincronizzazione, backup e ruolo del database: design (bozza)
+# Sincronizzazione, backup e ruolo del database: design
 
-**Stato:** bozza del 5/12/2026, preparata senza brainstorming dal vivo. Le decisioni che spettano a Enrico sono marcate **[D1]**–**[D4]** e raccolte in fondo, con le opzioni. Le scelte che ho fatto io sono marcate **[scelta]**, con il motivo: Enrico può ribaltarle leggendo. Il piano (`superpowers:writing-plans`) si scrive solo dopo che questa spec è approvata.
+**Stato:** approvata il 5/12/2026. Enrico ha deciso D1–D4 (sezione 9, con le alternative scartate); le scelte segnate **[scelta]** sono state fatte nella stesura, con il loro motivo. Piano: `docs/superpowers/plans/2026-12-05-sync.md`.
 
 **Riferimenti:** `docs/handoff.md` passo 4; `docs/requisiti.md` (RNF-03, RNF-04, RNF-08, RNF-09a/b/c, modello dati, riga "Dati sul telefono" dell'architettura); `docs/superpowers/plans/2026-11-28-f1-ripresa.md` Task H; `docs/superpowers/plans/2026-11-28-privacy-by-design.md`, "Rinviati ad altri piani"; `docs/privacy/audit-2026-11-28.md` Task 1, 4, 6, 7, 8, 11 (lacune L3, L5, L6, L14); `docs/processo.md` "Delivery", "Segreti", "Accesso ai dati personali".
 
@@ -96,9 +96,9 @@ B e C vanno contro principi già presi (vincoli nel database, fornitori sostitui
 | Colonna `dirty` in ogni tabella | Esplicita | Ogni store deve ricordarsi di impostarla; una dimenticanza è una modifica persa in silenzio |
 | Soglia su `updated_at` ("invia tutto dopo l'ultimo invio") | Nessuna struttura nuova | Fragile se l'orologio del telefono cambia; le righe scaricate da altri telefoni ripartirebbero |
 
-### 5.4 Quando costruirla **[D1]**
+### 5.4 Quando costruirla (D1, deciso)
 
-Il brief dice "dopo il gate F1", l'handoff dice "prima dei diari veri" e "prima della build per il telefono". Le due cose si contraddicono, perché il gate *sono* i diari veri. Le opzioni stanno in D1.
+Il brief diceva "dopo il gate F1", l'handoff "prima dei diari veri" e "prima della build per il telefono": le due cose si contraddicevano, perché il gate *sono* i diari veri. **Decisione di Enrico:** tutta la sync (server, telefono, backup) si costruisce prima della build per il telefono e del gate F1, così i diari del gate hanno copia e backup dal primo giorno.
 
 ## 6. Design
 
@@ -108,7 +108,7 @@ Tutte le tabelle di `PERSONAL_TABLES`, con queste regole. Il formato sul filo us
 
 | Tabella | Chiave sul filo | Note |
 | --- | --- | --- |
-| `meal_slot`, `day_type` | `id` | Genitori; riconciliazione al primo sync (6.8, **[D2]**) |
+| `meal_slot`, `day_type` | `id` | Genitori; riconciliazione al primo sync (6.8, D2) |
 | `day_type_target` | `id` | Unico su `(day_type_id, valid_from)` |
 | `day_plan` | `id` | Unico su `(user_id, date)` |
 | `day_type_water` | `id` | Unico su `day_type_id` |
@@ -247,7 +247,7 @@ Tutti gli endpoint usano `ActiveUser` (401 senza token, 410 con l'account elimin
 | Ingredienti e voci dei pasti salvati: solo generici o alimenti dello stesso utente | Trigger `food_ref_allowed` più il controllo dell'API (6.5) |
 | `saved_meal_item.user_id` uguale a quello del pasto | FK composta (6.5) |
 | Nuovo tentativo del ricalcolo delle ricette | `recipes_stale` (6.12) |
-| Pasti predefiniti creati su due telefoni | 6.8, **[D2]** |
+| Pasti predefiniti creati su due telefoni | 6.8 (D2) |
 
 ### 6.7 Tombstone e loro scadenza (audit L3, Task 6)
 
@@ -261,11 +261,11 @@ Tutti gli endpoint usano `ActiveUser` (401 senza token, 410 con l'account elimin
 
   Così un'eliminazione fatta altrove non resuscita.
 
-### 6.8 Pasti e tipi di giornata predefiniti su due telefoni **[D2]**
+### 6.8 Pasti e tipi di giornata predefiniti su due telefoni (D2, deciso)
 
 Il caso vero è un telefono nuovo o reinstallato: `ensureMealSlots` crea Colazione…Cena con id nuovi prima che arrivino quelli del server, e dopo il pull ci sono due "Colazione". Peggio: l'unico `meal_slot_name_once` farebbe fallire l'applicazione del pull. Lo stesso vale per Allenamento e Riposo, che però non hanno un vincolo sul nome.
 
-**Proposta (opzione A di D2):**
+**Decisione di Enrico:** prima il ripristino, poi i predefiniti, più l'unione per nome:
 1. **Prima il pull, poi i predefiniti.** Su un telefono senza `initial_pull_done:<user_id>`, `ensureMealSlots` ed `ensureDayTypes` aspettano il primo pull, che è anche il ripristino. Concedono fino a 90 s, il risveglio di Render, mentre Oggi mostra "Recupero i tuoi dati…". Senza rete, o se il server non ha niente, creano i predefiniti come oggi.
 2. **Unione per nome al primo pull.** Se il telefono ha già pasti o tipi propri (offline al primo avvio, o dati di prima della sync), per ogni pasto o tipo locale con lo stesso nome di uno del server:
    - riscrive sul telefono i figli (`diary_entry`, `plan_item`, `day_type_target`, `day_plan`, `day_type_water`) verso l'id del server;
@@ -281,7 +281,7 @@ Il caso vero è un telefono nuovo o reinstallato: `ensureMealSlots` crea Colazio
 - **[scelta]** Il server rifiuta con 403 `Consenso mancante` push e pull di dati di salute se l'utente non ha un consenso `health_data` attivo. Le righe di consenso dello stesso lotto contano, così un telefono che ha appena acconsentito offline non si blocca.
 - Export e cancellazione restano sempre permessi.
 - **[scelta]** Su un telefono nuovo la schermata del consenso compare di nuovo, prima del ripristino: il consenso resta una scelta fatta su quel telefono, con la sua `app_version`. Il server ne avrà due righe, ed è corretto.
-- **Revoca:** cosa succede ai dati già sul server è **[D4]**.
+- **Revoca (D4, deciso):** la sync si ferma (403 `Consenso mancante` a push e pull) e i dati già sul server restano intatti finché l'utente non riconcede il consenso o elimina l'account; l'app propone già export ed eliminazione. Nessun job di cancellazione. Va fatta rileggere al professionista dell'informativa (F5).
 - **`GET /v1/me/export`**:
   - stesso formato del telefono (`format: tara-export`, `version: 1`, `tables` con i nomi del telefono);
   - senza tombstone né colonne del server, `nutrients` dentro `food`;
@@ -296,7 +296,7 @@ Il caso vero è un telefono nuovo o reinstallato: `ensureMealSlots` crea Colazio
 - Un push contemporaneo alla cancellazione non può ricreare l'utente (6.5).
 - Dopo un ripristino da backup la cancellazione si riapplica (6.11).
 
-### 6.11 Backup e ripristino (RNF-08, audit Task 11, L14) **[D3]**
+### 6.11 Backup e ripristino (RNF-08, audit Task 11, L14; D3, deciso)
 
 **Meccanismo** (vale per ogni destinazione):
 - `pg_dump --format=custom --no-owner` dello schema `public` come `tara`, una volta al giorno;
@@ -312,7 +312,9 @@ Il caso vero è un telefono nuovo o reinstallato: `ensureMealSlots` crea Colazio
 3. se lo schema `auth` è intatto, `… OR id NOT IN (SELECT id FROM auth.users)`, così si riapplicano anche le cancellazioni successive al dump;
 4. **nuovo `epoch`** in una tabella `sync_meta`. Con un epoch diverso il pull risponde `reset` e ogni telefono riaccoda **tutte** le sue righe, poi riscarica. Le modifiche delle ultime 24 ore, che il dump non ha ma i telefoni sì, tornano sul server.
 
-Prova di ripristino trimestrale sul Postgres del docker-compose, annotata. Dove va il file è **[D3]**.
+Prova di ripristino trimestrale sul Postgres del docker-compose, annotata.
+
+**Destinazione (decisione di Enrico):** un bucket S3 compatibile nell'UE, nel piano gratuito (fino a 10 GB), scritto ogni notte da un workflow pianificato di GitHub Actions (`.github/workflows/backup.yml`) con una chiave di sola scrittura. Il bucket, la regola di conservazione a 30 giorni e la chiave li crea Enrico nel pannello del fornitore; il fornitore entra in `docs/privacy/fornitori.md`. **Da verificare** nel piano, prima di scegliere il fornitore: richiesta della carta di credito, regione UE, chiavi limitate alla sola scrittura, regole di scadenza degli oggetti.
 
 ### 6.12 Ricalcolo delle ricette con nuovo tentativo
 
@@ -378,7 +380,7 @@ Prova di ripristino trimestrale sul Postgres del docker-compose, annotata. Dove 
 **Traffico:**
 - Un giro di sync tipico è sotto i 10 kB.
 - Il ripristino completo di un anno è di qualche MB, compresso con gzip dal middleware esistente.
-- Ben sotto i limiti di banda di Supabase e Render (valori esatti **da verificare** al momento del piano).
+- Ben sotto i limiti di banda di Supabase e Render (valori esatti **da verificare**: è un controllo del piano).
 
 **Render:**
 - Ogni sync dopo 15 minuti di silenzio sveglia il servizio, con 30–90 s di attesa in sottofondo.
@@ -395,8 +397,9 @@ Prova di ripristino trimestrale sul Postgres del docker-compose, annotata. Dove 
 ### 6.16 Requisiti da aggiornare (con il piano, stesso commit)
 
 - RNF-03: dettaglio della coda, del ripristino e dell'uscita con modifiche in coda.
-- RNF-08: destinazione e conservazione del backup (dopo D3).
-- RNF-09a: comportamento del server alla revoca (dopo D4).
+- RNF-08: destinazione e conservazione del backup (D3).
+- RNF-09a: comportamento del server alla revoca (D4).
+- Roadmap: la sincronizzazione entra nella F1 prima della build per il telefono e del gate (D1).
 - Modello dati: colonne del server (`server_seq`, `origin_device`, `received_at`), `food.deleted_at` e `serving_name`, `app_user.sync_seq` e `purged_seq`, `sync_meta`.
 - "Questioni aperte": chiudere "Livello di supporto offline già nell'MVP"; aggiornare la nota sul ruolo dell'API.
 - `processo.md`: due URL del database, ruolo `tara_api`, backup e ripristino, `TARA_MIGRATIONS_DATABASE_URL`; "Accesso ai dati personali" elenca le tabelle nuove.
@@ -418,24 +421,12 @@ Ogni passo è una PR con CI verde; il passo 1 si può unire da solo, perché non
 - Copy definitivo dei messaggi, dentro le regole di `docs/design.md`.
 - Ordine delle migrazioni Alembic, purché ognuna funzioni con l'immagine precedente.
 
-## 9. Decisioni di Enrico
+## 9. Decisioni di Enrico (5/12/2026)
 
-Ognuna ha la raccomandazione per prima; le risposte entrano in questa spec prima del piano.
+Tutte e quattro le opzioni raccomandate. Le alternative scartate restano qui come traccia.
 
-- **[D1] Quando costruirla.**
-  - *Raccomandata:* tutta la sync prima della build per il telefono e del gate F1, così le due settimane di diari veri hanno copia e backup dal primo giorno.
-  - In alternativa: solo copia e ripristino prima del gate (un telefono attivo alla volta), il resto dopo. Risparmia poco, perché il ripristino è già un pull da zero.
-  - Oppure: tutto dopo il gate, come dice il brief, con un export manuale settimanale come unica copia.
-- **[D2] Predefiniti su due telefoni.**
-  - *Raccomandata:* primo pull prima dei predefiniti, più unione per nome (6.8).
-  - "Il primo telefono vince": un telefono nuovo che trova dati sul server scarta i suoi predefiniti, se non li ha toccati; altrimenti chiede quali tenere.
-  - Id derivati da utente e posizione per i predefiniti: convergono da soli, ma vanno riscritti gli id già presenti sul telefono di Enrico, e un nome cambiato su entrambi i telefoni ne perde uno in silenzio.
-- **[D3] Dove vanno i backup.**
-  - *Raccomandata:* bucket S3 compatibile nell'UE, gratuito fino a 10 GB, scritto da un workflow pianificato di GitHub Actions con una chiave di sola scrittura. Il bucket lo crea Enrico; la richiesta della carta di credito è **da verificare** per ciascun fornitore.
-  - Script pianificato sul PC di Enrico: nessun fornitore nuovo, ma gira solo a PC acceso.
-  - Supabase Pro con i backup gestiti: il più semplice, ma a pagamento (circa 25 $ al mese), contro il vincolo del costo zero.
-- **[D4] Revoca del consenso, lato server.**
-  - *Raccomandata:* sync ferma (403) e dati fermi sul server finché l'utente non sceglie tra riconcedere ed eliminare l'account; l'app glielo propone già.
-  - Dati fermi per 30 giorni, poi cancellati da soli se il consenso non torna: più vicino allo spirito dell'art. 7.3, ma serve un job e un avviso.
-  - Dati cancellati subito sul server, alla revoca: il telefono tiene la sua copia, ma una revoca per sbaglio perde il backup.
-  - Qualunque opzione va fatta rileggere al professionista che rivedrà l'informativa (F5).
+- **D1, quando:** tutta la sync prima della build per il telefono e del gate F1. Scartate: solo copia e ripristino prima del gate (risparmia poco, perché il ripristino è già un pull da zero); tutto dopo il gate con un export manuale come unica copia (un telefono perso durante il gate cancellerebbe i diari).
+- **D2, predefiniti su due telefoni:** prima il ripristino, poi i predefiniti, più l'unione per nome (6.8). Scartate: "il primo telefono vince" (la domanda può far perdere dati); id derivati per i predefiniti (riscrittura degli id esistenti, un nome cambiato su due telefoni ne perde uno in silenzio).
+- **D3, backup:** bucket S3 compatibile nell'UE, gratuito, scritto ogni notte da GitHub Actions, dump cifrato con `age`, conservazione 30 giorni; bucket e chiave di sola scrittura li crea Enrico (6.11). Scartati: script sul PC (gira solo a PC acceso); Supabase Pro (a pagamento).
+- **D4, revoca del consenso:** sync ferma (403), dati intatti sul server finché l'utente riconcede o elimina l'account (6.9). Scartate: cancellazione automatica dopo 30 giorni (job e avviso in più); cancellazione immediata (una revoca per sbaglio perde il backup).
+- **RLS con `ENABLE` e non `FORCE`** (6.5): accettato, salvo problemi trovati nella revisione del piano.
