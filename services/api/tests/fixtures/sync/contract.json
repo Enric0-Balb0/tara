@@ -1,0 +1,528 @@
+{
+  "version": 1,
+  "order": [
+    "meal_slot",
+    "day_type",
+    "day_type_target",
+    "day_plan",
+    "day_type_water",
+    "plan_item",
+    "diary_entry",
+    "favorite_food",
+    "food",
+    "recipe",
+    "recipe_item",
+    "saved_meal",
+    "saved_meal_item",
+    "water_entry",
+    "weight_entry",
+    "user_setting",
+    "consent_record"
+  ],
+  "tables": {
+    "meal_slot": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "name": "text",
+        "position": "integer",
+        "expected_time": "text?",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?",
+        "archived_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000011",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "name": "Colazione",
+        "position": 0,
+        "expected_time": "07:30",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null,
+        "archived_at": null
+      }
+    },
+    "day_type": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "name": "text",
+        "position": "integer",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000012",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "name": "Allenamento",
+        "position": 0,
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "day_type_target": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "day_type_id": "uuid",
+        "valid_from": "date",
+        "kcal": "number?",
+        "protein_g": "number?",
+        "carbs_g": "number?",
+        "fat_g": "number?",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000021",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "day_type_id": "0190a3c4-0000-7000-8000-000000000012",
+        "valid_from": "2026-12-01",
+        "kcal": 2800.0,
+        "protein_g": 200.0,
+        "carbs_g": 320.0,
+        "fat_g": 70.0,
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "day_plan": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "date": "date",
+        "day_type_id": "uuid",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000022",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "date": "2026-12-05",
+        "day_type_id": "0190a3c4-0000-7000-8000-000000000012",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "day_type_water": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "day_type_id": "uuid",
+        "ml": "number",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000023",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "day_type_id": "0190a3c4-0000-7000-8000-000000000012",
+        "ml": 3000.0,
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "plan_item": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "day_type_id": "uuid",
+        "meal_slot_id": "uuid",
+        "food_id": "uuid",
+        "food_name": "text",
+        "food_state": "text",
+        "quantity": "number",
+        "unit": "text",
+        "nutrients_snapshot": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000024",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "day_type_id": "0190a3c4-0000-7000-8000-000000000012",
+        "meal_slot_id": "0190a3c4-0000-7000-8000-000000000011",
+        "food_id": "0190a3c4-0000-7000-8000-000000000099",
+        "food_name": "Mela",
+        "food_state": "raw",
+        "quantity": 150.0,
+        "unit": "g",
+        "nutrients_snapshot": {
+          "energy_kcal": 52.0,
+          "protein_g": 0.3
+        },
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "diary_entry": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "date": "date",
+        "meal_slot_id": "uuid",
+        "food_id": "uuid",
+        "food_name": "text",
+        "food_state": "text",
+        "quantity": "number",
+        "unit": "text",
+        "nutrients_snapshot": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?",
+        "plan_item_id": "uuid?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000025",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "date": "2026-12-05",
+        "meal_slot_id": "0190a3c4-0000-7000-8000-000000000011",
+        "food_id": "0190a3c4-0000-7000-8000-000000000099",
+        "food_name": "Mela",
+        "food_state": "raw",
+        "quantity": 150.0,
+        "unit": "g",
+        "nutrients_snapshot": {
+          "energy_kcal": 52.0,
+          "protein_g": 0.3
+        },
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null,
+        "plan_item_id": "0190a3c4-0000-7000-8000-000000000024"
+      }
+    },
+    "favorite_food": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "food_id": "uuid",
+        "food_name": "text",
+        "food_state": "text",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000026",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "food_id": "0190a3c4-0000-7000-8000-000000000099",
+        "food_name": "Mela",
+        "food_state": "raw",
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "food": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid?",
+        "name": "text",
+        "state": "text",
+        "base_unit": "text",
+        "source": "text?",
+        "cooking": "text?",
+        "brand": "text?",
+        "created_at": "timestamp?",
+        "updated_at": "timestamp?",
+        "deleted_at": "timestamp?",
+        "serving_g": "number?",
+        "serving_name": "text?"
+      },
+      "server_columns": {
+        "serving_g": "serving_size"
+      },
+      "local_only": [
+        "search_text"
+      ],
+      "embedded": {
+        "nutrients": "nutrient_value"
+      },
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000013",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "name": "Yogurt greco",
+        "state": "not_applicable",
+        "base_unit": "g",
+        "source": "label",
+        "cooking": null,
+        "brand": "Fage",
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null,
+        "serving_g": 170.0,
+        "serving_name": "vasetto",
+        "nutrients": [
+          {
+            "code": "protein_g",
+            "amount_per_100": 10.0,
+            "provenance": "label",
+            "confidence": 1.0
+          }
+        ]
+      }
+    },
+    "recipe": {
+      "key": [
+        "food_id"
+      ],
+      "columns": {
+        "food_id": "uuid",
+        "user_id": "uuid",
+        "yield_mode": "text",
+        "portions": "number?",
+        "cooked_weight_g": "number?",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "food_id": "0190a3c4-0000-7000-8000-000000000014",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "yield_mode": "portions",
+        "portions": 4.0,
+        "cooked_weight_g": null,
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z"
+      }
+    },
+    "recipe_item": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "recipe_id": "uuid",
+        "ingredient_food_id": "uuid",
+        "grams_raw": "number",
+        "position": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000027",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "recipe_id": "0190a3c4-0000-7000-8000-000000000014",
+        "ingredient_food_id": "0190a3c4-0000-7000-8000-000000000099",
+        "grams_raw": 200.0,
+        "position": 0,
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "saved_meal": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "name": "text",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000015",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "name": "Colazione tipo",
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "saved_meal_item": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "saved_meal_id": "uuid",
+        "food_id": "uuid",
+        "food_name": "text",
+        "food_state": "text",
+        "quantity": "number",
+        "unit": "text",
+        "position": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000028",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "saved_meal_id": "0190a3c4-0000-7000-8000-000000000015",
+        "food_id": "0190a3c4-0000-7000-8000-000000000099",
+        "food_name": "Mela",
+        "food_state": "raw",
+        "quantity": 150.0,
+        "unit": "g",
+        "position": 0,
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "water_entry": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "date": "date",
+        "ml": "number",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000029",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "date": "2026-12-05",
+        "ml": 500.0,
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "weight_entry": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "date": "date",
+        "kg": "number",
+        "source": "text",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000030",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "date": "2026-12-05",
+        "kg": 82.4,
+        "source": "manual",
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "user_setting": {
+      "key": [
+        "key"
+      ],
+      "columns": {
+        "user_id": "uuid",
+        "key": "text",
+        "value": "text",
+        "updated_at": "timestamp"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "key": "water_increments",
+        "value": "[250,500]",
+        "updated_at": "2026-12-05T10:42:00.123Z"
+      }
+    },
+    "consent_record": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "purpose": "text",
+        "policy_version": "text",
+        "age_confirmed": "bool",
+        "granted_at": "timestamp",
+        "revoked_at": "timestamp?",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?",
+        "app_version": "text?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000031",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "purpose": "health_data",
+        "policy_version": "2026-12-01",
+        "age_confirmed": true,
+        "granted_at": "2026-12-05T10:42:00.123Z",
+        "revoked_at": null,
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null,
+        "app_version": "1.0.0"
+      }
+    }
+  }
+}
