@@ -34,7 +34,7 @@ export const AUTH_STORAGE_KEY = 'tara-auth';
  * poi `SessionProvider` legge la sessione con `peek`. Alla prima lettura la sessione in
  * chiaro delle versioni precedenti viene cifrata sul posto.
  */
-export const sessionStorage = createSecureSessionStorage({
+export const authStorage = createSecureSessionStorage({
   kv: localStorage,
   keyStore: secureKeyStore,
   cipher: sessionCipher,
@@ -42,7 +42,7 @@ export const sessionStorage = createSecureSessionStorage({
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    storage: sessionStorage,
+    storage: authStorage,
     storageKey: AUTH_STORAGE_KEY,
     persistSession: true,
     autoRefreshToken: true,

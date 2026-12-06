@@ -1,0 +1,176 @@
+/**
+ * Il database dell'app, cifrato (RNF-15), per tutte le schermate: `useDatabase()`.
+ * Prima della prima schermata prepara database e sessione (`databaseBoot.ts`); poi
+ * `SQLiteProvider` apre `tara.db` e `initAppDatabase` mette la chiave e migra lo schema.
+ * Colla React, verificata sul telefono: la logica è in `databaseBoot.ts`.
+ *
+ * Unico modulo che usa `useSQLiteContext` (regola di ESLint): le transazioni esclusive di
+ * expo-sqlite aprono una connessione senza chiave, quella di `keyedDatabase` la mette.
+ */
+import {
+  openDatabaseAsync,
+  type SQLiteDatabase,
+  SQLiteProvider,
+  useSQLiteContext,
+} from 'expo-sqlite';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/Button';
+import { TaraText } from '@/components/TaraText';
+import { space } from '@/theme/layout';
+import { useTheme } from '@/theme/useTheme';
+
+import { appDatabase, createBoot, initAppDatabase } from './databaseBoot';
+import { DB_NAME, prepareDatabase } from './dbEncryption';
+import { dbEncryptionPorts } from './dbEncryptionPorts';
+import type { SqlDatabase } from './sql';
+import { AUTH_STORAGE_KEY, authStorage } from './supabase';
+
+/** Un avvio per volta in tutto il processo (vedi `createBoot`). */
+const boot = createBoot({
+  prepareDatabase: () => prepareDatabase(dbEncryptionPorts),
+  loadSession: () => authStorage.load([AUTH_STORAGE_KEY]),
+});
+
+type BootState = { kind: 'pending' } | { kind: 'ready'; key: string | null } | { kind: 'failed' };
+
+/** Una connessione nuova a `tara.db`, per le transazioni esclusive; la chiave la mette chi chiama. */
+function connectionOpener(raw: SQLiteDatabase): () => Promise<SQLiteDatabase> {
+  return () => openDatabaseAsync(DB_NAME, { ...raw.options, useNewConnection: true });
+}
+
+const DatabaseContext = createContext<SqlDatabase | null>(null);
+
+/**
+ * Gate d'avvio: finché database e sessione non sono pronti non mostra niente, come il gate dei
+ * caratteri. Se qualcosa fallisce (SecureStore, chiave, file, apertura del database) mostra
+ * una schermata con "Riprova", che ripete l'avvio da capo.
+ */
+export function DatabaseProvider({ children }: { children: ReactNode }) {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<BootState>({ kind: 'pending' });
+
+  useEffect(() => {
+    let active = true;
+    boot().then(
+      ({ key, outcome }) => {
+        if (!active) return;
+        // Solo l'esito: mai la chiave nei log.
+        if (__DEV__) console.info(`Database sul telefono: ${outcome}`);
+        setState({ kind: 'ready', key });
+      },
+      (error: unknown) => {
+        if (!active) return;
+        console.error('Avvio dei dati non riuscito', error instanceof Error ? error.message : error);
+        setState({ kind: 'failed' });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  const retry = useCallback(() => {
+    setState({ kind: 'pending' });
+    setAttempt((n) => n + 1);
+  }, []);
+
+  // SQLiteProvider chiama onError durante il proprio render: lo stato si cambia dopo.
+  const openFailed = useCallback((error: Error) => {
+    void Promise.resolve().then(() => {
+      console.error('Apertura del database non riuscita', error.message);
+      setState({ kind: 'failed' });
+    });
+  }, []);
+
+  if (state.kind === 'pending') return null;
+  if (state.kind === 'failed') return <BootFailure onRetry={retry} />;
+  return (
+    <OpenDatabase dbKey={state.key} onError={openFailed}>
+      {children}
+    </OpenDatabase>
+  );
+}
+
+function OpenDatabase({
+  dbKey,
+  onError,
+  children,
+}: {
+  dbKey: string | null;
+  onError: (error: Error) => void;
+  children: ReactNode;
+}) {
+  // Stabile: SQLiteProvider riapre il database quando onInit cambia.
+  const onInit = useCallback(
+    (raw: SQLiteDatabase) => initAppDatabase(raw, dbKey, connectionOpener(raw)),
+    [dbKey],
+  );
+  return (
+    <SQLiteProvider databaseName={DB_NAME} onInit={onInit} onError={onError}>
+      <KeyedDatabase dbKey={dbKey}>{children}</KeyedDatabase>
+    </SQLiteProvider>
+  );
+}
+
+function KeyedDatabase({ dbKey, children }: { dbKey: string | null; children: ReactNode }) {
+  const raw = useSQLiteContext();
+  // Stabile finché il database è lo stesso: i provider lo usano nelle dipendenze degli effetti.
+  // Il passaggio senza cast è la prova che expo-sqlite soddisfa KeyedSource (vedi anche
+  // keyedDatabase.test.ts).
+  const db = useMemo(() => appDatabase(raw, dbKey, connectionOpener(raw)), [raw, dbKey]);
+  return <DatabaseContext.Provider value={db}>{children}</DatabaseContext.Provider>;
+}
+
+function BootFailure({ onRetry }: { onRetry: () => void }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={[
+        styles.failure,
+        {
+          backgroundColor: colors.background,
+          paddingTop: insets.top + space.xxl,
+          paddingBottom: insets.bottom + space.xxl,
+        },
+      ]}
+      testID="avvio-fallito"
+    >
+      <TaraText variant="section" accessibilityRole="header" style={styles.center}>
+        Non riesco ad aprire i dati sul telefono
+      </TaraText>
+      <TaraText color="textSecondary" style={styles.center}>
+        I dati restano sul telefono, non si perde niente. Riprova tra un attimo.
+      </TaraText>
+      <Button label="Riprova" onPress={onRetry} testID="avvio-riprova" />
+    </View>
+  );
+}
+
+/** Il database dell'app; va usato dentro `DatabaseProvider`. */
+export function useDatabase(): SqlDatabase {
+  const db = useContext(DatabaseContext);
+  if (db === null) throw new Error('useDatabase va usato dentro DatabaseProvider');
+  return db;
+}
+
+const styles = StyleSheet.create({
+  failure: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: space.xxl,
+    gap: space.l,
+  },
+  center: { textAlign: 'center' },
+});

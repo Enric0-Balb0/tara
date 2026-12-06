@@ -1,5 +1,4 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,9 +11,9 @@ import { Segmented } from '@/components/Segmented';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { getFood } from '@/data/catalogStore';
+import { useDatabase } from '@/data/DatabaseProvider';
 import { createFood, deleteFood, updateFood } from '@/data/foodsStore';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { formatNumber } from '@/domain/format';
 import {
@@ -55,7 +54,7 @@ export default function NewFoodScreen() {
     ricetta?: string;
   }>();
   const editing = params.id;
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();

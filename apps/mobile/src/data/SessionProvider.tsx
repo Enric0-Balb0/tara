@@ -1,5 +1,4 @@
 import type { Session } from '@supabase/supabase-js';
-import { useSQLiteContext } from 'expo-sqlite';
 import {
   createContext,
   type ReactNode,
@@ -12,11 +11,11 @@ import {
 
 import { API_URL } from '@/config';
 
+import { useDatabase } from './DatabaseProvider';
 import { registerMe } from './me';
 import { wipePersonalData } from './privacyStore';
 import { nextSession, readStoredSession, runSignOut } from './session';
-import type { SqlDatabase } from './sql';
-import { AUTH_STORAGE_KEY, sessionStorage, supabase } from './supabase';
+import { AUTH_STORAGE_KEY, authStorage, supabase } from './supabase';
 
 interface SessionState {
   /** Sessione salvata sul telefono: c'è finché non si esce (vedi `session.ts`). */
@@ -44,14 +43,14 @@ const SessionContext = createContext<SessionState | null>(null);
 /**
  * Sessione di Supabase Auth per tutta l'app. La sessione salvata (cifrata, vedi
  * `secureSessionStorage.ts`) si legge al primo render con `peek`, sincrono: il gate d'avvio
- * ha già atteso `sessionStorage.load([AUTH_STORAGE_KEY])` prima di montare questo provider,
- * quindi l'app non mostra mai la schermata di accesso a chi è già dentro, nemmeno per un
- * istante.
+ * (`DatabaseProvider`) ha già atteso `authStorage.load([AUTH_STORAGE_KEY])` prima di montare
+ * questo provider, quindi l'app non mostra mai la schermata di accesso a chi è già dentro,
+ * nemmeno per un istante.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const [session, setSession] = useState<Session | null>(() =>
-    readStoredSession(sessionStorage.peek(AUTH_STORAGE_KEY)),
+    readStoredSession(authStorage.peek(AUTH_STORAGE_KEY)),
   );
 
   useEffect(() => {

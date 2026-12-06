@@ -420,7 +420,8 @@ export interface InitDatabaseOptions {
 }
 
 /**
- * Pragma della connessione e migrazioni fino a `SCHEMA_VERSION`; da `onInit` di SQLiteProvider.
+ * Pragma della connessione e migrazioni fino a `SCHEMA_VERSION`; da `onInit` di SQLiteProvider
+ * (`initAppDatabase` in `databaseBoot.ts`).
  * Con la chiave, `PRAGMA key` è la prima istruzione sulla connessione; segue una lettura che
  * fa emergere subito una chiave sbagliata, prima di qualunque migrazione.
  */

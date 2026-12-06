@@ -1,5 +1,4 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 
@@ -8,12 +7,12 @@ import { PressableScale } from '@/components/PressableScale';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
+import { useDatabase } from '@/data/DatabaseProvider';
 import { type PersonalFood, personalFoods } from '@/data/foodsStore';
 import { startDraft } from '@/data/recipeDraft';
 import { type RecipeListItem, recipes } from '@/data/recipesStore';
 import { type SavedMealSummary, savedMeals } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import { foodCountLabel } from '@/domain/diary';
 import { formatAmount } from '@/domain/format';
 import { space, touch } from '@/theme/layout';
@@ -25,7 +24,7 @@ import { useTheme } from '@/theme/useTheme';
  * sezioni.
  */
 export default function PantryScreen() {
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const { colors } = useTheme();
   const { session } = useSession();
