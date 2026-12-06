@@ -134,6 +134,7 @@ Passaggio una tantum all'API come `tara_api`, ordine sicuro (nessun passo lascia
 2. Si unisce la PR che aggiunge grant e policy. Il CD migra ancora con il segreto GitHub `TARA_DATABASE_URL` (`tara`, ancora valido) e l'API gira ancora come `tara`.
 3. Da `services/api`: `uv run python -m tara_api.db_role --role tara_api`. Imposta la password di `tara_api` e copia l'URL negli appunti, senza toccare GitHub. Incolla l'URL negli *Environment* di Render in `TARA_DATABASE_URL`, *Save, rebuild, and deploy*. Controlli: `/ready` 200, collezione Postman verde, `GET /v1/me` dall'app.
 4. `uv run python -m tara_api.db_role --role tara`. Ora nessun altro usa `tara` per l'API: cambia la sua password e scrive il segreto GitHub `TARA_MIGRATIONS_DATABASE_URL`.
+   Da qui il segreto GitHub `TARA_DATABASE_URL` contiene una password di `tara` superata: la PR del passo 5 va unita subito e nessun altro merge su `main` deve avvenire tra il passo 4 e il passo 5, perché qualunque CD fallirebbe.
 5. Si unisce la PR che porta `cd.yml` a `TARA_MIGRATIONS_DATABASE_URL`. Dopo il primo deploy riuscito si cancella da GitHub il segreto `TARA_DATABASE_URL`, che il CD non usa più.
 
 Con `--verify-full` (vedi "Segreti") i due comandi scrivono l'URL con la verifica del certificato.
@@ -142,6 +143,7 @@ Con `--verify-full` (vedi "Segreti") i due comandi scrivono l'URL con la verific
 
 ```powershell
 # Estensioni e ruolo tara (SQL editor di Supabase, come postgres): infra/supabase/bootstrap.sql
+# Un progetto nuovo ha bisogno anche di `--role tara_api` e della variabile su Render: vedi "Ruoli del database di produzione"
 cd services/api
 uv run python -m tara_api.db_role   # password di tara: segreto GitHub TARA_MIGRATIONS_DATABASE_URL e appunti
 $env:TARA_DATABASE_URL = Get-Clipboard   # postgresql://tara.<ref>:…@…pooler.supabase.com:5432/postgres?sslmode=require
