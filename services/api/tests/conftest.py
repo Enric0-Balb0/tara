@@ -7,17 +7,18 @@ container in CI): i vincoli dello schema sono il punto e un database finto non l
 from __future__ import annotations
 
 import logging
+import uuid
 from collections.abc import Iterator
 
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.orm import Session
 
 from tara_api.db.session import get_session
 from tara_api.main import app
-from tests.database import alembic_config, temporary_database
+from tests.database import API_PASSWORD, API_ROLE, alembic_config, temporary_database
 
 
 @pytest.fixture(scope="session")
@@ -28,6 +29,24 @@ def engine() -> Iterator[Engine]:
         db_engine = create_engine(url)
         yield db_engine
         db_engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def api_engine(engine: Engine) -> Iterator[Engine]:
+    """Lo stesso database visto dal ruolo dell'API, `tara_api`, soggetto alle policy.
+
+    Il ruolo non vede i dati non committati di `engine`: chi lo usa committa i propri dati
+    con `engine` e li cancella alla fine.
+    """
+    url = engine.url.set(username=API_ROLE, password=API_PASSWORD)
+    db_engine = create_engine(url)
+    yield db_engine
+    db_engine.dispose()
+
+
+def as_user(conn: Connection | Session, user_id: uuid.UUID) -> None:
+    """Imposta `app.user_id` per la transazione in corso, come `get_user_session`."""
+    conn.execute(text("SELECT set_config('app.user_id', :id, true)"), {"id": str(user_id)})
 
 
 @pytest.fixture
