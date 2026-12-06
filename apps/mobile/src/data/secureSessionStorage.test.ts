@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { KeyStore } from './dbKey';
 import {
@@ -201,7 +201,7 @@ describe('createSecureSessionStorage: lettura e scrittura', () => {
     expect(kv.items.has(AUTH)).toBe(false);
   });
 
-  it('ogni cifratura usa un iv nuovo: lo stesso valore dà due testi cifrati diversi', async () => {
+  it('ogni setItem cifra di nuovo: lo stesso valore salvato due volte dà testi diversi', async () => {
     const { kv, storage } = setup();
 
     await storage.setItem(AUTH, SESSION);
@@ -320,6 +320,46 @@ describe('createSecureSessionStorage: lettura e scrittura', () => {
 });
 
 describe('createSecureSessionStorage: chiave nel SecureStore', () => {
+  it('al primo avvio load e getItem insieme creano una sola chiave', async () => {
+    const kv = fakeKv({ [AUTH]: SESSION });
+    const keyStore = fakeKeyStore();
+    const keys = [KEY, OTHER_KEY];
+    const base = nodeCipher();
+    let generated = 0;
+    const cipher: SessionCipher = {
+      ...base,
+      // Ogni chiamata darebbe una chiave diversa: due generazioni romperebbero la sessione.
+      generateKeyHex: async () => keys[generated++] ?? KEY,
+    };
+    const storage = createSecureSessionStorage({ kv, keyStore, cipher });
+
+    const [, value] = await Promise.all([storage.load([AUTH]), storage.getItem(AUTH)]);
+
+    expect(generated).toBe(1);
+    expect(value).toBe(SESSION);
+    expect(keyStore.items.get(SESSION_KEY_ITEM)).toBe(KEY);
+    const next = createSecureSessionStorage({ kv, keyStore, cipher: nodeCipher() });
+    expect(await next.getItem(AUTH)).toBe(SESSION);
+  });
+
+  it('due letture insieme della stessa voce la decifrano una volta sola', async () => {
+    const { kv, keyStore } = setup();
+    const writer = createSecureSessionStorage({ kv, keyStore, cipher: nodeCipher() });
+    await writer.setItem(AUTH, SESSION);
+    const base = nodeCipher();
+    const decrypt = vi.fn(base.decrypt);
+    const storage = createSecureSessionStorage({ kv, keyStore, cipher: { ...base, decrypt } });
+
+    const values = await Promise.all([
+      storage.load([AUTH]),
+      storage.getItem(AUTH),
+      storage.getItem(AUTH),
+    ]);
+
+    expect(values.slice(1)).toEqual([SESSION, SESSION]);
+    expect(decrypt).toHaveBeenCalledTimes(1);
+  });
+
   it('crea la chiave una volta sola e la riusa tra le istanze', async () => {
     const kv = fakeKv();
     const keyStore = fakeKeyStore();
@@ -438,16 +478,27 @@ describe('createSecureSessionStorage: chiave nel SecureStore', () => {
 });
 
 describe('createSecureSessionStorage: dati illeggibili', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('un testo cifrato rovinato vale null e viene tolto: al massimo si rientra', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { kv, storage } = setup({ kv: { [AUTH]: 'enc1:rovinato' } });
 
     await storage.load([AUTH]);
 
     expect(storage.peek(AUTH)).toBeNull();
     expect(kv.items.has(AUTH)).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const message = String(warn.mock.calls[0]?.[0]);
+    expect(message).toContain(AUTH);
+    expect(message).not.toContain('rovinato');
+    expect(message).not.toContain(KEY);
   });
 
   it("un valore cifrato con un'altra chiave vale null e viene tolto", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const other = setup({ keyStore: { [SESSION_KEY_ITEM]: OTHER_KEY } });
     await other.storage.setItem(AUTH, SESSION);
     const raw = other.kv.items.get(AUTH) ?? '';

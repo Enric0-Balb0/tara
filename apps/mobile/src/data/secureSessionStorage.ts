@@ -12,13 +12,13 @@
  * kv, SecureStore e cifrario arrivano da fuori: i test usano finti e AES-GCM di Node, l'app
  * il localStorage, `secureStore.ts` e `sessionCipher.ts`.
  */
-import type { KeyStore } from './dbKey';
+import { createStoredKey, type KeyStore, readStoredKey } from './dbKey';
 
 /** Nome della voce nel SecureStore. */
 export const SESSION_KEY_ITEM = 'tara.session.key';
 
 const PREFIX = 'enc1:';
-const KEY_PATTERN = /^[0-9a-f]{64}$/;
+const KEY_LABEL = 'della sessione';
 
 /** La parte sincrona del localStorage di expo-sqlite che serve. */
 export interface KeyValueStore {
@@ -51,20 +51,12 @@ export interface SecureSessionStorage {
   removeItem(key: string): Promise<void>;
 }
 
-function assertKey(hex: string): void {
-  if (!KEY_PATTERN.test(hex)) {
-    // Mai il valore nel messaggio: è un segreto.
-    throw new Error('La chiave della sessione non è valida (attesi 64 caratteri esadecimali).');
-  }
-}
-
 export function createSecureSessionStorage(ports: SecureSessionPorts): SecureSessionStorage {
   const { kv, keyStore, cipher } = ports;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
   /** Valori in chiaro già letti o scritti; null vuol dire "voce assente". */
   const cache = new Map<string, string | null>();
-  const reading = new Map<string, Promise<string | null>>();
   let keyPromise: Promise<string> | null = null;
   /** Catena che mette in fila letture e scritture del kv, nell'ordine delle chiamate. */
   let queue: Promise<unknown> = Promise.resolve();
@@ -75,18 +67,11 @@ export function createSecureSessionStorage(ports: SecureSessionPorts): SecureSes
    * leggere" non vuol dire "non c'è"); la volta dopo si riprova da capo.
    */
   async function resolveKey(): Promise<string> {
-    const stored = await keyStore.getItemAsync(SESSION_KEY_ITEM);
-    if (stored !== null) {
-      assertKey(stored);
-      return stored;
-    }
-    const created = await cipher.generateKeyHex();
-    assertKey(created);
-    await keyStore.setItemAsync(SESSION_KEY_ITEM, created);
-    if ((await keyStore.getItemAsync(SESSION_KEY_ITEM)) !== created) {
-      throw new Error('La chiave della sessione non ha superato la rilettura dal SecureStore.');
-    }
-    return created;
+    const stored = await readStoredKey(keyStore, SESSION_KEY_ITEM, KEY_LABEL);
+    return (
+      stored ??
+      (await createStoredKey(keyStore, SESSION_KEY_ITEM, () => cipher.generateKeyHex(), KEY_LABEL))
+    );
   }
 
   function sessionKey(): Promise<string> {
@@ -120,23 +105,26 @@ export function createSecureSessionStorage(ports: SecureSessionPorts): SecureSes
     try {
       return decoder.decode(await cipher.decrypt(key, raw.slice(PREFIX.length)));
     } catch {
+      // Mai il valore né la chiave nel log: sono segreti.
+      console.warn(`Voce "${name}" della sessione illeggibile: tolta, serve un nuovo accesso.`);
       kv.removeItem(name);
       return null;
     }
   }
 
+  /**
+   * Legge una voce in coda alle altre operazioni. Due letture della stessa voce non la
+   * decifrano due volte: la seconda trova già il valore in memoria lasciato dalla prima.
+   */
   function readOnce(name: string, key: string): Promise<string | null> {
-    const pending = reading.get(name);
-    if (pending !== undefined) return pending;
-    const read = enqueue(() => readFromKv(name, key))
-      .then((value) => {
+    return enqueue(async () => {
+      if (!cache.has(name)) {
+        const value = await readFromKv(name, key);
         // Una scrittura arrivata durante la lettura è più recente: vince lei.
         if (!cache.has(name)) cache.set(name, value);
-        return cache.get(name) ?? null;
-      })
-      .finally(() => reading.delete(name));
-    reading.set(name, read);
-    return read;
+      }
+      return cache.get(name) ?? null;
+    });
   }
 
   return {

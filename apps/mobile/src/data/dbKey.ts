@@ -17,42 +17,74 @@ export interface KeyStore {
   setItemAsync(key: string, value: string): Promise<void>;
 }
 
-function assertKey(hex: string): void {
+/**
+ * Una chiave esadecimale di 32 byte, o un errore che dice quale chiave (`label`, per esempio
+ * "del database") senza mai riportarne il valore: è un segreto.
+ */
+function assertKey(hex: string, label: string): void {
   if (!KEY_PATTERN.test(hex)) {
-    // Mai il valore nel messaggio: è un segreto.
-    throw new Error('La chiave del database non è valida (attesi 64 caratteri esadecimali).');
+    throw new Error(`La chiave ${label} non è valida (attesi 64 caratteri esadecimali).`);
   }
 }
 
 /**
- * La chiave salvata, o null se non ce n'è. Un errore del SecureStore arriva al chiamante:
- * "non riesco a leggere" non vuol dire "non c'è", e una chiave nuova renderebbe il
- * database illeggibile. Anche una chiave rovinata è un errore, mai sostituita in silenzio.
+ * La chiave salvata nella voce `item`, o null se non ce n'è. Un errore del SecureStore
+ * arriva al chiamante: "non riesco a leggere" non vuol dire "non c'è", e una chiave nuova
+ * renderebbe illeggibile quello che la vecchia ha cifrato. Anche una chiave rovinata è un
+ * errore, mai sostituita in silenzio.
  */
-export async function readDbKey(store: KeyStore): Promise<string | null> {
-  const value = await store.getItemAsync(DB_KEY_ITEM);
+export async function readStoredKey(
+  store: KeyStore,
+  item: string,
+  label: string,
+): Promise<string | null> {
+  const value = await store.getItemAsync(item);
   if (value === null) return null;
-  assertKey(value);
+  assertKey(value, label);
   return value;
 }
 
 /**
- * Genera una chiave nuova, la salva e la rilegge: restituisce solo una chiave che il
- * SecureStore ha davvero conservato, perché cifrare con una chiave persa vuol dire perdere
- * i dati.
+ * Genera una chiave nuova, la salva nella voce `item` e la rilegge: restituisce solo una
+ * chiave che il SecureStore ha davvero conservato, perché cifrare con una chiave persa vuol
+ * dire perdere i dati.
  */
-export async function createDbKey(
+export async function createStoredKey(
+  store: KeyStore,
+  item: string,
+  generateHex: () => Promise<string>,
+  label: string,
+): Promise<string> {
+  const hex = await generateHex();
+  assertKey(hex, label);
+  await store.setItemAsync(item, hex);
+  if ((await store.getItemAsync(item)) !== hex) {
+    throw new Error(`La chiave ${label} non ha superato la rilettura dal SecureStore.`);
+  }
+  return hex;
+}
+
+const DB_LABEL = 'del database';
+
+/** La chiave del database salvata, o null: vedi `readStoredKey`. */
+export function readDbKey(store: KeyStore): Promise<string | null> {
+  return readStoredKey(store, DB_KEY_ITEM, DB_LABEL);
+}
+
+/** Una chiave del database nuova da 32 byte casuali, salvata e riletta: vedi `createStoredKey`. */
+export function createDbKey(
   store: KeyStore,
   randomBytes: (byteCount: number) => Promise<Uint8Array>,
 ): Promise<string> {
-  const bytes = await randomBytes(KEY_BYTES);
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  assertKey(hex);
-  await store.setItemAsync(DB_KEY_ITEM, hex);
-  if ((await store.getItemAsync(DB_KEY_ITEM)) !== hex) {
-    throw new Error('La chiave del database non ha superato la rilettura dal SecureStore.');
-  }
-  return hex;
+  return createStoredKey(
+    store,
+    DB_KEY_ITEM,
+    async () =>
+      Array.from(await randomBytes(KEY_BYTES), (byte) => byte.toString(16).padStart(2, '0')).join(
+        '',
+      ),
+    DB_LABEL,
+  );
 }
 
 /**
@@ -61,7 +93,7 @@ export async function createDbKey(
  * `ATTACH … KEY`. La validazione impedisce di iniettare SQL.
  */
 export function keyLiteral(hex: string): string {
-  assertKey(hex);
+  assertKey(hex, DB_LABEL);
   return `"x'${hex}'"`;
 }
 
