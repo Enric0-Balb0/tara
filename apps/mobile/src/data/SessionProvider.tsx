@@ -15,6 +15,8 @@ import { useDatabase } from './DatabaseProvider';
 import { registerMe } from './me';
 import { wipePersonalData } from './privacyStore';
 import { nextSession, readStoredSession, runSignOut } from './session';
+import { clearSharedFiles } from './sharedFiles';
+import { sharedFilesPorts } from './sharedFilesPorts';
 import { AUTH_STORAGE_KEY, authStorage, supabase } from './supabase';
 
 interface SessionState {
@@ -69,6 +71,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         wipe,
         userId,
         wipeData: (id) => wipePersonalData(db, id),
+        // Export e immagini della giornata lasciati in cache (RNF-15).
+        clearFiles: () => clearSharedFiles(sharedFilesPorts),
         // scope local: supabase-js toglie la sessione da questo telefono prima della richiesta,
         // anche offline; l'errore restituito riguarda solo la revoca del token sul server, che
         // è un tentativo in più. Conta solo un'eccezione.

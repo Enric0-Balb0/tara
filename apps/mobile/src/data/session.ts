@@ -50,20 +50,33 @@ export class SignOutError extends Error {
  * Uscita, con la pulizia del telefono prima se richiesta (RNF-09b): se la pulizia fallisce
  * non si esce, così i dati non restano a metà con l'utente fuori. Ogni fallimento diventa un
  * `SignOutError` che dice quale passo è andato male.
+ *
+ * A ogni uscita si tolgono anche i file condivisi rimasti in cache (`clearFiles`, export e
+ * immagini della giornata). Con la pulizia fanno parte di lei: se non si cancellano non si
+ * esce, come per il database. In un'uscita semplice sono un tentativo: l'errore va nel log e
+ * si esce lo stesso.
  */
 export async function runSignOut(options: {
   wipe: boolean;
   userId: string | null;
   wipeData: (userId: string) => Promise<void>;
+  clearFiles: () => Promise<void>;
   endSession: () => Promise<void>;
 }): Promise<void> {
-  const { wipe, userId, wipeData, endSession } = options;
+  const { wipe, userId, wipeData, clearFiles, endSession } = options;
   const wiping = wipe && userId !== null;
   if (wiping) {
     try {
       await wipeData(userId);
+      await clearFiles();
     } catch (error) {
       throw new SignOutError('wipe', false, error);
+    }
+  } else {
+    try {
+      await clearFiles();
+    } catch (error) {
+      console.warn('File condivisi non cancellati all’uscita', error);
     }
   }
   try {
