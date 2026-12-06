@@ -33,6 +33,7 @@ export default defineConfig({
         'src/data/dbEncryptionPorts.ts',
         'src/data/sessionCipher.ts',
         'src/data/sharedFilesPorts.ts',
+        'src/data/cipherBenchmarkPorts.ts',
       ],
       reporter: ['text', 'json-summary'],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
