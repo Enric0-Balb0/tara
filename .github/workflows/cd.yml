@@ -79,11 +79,11 @@ jobs:
     steps:
       - name: Segreti impostati
         env:
-          TARA_DATABASE_URL: ${{ secrets.TARA_DATABASE_URL }}
+          TARA_MIGRATIONS_DATABASE_URL: ${{ secrets.TARA_MIGRATIONS_DATABASE_URL }}
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           missing=0
-          for name in TARA_DATABASE_URL RENDER_DEPLOY_HOOK_URL; do
+          for name in TARA_MIGRATIONS_DATABASE_URL RENDER_DEPLOY_HOOK_URL; do
             if [ -z "${!name}" ]; then
               echo "::error::Manca il segreto $name: vedi docs/processo.md, sezione Segreti."
               missing=1
@@ -98,9 +98,10 @@ jobs:
       - name: Migrazioni del database
         # Partono prima del deploy: ogni migrazione deve funzionare anche con l'immagine
         # ancora online. Il session pooler di Supabase è raggiungibile in IPv4 dai runner.
+        # Girano come `tara` (proprietario), con un segreto dedicato: l'API usa `tara_api`.
         env:
-          TARA_DATABASE_URL: ${{ secrets.TARA_DATABASE_URL }}
-        run: docker run --rm -e TARA_DATABASE_URL "$IMAGE_REF" alembic upgrade head
+          TARA_MIGRATIONS_DATABASE_URL: ${{ secrets.TARA_MIGRATIONS_DATABASE_URL }}
+        run: docker run --rm -e TARA_DATABASE_URL="$TARA_MIGRATIONS_DATABASE_URL" "$IMAGE_REF" alembic upgrade head
       - name: Deploy su Render
         # L'URL dell'hook contiene già ?key=: -G aggiunge imgURL come secondo parametro.
         env:

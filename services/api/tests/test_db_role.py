@@ -268,7 +268,7 @@ def test_github_secret_goes_through_stdin(monkeypatch: pytest.MonkeyPatch) -> No
     with pytest.raises(RotationError, match="no auth"):
         db_role.store_github_secret("postgresql://secret")
     args, kwargs = calls[0]
-    assert args == ["gh", "secret", "set", "TARA_DATABASE_URL"]
+    assert args == ["gh", "secret", "set", "TARA_MIGRATIONS_DATABASE_URL"]
     assert kwargs["input"] == "postgresql://secret"
 
 
@@ -326,3 +326,55 @@ def test_main_rejects_something_that_is_not_a_token(
         db_role.main([])
     assert "postgresql" not in str(stop.value)
     assert offline == []
+
+
+def test_role_option_targets_tara_api(offline: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    urls: list[str] = []
+    monkeypatch.setattr(db_role, "copy_to_clipboard", lambda url: urls.append(url))
+
+    def check(url: str) -> int:
+        urls.append(url)
+        return 1
+
+    monkeypatch.setattr(db_role, "wait_for_pooler", check)
+
+    db_role.main(["--role", "tara_api"])
+
+    assert offline[0].startswith("alter role tara_api with password 'SCRAM-SHA-256$")
+    assert "secret" not in offline  # nessun segreto GitHub: l'URL va solo negli appunti per Render
+    assert len(urls) == 2
+    assert all(make_url(u).username == "tara_api.fbwlepzrrvtngvbyktiv" for u in urls)
+
+
+def test_role_tara_is_the_default_and_writes_the_migrations_secret(
+    offline: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    urls: list[str] = []
+    monkeypatch.setattr(db_role, "copy_to_clipboard", lambda url: urls.append(url))
+    db_role.main(["--role", "tara"])
+    assert offline[0].startswith("alter role tara with password")
+    assert "secret" in offline
+    assert make_url(urls[0]).username == "tara.fbwlepzrrvtngvbyktiv"
+
+
+def test_tara_api_keeps_verify_full_and_hides_secrets(
+    offline: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Any, capsys: Any
+) -> None:
+    ca = tmp_path / "ca.crt"
+    ca.write_text("x")
+    urls: list[str] = []
+    monkeypatch.setattr(db_role, "copy_to_clipboard", lambda url: urls.append(url))
+    db_role.main(["--role", "tara_api", "--verify-full", "--ca-file", str(ca)])
+    assert "sslrootcert=/app/certs/supabase-ca.crt" in urls[0]
+    out = capsys.readouterr().out
+    assert PASSWORD not in out and TOKEN not in out
+    assert "TARA_DATABASE_URL" in out and "tara_api" in out
+
+
+def test_unknown_role_is_rejected() -> None:
+    with pytest.raises(SystemExit):
+        db_role.main(["--role", "postgres"])
+
+
+def test_rotation_sql_takes_the_role() -> None:
+    assert rotation_sql(scram_verifier(PASSWORD), "tara_api").startswith("alter role tara_api ")

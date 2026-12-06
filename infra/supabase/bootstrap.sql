@@ -11,7 +11,7 @@ create extension if not exists pg_trgm with schema extensions;
 -- Ruolo di backend e migrazioni, proprietario degli oggetti di Tara (come nel
 -- docker-compose locale). postgres è membro di supabase_privileged_role: la sua password
 -- la cambia solo Supabase, quindi Tara non lo usa. La password di tara la imposta
--- `python -m tara_api.db_role` (services/api), che salva anche il segreto TARA_DATABASE_URL.
+-- `python -m tara_api.db_role` (services/api), che salva anche il segreto GitHub TARA_MIGRATIONS_DATABASE_URL.
 -- createrole_self_grant dà a postgres SET su tara, che serve qui sotto per SET ROLE.
 set createrole_self_grant to 'set';
 do $$

@@ -104,7 +104,7 @@ Una modifica è finita quando:
 
 L'API gira su Render Free a Francoforte, all'indirizzo https://tara-api-eu.onrender.com, e il database su Supabase Free (scelte e limiti in `docs/requisiti.md`). Dopo la pubblicazione dell'immagine, sempre in `cd.yml`:
 
-1. **Deploy API su Render** controlla che i segreti `TARA_DATABASE_URL` e `RENDER_DEPLOY_HOOK_URL` non siano vuoti, applica le migrazioni con `alembic upgrade head` dalla stessa immagine appena pubblicata, verso il *session pooler* di Supabase con il ruolo `tara`, e chiama il deploy hook di Render con l'immagine `<sha>`. Poi aspetta fino a 10 minuti che `/health` riporti quella `release` e controlla `/ready`; altrimenti il job fallisce.
+1. **Deploy API su Render** controlla che i segreti `TARA_MIGRATIONS_DATABASE_URL` e `RENDER_DEPLOY_HOOK_URL` non siano vuoti, applica le migrazioni con `alembic upgrade head` dalla stessa immagine appena pubblicata, verso il *session pooler* di Supabase con il ruolo `tara` (il segreto entra nel container come `TARA_DATABASE_URL`, che è il nome che legge l'app), e chiama il deploy hook di Render con l'immagine `<sha>`. Poi aspetta fino a 10 minuti che `/health` riporti quella `release` e controlla `/ready`; altrimenti il job fallisce.
 2. **Collezione Postman online** lancia Newman sull'API appena distribuita, con l'ambiente `services/api/postman/render.postman_environment.json`. Gira in un job senza segreti, perché esegue codice npm di terze parti.
 
 Il deploy si rilancia da *Actions → CD → Re-run jobs* sull'ultimo run. Per distribuire a mano uno SHA precedente: pagina del servizio su Render → *Manual Deploy* → *Deploy an existing image*, con `ghcr.io/enric0-balb0/tara-api:<sha>`.
@@ -119,16 +119,31 @@ Regole per le migrazioni:
 - Una colonna o tabella si toglie in una release successiva a quella che smette di usarla.
 - Il rollback è ridistribuire lo SHA precedente da Render e correggere in avanti, senza `alembic downgrade` in produzione.
 - Ogni tabella nuova attiva la sicurezza per riga: lo controlla un test.
-- Le migrazioni girano come `tara`, che non può creare estensioni: un'estensione nuova va prima in `infra/supabase/bootstrap.sql`, eseguito come `postgres`.
+- Le migrazioni girano come `tara` (segreto `TARA_MIGRATIONS_DATABASE_URL`), che non può creare estensioni: un'estensione nuova va prima in `infra/supabase/bootstrap.sql`, eseguito come `postgres`.
 
-**Ruoli del database di produzione.** Backend e migrazioni usano il ruolo `tara`, proprietario degli oggetti di Tara in `public`, come nel docker-compose locale. `postgres` resta a Supabase: è membro di `supabase_privileged_role`, quindi la sua password la cambia solo la piattaforma. L'08/11/2026 il reset del pannello non arrivava al database. `postgres` mantiene l'accesso alle tabelle di Tara, anche a quelle future, per il pannello e il server MCP.
+**Ruoli del database di produzione.** Due ruoli con compiti separati, entrambi creati da `infra/supabase/bootstrap.sql`:
+
+- `tara` è il proprietario degli oggetti di Tara in `public`, come nel docker-compose locale. Esegue le migrazioni (CD) e i comandi di amministrazione (`catalog_load`, dump). Il suo URL vive solo nel segreto GitHub `TARA_MIGRATIONS_DATABASE_URL`.
+- `tara_api` serve l'API e sottostà alla sicurezza per riga: le tabelle hanno `ENABLE ROW LEVEL SECURITY`, non `FORCE`, così il proprietario `tara` continua a vedere tutto per migrazioni e dump. I permessi di `tara_api` li danno le migrazioni. Il suo URL vive solo nelle variabili di Render, come `TARA_DATABASE_URL`; non è in GitHub.
+
+`postgres` resta a Supabase: è membro di `supabase_privileged_role`, quindi la sua password la cambia solo la piattaforma. L'08/11/2026 il reset del pannello non arrivava al database. `postgres` mantiene l'accesso alle tabelle di Tara, anche a quelle future, per il pannello e il server MCP.
+
+Passaggio una tantum all'API come `tara_api`, ordine sicuro (nessun passo lascia Render o il CD con una password superata, perché `db_role` genera sempre una password nuova). Passi per Enrico, da una finestra PowerShell dedicata:
+
+1. SQL editor di Supabase come `postgres`: riesegue `infra/supabase/bootstrap.sql`. Crea `tara_api` senza password: non cambia nulla per chi è già collegato.
+2. Si unisce la PR che aggiunge grant e policy. Il CD migra ancora con il segreto GitHub `TARA_DATABASE_URL` (`tara`, ancora valido) e l'API gira ancora come `tara`.
+3. Da `services/api`: `uv run python -m tara_api.db_role --role tara_api`. Imposta la password di `tara_api` e copia l'URL negli appunti, senza toccare GitHub. Incolla l'URL negli *Environment* di Render in `TARA_DATABASE_URL`, *Save, rebuild, and deploy*. Controlli: `/ready` 200, collezione Postman verde, `GET /v1/me` dall'app.
+4. `uv run python -m tara_api.db_role --role tara`. Ora nessun altro usa `tara` per l'API: cambia la sua password e scrive il segreto GitHub `TARA_MIGRATIONS_DATABASE_URL`.
+5. Si unisce la PR che porta `cd.yml` a `TARA_MIGRATIONS_DATABASE_URL`. Dopo il primo deploy riuscito si cancella da GitHub il segreto `TARA_DATABASE_URL`, che il CD non usa più.
+
+Con `--verify-full` (vedi "Segreti") i due comandi scrivono l'URL con la verifica del certificato.
 
 **Database di produzione, una volta per progetto.** Si fa da una finestra di PowerShell dedicata, da chiudere alla fine. La stringa di connessione non va mai in `.env`: lì la leggerebbero anche server locale e migrazioni autogenerate.
 
 ```powershell
 # Estensioni e ruolo tara (SQL editor di Supabase, come postgres): infra/supabase/bootstrap.sql
 cd services/api
-uv run python -m tara_api.db_role   # password di tara: segreto GitHub e appunti per Render
+uv run python -m tara_api.db_role   # password di tara: segreto GitHub TARA_MIGRATIONS_DATABASE_URL e appunti
 $env:TARA_DATABASE_URL = Get-Clipboard   # postgresql://tara.<ref>:…@…pooler.supabase.com:5432/postgres?sslmode=require
 uv run alembic upgrade head
 uv run python -m tara_api.catalog_load ../../pipelines/catalog/data/build/ciqual-2025/catalogo.jsonl
@@ -219,7 +234,8 @@ Queste impostazioni non stanno nel repository e si fanno una volta dalla pagina 
 
   | Segreto | Dove | A cosa serve |
   | --- | --- | --- |
-  | `TARA_DATABASE_URL` | GitHub Actions e variabili del servizio Render | URL del *session pooler* di Supabase con il ruolo `tara` (utente `tara.<ref>`, porta 5432, `sslmode=require`) |
+  | `TARA_MIGRATIONS_DATABASE_URL` | Solo GitHub Actions | URL del *session pooler* di Supabase con il ruolo `tara`, proprietario (utente `tara.<ref>`, porta 5432, `sslmode=require`): lo usa il CD per le migrazioni |
+  | `TARA_DATABASE_URL` | Solo variabili del servizio Render | Stesso pooler con il ruolo `tara_api`, soggetto alla sicurezza per riga (utente `tara_api.<ref>`): lo usa l'API. Non è in GitHub |
   | `RENDER_DEPLOY_HOOK_URL` | GitHub Actions | Avvia il deploy su Render |
   | Token GitHub classico con `read:packages` | Credenziali del registry su Render | Scarica l'immagine privata da GHCR; scadenza di un anno, poi va ruotato |
   | Chiave segreta Supabase `tara_e2e` (`sb_secret_…`) | Solo nella variabile d'ambiente utente `TARA_E2E_SUPABASE_SECRET_KEY` del PC di Enrico | Genera i codici di accesso dei test e2e (`scripts/e2e.mjs`); mai nell'app, nel repository o in chat. Se trapela, si crea una chiave nuova e si cancella la vecchia nel pannello di Supabase |
@@ -228,11 +244,11 @@ Queste impostazioni non stanno nel repository e si fanno una volta dalla pagina 
   Su Render va impostato anche `PORT=8000`; l'health check punta a `/health`.
 
   Su Render serve anche `TARA_SUPABASE_URL=https://fbwlepzrrvtngvbyktiv.supabase.co`, che non è un segreto: da lì l'API scarica la JWKS pubblica del progetto e verifica i token di Supabase Auth senza segreti condivisi (RNF-04). Senza, gli endpoint autenticati come `/v1/me` rispondono 503; una richiesta senza token riceve comunque 401, quindi la collezione Postman del CD resta verde. La imposta Enrico (*Environment* del servizio, *Save, rebuild, and deploy*).
-- Cambio della password del database: `uv run python -m tara_api.db_role` da `services/api`. Chiede un access token personale di Supabase (*Account → Access Tokens*, da revocare dopo). Genera una password nuova e manda a Supabase solo la sua impronta SCRAM, poi aggiorna il segreto GitHub e copia la stringa negli appunti. Su Render va incollata a mano in `TARA_DATABASE_URL` (*Save, rebuild, and deploy*); alla fine si svuotano gli appunti. Password e token non compaiono mai nell'output.
+- Cambio della password del database: `uv run python -m tara_api.db_role [--role tara|tara_api]` da `services/api`. Chiede un access token personale di Supabase (*Account → Access Tokens*, da revocare dopo). Genera una password nuova e manda a Supabase solo la sua impronta SCRAM. Con `--role tara` (predefinito) aggiorna il segreto GitHub `TARA_MIGRATIONS_DATABASE_URL` e copia la stringa negli appunti. Con `--role tara_api` non tocca GitHub: la stringa va solo negli appunti e su Render si incolla a mano in `TARA_DATABASE_URL` (*Save, rebuild, and deploy*). Alla fine si svuotano gli appunti. Ruotare `tara_api` senza aggiornare Render, o `tara` senza che il segreto GitHub si aggiorni, rompe l'API o il CD. Password e token non compaiono mai nell'output.
 - Verifica del certificato del database (audit L12). Finché `TARA_DATABASE_URL` non ha `sslmode=verify-full` l'API in produzione scrive un warning all'avvio. Ordine sicuro, passo per Enrico:
   1. Scarica il CA dal pannello Supabase (*Database → Settings → SSL Configuration*), lo salva in `services/api/certs/supabase-ca.crt` (vedi il README lì) e lo committa in una PR. Dopo il deploy l'immagine lo contiene in `/app/certs/supabase-ca.crt`.
   2. Prova la connessione da una finestra PowerShell dedicata, con un URL locale che punta al file del repository (`...?sslmode=verify-full&sslrootcert=<percorso>/services/api/certs/supabase-ca.crt`), mai incollato in chat.
-  3. Solo se funziona: `uv run python -m tara_api.db_role --verify-full`. Scrive nel segreto GitHub `sslmode=verify-full&sslrootcert=/app/certs/supabase-ca.crt`, prova il pooler con il file locale e copia la stringa per Render. Senza il flag resta `sslmode=require`, così una rotazione normale della password non annulla `verify-full` per sbaglio una volta adottato (in quel caso va usato sempre il flag).
+  3. Solo se funziona: `uv run python -m tara_api.db_role --verify-full`. Scrive nell'URL `sslmode=verify-full&sslrootcert=/app/certs/supabase-ca.crt`, prova il pooler con il file locale e copia la stringa per Render; va dato a `--role tara_api`, perché è l'URL che Render usa (per `tara` vale lo stesso, ma il CD lo ignora). Senza il flag resta `sslmode=require`, così una rotazione normale della password non annulla `verify-full` per sbaglio una volta adottato (in quel caso va usato sempre il flag).
   4. I comandi locali contro il database di produzione (`catalog_load`) usano il percorso locale del CA, non quello dell'immagine. Esempio, nella finestra PowerShell dedicata (URL segnaposto, il valore vero non va scritto altrove):
 
      ```powershell
