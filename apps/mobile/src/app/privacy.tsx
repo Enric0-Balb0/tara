@@ -1,12 +1,12 @@
-import * as Sharing from "expo-sharing";
-import { useRef, useState } from "react";
-import { Alert, Linking, ScrollView, StyleSheet, View } from "react-native";
+import * as Sharing from 'expo-sharing';
+import { useRef, useState } from 'react';
+import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button } from "@/components/Button";
-import { showPrompt } from "@/components/showPrompt";
-import { TaraText } from "@/components/TaraText";
-import { TextField } from "@/components/TextField";
-import { API_URL, POLICY_URL } from "@/config";
+import { Button } from '@/components/Button';
+import { showPrompt } from '@/components/showPrompt';
+import { TaraText } from '@/components/TaraText';
+import { TextField } from '@/components/TextField';
+import { API_URL, POLICY_URL } from '@/config';
 import {
   CONFIRM_WORD,
   deleteAccount,
@@ -14,20 +14,17 @@ import {
   freshAccessToken,
   isDeletionConfirmed,
   runAccountDeletion,
-} from "@/data/accountDeletion";
-import { useConsent } from "@/data/ConsentProvider";
-import { useDatabase } from "@/data/DatabaseProvider";
-import {
-  SharingUnavailableError,
-  sharePersonalExport,
-} from "@/data/personalExport";
-import { useSession } from "@/data/SessionProvider";
-import { sharedFile } from "@/data/sharedFilesPorts";
-import { supabase } from "@/data/supabase";
-import { formatDate, formatTime } from "@/domain/format";
-import { DELETE_ACCOUNT_PROMPT, REVOKE_PROMPT } from "@/domain/privacyPrompts";
-import { radius, space } from "@/theme/layout";
-import { useTheme } from "@/theme/useTheme";
+} from '@/data/accountDeletion';
+import { useConsent } from '@/data/ConsentProvider';
+import { useDatabase } from '@/data/DatabaseProvider';
+import { SharingUnavailableError, sharePersonalExport } from '@/data/personalExport';
+import { useSession } from '@/data/SessionProvider';
+import { sharedFile } from '@/data/sharedFilesPorts';
+import { supabase } from '@/data/supabase';
+import { formatDate, formatTime } from '@/domain/format';
+import { DELETE_ACCOUNT_PROMPT, REVOKE_PROMPT } from '@/domain/privacyPrompts';
+import { radius, space } from '@/theme/layout';
+import { useTheme } from '@/theme/useTheme';
 
 /**
  * Privacy e consensi (RNF-09a), dal Profilo: lo stato del consenso ai dati di salute e la
@@ -46,17 +43,14 @@ export default function PrivacyScreen() {
   const db = useDatabase();
   const [exportBusy, setExportBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const panel = [
-    styles.panel,
-    { backgroundColor: colors.surface, borderColor: colors.border },
-  ];
+  const panel = [styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }];
 
   const granted = latest === null ? null : new Date(latest.granted_at);
   const status =
     granted === null
-      ? "Nessun consenso registrato"
+      ? 'Nessun consenso registrato'
       : `Dato il ${formatDate(granted)} alle ${formatTime(granted)}`;
 
   const confirmRevoke = () =>
@@ -66,16 +60,14 @@ export default function PrivacyScreen() {
         revoking.current = true;
         void revoke().catch((error: unknown) => {
           revoking.current = false;
-          console.error("Revoca non salvata", error);
-          Alert.alert("Non sono riuscito a revocare il consenso", "Riprova.");
+          console.error('Revoca non salvata', error);
+          Alert.alert('Non sono riuscito a revocare il consenso', 'Riprova.');
         });
       },
     });
 
   const confirmDelete = () =>
-    showPrompt(DELETE_ACCOUNT_PROMPT, {
-      deleteAccount: () => setConfirmingDelete(true),
-    });
+    showPrompt(DELETE_ACCOUNT_PROMPT, { deleteAccount: () => setConfirmingDelete(true) });
 
   const eraseAccount = async () => {
     if (session === null || deleting.current) return;
@@ -86,8 +78,8 @@ export default function PrivacyScreen() {
       deleting.current = false;
       setBusy(false);
       Alert.alert(
-        "Account non eliminato",
-        deleteAccountFailure({ kind: "failed", reason: "unauthorized" }),
+        'Account non eliminato',
+        deleteAccountFailure({ kind: 'failed', reason: 'unauthorized' }),
       );
       return;
     }
@@ -95,13 +87,13 @@ export default function PrivacyScreen() {
       remove: () => deleteAccount(token, { apiUrl: API_URL }),
       wipeAndSignOut: () => signOut({ wipe: true }),
     });
-    if (outcome.kind === "deleted") return; // la guardia di `_layout.tsx` porta all'accesso
+    if (outcome.kind === 'deleted') return; // la guardia di `_layout.tsx` porta all'accesso
     deleting.current = false;
     setBusy(false);
-    if (outcome.kind === "deleted_local_failed") {
-      console.error("Pulizia dopo l’eliminazione non riuscita", outcome.cause);
+    if (outcome.kind === 'deleted_local_failed') {
+      console.error('Pulizia dopo l’eliminazione non riuscita', outcome.cause);
     }
-    Alert.alert("Account non eliminato", deleteAccountFailure(outcome));
+    Alert.alert('Account non eliminato', deleteAccountFailure(outcome));
   };
 
   const downloadData = async () => {
@@ -117,25 +109,22 @@ export default function PrivacyScreen() {
         writeFile: async (name, text) => {
           const file = sharedFile(name);
           file.create({ overwrite: true });
-          file.write(text);
+          file.writeSync(text);
           return { uri: file.uri, remove: () => file.delete() };
         },
         share: (uri) =>
           Sharing.shareAsync(uri, {
-            mimeType: "application/json",
-            dialogTitle: "Scarica i miei dati",
-            UTI: "public.json",
+            mimeType: 'application/json',
+            dialogTitle: 'Scarica i miei dati',
+            UTI: 'public.json',
           }),
       });
     } catch (error) {
       if (error instanceof SharingUnavailableError) {
-        Alert.alert(
-          "Condivisione non disponibile",
-          "Su questo telefono non posso condividere file.",
-        );
+        Alert.alert('Condivisione non disponibile', 'Su questo telefono non posso condividere file.');
       } else {
-        console.error("Export dei dati non riuscito", error);
-        Alert.alert("Non sono riuscito a preparare i tuoi dati", "Riprova.");
+        console.error('Export dei dati non riuscito', error);
+        Alert.alert('Non sono riuscito a preparare i tuoi dati', 'Riprova.');
       }
     } finally {
       exporting.current = false;
@@ -154,7 +143,7 @@ export default function PrivacyScreen() {
         </TaraText>
         <View
           accessible
-          accessibilityLabel={`Dati di salute. ${status}. Informativa versione ${latest?.policy_version ?? "nessuna"}`}
+          accessibilityLabel={`Dati di salute. ${status}. Informativa versione ${latest?.policy_version ?? 'nessuna'}`}
           style={panel}
           testID="stato-consenso"
         >
@@ -163,14 +152,10 @@ export default function PrivacyScreen() {
             {status}
           </TaraText>
           <TaraText variant="caption" color="textSecondary">
-            Informativa versione {latest?.policy_version ?? "–"}
+            Informativa versione {latest?.policy_version ?? '–'}
           </TaraText>
         </View>
-        <Button
-          kind="secondary"
-          label="Revoca il consenso"
-          onPress={confirmRevoke}
-        />
+        <Button kind="secondary" label="Revoca il consenso" onPress={confirmRevoke} />
         <Button
           kind="quiet"
           label="Leggi l’informativa"
@@ -222,16 +207,12 @@ export default function PrivacyScreen() {
               disabled={busy}
               onPress={() => {
                 setConfirmingDelete(false);
-                setTyped("");
+                setTyped('');
               }}
             />
           </View>
         ) : (
-          <Button
-            kind="secondary"
-            label="Elimina l’account"
-            onPress={confirmDelete}
-          />
+          <Button kind="secondary" label="Elimina l’account" onPress={confirmDelete} />
         )}
       </View>
     </ScrollView>

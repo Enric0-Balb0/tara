@@ -4,15 +4,15 @@
  * finita o fallita (RNF-15). Logica pura con file e condivisione come porte; la colla di
  * expo-file-system e expo-sharing è nella schermata Privacy.
  */
-import { toLocalDate } from "@/domain/diary";
-import { exportPersonalData } from "./privacyStore";
-import type { SqlDatabase } from "./sql";
+import { toLocalDate } from '@/domain/diary';
+import { exportPersonalData } from './privacyStore';
+import type { SqlDatabase } from './sql';
 
 /** Il telefono non offre la condivisione di file. */
 export class SharingUnavailableError extends Error {
   constructor() {
-    super("Condivisione non disponibile");
-    this.name = "SharingUnavailableError";
+    super('Condivisione non disponibile');
+    this.name = 'SharingUnavailableError';
   }
 }
 
@@ -43,17 +43,14 @@ export async function sharePersonalExport(
   const { db, userId, now, isSharingAvailable, writeFile, share } = args;
   if (!(await isSharingAvailable())) throw new SharingUnavailableError();
   const data = await exportPersonalData(db, userId, now);
-  const file = await writeFile(
-    exportFileName(now),
-    JSON.stringify(data, null, 2),
-  );
+  const file = await writeFile(exportFileName(now), JSON.stringify(data, null, 2));
   try {
     await share(file.uri);
   } finally {
     try {
       file.remove();
     } catch (error) {
-      console.error("File dell’export non cancellato", error);
+      console.error('File dell’export non cancellato', error);
     }
   }
 }
