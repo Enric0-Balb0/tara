@@ -20,4 +20,25 @@ module.exports = defineConfig([
       ],
     },
   },
+  {
+    // RNF-15: il database è cifrato e le transazioni esclusive di useSQLiteContext aprono una
+    // connessione senza chiave. Solo DatabaseProvider lo usa, per costruire useDatabase.
+    files: ['**/*.{js,jsx,ts,tsx,mjs,cjs}'],
+    ignores: ['src/data/DatabaseProvider.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'expo-sqlite',
+              importNames: ['useSQLiteContext'],
+              message:
+                'Usa useDatabase di @/data/DatabaseProvider: le transazioni esclusive di useSQLiteContext aprono una connessione senza chiave, che sul database cifrato fallisce.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

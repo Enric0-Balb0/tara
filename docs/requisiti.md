@@ -266,13 +266,13 @@ I valori di tempo sono obiettivi proposti, da confermare dopo i primi test sul d
 | RNF-08 | Backup giornaliero del database, cifrato con `age` (chiave privata solo di Enrico), scritto ogni notte da GitHub Actions in un bucket S3 compatibile nell'UE e conservato 30 giorni; ripristino provato ogni tre mesi, con la riapplicazione delle cancellazioni degli account. Export completo dei dati dell'utente in JSON, dal telefono e dal server (`GET /v1/me/export`). | M | F1 |
 | RNF-09a | Consenso esplicito al trattamento dei dati di salute (dieta, peso, acqua, target, ricette e pasti, trattati tutti come dati dell'art. 9 del GDPR) con dichiarazione di età ≥ 18, versionato con l'informativa e revocabile dal Profilo; la revoca blocca l'uso finché non si riconcede e propone export ed eliminazione. Il consenso si registra anche sul server, solo in aggiunta; senza un consenso attivo il server rifiuta la sincronizzazione (403) e tiene intatti i dati già salvati finché l'utente riconcede o elimina l'account. | M | F1 (architettura) · F5 (testi) |
 | RNF-09b | Cancellazione dell'account e dei dati, dal telefono (elenco unico `PERSONAL_TABLES`, anche con "Esci e cancella i dati da questo telefono") e dal server. | M | F1 (architettura) · F5 (testi) |
-| RNF-09c | Export completo dei dati dell'utente in JSON (formato `tara-export`, versione 1), senza righe eliminate né di altri utenti. | M | F1 (architettura) · F5 (testi) |
+| RNF-09c | Export completo dei dati dell'utente in JSON (formato `tara-export`, versione 1), senza righe eliminate né di altri utenti; in app da Profilo > Privacy e consensi > Scarica i miei dati, con il foglio di condivisione di sistema. | M | F1 (architettura) · F5 (testi) |
 | RNF-10 | Rispetto di licenze e attribuzioni delle fonti dati (vedi Fonti dati). | M | F0 |
 | RNF-11 | Notifiche programmate sul dispositivo, consegnate anche senza rete e senza dipendere dal backend. | M | F2 |
 | RNF-12 | Foto progressi cifrate a riposo, visibili solo all'utente e mai inviate a un modello AI. | M | F2 |
 | RNF-13 | Processo da team anche con un solo sviluppatore: ogni modifica passa da PR con CI verde (lint, format, type check `strict`, test con coverage ≥ 80%, scansione dei segreti), Conventional Commits verificati, dipendenze bloccate da lockfile e aggiornate da Dependabot; dettagli in `docs/processo.md`. | M | F0 |
 | RNF-14 | Delivery continua: ogni merge su `main` con CI verde produce artefatti versionati e riproducibili (immagine del backend dalla F0; build e aggiornamenti OTA dell'app con EAS dalla F1) e il deploy parte dalla stessa pipeline. | M | F0 |
-| RNF-15 | Database e sessione cifrati sul telefono; niente backup Android dei dati dell'app. | M | F1 |
+| RNF-15 | Database SQLite cifrato con SQLCipher e sessione cifrata con AES-256-GCM, chiavi casuali in SecureStore (Keystore, Keychain); migrazione verificata dal database in chiaro (se non riesce, il database resta in chiaro per quell'avvio, si riprova al successivo e lo stato è visibile in Privacy e consensi); `allowBackup: false`, niente backup Android dei dati dell'app; i file condivisi con dati personali si cancellano a ogni uscita. | M | F1 |
 | RNF-16 | I log del backend non contengono dati personali (barcode, query, token, email) né indirizzi IP. | M | F1 |
 
 ## Architettura
@@ -303,7 +303,7 @@ Il telefono non chiama mai direttamente i provider AI né Open Food Facts: passa
 | Nome | Tara | Il tasto della bilancia: richiama il peso a crudo; corto e leggibile anche in inglese | — (disponibilità su store e dominio da verificare prima della pubblicazione) |
 | Client | Expo (React Native) + TypeScript | Health Connect e HealthKit con librerie mature, aggiornamenti OTA con EAS Update, una sola codebase | PWA: niente dati salute; Flutter: niente OTA, Dart |
 | Dati salute | Interfaccia `HealthSource`: Health Connect ora, HealthKit con il primo utente iPhone | Le API di Google Fit sono supportate solo fino a fine 2026; Google Fit scrive comunque in Health Connect | Google Fit REST API |
-| Dati sul telefono | SQLite locale con catalogo, diario e impostazioni; coda di sincronizzazione con UUIDv7 e last-write-wins per riga | Ricerca istantanea e uso offline sui mezzi | Solo online |
+| Dati sul telefono | SQLite locale (cifrato con SQLCipher, RNF-15) con catalogo, diario e impostazioni; coda di sincronizzazione con UUIDv7 e last-write-wins per riga | Ricerca istantanea e uso offline sui mezzi | Solo online |
 | Backend | FastAPI (Python) | Sincronizzazione, gateway AI con chiavi lato server, proxy Open Food Facts con cache; stesso linguaggio di pipeline ed eval | Logica AI sul client |
 | Database | Postgres + pgvector, foto in object storage | Catalogo, dati utente e matching dei generici in un solo posto | Database vettoriale separato |
 | Hosting | Servizio gestito con Postgres, autenticazione e storage (es. Supabase); tutto containerizzato | Avvio rapido, migrazione su AWS possibile | Infrastruttura gestita a mano |

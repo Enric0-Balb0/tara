@@ -4,6 +4,7 @@
  * così un valore del tipo sbagliato fallisce invece di finire salvato come testo.
  */
 
+import { keyPragma } from './dbKey';
 import type { SqlDatabase } from './sql';
 
 /** La migrazione `i` porta il database dalla versione `i` alla `i + 1`. Esportate per i test. */
@@ -407,8 +408,40 @@ export const MIGRATIONS: readonly string[] = [
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
-/** Pragma della connessione e migrazioni fino a `SCHEMA_VERSION`; da `onInit` di SQLiteProvider. */
-export async function initDatabase(db: SqlDatabase): Promise<void> {
+export interface InitDatabaseOptions {
+  /** Chiave del database cifrato (RNF-15), da `dbKey.ts`; null o assente: database in chiaro. */
+  key?: string | null;
+  /**
+   * Con la chiave, pretende SQLCipher: un binario senza ignora `PRAGMA key` in silenzio e
+   * scriverebbe in chiaro credendo di cifrare. Sul telefono sempre true; false nei test,
+   * dove node:sqlite non ha SQLCipher.
+   */
+  requireCipher?: boolean;
+}
+
+/**
+ * Pragma della connessione e migrazioni fino a `SCHEMA_VERSION`; da `onInit` di SQLiteProvider
+ * (`initAppDatabase` in `databaseBoot.ts`).
+ * Con la chiave, `PRAGMA key` è la prima istruzione sulla connessione; segue una lettura che
+ * fa emergere subito una chiave sbagliata, prima di qualunque migrazione.
+ */
+export async function initDatabase(
+  db: SqlDatabase,
+  options: InitDatabaseOptions = {},
+): Promise<void> {
+  const { key = null, requireCipher = false } = options;
+  if (key !== null) {
+    await db.execAsync(keyPragma(key));
+    if (requireCipher) {
+      const cipher = await db.getFirstAsync<{ cipher_version?: string }>('PRAGMA cipher_version');
+      if (!cipher?.cipher_version) {
+        throw new Error(
+          'SQLCipher non è disponibile in questa build: il database non verrebbe cifrato.',
+        );
+      }
+    }
+    await db.getFirstAsync('SELECT count(*) FROM sqlite_master');
+  }
   // busy_timeout: il download del catalogo tiene il database in una transazione esclusiva
   // per qualche secondo; chi scrive nel frattempo aspetta invece di fallire (SQLITE_BUSY).
   await db.execAsync(

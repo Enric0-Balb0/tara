@@ -62,3 +62,22 @@ describe('Supabase nelle build EAS', () => {
     expect(envExample).toMatch(/^EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_/m);
   });
 });
+
+// Configurazione nativa: Android Auto Backup copierebbe database e sessione su Google Drive (RNF-15);
+// senza useSQLCipher il PRAGMA key non fa nulla e il database resta in chiaro.
+type AppJson = {
+  expo: { android?: { allowBackup?: boolean }; plugins: (string | [string, Record<string, unknown>?])[] };
+};
+const app = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')) as AppJson;
+
+describe('configurazione nativa per la privacy', () => {
+  it('Android non salva database e sessione nel backup automatico', () => {
+    expect(app.expo.android?.allowBackup).toBe(false);
+  });
+
+  it('expo-sqlite è compilato con SQLCipher', () => {
+    const entry = app.expo.plugins.find((p) => (Array.isArray(p) ? p[0] : p) === 'expo-sqlite');
+    expect(Array.isArray(entry), 'il plugin expo-sqlite deve avere le opzioni').toBe(true);
+    expect(Array.isArray(entry) ? entry[1]?.useSQLCipher : undefined).toBe(true);
+  });
+});
