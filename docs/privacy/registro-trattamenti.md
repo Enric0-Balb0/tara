@@ -22,7 +22,7 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 - **In transito:** HTTPS tra app, API e Supabase. Tra API e database `sslmode=require`; la verifica del certificato (`verify-full`) è pronta nel codice, manca il certificato CA di Supabase.
 - **Sul server:** sicurezza per riga attiva su ogni tabella, imposta da un test (senza policy: blocca i ruoli diversi dal proprietario, non separa gli utenti dell'API); Data API di Supabase spenta, quindi l'app parla solo con l'API; token verificati con la chiave pubblica di Supabase (JWKS), senza segreti condivisi.
 - **Isolamento tra utenti:** oggi applicativo (`WHERE user_id = …`). Prima della sincronizzazione: ruolo del database senza proprietà delle tabelle e policy per utente (previsto).
-- **Sul telefono:** dati filtrati per utente; "Esci e cancella i dati da questo telefono" e "Elimina l'account" tolgono davvero le righe dell'utente. Cifratura del database (SQLCipher), sessione in SecureStore ed esclusione dal backup di Android sono previste (RNF-15), con la prossima development build.
+- **Sul telefono:** dati filtrati per utente; "Esci e cancella i dati da questo telefono" e "Elimina l'account" tolgono davvero le righe dell'utente. Database cifrato con SQLCipher (chiave casuale da 256 bit in SecureStore, Android Keystore o iOS Keychain; migrazione dal database in chiaro con verifica prima dello scambio); sessione cifrata con AES-256-GCM (chiave in SecureStore); `allowBackup: false`; i file temporanei con dati personali (export, immagine della giornata) stanno in una sola cartella della cache, svuotata a ogni uscita (RNF-15). Implementato; il funzionamento di SQLCipher sul telefono e i tempi sono da verificare sulla development build (Task G).
 - **Log:** nessun dato personale (RNF-16). Una riga per richiesta con metodo, template della rotta, stato, durata e un id generato dal server; access log di uvicorn spento; parametri SQL nascosti negli errori.
 - **Segreti:** solo nei segreti di GitHub e nelle variabili di Render; gitleaks su ogni commit e sulla storia completa. La chiave segreta di Supabase per la cancellazione sta solo su Render.
 - **Accesso amministrativo:** regole in `docs/processo.md`, sezione "Accesso ai dati personali"; registro in `registro-accessi.md`.
@@ -50,10 +50,10 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 | Base giuridica | Consenso esplicito ai dati di salute (art. 9, paragrafo 2, lettera a) e art. 6, paragrafo 1, lettera b |
 | Interessati | Utenti di Tara, maggiorenni per autodichiarazione |
 | Dati | Dati relativi alla salute (art. 9): diario con alimenti, quantità, date e pasti; peso e proteine per chilo; acqua; tipi di giornata, target e piano; ricette, pasti salvati, alimenti personali, preferiti e impostazioni, trattati con le stesse misure perché possono rivelare salute o convinzioni |
-| Destinatari | Nessuno di Tara: oggi i dati stanno sul telefono; se il backup automatico di Android è attivo, Google (Drive dell'utente) riceve una copia del database e della sessione, finché non si imposta `allowBackup: false` (RNF-15). Con la sincronizzazione: Supabase (database) e Render (in transito) |
-| Trasferimenti extra-UE | Nessuno da parte di Tara oggi; per il backup Google dell'utente, secondo Google (da verificare). Con la sincronizzazione, come T1 |
+| Destinatari | Nessuno di Tara: oggi i dati stanno sul telefono, senza backup Android (`allowBackup: false`, RNF-15; una copia fatta da una versione precedente può restare nel backup Google dell'utente). Con la sincronizzazione: Supabase (database) e Render (in transito) |
+| Trasferimenti extra-UE | Nessuno da parte di Tara oggi; per una vecchia copia nel backup Google dell'utente, secondo Google (da verificare). Con la sincronizzazione, come T1 |
 | Conservazione | Fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Le righe eliminate restano come `deleted_at` per la sincronizzazione: scadenza a 30 giorni prevista con la sincronizzazione |
-| Misure specifiche | Nessuna scrittura nel diario senza conferma dell'utente; export in JSON (`tara-export`, versione 1) pronto nel codice, il pulsante arriva con un prossimo aggiornamento |
+| Misure specifiche | Nessuna scrittura nel diario senza conferma dell'utente; database cifrato con SQLCipher e sessione con AES-256-GCM, chiavi in SecureStore (RNF-15); backup Android spento; cartella dei file condivisi svuotata a ogni uscita; export in JSON (`tara-export`, versione 1) da Profilo > Privacy e consensi > Scarica i miei dati (RNF-09c). Limiti noti in `dpia.md` |
 
 ### T3. Prova del consenso
 
@@ -63,8 +63,8 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 | Base giuridica | Obbligo di dimostrare il consenso (art. 7, paragrafo 1, con l'art. 6, paragrafo 1, lettera c). Da verificare con un professionista |
 | Interessati | Utenti di Tara |
 | Dati | `consent_record`: finalità (`health_data`), versione dell'informativa, dichiarazione di avere almeno 18 anni, data del consenso e della revoca, versione dell'app |
-| Destinatari | Nessuno di Tara: oggi solo sul telefono; se il backup automatico di Android è attivo, Google (Drive dell'utente) riceve una copia del database e della sessione, finché non si imposta `allowBackup: false` (RNF-15) |
-| Trasferimenti extra-UE | Nessuno da parte di Tara; per il backup Google dell'utente, come T2 |
+| Destinatari | Nessuno di Tara: oggi solo sul telefono, nel database cifrato, senza backup Android (RNF-15) |
+| Trasferimenti extra-UE | Nessuno da parte di Tara; per una vecchia copia nel backup Google dell'utente, come T2 |
 | Conservazione | Sul telefono fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Con la sincronizzazione anche sul server, finché esiste l'account |
 | Misure specifiche | Righe append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova |
 
@@ -131,7 +131,7 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 | Destinatari | Nessuno |
 | Trasferimenti extra-UE | Dipende dalla casella email del titolare (da verificare) |
 | Conservazione | Il tempo di rispondere (entro un mese, art. 12, paragrafo 3) più un anno, come prova della risposta. Proposta da confermare |
-| Misure specifiche | Quasi tutto si fa nell'app: rettifica, revoca, eliminazione dell'account; export con un prossimo aggiornamento |
+| Misure specifiche | Quasi tutto si fa nell'app: rettifica, revoca, eliminazione dell'account ed export dei dati del telefono (Profilo > Privacy e consensi > Scarica i miei dati, file JSON condiviso dal foglio di sistema e cancellato subito dopo) |
 
 ## Trattamenti previsti, non attivi
 

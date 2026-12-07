@@ -1,6 +1,6 @@
 # Valutazione d'impatto sulla protezione dei dati (DPIA): bozza
 
-Ultima revisione: 02/12/2026 · Stato: **bozza**
+Ultima revisione: 05/12/2026 · Stato: **bozza**
 
 > Bozza tecnica, non un parere legale. Va completata e riletta da un professionista prima della F5, e rifatta prima delle funzioni AI.
 
@@ -26,7 +26,7 @@ La piccola scala non esenta. Questa bozza copre la F5 senza AI; la sezione 6 ele
 
 1. Accesso con un codice via email (Supabase Auth).
 2. Consenso esplicito ai dati di salute e dichiarazione di avere almeno 18 anni, prima di qualsiasi altra schermata.
-3. Tutti i dati di salute si scrivono nel database SQLite del telefono. Finché non si imposta `allowBackup: false` (RNF-15), il backup automatico di Android, se l'utente lo ha attivo, ne copia il database e la sessione nel suo Google Drive (R3).
+3. Tutti i dati di salute si scrivono nel database SQLite del telefono, cifrato con SQLCipher (chiave in SecureStore); la sessione è cifrata con AES-256-GCM. `allowBackup` è `false`: il backup automatico di Android non li copia (RNF-15, da verificare sulla development build).
 4. Il server vede solo: l'identificativo dell'account, le ricerche per codice a barre (inoltrate a Open Food Facts senza dati dell'utente) e la richiesta di eliminazione.
 
 **Flusso con la sincronizzazione (passo 4 della F1).** Una copia dei dati di salute va nel database di Supabase a Francoforte, attraverso l'API su Render. Questa DPIA va aggiornata prima che la sincronizzazione esca.
@@ -38,13 +38,13 @@ La piccola scala non esenta. Questa bozza copre la F5 senza AI; la sezione 6 ele
 - **Finalità determinata:** tenere il proprio diario e vedere i progressi. Nessuna pubblicità, profilazione commerciale, vendita o decisione automatica con effetti giuridici.
 - **Base giuridica:** consenso esplicito (art. 9, paragrafo 2, lettera a) per i dati di salute; esecuzione del servizio (art. 6, paragrafo 1, lettera b) per l'account.
 - **Minimizzazione:**
-  - local-first: i dati di salute non lasciano il telefono finché non c'è la sincronizzazione, salvo il backup automatico di Android dell'utente (R3);
+  - local-first: i dati di salute non lasciano il telefono finché non c'è la sincronizzazione, senza backup Android dei dati di Tara (R3);
   - `app_user` contiene solo id e data del primo accesso; l'email sta solo in Supabase Auth;
   - Open Food Facts riceve solo il codice a barre;
   - log senza dati personali né IP (RNF-16);
   - dati per i LARN (RF-94, F3): anno di nascita, non la data, chiesto solo quando serve.
 - **Conservazione:** fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Righe eliminate per la sincronizzazione e backup: al massimo 30 giorni (previsto). Traccia delle eliminazioni senza scadenza, solo id e data.
-- **Diritti:** revoca del consenso e eliminazione dell'account dall'app; rettifica direttamente nell'app; export in JSON pronto nel codice, il pulsante arriva con un prossimo aggiornamento. Le altre richieste via email al titolare.
+- **Diritti:** revoca del consenso e eliminazione dell'account dall'app; rettifica direttamente nell'app; export in JSON con "Scarica i miei dati" in Profilo > Privacy e consensi (RNF-09c). Le altre richieste via email al titolare.
 - **Fornitori:** responsabili con DPA e regione UE; nessun fornitore AI per i dati degli utenti.
 - **Età:** solo maggiorenni, per autodichiarazione, per i rischi dei contenuti su dieta e peso per i minori.
 
@@ -55,8 +55,8 @@ Probabilità e gravità: bassa, media, alta. "Residuo" è il rischio dopo le mis
 | # | Rischio | Origine | Probabilità | Gravità | Misure in essere | Misure previste | Residuo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | R1 | Un utente vede i dati di un altro | Bug nel filtro per utente, sul server o sul telefono | Bassa oggi (niente dati di salute sul server); media con la sincronizzazione | Alta | Filtro per `user_id` in ogni query; RLS attiva su ogni tabella (senza policy né `FORCE`: blocca i ruoli diversi dal proprietario, non separa gli utenti dell'API); Data API spenta; "Esci e cancella" toglie solo le righe dell'utente uscito | Ruolo del database con policy per utente e test tra utenti diversi, prima della sincronizzazione | Basso oggi |
-| R2 | Furto o perdita del telefono, copia del database | Database e sessione in chiaro sul telefono | Media | Alta | Cifratura di piattaforma di Android: dipende dal dispositivo e dal blocco schermo, non verificata da Tara | SQLCipher, sessione in SecureStore, backup Android spento (RNF-15) | Medio fino alla development build, poi basso |
-| R3 | Dati nel backup Google dell'utente, ripristinabili altrove | `allowBackup` attivo per default | Media | Media | Dichiarato nell'informativa | `allowBackup: false` (RNF-15) | Medio fino alla development build |
+| R2 | Furto o perdita del telefono, copia del database | Database e sessione in chiaro sul telefono | Media | Alta | Cifratura di piattaforma di Android; database cifrato con SQLCipher, sessione con AES-256-GCM, chiavi in SecureStore (RNF-15, implementato, da verificare sul telefono) | Verifica sul telefono (Task G): file illeggibile fuori dall'app, tempi con `TARA_BENCH` | Basso dopo la verifica; vedi i limiti residui in sezione 4 |
+| R3 | Dati nel backup Google dell'utente, ripristinabili altrove | `allowBackup` attivo per default | Media | Media | `allowBackup: false` (RNF-15, da verificare sulla development build); dichiarato nell'informativa | Una copia fatta da una versione precedente può restare nel backup Google dell'utente | Basso |
 | R4 | Accesso abusivo al database di produzione | Credenziali trapelate, man-in-the-middle tra Render e Supabase | Bassa | Alta | Segreti solo su GitHub e Render; gitleaks; rotazione con `db_role`; TLS | `sslmode=verify-full` con il CA di Supabase | Basso |
 | R5 | Dati di salute nei log o nei dati di un fornitore | Log con IP e percorsi, errori con parametri SQL | Bassa | Media | Log solo con template della rotta, stato, durata, id; access log spento; parametri SQL nascosti | — | Basso |
 | R6 | Dati di terzi inviati al fornitore di un assistente AI | Query su produzione dal server MCP di Supabase | Media senza regole | Alta | Regola in `docs/processo.md` e registro degli accessi | MCP in sola lettura o su un progetto di sviluppo | Basso |
@@ -75,11 +75,26 @@ Le misure tecniche sono in `registro-trattamenti.md` ("Misure di sicurezza comun
 - ogni modifica allo schema passa da una migrazione riletta e da un test che impone la sicurezza per riga;
 - ogni nuova finalità richiede un nuovo consenso e l'aggiornamento di questa DPIA.
 
+Misure tecniche sul telefono (RNF-15), implementate; il funzionamento di SQLCipher sul telefono, la verifica del file con `adb` e `sqlite3` e i tempi sono **da verificare sulla development build (Task G)**:
+
+- database cifrato con SQLCipher, chiave casuale da 256 bit in SecureStore; sessione cifrata con AES-256-GCM, chiave in SecureStore; `allowBackup: false`;
+- migrazione dal database in chiaro con copia cifrata verificata (integrità, versione e righe) prima dello scambio dei file;
+- file con dati personali (export, immagine della giornata) in una sola cartella della cache, svuotata a ogni uscita;
+- export dei dati dal telefono (RNF-09c), con file temporaneo cancellato dopo la condivisione.
+
+Limiti residui, accettati:
+
+- **Chiave persa:** se la chiave in SecureStore sparisce, il database non si legge più; il file è tenuto da parte come `tara.db.unreadable-<ts>` e i dati non si recuperano senza la sincronizzazione.
+- **Migrazione fallita:** se la cifratura del database in chiaro non riesce, Tara apre quello in chiaro per quella sessione, lo registra nel log e riprova a ogni avvio.
+- **Sessione precedente in chiaro:** nel file `localStorage` di expo-sqlite possono restare vecchie pagine della sessione non cifrata finché SQLite non le riusa.
+- **Telefono con root:** chi ha il root può leggere SecureStore, e quindi le chiavi, mentre l'app è in uso.
+- **File dell'immagine su iOS:** i file temporanei di react-native-view-shot stanno fuori da `Paths.cache`; l'immagine della giornata (Task F) deve scriversi con `sharedFile()` per essere coperta dallo svuotamento.
+
 ## 5. Conclusione provvisoria
 
-Con le misure in essere e quelle previste prima della sincronizzazione, il rischio residuo per la F5 senza AI sembra accettabile e non richiede la consultazione preventiva del Garante (art. 36). Restano medi R2 e R3 fino alla development build con RNF-15, R9 fino ai testi per gli store, R10 fino a sincronizzazione e backup. **Da verificare** con un professionista prima della F5.
+Con le misure in essere e quelle previste prima della sincronizzazione, il rischio residuo per la F5 senza AI sembra accettabile e non richiede la consultazione preventiva del Garante (art. 36). R2 e R3 scendono a bassi quando RNF-15 sarà verificato sulla development build (Task G); restano medi R9 fino ai testi per gli store, R10 fino a sincronizzazione e backup. **Da verificare** con un professionista prima della F5.
 
-Condizioni per la F5: RNF-15 fatto, ruolo del database con policy per utente prima della sincronizzazione, backup cifrati, titolare e contatto nell'informativa.
+Condizioni per la F5: RNF-15 verificato sul telefono, ruolo del database con policy per utente prima della sincronizzazione, backup cifrati, titolare e contatto nell'informativa.
 
 ## 6. Da completare per le funzioni AI (F3, F4)
 
