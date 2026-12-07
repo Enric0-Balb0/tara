@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   exportFileName,
@@ -21,25 +21,25 @@ beforeEach(async () => {
   await initDatabase(db);
 });
 
-/** Porte finte che registrano cosa succede; ciascuna si può far fallire. */
+/** Porte finte che registrano cosa succede, in ordine; ciascuna si può far fallire. */
 function fakePorts(overrides: Partial<ShareablePorts> = {}) {
   const log = {
+    steps: [] as string[],
     written: [] as { name: string; text: string }[],
     shared: [] as string[],
-    removed: 0,
   };
   const ports: ShareablePorts = {
     isSharingAvailable: async () => true,
+    clearPrevious: async () => {
+      log.steps.push('clear');
+    },
     writeFile: async (name, text) => {
+      log.steps.push('write');
       log.written.push({ name, text });
-      return {
-        uri: `file:///cache/tara-share/${name}`,
-        remove: () => {
-          log.removed += 1;
-        },
-      };
+      return { uri: `file:///cache/tara-share/${name}` };
     },
     share: async (uri) => {
+      log.steps.push('share');
       log.shared.push(uri);
     },
     ...overrides,
@@ -66,64 +66,42 @@ describe('sharePersonalExport', () => {
     expect(log.shared).toEqual(['file:///cache/tara-share/tara-export-2026-11-28.json']);
   });
 
-  it('cancella il file dopo la condivisione', async () => {
+  it('toglie i file dell’export precedente prima di scrivere il nuovo, e lascia il nuovo dopo la condivisione', async () => {
+    // Su Android l'app scelta può leggere il file dopo che shareAsync è già tornato: il file
+    // resta fino al prossimo export o all'uscita.
     const { ports, log } = fakePorts();
     await sharePersonalExport({ db, userId: USER, now: NOW, ...ports });
-    expect(log.removed).toBe(1);
+    expect(log.steps).toEqual(['clear', 'write', 'share']);
   });
 
-  it('cancella il file anche se la condivisione fallisce, e rilancia l’errore', async () => {
+  it('se la condivisione fallisce rilancia l’errore', async () => {
     const boom = new Error('share fallita');
-    const { ports, log } = fakePorts({
+    const { ports } = fakePorts({
       share: async () => {
         throw boom;
       },
     });
     await expect(sharePersonalExport({ db, userId: USER, now: NOW, ...ports })).rejects.toBe(boom);
-    expect(log.removed).toBe(1);
   });
 
-  it('un errore nel cancellare non nasconde l’esito della condivisione', async () => {
-    const failingRemove = fakePorts({
-      writeFile: async (name) => ({
-        uri: `file:///${name}`,
-        remove: () => {
-          throw new Error('remove fallita');
-        },
-      }),
-    });
-    await expect(
-      sharePersonalExport({
-        db,
-        userId: USER,
-        now: NOW,
-        ...failingRemove.ports,
-      }),
-    ).resolves.toBeUndefined();
-
-    const boom = new Error('share fallita');
-    const both = fakePorts({
-      writeFile: async (name) => ({
-        uri: `file:///${name}`,
-        remove: () => {
-          throw new Error('remove fallita');
-        },
-      }),
-      share: async () => {
-        throw boom;
+  it('se i file precedenti non si tolgono l’export va avanti (li toglie l’uscita)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { ports, log } = fakePorts({
+      clearPrevious: async () => {
+        throw new Error('cache occupata');
       },
     });
-    await expect(sharePersonalExport({ db, userId: USER, now: NOW, ...both.ports })).rejects.toBe(
-      boom,
-    );
+    await sharePersonalExport({ db, userId: USER, now: NOW, ...ports });
+    expect(log.steps).toEqual(['write', 'share']);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 
-  it('senza condivisione disponibile lancia un errore e non scrive nulla', async () => {
+  it('senza condivisione disponibile lancia un errore e non tocca i file', async () => {
     const { ports, log } = fakePorts({ isSharingAvailable: async () => false });
     await expect(
       sharePersonalExport({ db, userId: USER, now: NOW, ...ports }),
     ).rejects.toBeInstanceOf(SharingUnavailableError);
-    expect(log.written).toEqual([]);
-    expect(log.shared).toEqual([]);
+    expect(log.steps).toEqual([]);
   });
 });

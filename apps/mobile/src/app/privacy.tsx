@@ -16,10 +16,11 @@ import {
   runAccountDeletion,
 } from '@/data/accountDeletion';
 import { useConsent } from '@/data/ConsentProvider';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase, useDatabaseStatus } from '@/data/DatabaseProvider';
+import { encryptionStatusLabel } from '@/data/databaseStatus';
 import { SharingUnavailableError, sharePersonalExport } from '@/data/personalExport';
 import { useSession } from '@/data/SessionProvider';
-import { sharedFile } from '@/data/sharedFilesPorts';
+import { clearSharedDirectory, sharedFile } from '@/data/sharedFilesPorts';
 import { supabase } from '@/data/supabase';
 import { formatDate, formatTime } from '@/domain/format';
 import { DELETE_ACCOUNT_PROMPT, REVOKE_PROMPT } from '@/domain/privacyPrompts';
@@ -31,7 +32,9 @@ import { useTheme } from '@/theme/useTheme';
  * revoca. Dopo la revoca la guardia di `_layout.tsx` riporta alla schermata del consenso; i
  * dati restano sul telefono. L'eliminazione dell'account (RNF-09b) chiede due conferme, la
  * seconda scrivendo ELIMINA. L'export (RNF-09c) scrive un JSON con tutti i dati dell'utente
- * in un file temporaneo, lo passa al foglio di condivisione e lo cancella.
+ * in un file temporaneo e lo passa al foglio di condivisione; il file resta in cache fino al
+ * prossimo export o all'uscita. La riga "Dati sul telefono" dice se il database è cifrato
+ * (RNF-15) o se, per questo avvio, è ancora in chiaro.
  */
 export default function PrivacyScreen() {
   const { colors } = useTheme();
@@ -41,6 +44,7 @@ export default function PrivacyScreen() {
   const deleting = useRef(false);
   const exporting = useRef(false);
   const db = useDatabase();
+  const { outcome } = useDatabaseStatus();
   const [exportBusy, setExportBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [typed, setTyped] = useState('');
@@ -106,11 +110,12 @@ export default function PrivacyScreen() {
         userId: session.user.id,
         now: new Date(),
         isSharingAvailable: () => Sharing.isAvailableAsync(),
+        clearPrevious: async () => clearSharedDirectory(),
         writeFile: async (name, text) => {
           const file = sharedFile(name);
           file.create({ overwrite: true });
           file.writeSync(text);
-          return { uri: file.uri, remove: () => file.delete() };
+          return { uri: file.uri };
         },
         share: (uri) =>
           Sharing.shareAsync(uri, {
@@ -167,6 +172,9 @@ export default function PrivacyScreen() {
         <TaraText variant="minimum" color="textSecondary">
           I tuoi dati
         </TaraText>
+        <View style={panel} testID="stato-cifratura">
+          <TaraText variant="bodyStrong">{encryptionStatusLabel(outcome)}</TaraText>
+        </View>
         <Button
           kind="secondary"
           label="Scarica i miei dati"

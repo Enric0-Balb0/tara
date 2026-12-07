@@ -16,6 +16,12 @@ export function sharedFile(name: string): File {
   return new File(directory, sharedFileName(name));
 }
 
+/** Svuota `tara-share` (la cartella si ricrea al prossimo `sharedFile`). */
+export function clearSharedDirectory(): void {
+  const directory = new Directory(Paths.cache, SHARED_DIR);
+  if (directory.exists) directory.delete();
+}
+
 export const sharedFilesPorts: SharedFilesPorts = {
   list: async () =>
     Paths.cache.list().map((entry) => ({

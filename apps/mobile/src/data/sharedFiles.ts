@@ -1,9 +1,9 @@
 /**
  * File con dati personali scritti per condividerli (export JSON, immagine della giornata):
  * stanno tutti in una cartella della cache, `tara-share`, e a ogni uscita si cancellano
- * (RNF-15). La pulizia toglie anche le immagini che react-native-view-shot lascia in cima alla
- * cache con il suo nome predefinito, così l'immagine della giornata è coperta anche prima di
- * finire in `tara-share`.
+ * (RNF-15); l'export svuota la cartella anche prima di scrivere il suo file. La pulizia toglie
+ * anche le immagini che react-native-view-shot lascia in cima alla cache con il suo nome
+ * predefinito, così l'immagine della giornata è coperta anche prima di finire in `tara-share`.
  *
  * Logica pura con la cache come porta: la colla di expo-file-system è in `sharedFilesPorts.ts`.
  */

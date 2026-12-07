@@ -20,9 +20,10 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -31,7 +32,8 @@ import { space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 import { appDatabase, createBoot, initAppDatabase } from './databaseBoot';
-import { DB_NAME, prepareDatabase } from './dbEncryption';
+import { bootNotice } from './databaseStatus';
+import { DB_NAME, type PrepareOutcome, prepareDatabase } from './dbEncryption';
 import { dbEncryptionPorts } from './dbEncryptionPorts';
 import type { SqlDatabase } from './sql';
 import { AUTH_STORAGE_KEY, authStorage } from './supabase';
@@ -42,7 +44,15 @@ const boot = createBoot({
   loadSession: () => authStorage.load([AUTH_STORAGE_KEY]),
 });
 
-type BootState = { kind: 'pending' } | { kind: 'ready'; key: string | null } | { kind: 'failed' };
+type BootState =
+  | { kind: 'pending' }
+  | { kind: 'ready'; key: string | null; outcome: PrepareOutcome }
+  | { kind: 'failed' };
+
+/** Com'è andato l'avvio del database: per la riga di stato in Privacy e consensi. */
+export interface DatabaseStatus {
+  outcome: PrepareOutcome;
+}
 
 /** Una connessione nuova a `tara.db`, per le transazioni esclusive; la chiave la mette chi chiama. */
 function connectionOpener(raw: SQLiteDatabase): () => Promise<SQLiteDatabase> {
@@ -50,6 +60,7 @@ function connectionOpener(raw: SQLiteDatabase): () => Promise<SQLiteDatabase> {
 }
 
 const DatabaseContext = createContext<SqlDatabase | null>(null);
+const DatabaseStatusContext = createContext<DatabaseStatus | null>(null);
 
 /**
  * Gate d'avvio: finché database e sessione non sono pronti non mostra niente, come il gate dei
@@ -59,6 +70,8 @@ const DatabaseContext = createContext<SqlDatabase | null>(null);
 export function DatabaseProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<BootState>({ kind: 'pending' });
+  // SQLiteProvider può chiamare onError a ogni render: un solo log per tentativo.
+  const openErrorLogged = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -67,7 +80,10 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         // Solo l'esito: mai la chiave nei log.
         if (__DEV__) console.info(`Database sul telefono: ${outcome}`);
-        setState({ kind: 'ready', key });
+        setState({ kind: 'ready', key, outcome });
+        // Una volta per avvio: il seguente trova la chiave nuova e non avvisa più.
+        const notice = bootNotice(outcome);
+        if (notice !== null) Alert.alert(notice.title, notice.message);
       },
       (error: unknown) => {
         if (!active) return;
@@ -81,6 +97,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   }, [attempt]);
 
   const retry = useCallback(() => {
+    openErrorLogged.current = false;
     setState({ kind: 'pending' });
     setAttempt((n) => n + 1);
   }, []);
@@ -88,17 +105,26 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   // SQLiteProvider chiama onError durante il proprio render: lo stato si cambia dopo.
   const openFailed = useCallback((error: Error) => {
     void Promise.resolve().then(() => {
-      console.error('Apertura del database non riuscita', error.message);
+      if (!openErrorLogged.current) {
+        openErrorLogged.current = true;
+        console.error('Apertura del database non riuscita', error.message);
+      }
       setState({ kind: 'failed' });
     });
   }, []);
 
+  // Solo l'esito, mai la chiave, nel contesto.
+  const outcome = state.kind === 'ready' ? state.outcome : null;
+  const status = useMemo(() => (outcome === null ? null : { outcome }), [outcome]);
+
   if (state.kind === 'pending') return null;
   if (state.kind === 'failed') return <BootFailure onRetry={retry} />;
   return (
-    <OpenDatabase dbKey={state.key} onError={openFailed}>
-      {children}
-    </OpenDatabase>
+    <DatabaseStatusContext.Provider value={status}>
+      <OpenDatabase dbKey={state.key} onError={openFailed}>
+        {children}
+      </OpenDatabase>
+    </DatabaseStatusContext.Provider>
   );
 }
 
@@ -163,6 +189,13 @@ export function useDatabase(): SqlDatabase {
   const db = useContext(DatabaseContext);
   if (db === null) throw new Error('useDatabase va usato dentro DatabaseProvider');
   return db;
+}
+
+/** L'esito dell'avvio del database; va usato dentro `DatabaseProvider`. */
+export function useDatabaseStatus(): DatabaseStatus {
+  const status = useContext(DatabaseStatusContext);
+  if (status === null) throw new Error('useDatabaseStatus va usato dentro DatabaseProvider');
+  return status;
 }
 
 const styles = StyleSheet.create({
