@@ -20,6 +20,21 @@ API_ROOT = Path(__file__).resolve().parents[1]
 ADMIN_URL = to_sqlalchemy_url(
     os.environ.get("TARA_TEST_ADMIN_URL", "postgresql://tara:tara@localhost:55432/postgres")
 )
+API_ROLE = "tara_api"
+API_PASSWORD = "tara_api"
+"""Ruolo dell'API, come in `infra/postgres-init/01-tara-api.sql`: password solo locale."""
+
+# Roles are cluster-wide: parallel test sessions may race to create it.
+CREATE_API_ROLE = f"""
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{API_ROLE}') THEN
+    CREATE ROLE {API_ROLE} LOGIN PASSWORD '{API_PASSWORD}';
+  END IF;
+EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+END
+$$
+"""
 
 
 @contextmanager
@@ -31,6 +46,8 @@ def temporary_database() -> Generator[str]:
     name = f"tara_test_{uuid.uuid4().hex[:12]}"
     try:
         with admin.connect() as conn:
+            # Before the first migration: `api_role` fails without it (CI, old volumes).
+            conn.execute(text(CREATE_API_ROLE))
             conn.execute(text(f'CREATE DATABASE "{name}"'))
     except OperationalError as exc:
         admin.dispose()

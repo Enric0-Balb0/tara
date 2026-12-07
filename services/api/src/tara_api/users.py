@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from tara_api.auth import AuthenticatedUser, CurrentUser
 from tara_api.config import Settings, get_settings
 from tara_api.db.models import AccountDeletion, AppUser
-from tara_api.db.session import get_session
+from tara_api.db.session import UserSession, get_session_allowing_deleted_user
 from tara_api.supabase_admin import AuthUserDeletionError, delete_auth_user, get_admin_client
 
 router = APIRouter(prefix="/v1", tags=["utente"])
@@ -26,19 +26,11 @@ class Me(BaseModel):
     email: str | None
 
 
-GONE_DETAIL = "Account eliminato"
-
-
-def active_user(
-    user: CurrentUser, session: Annotated[Session, Depends(get_session)]
-) -> AuthenticatedUser:
-    """L'utente del token, se il suo account non è stato cancellato: il token resta valido
-    fino alla scadenza, ma non può ricreare i dati personali (RNF-09b). Va usata da ogni
-    endpoint che legge o crea dati personali; `DELETE /v1/me` usa `CurrentUser`, per
-    restare ripetibile."""
-    deleted = session.get(AccountDeletion, user.id)
-    if deleted is not None:
-        raise HTTPException(status.HTTP_410_GONE, GONE_DETAIL)
+def active_user(user: CurrentUser, _session: UserSession) -> AuthenticatedUser:
+    """L'utente del token, se il suo account non è stato cancellato (il controllo è in
+    `get_user_session`, che imposta anche `app.user_id`). Va usata da ogni endpoint che
+    legge o crea dati personali, insieme a `UserSession`: FastAPI dà a entrambe la stessa
+    sessione. `DELETE /v1/me` usa `CurrentUser`, per restare ripetibile."""
     return user
 
 
@@ -53,7 +45,7 @@ ActiveUser = Annotated[AuthenticatedUser, Depends(active_user)]
         503: {"description": "Verifica del token non disponibile"},
     },
 )
-def me(user: ActiveUser, session: Annotated[Session, Depends(get_session)]) -> Me:
+def me(user: ActiveUser, session: UserSession) -> Me:
     """L'utente del token. Al primo accesso crea la sua riga in `app_user`, proprietaria
     dei dati personali; le chiamate successive non cambiano niente."""
     session.execute(insert(AppUser).values(id=user.id).on_conflict_do_nothing())
@@ -75,7 +67,7 @@ PARTIAL_DETAIL = "Account non eliminato del tutto, riprova"
 )
 def delete_me(
     user: CurrentUser,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session_allowing_deleted_user)],
     settings: Annotated[Settings, Depends(get_settings)],
     admin: Annotated[httpx2.Client, Depends(get_admin_client)],
 ) -> Response:

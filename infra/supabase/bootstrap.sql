@@ -28,6 +28,21 @@ grant usage, create on schema public to tara;
 -- Senza USAGE sullo schema, similarity() di pg_trgm non si risolve e la ricerca dà 500.
 grant usage on schema extensions to tara;
 
+-- Ruolo dell'API (spec 6.5): nessun oggetto di proprietà, solo i permessi e le policy
+-- della migrazione `api_role`, che senza questo ruolo si ferma. La password la imposta
+-- `python -m tara_api.db_role --role tara_api`. Il search_path serve come per tara:
+-- unaccent e pg_trgm stanno in `extensions`, e senza la ricerca del catalogo dà 500.
+do $$
+begin
+  if not exists (select from pg_roles where rolname = 'tara_api') then
+    create role tara_api login;
+  end if;
+end
+$$;
+
+alter role tara_api set search_path = "$user", public, extensions;
+grant usage on schema public, extensions to tara_api;
+
 -- Le tabelle create dalle migrazioni restano leggibili da postgres (pannello, MCP).
 set role tara;
 alter default privileges in schema public grant all on tables to postgres;

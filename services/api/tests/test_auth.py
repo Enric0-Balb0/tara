@@ -23,7 +23,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 from jwt.algorithms import ECAlgorithm
 from jwt.exceptions import PyJWKClientConnectionError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from tara_api.auth import TokenVerifier, get_token_verifier
@@ -148,6 +148,16 @@ def test_me_creates_the_user_once(auth_client: TestClient, session: Session) -> 
 
     count = session.scalar(select(func.count()).select_from(AppUser).where(AppUser.id == USER_ID))
     assert count == 1
+
+
+def test_me_sets_app_user_id_for_the_request(auth_client: TestClient, session: Session) -> None:
+    """Le policy di `tara_api` leggono l'utente da `app.user_id`: la richiesta lo imposta
+    nella sua transazione (qui quella del test, che resta aperta)."""
+    assert session.scalar(text("SELECT current_setting('app.user_id', true)")) in (None, "")
+
+    auth_client.get("/v1/me", headers=bearer(es256_token()))
+
+    assert session.scalar(text("SELECT current_setting('app.user_id', true)")) == str(USER_ID)
 
 
 def test_a_token_without_email_has_a_null_email(auth_client: TestClient) -> None:
