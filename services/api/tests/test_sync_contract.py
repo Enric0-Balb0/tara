@@ -90,8 +90,10 @@ def test_contract_orders_parents_first(contract: dict[str, Any]) -> None:
         "day_plan": ["day_type"],
         "day_type_water": ["day_type"],
         "recipe": ["food"],
-        "recipe_item": ["recipe"],
-        "saved_meal_item": ["saved_meal"],
+        "recipe_item": ["recipe", "food"],
+        "saved_meal_item": ["saved_meal", "food"],
+        # food_ref_allowed: a favorite of a personal food must not arrive before the food.
+        "favorite_food": ["food"],
     }
     for child, ps in parents.items():
         for parent in ps:
