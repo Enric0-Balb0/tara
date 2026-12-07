@@ -35,11 +35,12 @@ from tara_api.main import app
 from tara_api.supabase_admin import get_admin_client
 from tests.conftest import as_user
 from tests.database import alembic_config, temporary_database
+from tests.sync_rows import SYNCED, TABLES, insert_generic_food, insert_row, insert_user_rows
 
 INSUFFICIENT_PRIVILEGE = "42501"
 INSERT_PERSONAL_FOOD = (
-    "INSERT INTO food (id, name, source, user_id) "
-    "VALUES (gen_random_uuid(), 'Personale', 'manual', :uid)"
+    "INSERT INTO food (id, name, source, user_id, server_seq, origin_device) "
+    "VALUES (gen_random_uuid(), 'Personale', 'manual', :uid, 1, gen_random_uuid())"
 )
 
 
@@ -73,8 +74,10 @@ def seed(engine: Engine) -> Iterator[Seed]:
         user_a, user_b = AppUser(), AppUser()
         db.add_all([user_a, user_b])
         db.flush()
-        food_a = Food(user_id=user_a.id, name=f"Mio rls{tag}", source=FoodSource.MANUAL)
-        food_b = Food(user_id=user_b.id, name=f"Altrui rls{tag}", source=FoodSource.MANUAL)
+        food_a = Food(user_id=user_a.id, name=f"Mio rls{tag}", source=FoodSource.MANUAL, **SYNCED)
+        food_b = Food(
+            user_id=user_b.id, name=f"Altrui rls{tag}", source=FoodSource.MANUAL, **SYNCED
+        )
         generic = Food(
             name=f"Generico rls{tag}",
             state=FoodState.NOT_APPLICABLE,
@@ -355,6 +358,74 @@ def test_every_table_has_a_policy_for_tara_api(engine: Engine) -> None:
         ).all()
 
     assert uncovered == []
+
+
+@pytest.fixture
+def personal_rows(engine: Engine) -> Iterator[tuple[uuid.UUID, uuid.UUID, dict[str, Any]]]:
+    """Una riga per tabella sincronizzata per due utenti, committata come `tara`."""
+    user_a, user_b = uuid.uuid4(), uuid.uuid4()
+    with engine.begin() as conn:
+        conn.execute(
+            text("INSERT INTO app_user (id) VALUES (:a), (:b)"), {"a": user_a, "b": user_b}
+        )
+        generic = insert_generic_food(conn)
+        rows_a = insert_user_rows(conn, user_a, generic)
+        insert_user_rows(conn, user_b, generic)
+    try:
+        yield user_a, user_b, rows_a
+    finally:
+        cleanup(engine, [user_a, user_b], [generic])
+
+
+def test_owner_policies_isolate_personal_tables(
+    api_engine: Engine, personal_rows: tuple[uuid.UUID, uuid.UUID, dict[str, Any]]
+) -> None:
+    user_a, user_b, rows_a = personal_rows
+    with api_engine.connect() as conn:  # never committed
+        as_user(conn, user_a)
+        for table in TABLES:
+            seen = ids(
+                conn,
+                f"SELECT DISTINCT user_id FROM {table} WHERE user_id = ANY(:ids)",
+                ids=[user_a, user_b],
+            )
+            updated = conn.execute(text(f"UPDATE {table} SET updated_at = updated_at"))
+            expected_rows = 2 if table == "food" else 1  # food: also the recipe's food
+
+            assert seen == {user_a}, table
+            assert updated.rowcount == expected_rows, table
+            assert policies_admitting(conn, table, "INSERT") == [f"{table}_owner"], table
+
+            key = {"recipe": "food_id", "user_setting": "key"}.get(table, "id")
+            foreign = rows_a[table] | {"user_id": str(user_b), key: str(uuid.uuid4())}
+            with pytest.raises(DBAPIError) as caught, conn.begin_nested():
+                insert_row(conn, table, foreign)
+            assert getattr(caught.value.orig, "sqlstate", None) == INSUFFICIENT_PRIVILEGE
+            assert f'table "{table}"' in str(caught.value.orig), table
+        deleted = conn.execute(text("DELETE FROM diary_entry"))
+        assert deleted.rowcount == 1
+
+
+def test_personal_tables_are_invisible_without_user(
+    api_engine: Engine, personal_rows: tuple[uuid.UUID, uuid.UUID, dict[str, Any]]
+) -> None:
+    user_a, user_b, _ = personal_rows
+    with api_engine.connect() as conn:  # never committed
+        for table in TABLES:
+            seen = ids(
+                conn,
+                f"SELECT user_id FROM {table} WHERE user_id = ANY(:ids)",
+                ids=[user_a, user_b],
+            )
+            assert seen == set(), table
+
+
+def test_sync_meta_is_read_only_for_tara_api(api_conn: Connection) -> None:
+    assert api_conn.scalar(text("SELECT count(*) FROM sync_meta")) == 1
+    assert "permission denied" in rejected(
+        api_conn, "UPDATE sync_meta SET epoch = gen_random_uuid()"
+    )
+    assert policies_admitting(api_conn, "sync_meta", "SELECT") == ["sync_meta_read"]
 
 
 def test_tara_api_cannot_touch_alembic_version(api_conn: Connection) -> None:

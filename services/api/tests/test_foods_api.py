@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from tara_api.catalog_load import CatalogEntry, load_catalog
 from tara_api.db.models import AppUser, Food
 from tara_api.enums import FoodSource
+from tests.sync_rows import SYNCED
 
 
 def value(amount: str, confidence: float = 1.0) -> dict[str, Any]:
@@ -148,7 +149,7 @@ def test_personal_foods_are_not_searchable_without_authentication(
     session.add(user)
     session.flush()
     load_catalog(session, CATALOG[:1])
-    personal = Food(user_id=user.id, name="Albume Eurovo", source=FoodSource.LABEL)
+    personal = Food(user_id=user.id, name="Albume Eurovo", source=FoodSource.LABEL, **SYNCED)
     session.add(personal)
     session.flush()
 
