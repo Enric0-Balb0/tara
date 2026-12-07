@@ -74,17 +74,28 @@ export function appDatabase(
   return keyedDatabase(raw, { keyPragma: key === null ? null : keyPragma(key), openConnection });
 }
 
+/** La connessione che SQLiteProvider apre e passa a `onInit`. */
+export type AppDatabaseSource = KeyedSource & Pick<KeyedConnection, 'closeAsync'>;
+
 /**
  * `onInit` di SQLiteProvider: chiave, controllo di SQLCipher e migrazioni. Con la chiave
  * SQLCipher è preteso: una build senza ignorerebbe `PRAGMA key` e scriverebbe in chiaro.
+ *
+ * Se fallisce chiude la connessione: SQLiteProvider non la chiude (la perde e basta), e
+ * "Riprova" aprirebbe `tara.db` con una connessione vecchia ancora appesa al file.
  */
-export function initAppDatabase(
-  raw: KeyedSource,
+export async function initAppDatabase(
+  raw: AppDatabaseSource,
   key: string | null,
   openConnection: () => Promise<KeyedConnection>,
 ): Promise<void> {
-  return initDatabase(appDatabase(raw, key, openConnection), {
-    key,
-    requireCipher: key !== null,
-  });
+  try {
+    await initDatabase(appDatabase(raw, key, openConnection), {
+      key,
+      requireCipher: key !== null,
+    });
+  } catch (error) {
+    await raw.closeAsync().catch(() => undefined);
+    throw error;
+  }
 }

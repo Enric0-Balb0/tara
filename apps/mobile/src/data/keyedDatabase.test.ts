@@ -18,6 +18,8 @@ import { snapshotText } from './testing/snapshot';
 // Chiave finta a bassa entropia: valida per la forma, e gitleaks non la scambia per un segreto.
 const KEY = 'ab12'.repeat(16);
 const PRAGMA = keyPragma(KEY);
+/** Come in `schema.ts`: la connessione della transazione aspetta la principale. */
+const BUSY = 'PRAGMA busy_timeout = 5000';
 
 /** Una connessione finta che registra le istruzioni; `failOn` fa fallire quelle che combaciano. */
 function fakeConnection(log: string[], failOn: (source: string) => boolean = () => false) {
@@ -118,7 +120,7 @@ describe('keyedDatabase', () => {
     expect(opened).toBe(0);
   });
 
-  it('la transazione esclusiva gira su una connessione nuova, con la chiave per prima', async () => {
+  it('la transazione esclusiva gira su una connessione nuova, con la chiave per prima e poi busy_timeout', async () => {
     const main: string[] = [];
     const txnLog: string[] = [];
     const conn = fakeConnection(txnLog);
@@ -135,6 +137,7 @@ describe('keyedDatabase', () => {
     });
     expect(txnLog).toEqual([
       PRAGMA,
+      BUSY,
       'BEGIN',
       'DELETE FROM food',
       'INSERT INTO food VALUES (?) ["f1"]',
@@ -157,7 +160,7 @@ describe('keyedDatabase', () => {
     await db.withExclusiveTransactionAsync(async (txn) => {
       await txn.execAsync('UPDATE x SET y = 1');
     });
-    expect(txnLog).toEqual(['BEGIN', 'UPDATE x SET y = 1', 'COMMIT', 'close']);
+    expect(txnLog).toEqual([BUSY, 'BEGIN', 'UPDATE x SET y = 1', 'COMMIT', 'close']);
   });
 
   it("se il compito fallisce: ROLLBACK, chiusura e l'errore originale", async () => {
@@ -173,7 +176,7 @@ describe('keyedDatabase', () => {
         throw original;
       }),
     ).rejects.toBe(original);
-    expect(txnLog).toEqual([PRAGMA, 'BEGIN', 'DELETE FROM food', 'ROLLBACK', 'close']);
+    expect(txnLog).toEqual([PRAGMA, BUSY, 'BEGIN', 'DELETE FROM food', 'ROLLBACK', 'close']);
   });
 
   it("anche se ROLLBACK fallisce arriva l'errore originale, e la connessione si chiude", async () => {
@@ -189,7 +192,7 @@ describe('keyedDatabase', () => {
         throw original;
       }),
     ).rejects.toBe(original);
-    expect(txnLog).toEqual([PRAGMA, 'BEGIN', 'ROLLBACK', 'close']);
+    expect(txnLog).toEqual([PRAGMA, BUSY, 'BEGIN', 'ROLLBACK', 'close']);
     expect(conn.closed).toBe(true);
   });
 
@@ -203,7 +206,7 @@ describe('keyedDatabase', () => {
     await expect(db.withExclusiveTransactionAsync(async () => {})).rejects.toThrow(
       'fallita: COMMIT',
     );
-    expect(txnLog).toEqual(['BEGIN', 'COMMIT', 'ROLLBACK', 'close']);
+    expect(txnLog).toEqual([BUSY, 'BEGIN', 'COMMIT', 'ROLLBACK', 'close']);
     expect(conn.closed).toBe(true);
   });
 

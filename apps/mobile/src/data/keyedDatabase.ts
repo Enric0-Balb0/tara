@@ -31,6 +31,9 @@ export interface KeyedDatabaseOptions {
   openConnection: () => Promise<KeyedConnection>;
 }
 
+/** Lo stesso `busy_timeout` della connessione principale (`schema.ts`). */
+const BUSY_TIMEOUT_PRAGMA = 'PRAGMA busy_timeout = 5000';
+
 /** Dentro una transazione esclusiva SQLite non apre un'altra transazione. */
 function nestedTransaction(): Promise<never> {
   return Promise.reject(
@@ -52,9 +55,9 @@ function transactionView(conn: KeyedConnection): SqlDatabase {
 
 /**
  * Avvolge il database dell'app. La transazione esclusiva ha la semantica di expo-sqlite
- * (connessione nuova, quindi foreign_keys spento: vedi `sql.ts`): chiave, `BEGIN`, compito,
- * `COMMIT`; se qualcosa fallisce `ROLLBACK` e l'errore originale. La connessione si chiude
- * sempre.
+ * (connessione nuova, quindi foreign_keys spento: vedi `sql.ts`): chiave, `busy_timeout`,
+ * `BEGIN`, compito, `COMMIT`; se qualcosa fallisce `ROLLBACK` e l'errore originale. La
+ * connessione si chiude sempre.
  */
 export function keyedDatabase(db: KeyedSource, options: KeyedDatabaseOptions): SqlDatabase {
   const { keyPragma, openConnection } = options;
@@ -70,6 +73,8 @@ export function keyedDatabase(db: KeyedSource, options: KeyedDatabaseOptions): S
       let failure: { error: unknown } | null = null;
       try {
         if (keyPragma !== null) await conn.execAsync(keyPragma);
+        // Come la connessione principale (`schema.ts`): aspetta un blocco invece di fallire.
+        await conn.execAsync(BUSY_TIMEOUT_PRAGMA);
         await conn.execAsync('BEGIN');
         await task(transactionView(conn));
         await conn.execAsync('COMMIT');

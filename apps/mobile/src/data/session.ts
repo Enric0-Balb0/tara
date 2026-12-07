@@ -70,6 +70,8 @@ export async function runSignOut(options: {
       await wipeData(userId);
       await clearFiles();
     } catch (error) {
+      // wiped: false anche se wipeData è riuscita e clearFiles no: vuol dire "pulizia
+      // incompleta", non "nulla è stato cancellato". Non si esce, e "Riprova" la ripete.
       throw new SignOutError('wipe', false, error);
     }
   } else {

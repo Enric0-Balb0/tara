@@ -123,7 +123,10 @@ describe('createBoot', () => {
 });
 
 /** Database principale finto che registra le istruzioni e risponde alle pragma. */
-function fakeSource(log: string[], cipherVersion: string | null): KeyedSource {
+function fakeSource(
+  log: string[],
+  cipherVersion: string | null,
+): KeyedSource & { closeAsync(): Promise<void> } {
   return {
     async execAsync(source) {
       log.push(source);
@@ -150,6 +153,9 @@ function fakeSource(log: string[], cipherVersion: string | null): KeyedSource {
     },
     async withTransactionAsync(task) {
       await task();
+    },
+    async closeAsync() {
+      log.push('close');
     },
   };
 }
@@ -192,10 +198,33 @@ describe('initAppDatabase', () => {
     expect(log).not.toContain('PRAGMA cipher_version');
   });
 
+  it('se l’avvio fallisce chiude la connessione aperta da SQLiteProvider, così “Riprova” riparte pulito', async () => {
+    const log: string[] = [];
+    await expect(
+      initAppDatabase(fakeSource(log, null), KEY, async () => fakeConnection([])),
+    ).rejects.toThrow(/SQLCipher/);
+    expect(log.at(-1)).toBe('close');
+  });
+
+  it('se anche la chiusura fallisce arriva l’errore dell’avvio', async () => {
+    const source = fakeSource([], null);
+    source.closeAsync = () => Promise.reject(new Error('close fallita'));
+    await expect(initAppDatabase(source, KEY, async () => fakeConnection([]))).rejects.toThrow(
+      /SQLCipher/,
+    );
+  });
+
+  it('se l’avvio riesce la connessione resta aperta', async () => {
+    const log: string[] = [];
+    await initAppDatabase(fakeSource(log, '4.6.1 community'), KEY, async () => fakeConnection([]));
+    expect(log).not.toContain('close');
+  });
+
   it('senza chiave migra un database vuoto fino all’ultima versione', async () => {
     const db = openTestDatabase();
     // La connessione delle transazioni esclusive è la stessa in memoria: basta per le migrazioni.
-    await initAppDatabase(db, null, async () => ({ ...db, closeAsync: async () => undefined }));
+    const closeAsync = async () => undefined;
+    await initAppDatabase({ ...db, closeAsync }, null, async () => ({ ...db, closeAsync }));
     const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(row?.user_version).toBe(SCHEMA_VERSION);
   });
@@ -206,13 +235,13 @@ describe('appDatabase', () => {
     const txn: string[] = [];
     const db = appDatabase(fakeSource([], null), KEY, async () => fakeConnection(txn));
     await db.withExclusiveTransactionAsync(async () => undefined);
-    expect(txn).toEqual([keyPragma(KEY), 'BEGIN', 'COMMIT', 'close']);
+    expect(txn).toEqual([keyPragma(KEY), 'PRAGMA busy_timeout = 5000', 'BEGIN', 'COMMIT', 'close']);
   });
 
   it('senza chiave le transazioni esclusive non ricevono PRAGMA key', async () => {
     const txn: string[] = [];
     const db = appDatabase(fakeSource([], null), null, async () => fakeConnection(txn));
     await db.withExclusiveTransactionAsync(async () => undefined);
-    expect(txn).toEqual(['BEGIN', 'COMMIT', 'close']);
+    expect(txn).toEqual(['PRAGMA busy_timeout = 5000', 'BEGIN', 'COMMIT', 'close']);
   });
 });

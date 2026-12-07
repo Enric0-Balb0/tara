@@ -12,6 +12,8 @@ import {
 import { API_URL } from '@/config';
 
 import { useDatabase } from './DatabaseProvider';
+import { clearAsideDatabases } from './dbEncryption';
+import { asideDatabasesPorts } from './dbEncryptionPorts';
 import { registerMe } from './me';
 import { wipePersonalData } from './privacyStore';
 import { nextSession, readStoredSession, runSignOut } from './session';
@@ -70,7 +72,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       runSignOut({
         wipe,
         userId,
-        wipeData: (id) => wipePersonalData(db, id),
+        wipeData: async (id) => {
+          await wipePersonalData(db, id);
+          // Anche i database messi da parte dalla cifratura (RNF-15): possono avere dati.
+          await clearAsideDatabases(asideDatabasesPorts);
+        },
         // Export e immagini della giornata lasciati in cache (RNF-15).
         clearFiles: () => clearSharedFiles(sharedFilesPorts),
         // scope local: supabase-js toglie la sessione da questo telefono prima della richiesta,

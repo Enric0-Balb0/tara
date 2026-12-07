@@ -157,11 +157,14 @@ async function recoverSwap(ports: DbEncryptionPorts, key: string | null): Promis
 
 /** P è cifrato e B c'è ancora: B si cancella solo se P si apre davvero con la chiave. */
 async function finishSwap(ports: DbEncryptionPorts, key: string): Promise<void> {
-  if (await opensWithKey(ports, DB_NAME, key)) {
+  const failure = await openFailure(ports, DB_NAME, key);
+  if (failure === null) {
     await removeBackup(ports);
     return;
   }
-  ports.warn(`Recupero della cifratura: il database cifrato non si apre, ${BACKUP_NAME} resta.`);
+  ports.warn(
+    `Recupero della cifratura: il database cifrato non si apre (${failure}), ${BACKUP_NAME} resta.`,
+  );
 }
 
 /**
@@ -223,7 +226,7 @@ async function migrate(ports: DbEncryptionPorts, key: string): Promise<PrepareRe
     await removeEncryptedCopy(files).catch(() => undefined);
     ports.warn(
       `Cifratura del database non riuscita al passo ${step}, resta in chiaro: ` +
-        describe(error, key),
+        errorMessage(error, key),
     );
     return { key: null, outcome: 'plaintext-fallback' };
   }
@@ -234,7 +237,7 @@ async function migrate(ports: DbEncryptionPorts, key: string): Promise<PrepareRe
     await files.move(DB_NAME, BACKUP_NAME);
     await files.move(ENCRYPTED_NAME, DB_NAME);
   } catch (error) {
-    ports.warn(`Scambio della cifratura interrotto: ${describe(error, key)}`);
+    ports.warn(`Scambio della cifratura interrotto: ${errorMessage(error, key)}`);
     return settleAfterSwapError(ports, key, error);
   }
   await removeBackup(ports);
@@ -273,15 +276,22 @@ async function classify(files: DbFiles, name: string): Promise<FileState> {
   return text === PLAINTEXT_HEADER ? 'plaintext' : 'encrypted';
 }
 
-/** Lettura economica che con la chiave sbagliata fallisce subito (pagina 1 illeggibile). */
-async function opensWithKey(ports: DbEncryptionPorts, name: string, key: string): Promise<boolean> {
+/**
+ * Lettura economica che con la chiave sbagliata fallisce subito (pagina 1 illeggibile).
+ * null se il file si apre; altrimenti il messaggio dell'errore, con la chiave oscurata.
+ */
+async function openFailure(
+  ports: DbEncryptionPorts,
+  name: string,
+  key: string,
+): Promise<string | null> {
   let conn: DbConnection | null = null;
   try {
     conn = await ports.sqlite.open(name, key);
     await conn.getFirstAsync('SELECT count(*) AS n FROM sqlite_master');
-    return true;
-  } catch {
-    return false;
+    return null;
+  } catch (error) {
+    return errorMessage(error, key);
   } finally {
     if (conn !== null) await conn.closeAsync().catch(() => undefined);
   }
@@ -358,13 +368,51 @@ async function removeBackup(ports: DbEncryptionPorts): Promise<void> {
     try {
       await ports.files.remove(name);
     } catch (error) {
-      ports.warn(`Pulizia della cifratura rimandata (${name}): ${describe(error, null)}`);
+      ports.warn(`Pulizia della cifratura rimandata (${name}): ${errorMessage(error, null)}`);
     }
   }
 }
 
 /** Il messaggio di un errore, con la chiave oscurata se mai ci finisse dentro. */
-function describe(error: unknown, key: string | null): string {
+function errorMessage(error: unknown, key: string | null): string {
   const message = error instanceof Error ? error.message : String(error);
   return key === null ? message : message.split(key).join('[chiave]');
+}
+
+/** I database messi da parte da `moveAside`, con i loro -wal e -shm. */
+const ASIDE_PATTERN = /^tara\.db\.(?:stray|unreadable)-\d+(?:-wal|-shm)?$/;
+
+/** Vero per un database messo da parte (`tara.db.stray-<ts>`, `tara.db.unreadable-<ts>`). */
+export function isAsideDatabase(name: string): boolean {
+  return ASIDE_PATTERN.test(name);
+}
+
+export interface AsideDatabasesPorts {
+  /** I nomi dei file nella cartella dei database. */
+  list(): Promise<string[]>;
+  /** Cancella il file; nessun errore se non c'è. */
+  remove(name: string): Promise<void>;
+}
+
+/**
+ * Cancella i database messi da parte: possono contenere dati di salute (in chiaro gli
+ * `stray`, cifrati con una chiave persa gli `unreadable`), e chi chiede di cancellare i dati
+ * dal telefono non deve trovarli ancora lì (RNF-09b, RNF-15). Un file che non si cancella
+ * non ferma gli altri; alla fine arriva un errore che lo dice, con la prima causa.
+ */
+export async function clearAsideDatabases(ports: AsideDatabasesPorts): Promise<void> {
+  const failures: unknown[] = [];
+  for (const name of await ports.list()) {
+    if (!isAsideDatabase(name)) continue;
+    try {
+      await ports.remove(name);
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length > 0) {
+    throw new Error(`Non sono riuscito a cancellare ${failures.length} database messi da parte.`, {
+      cause: failures[0],
+    });
+  }
 }

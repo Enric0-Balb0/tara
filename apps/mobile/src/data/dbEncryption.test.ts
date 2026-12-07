@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { DB_KEY_ITEM } from './dbKey';
 import {
   BACKUP_NAME,
+  clearAsideDatabases,
   DB_NAME,
   type DbConnection,
   type DbEncryptionPorts,
   ENCRYPTED_NAME,
+  isAsideDatabase,
   prepareDatabase,
   type PrepareResult,
 } from './dbEncryption';
@@ -586,6 +588,9 @@ describe('prepareDatabase: recupero di uno scambio interrotto (design §4.1)', (
     expect(result).toEqual({ key: KEY, outcome: 'encrypted' });
     expect(Object.fromEntries(w.disk)).toEqual(files);
     expect(warnings).toHaveLength(1);
+    // Il log dice perché non si apre, senza la chiave.
+    expect(warnings[0]).toContain(NOT_A_DATABASE);
+    expectNoKeyInLogs(warnings);
   });
 
   it('B e P cifrato con la chiave persa: P da parte, B torna P e si cifra con una chiave nuova', async () => {
@@ -838,5 +843,66 @@ describe('prepareDatabase: guasto a ogni chiamata del recupero', () => {
       expect(others.every((name) => name.startsWith(`${P}.${aside}-`))).toBe(true);
       expect(others.some((name) => !name.endsWith('-wal') && !name.endsWith('-shm'))).toBe(true);
     }
+  });
+});
+
+describe('database messi da parte', () => {
+  it('riconosce stray e unreadable con i loro -wal e -shm, nient’altro', () => {
+    for (const name of [
+      'tara.db.stray-1000',
+      'tara.db.stray-1000-wal',
+      'tara.db.unreadable-1733000000000',
+      'tara.db.unreadable-1733000000000-shm',
+    ]) {
+      expect(isAsideDatabase(name), name).toBe(true);
+    }
+    for (const name of [
+      P,
+      `${P}-wal`,
+      E,
+      B,
+      'tara.db.stray-',
+      'tara.db.stray-12a',
+      'tara.db.unreadable-1-journal',
+      'taraxdb.stray-1',
+      'ExpoSQLiteStorage',
+      'altro.db.stray-1',
+    ]) {
+      expect(isAsideDatabase(name), name).toBe(false);
+    }
+  });
+
+  it('i nomi di moveAside sono riconosciuti', async () => {
+    const w = world({ [P]: { kind: 'encrypted', key: OTHER_KEY, content: ORIGINAL } });
+    await run(w);
+    const aside = names(w).filter((name) => name !== P);
+    expect(aside.length).toBeGreaterThan(0);
+    expect(aside.every(isAsideDatabase)).toBe(true);
+  });
+
+  it('cancella solo i database messi da parte', async () => {
+    const removed: string[] = [];
+    await clearAsideDatabases({
+      list: async () => [P, `${P}-wal`, 'tara.db.stray-5', 'tara.db.stray-5-wal', 'tara.db.unreadable-6'],
+      remove: async (name) => {
+        removed.push(name);
+      },
+    });
+    expect(removed).toEqual(['tara.db.stray-5', 'tara.db.stray-5-wal', 'tara.db.unreadable-6']);
+  });
+
+  it('un file che non si cancella non ferma gli altri, e alla fine arriva l’errore', async () => {
+    const removed: string[] = [];
+    const cause = new Error('occupato');
+    const failure = await clearAsideDatabases({
+      list: async () => ['tara.db.stray-5', 'tara.db.unreadable-6'],
+      remove: async (name) => {
+        if (name === 'tara.db.stray-5') throw cause;
+        removed.push(name);
+      },
+    }).catch((error: unknown) => error);
+    expect(removed).toEqual(['tara.db.unreadable-6']);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).cause).toBe(cause);
   });
 });
