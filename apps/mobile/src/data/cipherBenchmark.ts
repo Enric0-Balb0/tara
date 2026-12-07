@@ -8,24 +8,24 @@
  * e una chiave casuale propria, mai quella dell'app. Logica pura: apertura, rimozione, orologio
  * e chiave arrivano da fuori; la colla è `cipherBenchmarkPorts.ts`.
  */
-import { replaceCatalog, searchFoods } from "./catalogStore";
-import { initDatabase } from "./schema";
-import type { SqlDatabase } from "./sql";
+import { replaceCatalog, searchFoods } from './catalogStore';
+import { initDatabase } from './schema';
+import type { SqlDatabase } from './sql';
 
 /** Ricerche tipiche: alimenti di tutti i giorni, quelli che si cercano più spesso. */
 export const DEFAULT_QUERIES: readonly string[] = [
-  "pollo",
-  "riso",
-  "uovo",
-  "pasta",
-  "mela",
-  "latte",
-  "tonno",
-  "pane",
+  'pollo',
+  'riso',
+  'uovo',
+  'pasta',
+  'mela',
+  'latte',
+  'tonno',
+  'pane',
 ];
 
-export const PLAIN_NAME = "bench-plain.db";
-export const CIPHER_NAME = "bench-cipher.db";
+export const PLAIN_NAME = 'bench-plain.db';
+export const CIPHER_NAME = 'bench-cipher.db';
 
 export type BenchDatabase = SqlDatabase & { close(): Promise<void> };
 
@@ -130,9 +130,9 @@ export async function runCipherBenchmark(
 const ms = (value: number, digits: number) => `${value.toFixed(digits)}ms`;
 
 function change(plain: number, cipher: number): string {
-  if (plain === 0) return "n/d";
+  if (plain === 0) return 'n/d';
   const pct = ((cipher - plain) / plain) * 100;
-  return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
+  return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
 }
 
 /** Una riga sola, da cercare nel logcat con `TARA_BENCH`. */

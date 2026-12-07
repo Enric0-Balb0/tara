@@ -3,19 +3,19 @@
  * expo-sqlite, byte casuali di expo-crypto e download dello snapshot. Solo sviluppo.
  * Colla di piattaforma, fuori dai test di Vitest: la logica è in `cipherBenchmark.ts`.
  */
-import { getRandomBytesAsync } from "expo-crypto";
-import { deleteDatabaseAsync, openDatabaseAsync } from "expo-sqlite";
+import { getRandomBytesAsync } from 'expo-crypto';
+import { deleteDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
 
-import { API_URL } from "@/config";
+import { API_URL } from '@/config';
 
 import {
   type BenchDatabase,
   type BenchmarkResult,
   formatBenchmark,
   runCipherBenchmark,
-} from "./cipherBenchmark";
-import { keyPragma } from "./dbKey";
-import { keyedDatabase } from "./keyedDatabase";
+} from './cipherBenchmark';
+import { keyPragma } from './dbKey';
+import { keyedDatabase } from './keyedDatabase';
 
 async function openBench(
   name: string,
@@ -39,15 +39,13 @@ async function removeBench(name: string): Promise<void> {
 
 async function randomKeyHex(): Promise<string> {
   const bytes = await getRandomBytesAsync(32);
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
-    "",
-  );
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** Scarica lo snapshot come la sincronizzazione del catalogo, esegue la misura e la riporta. */
 export async function measureSqlcipher(): Promise<string> {
-  const response = await fetch(`${API_URL.replace(/\/+$/, "")}/v1/catalog`, {
-    headers: { Accept: "application/json" },
+  const response = await fetch(`${API_URL.replace(/\/+$/, '')}/v1/catalog`, {
+    headers: { Accept: 'application/json' },
   });
   if (!response.ok)
     throw new Error(`Download del catalogo non riuscito (${response.status})`);
