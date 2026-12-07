@@ -133,7 +133,9 @@ class Food(Base):
         ),
         # Personal foods only arrive through the sync, generics never do.
         CheckConstraint(
-            "user_id IS NULL OR server_seq IS NOT NULL", name=conv("personal_food_synced")
+            "user_id IS NULL OR (server_seq IS NOT NULL AND origin_device IS NOT NULL "
+            "AND received_at IS NOT NULL)",
+            name=conv("personal_food_synced"),
         ),
         # Target of `recipe`'s composite key: a recipe is a food of the same user.
         UniqueConstraint("id", "user_id"),

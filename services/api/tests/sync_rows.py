@@ -10,6 +10,7 @@ from __future__ import annotations
 import itertools
 import json
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +43,11 @@ SQL_TYPES = {
 DEVICE = uuid.UUID("0190a3c4-0000-7000-8000-0000000000de")
 _seq = itertools.count(1)
 
-SYNCED: dict[str, Any] = {"server_seq": 1, "origin_device": DEVICE}
+SYNCED: dict[str, Any] = {
+    "server_seq": 1,
+    "origin_device": DEVICE,
+    "received_at": datetime(2026, 12, 5, 10, 42, tzinfo=UTC),
+}
 """Colonne di sync di un alimento personale scritto dai test: sul server arriva solo dalla
 sync (`personal_food_synced`)."""
 
@@ -69,6 +74,9 @@ def insert_row(db: Executor, table: str, row: dict[str, Any]) -> None:
     columns += ["server_seq", "origin_device"]
     values += [":server_seq", ":origin_device"]
     params |= {"server_seq": next(_seq), "origin_device": str(DEVICE)}
+    if table == "food":  # no default there: generics keep it empty
+        columns.append("received_at")
+        values.append("now()")
     db.execute(
         text(f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join(values)})"), params
     )

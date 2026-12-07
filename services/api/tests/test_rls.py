@@ -39,8 +39,8 @@ from tests.sync_rows import SYNCED, TABLES, insert_generic_food, insert_row, ins
 
 INSUFFICIENT_PRIVILEGE = "42501"
 INSERT_PERSONAL_FOOD = (
-    "INSERT INTO food (id, name, source, user_id, server_seq, origin_device) "
-    "VALUES (gen_random_uuid(), 'Personale', 'manual', :uid, 1, gen_random_uuid())"
+    "INSERT INTO food (id, name, source, user_id, server_seq, origin_device, received_at) "
+    "VALUES (gen_random_uuid(), 'Personale', 'manual', :uid, 1, gen_random_uuid(), now())"
 )
 
 

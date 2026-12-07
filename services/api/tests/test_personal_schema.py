@@ -221,6 +221,29 @@ def test_recipe_ingredient_must_be_shared_or_own(
         )
 
 
+@pytest.mark.usefixtures("immediate")
+def test_food_reference_is_checked_only_when_it_changes(session: Session, rows: Rows) -> None:
+    """Un preferito il cui alimento personale non c'è più si può ancora eliminare (o
+    riscrivere uguale, come fa un upsert); cambiare il riferimento invece si controlla."""
+    favorite = rows.b["favorite_food"] | {"id": str(uuid.uuid4()), "food_id": rows.b["food"]["id"]}
+    favorite["deleted_at"] = None
+    insert_row(session, "favorite_food", favorite)
+    session.execute(text("DELETE FROM food WHERE id = :id"), {"id": rows.b["food"]["id"]})
+
+    session.execute(
+        text(
+            "UPDATE favorite_food SET deleted_at = now(), food_id = food_id, user_id = user_id "
+            "WHERE id = :id"
+        ),
+        {"id": favorite["id"]},
+    )
+    with violates("food_ref_allowed"), session.begin_nested():
+        session.execute(
+            text("UPDATE favorite_food SET food_id = :food WHERE id = :id"),
+            {"food": rows.a["food"]["id"], "id": favorite["id"]},
+        )
+
+
 # --- Unici parziali del telefono -----------------------------------------------------------
 
 PARTIAL_UNIQUES = [
@@ -396,11 +419,12 @@ def test_snapshot_must_be_an_object(session: Session, rows: Rows, table: str) ->
 # --- Colonne del server --------------------------------------------------------------------
 
 
-def test_personal_food_must_be_synced(session: Session, rows: Rows) -> None:
-    """Un alimento personale arriva solo dalla sync, quindi ha il suo numero; un generico no."""
+@pytest.mark.parametrize("column", ["server_seq", "origin_device", "received_at"])
+def test_personal_food_must_be_synced(session: Session, rows: Rows, column: str) -> None:
+    """Un alimento personale arriva solo dalla sync, quindi ha le sue colonne; un generico no."""
     with violates("personal_food_synced"), session.begin_nested():
         session.execute(
-            text("UPDATE food SET server_seq = NULL WHERE id = :id"), {"id": rows.a["food"]["id"]}
+            text(f"UPDATE food SET {column} = NULL WHERE id = :id"), {"id": rows.a["food"]["id"]}
         )
 
     seq = session.scalar(text("SELECT server_seq FROM food WHERE id = :id"), {"id": rows.generic})
@@ -414,7 +438,7 @@ def test_received_at_defaults_to_now(session: Session, rows: Rows) -> None:
             text(f"SELECT received_at = now() FROM {table} WHERE {key} = :key"),
             {"key": rows.a[table][key]},
         )
-        assert received is (None if table == "food" else True), table
+        assert received is True, table  # food: set explicitly, it has no default
 
 
 def test_app_user_starts_with_empty_sync_cursor(session: Session) -> None:

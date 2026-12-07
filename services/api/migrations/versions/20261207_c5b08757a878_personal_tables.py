@@ -70,7 +70,7 @@ FOOD_REFS = (
 )
 
 FOOD_REF_ALLOWED = """
-CREATE FUNCTION food_ref_allowed() RETURNS trigger
+CREATE FUNCTION public.food_ref_allowed() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = ''
 AS $$
@@ -133,7 +133,10 @@ def upgrade() -> None:
         "serving_name IS NULL OR serving_size IS NOT NULL",
     )
     op.create_check_constraint(
-        op.f("personal_food_synced"), "food", "user_id IS NULL OR server_seq IS NOT NULL"
+        op.f("personal_food_synced"),
+        "food",
+        "user_id IS NULL OR (server_seq IS NOT NULL AND origin_device IS NOT NULL "
+        "AND received_at IS NOT NULL)",
     )
     op.create_table(
         "sync_meta",
@@ -828,13 +831,22 @@ def upgrade() -> None:
     op.execute("INSERT INTO sync_meta (id, epoch) VALUES (1, gen_random_uuid())")
 
     op.execute(FOOD_REF_ALLOWED)
+    # On UPDATE only when the reference or the owner changes: a tombstone or an edit of a
+    # row whose personal food is gone must still go through.
     for table, column in FOOD_REFS:
-        op.execute(
-            "CREATE CONSTRAINT TRIGGER food_ref_allowed "
-            f"AFTER INSERT OR UPDATE OF {column}, user_id ON {table} "
-            "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW "
-            f"EXECUTE FUNCTION food_ref_allowed('{column}')"
-        )
+        for event, when in (
+            ("INSERT", ""),
+            (
+                f"UPDATE OF {column}, user_id",
+                f"WHEN (OLD.{column} IS DISTINCT FROM NEW.{column} "
+                "OR OLD.user_id IS DISTINCT FROM NEW.user_id) ",
+            ),
+        ):
+            op.execute(
+                f"CREATE CONSTRAINT TRIGGER food_ref_allowed_{event.split()[0].lower()} "
+                f"AFTER {event} ON {table} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW "
+                f"{when}EXECUTE FUNCTION public.food_ref_allowed('{column}')"
+            )
 
     for table in (*SYNCED_TABLES, "sync_meta"):
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
@@ -853,8 +865,9 @@ def downgrade() -> None:
     for table in reversed(SYNCED_TABLES):
         op.execute(f"DROP POLICY {table}_owner ON {table}")
     for table, _ in FOOD_REFS:
-        op.execute(f"DROP TRIGGER food_ref_allowed ON {table}")
-    op.execute("DROP FUNCTION food_ref_allowed()")
+        op.execute(f"DROP TRIGGER food_ref_allowed_update ON {table}")
+        op.execute(f"DROP TRIGGER food_ref_allowed_insert ON {table}")
+    op.execute("DROP FUNCTION public.food_ref_allowed()")
     op.drop_index("ix_recipe_item_user_id_server_seq", table_name="recipe_item")
     op.drop_index(op.f("ix_recipe_item_recipe_id"), table_name="recipe_item")
     op.drop_table("recipe_item")
