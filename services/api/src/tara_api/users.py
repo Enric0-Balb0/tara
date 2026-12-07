@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from tara_api.auth import AuthenticatedUser, CurrentUser
 from tara_api.config import Settings, get_settings
 from tara_api.db.models import AccountDeletion, AppUser
-from tara_api.db.session import UserSession, get_session_of_user
+from tara_api.db.session import UserSession, get_session_allowing_deleted_user
 from tara_api.supabase_admin import AuthUserDeletionError, delete_auth_user, get_admin_client
 
 router = APIRouter(prefix="/v1", tags=["utente"])
@@ -67,7 +67,7 @@ PARTIAL_DETAIL = "Account non eliminato del tutto, riprova"
 )
 def delete_me(
     user: CurrentUser,
-    session: Annotated[Session, Depends(get_session_of_user)],
+    session: Annotated[Session, Depends(get_session_allowing_deleted_user)],
     settings: Annotated[Settings, Depends(get_settings)],
     admin: Annotated[httpx2.Client, Depends(get_admin_client)],
 ) -> Response:

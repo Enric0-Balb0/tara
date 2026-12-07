@@ -38,7 +38,7 @@ def get_session() -> Iterator[Session]:
         yield session
 
 
-def get_session_of_user(
+def get_session_allowing_deleted_user(
     user: CurrentUser, session: Annotated[Session, Depends(get_session)]
 ) -> Iterator[Session]:
     """Dipendenza FastAPI: la sessione della richiesta con `app.user_id` impostato, cioè
@@ -53,11 +53,11 @@ def get_session_of_user(
 
 
 def get_user_session(
-    user: CurrentUser, session: Annotated[Session, Depends(get_session_of_user)]
+    user: CurrentUser, session: Annotated[Session, Depends(get_session_allowing_deleted_user)]
 ) -> Iterator[Session]:
-    """Dipendenza FastAPI degli endpoint con dati personali: come `get_session_of_user`,
-    ma 410 se l'account è stato cancellato. Il token resta valido fino alla scadenza, ma
-    non può ricreare i dati personali (RNF-09b)."""
+    """Dipendenza FastAPI degli endpoint con dati personali: come
+    `get_session_allowing_deleted_user`, ma 410 se l'account è stato cancellato. Il token
+    resta valido fino alla scadenza, ma non può ricreare i dati personali (RNF-09b)."""
     if session.get(AccountDeletion, user.id) is not None:
         raise HTTPException(status.HTTP_410_GONE, GONE_DETAIL)
     yield session

@@ -52,7 +52,7 @@ def food_of(table: str, condition: str = "true") -> str:
 OWN_FOOD = food_of("nutrient_value", f"f.user_id = {CURRENT_USER}")
 SHARED_FOOD = food_of("nutrient_value", "f.user_id IS NULL")
 
-# (name, table, command, USING, WITH CHECK)
+# (name, table, command, USING, WITH CHECK); INSERT policies take no USING.
 POLICIES = (
     ("category_read", "category", "SELECT", "true", None),
     ("nutrient_read", "nutrient", "SELECT", "true", None),
@@ -63,13 +63,15 @@ POLICIES = (
     ("nutrient_value_owner", "nutrient_value", "ALL", OWN_FOOD, OWN_FOOD),
     ("nutrient_value_shared_read", "nutrient_value", "SELECT", SHARED_FOOD, None),
     ("app_user_owner", "app_user", "ALL", f"id = {CURRENT_USER}", f"id = {CURRENT_USER}"),
+    # Only read and insert, whatever the grants: a user can never erase the record.
     (
         "account_deletion_owner",
         "account_deletion",
-        "ALL",
+        "SELECT",
         f"user_id = {CURRENT_USER}",
-        f"user_id = {CURRENT_USER}",
+        None,
     ),
+    ("account_deletion_insert", "account_deletion", "INSERT", None, f"user_id = {CURRENT_USER}"),
 )
 
 
@@ -90,7 +92,9 @@ def upgrade() -> None:
     for table, privileges in GRANTS.items():
         op.execute(f"GRANT {privileges} ON {table} TO {ROLE}")
     for name, table, command, using, check in POLICIES:
-        statement = f"CREATE POLICY {name} ON {table} FOR {command} TO {ROLE} USING ({using})"
+        statement = f"CREATE POLICY {name} ON {table} FOR {command} TO {ROLE}"
+        if using is not None:
+            statement += f" USING ({using})"
         if check is not None:
             statement += f" WITH CHECK ({check})"
         op.execute(statement)

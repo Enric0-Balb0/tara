@@ -290,7 +290,10 @@ def test_account_deletion_owner_policy(api_conn: Connection, seed: Seed) -> None
     assert 'table "account_deletion"' in message
     assert seen == {seed.user_a}
     assert "permission denied" in no_delete
-    assert policies_admitting(api_conn, "account_deletion", "INSERT") == ["account_deletion_owner"]
+    assert policies_admitting(api_conn, "account_deletion", "INSERT") == ["account_deletion_insert"]
+    assert policies_admitting(api_conn, "account_deletion", "SELECT") == ["account_deletion_owner"]
+    assert policies_admitting(api_conn, "account_deletion", "UPDATE") == []
+    assert policies_admitting(api_conn, "account_deletion", "DELETE") == []
 
 
 def test_no_user_setting_sees_nothing(api_engine: Engine, seed: Seed) -> None:
@@ -358,8 +361,10 @@ def test_tara_api_cannot_touch_alembic_version(api_conn: Connection) -> None:
     assert "permission denied" in rejected(api_conn, "SELECT * FROM alembic_version")
 
 
-def test_api_role_migration_points_to_bootstrap(capsys: pytest.CaptureFixture[str]) -> None:
-    """Senza il ruolo la migrazione si ferma e dice come crearlo (progetto Supabase)."""
+def test_api_role_offline_sql_has_the_bootstrap_guard(capsys: pytest.CaptureFixture[str]) -> None:
+    """L'SQL offline della migrazione contiene il controllo che, senza il ruolo, la ferma
+    rimandando a `bootstrap.sql`. Solo l'SQL generato: il ruolo è di tutto il cluster e
+    toglierlo durante i test romperebbe le altre sessioni."""
     with temporary_database() as url:
         command.upgrade(alembic_config(url), "a41c7d93e2b5:head", sql=True)
 
