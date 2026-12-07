@@ -272,7 +272,7 @@ I valori di tempo sono obiettivi proposti, da confermare dopo i primi test sul d
 | RNF-12 | Foto progressi cifrate a riposo, visibili solo all'utente e mai inviate a un modello AI. | M | F2 |
 | RNF-13 | Processo da team anche con un solo sviluppatore: ogni modifica passa da PR con CI verde (lint, format, type check `strict`, test con coverage ≥ 80%, scansione dei segreti), Conventional Commits verificati, dipendenze bloccate da lockfile e aggiornate da Dependabot; dettagli in `docs/processo.md`. | M | F0 |
 | RNF-14 | Delivery continua: ogni merge su `main` con CI verde produce artefatti versionati e riproducibili (immagine del backend dalla F0; build e aggiornamenti OTA dell'app con EAS dalla F1) e il deploy parte dalla stessa pipeline. | M | F0 |
-| RNF-15 | Database SQLite cifrato con SQLCipher e sessione cifrata con AES-256-GCM, chiavi casuali in SecureStore (Keystore, Keychain); migrazione verificata dal database in chiaro; `allowBackup: false`, niente backup Android dei dati dell'app; i file condivisi con dati personali si cancellano a ogni uscita. | M | F1 |
+| RNF-15 | Database SQLite cifrato con SQLCipher e sessione cifrata con AES-256-GCM, chiavi casuali in SecureStore (Keystore, Keychain); migrazione verificata dal database in chiaro (se non riesce, il database resta in chiaro per quell'avvio, si riprova al successivo e lo stato è visibile in Privacy e consensi); `allowBackup: false`, niente backup Android dei dati dell'app; i file condivisi con dati personali si cancellano a ogni uscita. | M | F1 |
 | RNF-16 | I log del backend non contengono dati personali (barcode, query, token, email) né indirizzi IP. | M | F1 |
 
 ## Architettura

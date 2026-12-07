@@ -47,7 +47,7 @@ Senza il consenso ai dati di salute Tara non può funzionare: puoi rifiutarlo, m
 
 ## 5. Dove stanno i dati
 
-- **Sul tuo telefono.** Oggi tutti i dati che inserisci stanno nel database dell'app sul telefono. Il database è cifrato (SQLCipher) con una chiave tenuta nel portachiavi del telefono (Android Keystore, iOS Keychain), e la sessione di accesso è cifrata con AES-256-GCM, con una chiave nello stesso portachiavi.
+- **Sul tuo telefono.** Oggi tutti i dati che inserisci stanno nel database dell'app sul telefono. Il database è cifrato (SQLCipher) con una chiave tenuta nel portachiavi del telefono (Android Keystore, iOS Keychain), e la sessione di accesso è cifrata con AES-256-GCM, con una chiave nello stesso portachiavi. Se hai usato una versione di Tara senza cifratura e il passaggio al database cifrato non riesce, Tara usa per quella volta il database in chiaro e riprova a ogni avvio: in Profilo → Privacy e consensi la riga "Dati sul telefono" ti dice se i dati sono cifrati. Se la chiave va persa, Tara ti avvisa, mette da parte il vecchio file (che senza la chiave non si legge) e riparte da vuoto; "Esci e cancella i dati da questo telefono" cancella anche quel file.
 - **Sul server di Tara oggi** ci sono solo l'identificativo del tuo account con la data del primo accesso e, se elimini l'account, la traccia dell'eliminazione (sezione 7), nel database di Supabase a Francoforte.
 - **Nell'Unione europea, con la sincronizzazione.** Quando arriverà la sincronizzazione tra dispositivi, una copia dei tuoi dati starà nel database di Supabase nella regione `eu-central-1` (Francoforte, Germania), protetta in modo che ogni utente veda solo i propri dati. Il server dell'app (Render, Francoforte) li riceve solo in transito.
 - L'email dell'account sta in Supabase Auth, nella stessa regione.
@@ -88,7 +88,7 @@ Puoi chiedere in qualsiasi momento (artt. 15-22 GDPR):
 - la **portabilità**: una copia dei tuoi dati in un formato leggibile da una macchina (JSON);
 - l'**opposizione**, nei casi previsti dalla legge.
 
-Nell'app, in Profilo → Privacy e consensi, trovi lo stato del tuo consenso, la revoca e l'eliminazione dell'account. Per accesso e portabilità: **Profilo → Privacy e consensi → Scarica i miei dati**. Tara crea un file JSON (`tara-export`, versione 1) con tutti i tuoi dati che stanno su questo telefono, senza le righe eliminate, e lo passa al foglio di condivisione del telefono perché tu lo salvi o lo invii dove vuoi; il file temporaneo viene cancellato dopo la condivisione. Per ciò che non sta sul telefono scrivi al contatto della sezione 1.
+Nell'app, in Profilo → Privacy e consensi, trovi lo stato del tuo consenso, la revoca e l'eliminazione dell'account. Per accesso e portabilità: **Profilo → Privacy e consensi → Scarica i miei dati**. Tara crea un file JSON (`tara-export`, versione 1) con tutti i tuoi dati che stanno su questo telefono, senza le righe eliminate, e lo passa al foglio di condivisione del telefono perché tu lo salvi o lo invii dove vuoi; il file temporaneo resta nella memoria temporanea dell'app (non visibile alle altre app) fino al prossimo export o finché non esci ("Esci" o "Esci e cancella i dati"), perché l'app che scegli per salvarlo o inviarlo può leggerlo anche dopo che il foglio di condivisione si è chiuso. Per ciò che non sta sul telefono scrivi al contatto della sezione 1.
 
 **Eliminare l'account.** Profilo → Privacy e consensi → Elimina l'account. Tara chiede due conferme: la seconda è scrivere ELIMINA. Poi:
 

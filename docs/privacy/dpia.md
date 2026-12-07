@@ -26,7 +26,7 @@ La piccola scala non esenta. Questa bozza copre la F5 senza AI; la sezione 6 ele
 
 1. Accesso con un codice via email (Supabase Auth).
 2. Consenso esplicito ai dati di salute e dichiarazione di avere almeno 18 anni, prima di qualsiasi altra schermata.
-3. Tutti i dati di salute si scrivono nel database SQLite del telefono, cifrato con SQLCipher (chiave in SecureStore); la sessione è cifrata con AES-256-GCM. `allowBackup` è `false`: il backup automatico di Android non li copia (RNF-15, da verificare sulla development build).
+3. Tutti i dati di salute si scrivono nel database SQLite del telefono, cifrato con SQLCipher (chiave in SecureStore; se la cifratura di un database in chiaro non riesce, resta in chiaro per quell'avvio e si riprova al successivo, con lo stato visibile in Privacy e consensi); la sessione è cifrata con AES-256-GCM. `allowBackup` è `false`: il backup automatico di Android non li copia (RNF-15, da verificare sulla development build).
 4. Il server vede solo: l'identificativo dell'account, le ricerche per codice a barre (inoltrate a Open Food Facts senza dati dell'utente) e la richiesta di eliminazione.
 
 **Flusso con la sincronizzazione (passo 4 della F1).** Una copia dei dati di salute va nel database di Supabase a Francoforte, attraverso l'API su Render. Questa DPIA va aggiornata prima che la sincronizzazione esca.
@@ -56,7 +56,7 @@ Probabilità e gravità: bassa, media, alta. "Residuo" è il rischio dopo le mis
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | R1 | Un utente vede i dati di un altro | Bug nel filtro per utente, sul server o sul telefono | Bassa oggi (niente dati di salute sul server); media con la sincronizzazione | Alta | Filtro per `user_id` in ogni query; RLS attiva su ogni tabella (senza policy né `FORCE`: blocca i ruoli diversi dal proprietario, non separa gli utenti dell'API); Data API spenta; "Esci e cancella" toglie solo le righe dell'utente uscito | Ruolo del database con policy per utente e test tra utenti diversi, prima della sincronizzazione | Basso oggi |
 | R2 | Furto o perdita del telefono, copia del database | Database e sessione in chiaro sul telefono | Media | Alta | Cifratura di piattaforma di Android; database cifrato con SQLCipher, sessione con AES-256-GCM, chiavi in SecureStore (RNF-15, implementato, da verificare sul telefono) | Verifica sul telefono (Task G): file illeggibile fuori dall'app, tempi con `TARA_BENCH` | Basso dopo la verifica; vedi i limiti residui in sezione 4 |
-| R3 | Dati nel backup Google dell'utente, ripristinabili altrove | `allowBackup` attivo per default | Media | Media | `allowBackup: false` (RNF-15, da verificare sulla development build); dichiarato nell'informativa | Una copia fatta da una versione precedente può restare nel backup Google dell'utente | Basso |
+| R3 | Dati nel backup Google dell'utente, ripristinabili altrove | `allowBackup` attivo per default | Media | Media | `allowBackup: false` (RNF-15, da verificare sulla development build); dichiarato nell'informativa | Una copia fatta da una versione precedente può restare nel backup Google dell'utente; il trasferimento diretto da telefono a telefono di Android 12+ non è bloccato da `allowBackup: false` (vedi i limiti residui in sezione 4) | Basso |
 | R4 | Accesso abusivo al database di produzione | Credenziali trapelate, man-in-the-middle tra Render e Supabase | Bassa | Alta | Segreti solo su GitHub e Render; gitleaks; rotazione con `db_role`; TLS | `sslmode=verify-full` con il CA di Supabase | Basso |
 | R5 | Dati di salute nei log o nei dati di un fornitore | Log con IP e percorsi, errori con parametri SQL | Bassa | Media | Log solo con template della rotta, stato, durata, id; access log spento; parametri SQL nascosti | — | Basso |
 | R6 | Dati di terzi inviati al fornitore di un assistente AI | Query su produzione dal server MCP di Supabase | Media senza regole | Alta | Regola in `docs/processo.md` e registro degli accessi | MCP in sola lettura o su un progetto di sviluppo | Basso |
@@ -79,13 +79,16 @@ Misure tecniche sul telefono (RNF-15), implementate; il funzionamento di SQLCiph
 
 - database cifrato con SQLCipher, chiave casuale da 256 bit in SecureStore; sessione cifrata con AES-256-GCM, chiave in SecureStore; `allowBackup: false`;
 - migrazione dal database in chiaro con copia cifrata verificata (integrità, versione e righe) prima dello scambio dei file;
+- stato della cifratura visibile in Profilo > Privacy e consensi ("Dati sul telefono: cifrati" o "non ancora cifrati"), e un avviso all'avvio se la chiave è andata persa;
 - file con dati personali (export, immagine della giornata) in una sola cartella della cache, svuotata a ogni uscita;
-- export dei dati dal telefono (RNF-09c), con file temporaneo cancellato dopo la condivisione.
+- export dei dati dal telefono (RNF-09c): il file temporaneo resta nella cache dell'app fino al prossimo export, che toglie i precedenti prima di scrivere, o fino all'uscita ("Esci" o "Esci e cancella i dati"). Non si cancella subito dopo la condivisione perché su Android l'app scelta può leggerlo dopo;
+- "Esci e cancella i dati" e "Elimina l'account" cancellano anche i database messi da parte dalla cifratura (`tara.db.stray-<ts>`, `tara.db.unreadable-<ts>`, con i loro `-wal` e `-shm`).
 
 Limiti residui, accettati:
 
-- **Chiave persa:** se la chiave in SecureStore sparisce, il database non si legge più; il file è tenuto da parte come `tara.db.unreadable-<ts>` e i dati non si recuperano senza la sincronizzazione.
-- **Migrazione fallita:** se la cifratura del database in chiaro non riesce, Tara apre quello in chiaro per quella sessione, lo registra nel log e riprova a ogni avvio.
+- **Chiave persa:** se la chiave in SecureStore sparisce, il database non si legge più; il file è tenuto da parte come `tara.db.unreadable-<ts>` (fino a "Esci e cancella i dati") e i dati non si recuperano senza la sincronizzazione. Tara riparte da vuoto e lo dice con un avviso all'avvio.
+- **Migrazione fallita:** se la cifratura del database in chiaro non riesce, Tara apre quello in chiaro per quella sessione, lo registra nel log e riprova a ogni avvio; finché non riesce, Privacy e consensi mostra "Dati sul telefono: non ancora cifrati".
+- **Trasferimento tra telefoni (Android 12+):** `allowBackup: false` spegne il backup su Google Drive, non il trasferimento diretto da dispositivo a dispositivo. Il database cifrato e il file `localStorage` (sessione cifrata) possono essere copiati sul telefono nuovo; le chiavi di SecureStore no, quindi sul telefono nuovo Tara segue la strada della chiave persa (database da parte, si riparte da vuoto, nuovo accesso). I dati copiati restano illeggibili senza la chiave.
 - **Sessione precedente in chiaro:** nel file `localStorage` di expo-sqlite possono restare vecchie pagine della sessione non cifrata finché SQLite non le riusa.
 - **Telefono con root:** chi ha il root può leggere SecureStore, e quindi le chiavi, mentre l'app è in uso.
 - **File dell'immagine su iOS:** i file temporanei di react-native-view-shot stanno fuori da `Paths.cache`; l'immagine della giornata (Task F) deve scriversi con `sharedFile()` per essere coperta dallo svuotamento.
