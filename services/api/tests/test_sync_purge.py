@@ -319,3 +319,45 @@ def test_purge_cli_prints_only_a_count(
     for user_id, rows in committed_users.items():
         assert str(user_id) not in everything
         assert rows["water_entry"]["id"] not in everything
+
+
+@pytest.mark.parametrize(
+    ("table", "column"),
+    [
+        ("favorite_food", "food_id"),
+        ("recipe_item", "ingredient_food_id"),
+        ("saved_meal_item", "food_id"),
+    ],
+)
+def test_purge_user_keeps_a_food_tombstone_referenced_by_a_live_row(
+    session: Session, rows: Rows, table: str, column: str
+) -> None:
+    """Spec 6.7: un riferimento logico vivo tiene il tombstone; uno cancellato no."""
+    food = rows["food"]["id"]
+    ref = rows[table]["id"]
+    # The reference changes from the generic to the personal food: the trigger accepts it.
+    session.execute(
+        text(f"UPDATE {table} SET {column} = :food WHERE id = :id"), {"food": food, "id": ref}
+    )
+    tombstone(session, "food", food, received_days_ago=31)
+    assert purge_user(session, USER_ID) == 0
+    assert exists(session, "food", food)
+
+    session.execute(
+        text(f"UPDATE {table} SET deleted_at = now(), updated_at = now() WHERE id = :id"),
+        {"id": ref},
+    )
+    assert purge_user(session, USER_ID) == 1
+    assert not exists(session, "food", food)
+
+
+def test_purge_user_ignores_snapshot_references_to_a_food(session: Session, rows: Rows) -> None:
+    """Voci del diario e del piano portano la loro fotografia: non tengono l'alimento."""
+    food = rows["food"]["id"]
+    for table in ("diary_entry", "plan_item"):
+        session.execute(
+            text(f"UPDATE {table} SET food_id = :food WHERE id = :id"),
+            {"food": food, "id": rows[table]["id"]},
+        )
+    tombstone(session, "food", food, received_days_ago=31)
+    assert purge_user(session, USER_ID) == 1

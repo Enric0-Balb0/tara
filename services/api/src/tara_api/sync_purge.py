@@ -39,6 +39,7 @@ from sqlalchemy.orm import Session
 
 from tara_api.config import get_settings
 from tara_api.db.models import AppUser
+from tara_api.sync_store import FOOD_REFS
 from tara_api.sync_wire import ORDER, TABLES
 
 PURGE_AFTER = timedelta(days=30)
@@ -121,11 +122,21 @@ def purge_user(session: Session, user_id: uuid.UUID, older_than: timedelta = PUR
 
 def _purge_foods(session: Session, user_id: uuid.UUID, older_than: timedelta) -> list[int]:
     """Gli alimenti, con la ricetta di quelli che ne hanno una: la ricetta resta finché ha
-    ingredienti, e con lei l'alimento."""
+    ingredienti, e con lei l'alimento. Resta anche un alimento a cui punta ancora una riga
+    viva di preferiti, ingredienti o pasti salvati (`FOOD_REFS`, spec 6.7); voci del diario
+    e del piano no, perché portano la loro fotografia (spec 6.5)."""
     food, recipe = TABLES["food"], TABLES[RECIPE]
     without_items = select(food.c.id).where(
         _old_tombstone(food, user_id, older_than),
         ~exists().where(recipe.c.food_id == food.c.id, ~_childless(RECIPE, user_id)),
+        *(
+            ~exists().where(
+                TABLES[name].c.user_id == user_id,
+                TABLES[name].c[column] == food.c.id,
+                TABLES[name].c.deleted_at.is_(None),
+            )
+            for name, column in FOOD_REFS.items()
+        ),
     )
     ids = list(session.scalars(without_items))
     if not ids:
