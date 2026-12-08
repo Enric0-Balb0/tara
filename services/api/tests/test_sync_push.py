@@ -11,8 +11,10 @@ import re
 import threading
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta, timezone
-from typing import Any
+from datetime import UTC, date, datetime, timedelta, timezone
+from decimal import Decimal
+from types import UnionType
+from typing import Annotated, Any, Literal, Union, cast, get_args, get_origin
 
 import pytest
 from fastapi.testclient import TestClient
@@ -35,6 +37,7 @@ from tara_api.sync_store import (
 )
 from tara_api.sync_wire import (
     MIN_SCHEMA_VERSION,
+    SERVER_COLUMNS,
     WIRE_MODELS,
     Change,
     PushRequest,
@@ -715,6 +718,11 @@ def test_push_works_as_tara_api(
         stale = push(api, [("meal_slot", older)], DEVICE_B)[0]
         assert stale["status"] == "stale"
         assert stale["row"] == rows["meal_slot"]
+
+        # Generics are visible to tara_api but not lockable: still `wrong_user`.
+        hijack = rows["food"] | {"id": str(generic), "nutrients": [], "updated_at": T2}
+        result = push(api, [("food", hijack)])[0]
+        assert (result["status"], result["reason"]) == ("rejected", "wrong_user")
     finally:
         app.dependency_overrides.clear()
         with engine.begin() as conn:
@@ -820,3 +828,91 @@ def test_diary_entries_outside_the_plan_have_no_natural_key(
     assert [r["status"] for r in results] == ["applied"] * 3
     live = "SELECT count(*) FROM diary_entry WHERE user_id = :u AND deleted_at IS NULL"
     assert session.scalar(text(live), {"u": USER_ID}) == 2
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "2026-12-05T10:42:00Z",
+        "2026-12-05T10:42:00.1Z",
+        "2026-12-05T10:42:00.123456Z",
+        "2026-12-05T10:42:00.123+00:00",
+        "2026-12-05T10:42:00.123",
+    ],
+)
+def test_instants_must_match_to_iso_string(rows: dict[str, dict[str, Any]], value: str) -> None:
+    with pytest.raises(ValidationError):
+        parse_row("water_entry", rows["water_entry"] | {"updated_at": value})
+
+
+def test_consent_revocation_never_moves_the_version_back(
+    api: TestClient, session: Session, consented: dict[str, dict[str, Any]]
+) -> None:
+    consent = consented["consent_record"]
+    late = consent | {"revoked_at": T0, "updated_at": T0}  # an older clock on device B
+    assert push(api, [("consent_record", late)], DEVICE_B)[0]["status"] == "applied"
+    row = stored(session, "consent_record", id=consent["id"])
+    assert row["revoked_at"] == instant(T0)
+    assert (row["updated_at"], row["origin_device"]) == (instant(T1), DEVICE_A)
+    assert row["server_seq"] == 2
+
+
+CONTRACT_TYPES: dict[str, type] = {
+    "uuid": uuid.UUID,
+    "text": str,
+    "integer": int,
+    "number": Decimal,
+    "date": date,
+    "timestamp": datetime,
+    "json": dict,
+    "bool": bool,
+}
+
+
+def base_type(annotation: Any) -> type:
+    """Il tipo Python di un campo, senza `None`, `Annotated` e parametri generici."""
+    args = [a for a in get_args(annotation) if a is not type(None)]
+    if get_origin(annotation) in (Union, UnionType):
+        return base_type(args[0])
+    if get_origin(annotation) is Annotated:
+        return base_type(args[0])
+    if get_origin(annotation) is Literal:
+        return type(args[0])
+    origin = get_origin(annotation)
+    return cast(type, origin or annotation)
+
+
+def test_wire_field_types_match_the_contract() -> None:
+    for table in TABLES:
+        columns: dict[str, str] = CONTRACT["tables"][table]["columns"]
+        for column, type_ in columns.items():
+            field = WIRE_MODELS[table].model_fields[column]
+            actual = base_type(field.annotation)
+            expected = CONTRACT_TYPES[type_.removesuffix("?")]
+            # bool is an int: compare exactly, except text enums (StrEnum is a str).
+            assert actual is expected or (expected is str and issubclass(actual, str)), (
+                table,
+                column,
+                actual,
+            )
+
+
+def test_server_columns_match_the_contract() -> None:
+    expected = {
+        t: s["server_columns"] for t, s in CONTRACT["tables"].items() if s["server_columns"]
+    }
+    assert expected == SERVER_COLUMNS
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"schema_version": "17"}, {"schema_version": 17.0}, {"extra": True}],
+)
+def test_push_request_is_strict(api: TestClient, change: dict[str, Any]) -> None:
+    assert api.post(URL, json=body([]) | change).status_code == 422
+
+
+def test_change_rejects_extra_keys(api: TestClient, rows: dict[str, dict[str, Any]]) -> None:
+    payload = body([("consent_record", rows["consent_record"])])
+    payload["changes"][0]["note"] = "x"
+    assert api.post(URL, json=payload).status_code == 422

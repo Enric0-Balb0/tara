@@ -66,12 +66,13 @@ def to_wire_instant(value: datetime) -> str:
 # --- Tipi del filo -------------------------------------------------------------------------
 
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_INSTANT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$")
+# Exactly `Date.prototype.toISOString()`: UTC, milliseconds, `Z`.
+_INSTANT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 
 
 def _instant(value: object) -> datetime:
     if not isinstance(value, str) or not _INSTANT.match(value):
-        raise ValueError("istante ISO 8601 con fuso atteso")
+        raise ValueError("istante nel formato di toISOString atteso")
     return datetime.fromisoformat(value).astimezone(UTC)
 
 
@@ -366,7 +367,8 @@ WIRE_KEYS: dict[str, tuple[str, ...]] = {
 """Chiave della riga sul filo (spec 6.1); sul server `user_setting` aggiunge `user_id`."""
 
 SERVER_COLUMNS: dict[str, dict[str, str]] = {"food": {"serving_g": "serving_size"}}
-"""Colonne con un nome diverso sul server (spec 6.1)."""
+"""Colonne con un nome diverso sul server (spec 6.1). È il `server_columns` del contratto,
+che vive fra i test e non entra nell'immagine: un test li tiene uguali."""
 
 EMBEDDED = {"nutrients"}
 
@@ -433,13 +435,17 @@ def to_wire(
 class Change(BaseModel):
     """Una riga del telefono; la sua forma si controlla per tabella, riga per riga."""
 
+    model_config = ConfigDict(extra="forbid")
+
     table: str
     row: dict[str, Any]
 
 
 class PushRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     device_id: uuid.UUID
-    schema_version: int
+    schema_version: StrictInt
     changes: list[Change]
 
 

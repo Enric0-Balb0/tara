@@ -19,7 +19,11 @@ CONSENT_DETAIL = "Consenso mancante"
 
 
 async def limit_body(request: Request) -> None:
-    """Rifiuta un corpo oltre 1 MB prima di validarlo."""
+    """Rifiuta un corpo oltre 1 MB prima di validarlo.
+
+    È il limite del contratto (spec 6.4), che il telefono rispetta dividendo la coda in
+    lotti, non una difesa della memoria: il corpo è già stato letto per intero.
+    """
     if len(await request.body()) > MAX_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, TOO_LARGE_DETAIL)
 

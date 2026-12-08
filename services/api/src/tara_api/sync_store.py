@@ -240,11 +240,11 @@ class _RowWriter:
         self.next_seq = next_seq
 
     def apply(self) -> Outcome:
+        if self._owned_by_someone_else():
+            return "wrong_user"
         existing = self._find(self._primary_key())
         incoming = Version(self.row.updated_at, self.device_id)
         if existing is not None:
-            if existing["user_id"] != self.user_id:
-                return "wrong_user"
             if self.name == CONSENT:
                 return self._apply_consent(existing)
             if not wins(incoming, _version(existing)):
@@ -271,6 +271,17 @@ class _RowWriter:
 
     def _where(self, key: Mapping[str, Any]) -> ColumnElement[bool]:
         return and_(*(self.table.c[c] == v for c, v in key.items()))
+
+    def _owned_by_someone_else(self) -> bool:
+        """La chiave è di una riga visibile ma non dell'utente: un generico del catalogo.
+
+        Va letta senza `FOR UPDATE`: sotto la RLS di `tara_api` il blocco applica la policy
+        di scrittura, che nasconde i generici. Le righe personali di altri utenti restano
+        invisibili, e il loro id fallisce poi come `unique:pk_<tabella>`.
+        """
+        query = select(self.table.c.user_id).where(self._where(self._primary_key()))
+        found = self.session.execute(query).first()
+        return found is not None and found.user_id != self.user_id
 
     def _find(self, key: Mapping[str, Any]) -> RowMapping | None:
         query = select(self.table).where(self._where(key)).with_for_update()
@@ -378,7 +389,12 @@ class _RowWriter:
         if not changed:
             return "stale", self._wire(existing)
         if changed == {"revoked_at"} and existing["revoked_at"] is None:
-            self._write(existing, self.device_id)
+            # The revocation always lands, but the version never moves backwards.
+            origin = self.device_id
+            if not wins(Version(self.row.updated_at, self.device_id), _version(existing)):
+                self.values["updated_at"] = existing["updated_at"]
+                origin = existing["origin_device"]
+            self._write(existing, origin)
             return "applied", None
         return "consent_append_only"
 
