@@ -29,7 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
-from tara_api.db.models import NutrientValue
+from tara_api.db.models import AppUser, NutrientValue, SyncMeta
 from tara_api.sync_wire import (
     CLOCK_TOLERANCE_SECONDS,
     ORDER,
@@ -37,6 +37,7 @@ from tara_api.sync_wire import (
     WIRE_MODELS,
     Change,
     FoodRow,
+    PullResponse,
     PushRequest,
     PushResult,
     Version,
@@ -401,3 +402,71 @@ class _RowWriter:
 
 def _version(row: Stored) -> Version:
     return Version(row["updated_at"], row["origin_device"])
+
+
+def pull_changes(
+    session: Session,
+    user_id: uuid.UUID,
+    device_id: uuid.UUID,
+    since: int,
+    limit: int,
+    epoch: uuid.UUID | None,
+) -> PullResponse:
+    """Le righe dell'utente con `server_seq > since`, al massimo `limit`, in ordine.
+
+    `reset` se il telefono ha un `epoch` diverso da quello del server (ripristino da backup)
+    o un cursore sotto `purged_seq` (tombstone già purgati); con `since=0` il telefono sta
+    già scaricando tutto. Le righe scritte da `device_id` contano per `next` ma non
+    viaggiano: sono le sue (spec 6.4).
+    """
+    server_epoch = session.scalar(select(SyncMeta.epoch))
+    assert server_epoch is not None
+    user = session.execute(
+        select(AppUser.sync_seq, AppUser.purged_seq).where(AppUser.id == user_id)
+    ).first()
+    last, purged = (user.sync_seq, user.purged_seq) if user is not None else (0, 0)
+    if (0 < since < purged) or (epoch is not None and epoch != server_epoch):
+        return PullResponse(epoch=server_epoch, changes=[], next=0, has_more=False, reset=True)
+
+    # Each statement sees its own snapshot: rows are read only up to the `sync_seq` read
+    # above, all committed by then. A row pushed meanwhile has a higher seq: next round.
+    found: list[tuple[int, str, RowMapping]] = []
+    for name in ORDER:
+        table = TABLES[name]
+        query = (
+            select(table)
+            .where(
+                table.c.user_id == user_id,
+                table.c.server_seq > since,
+                table.c.server_seq <= last,
+            )
+            .order_by(table.c.server_seq)
+            .limit(limit + 1)
+        )
+        found += [(row["server_seq"], name, row) for row in session.execute(query).mappings()]
+    found.sort(key=lambda item: item[0])
+    page = found[:limit]
+    others = [(name, row) for _, name, row in page if row["origin_device"] != device_id]
+    nutrients = _nutrients_of([row["id"] for name, row in others if name == "food"], session)
+    return PullResponse(
+        epoch=server_epoch,
+        changes=[
+            Change(
+                table=name,
+                row=to_wire(name, row, nutrients.get(row["id"]) if name == "food" else None),
+            )
+            for name, row in others
+        ],
+        next=page[-1][0] if page else since,
+        has_more=len(found) > limit,
+        reset=False,
+    )
+
+
+def _nutrients_of(food_ids: list[uuid.UUID], session: Session) -> dict[uuid.UUID, list[Stored]]:
+    by_food: dict[uuid.UUID, list[Stored]] = {}
+    if food_ids:
+        query = select(NutrientValue.__table__).where(NutrientValue.food_id.in_(food_ids))
+        for value in session.execute(query).mappings():
+            by_food.setdefault(value["food_id"], []).append(value)
+    return by_food

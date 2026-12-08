@@ -465,3 +465,21 @@ class PushResult(BaseModel):
 
 class PushResponse(BaseModel):
     results: list[PushResult] = Field(default_factory=list)
+
+
+# --- Risposta del pull ---------------------------------------------------------------------
+
+
+class PullResponse(BaseModel):
+    """Una pagina di righe dopo il cursore del telefono (spec 6.4).
+
+    `next` è il cursore da mandare al pull dopo: l'ultimo `server_seq` letto, comprese le
+    righe dello stesso dispositivo che non viaggiano. Con `reset` la pagina è vuota e il
+    telefono riparte da `since=0` con l'`epoch` del server (spec 6.7, 6.11).
+    """
+
+    epoch: uuid.UUID
+    changes: list[Change]
+    next: int
+    has_more: bool
+    reset: bool
