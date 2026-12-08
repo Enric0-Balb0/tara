@@ -361,3 +361,72 @@ def test_purge_user_ignores_snapshot_references_to_a_food(session: Session, rows
         )
     tombstone(session, "food", food, received_days_ago=31)
     assert purge_user(session, USER_ID) == 1
+
+
+def test_purge_if_due_claims_the_hour_with_a_conditional_update(
+    session: Session, rows: Rows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Due richieste che vedono entrambe la pulizia dovuta: solo la prima che aggiorna
+    `purged_at` pulisce. Simulato: `purged_at` cambia fra il controllo e l'aggiornamento."""
+    tombstone(session, "water_entry", rows["water_entry"]["id"], received_days_ago=31)
+    real_scalar = session.scalar
+
+    def scalar_then_race(*args: Any, **kwargs: Any) -> Any:
+        due = real_scalar(*args, **kwargs)
+        session.execute(
+            text("UPDATE app_user SET purged_at = now() WHERE id = :id"), {"id": USER_ID}
+        )
+        return due
+
+    monkeypatch.setattr(session, "scalar", scalar_then_race)
+    assert purge_if_due(session, USER_ID) == 0
+    assert exists(session, "water_entry", rows["water_entry"]["id"])
+
+
+def test_purge_cli_reports_database_errors_without_details(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], logs: LogCollector
+) -> None:
+    url = "postgresql://secretrole:secretpass@127.0.0.1:1/secretdb?connect_timeout=2"
+    monkeypatch.setenv("TARA_DATABASE_URL", url)
+    monkeypatch.setattr(sys, "argv", ["python -m tara_api.sync_purge"])
+    monkeypatch.delitem(sys.modules, "tara_api.sync_purge")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(SystemExit) as exit_info:
+            runpy.run_module("tara_api.sync_purge", run_name="__main__")
+    finally:
+        get_settings.cache_clear()
+    assert exit_info.value.code == 1
+    out = capsys.readouterr()
+    assert out.out == ""
+    assert out.err == "Pulizia dei tombstone non riuscita: errore del database\n"
+    everything = out.err + logs.text()
+    for secret in ("secretrole", "secretpass", "secretdb", "127.0.0.1"):
+        assert secret not in everything
+
+
+def test_purge_works_as_tara_api_on_every_table(engine: Engine, api_engine: Engine) -> None:
+    """R13: il ruolo dell'API può cancellare in ogni tabella che si purga."""
+    user_id = uuid.uuid4()
+    with Session(engine) as db, db.begin():
+        rows = add_user(db, user_id)
+        recipe_food = rows["recipe"]["food_id"]
+        for table in TOMBSTONE_TABLES:
+            tombstone(db, table, rows[table]["id"], received_days_ago=31)
+        tombstone(db, "food", recipe_food, received_days_ago=31)
+    try:
+        with Session(api_engine) as db, db.begin():
+            db.execute(text("SELECT set_config('app.user_id', :id, true)"), {"id": str(user_id)})
+            # Every tombstone table, plus the recipe food and its recipe.
+            assert purge_user(db, user_id) == len(TOMBSTONE_TABLES) + 2
+        with Session(engine) as db:
+            for table in TOMBSTONE_TABLES:
+                assert not exists(db, table, rows[table]["id"]), table
+            assert not exists(db, "recipe", recipe_food, key="food_id")
+            assert exists(db, "user_setting", str(user_id), key="user_id")
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM app_user WHERE id = :id"), {"id": user_id})
+            conn.execute(
+                text("DELETE FROM food WHERE id = :id"), {"id": rows["diary_entry"]["food_id"]}
+            )

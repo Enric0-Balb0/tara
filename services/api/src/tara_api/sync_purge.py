@@ -18,6 +18,7 @@ tutti gli utenti. Stampa solo il numero di righe tolte: nessun dato personale ne
 from __future__ import annotations
 
 import argparse
+import sys
 import uuid
 from collections.abc import Sequence
 from datetime import timedelta
@@ -35,6 +36,7 @@ from sqlalchemy import (
     true,
     update,
 )
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from tara_api.config import get_settings
@@ -49,6 +51,7 @@ RECIPE = "recipe"
 NEVER_PURGED = {"user_setting", RECIPE}
 """Tabelle senza `deleted_at`. Una ricetta va via con il suo alimento."""
 
+ERROR_MESSAGE = "Pulizia dei tombstone non riuscita: errore del database"
 DESCRIPTION = "Toglie i tombstone ricevuti più di 30 giorni fa, per tutti gli utenti."
 
 
@@ -93,14 +96,22 @@ def purge_user(session: Session, user_id: uuid.UUID, older_than: timedelta = PUR
     """Toglie i tombstone dell'utente ricevuti più di `older_than` fa e restituisce quante
     righe ha tolto. Blocca la riga dell'utente, come il push, e segna `purged_at`. Non fa
     commit."""
-    locked = session.execute(
+    return _purge_claimed(session, user_id, older_than) if _claim(session, user_id) else 0
+
+
+def _claim(session: Session, user_id: uuid.UUID, *due: ColumnElement[bool]) -> bool:
+    """Segna `purged_at` e blocca la riga dell'utente fino al commit, se esiste e se valgono
+    le condizioni `due`: fra due richieste concorrenti, solo una la ottiene."""
+    claimed = session.execute(
         update(AppUser)
-        .where(AppUser.id == user_id)
+        .where(AppUser.id == user_id, *due)
         .values(purged_at=func.now())
         .returning(AppUser.id)
     ).first()
-    if locked is None:
-        return 0
+    return claimed is not None
+
+
+def _purge_claimed(session: Session, user_id: uuid.UUID, older_than: timedelta) -> int:
     seqs: list[int] = []
     for name in reversed(ORDER):
         if name in NEVER_PURGED:
@@ -157,14 +168,16 @@ def _purge_foods(session: Session, user_id: uuid.UUID, older_than: timedelta) ->
 
 
 def purge_if_due(session: Session, user_id: uuid.UUID) -> int:
-    """`purge_user` se l'ultima pulizia dell'utente ha almeno un'ora. Il controllo non
-    blocca: un pull non aspetta il push in corso dello stesso utente, se non deve pulire."""
-    due = session.scalar(
-        select(AppUser.purged_at.is_(None) | (AppUser.purged_at <= func.now() - PURGE_EVERY)).where(
-            AppUser.id == user_id
-        )
-    )
-    return purge_user(session, user_id) if due else 0
+    """`purge_user` se l'ultima pulizia dell'utente ha almeno un'ora. Il primo controllo
+    non blocca: un pull non aspetta il push in corso dello stesso utente, se non deve
+    pulire. Se pulisce, la riga di `app_user` resta bloccata fino al commit della richiesta."""
+    due = AppUser.purged_at.is_(None) | (AppUser.purged_at <= func.now() - PURGE_EVERY)
+    if not session.scalar(select(due).where(AppUser.id == user_id)):
+        return 0
+    # The UPDATE re-checks the condition on the locked row: only one request wins the hour.
+    if not _claim(session, user_id, due):
+        return 0
+    return _purge_claimed(session, user_id, PURGE_AFTER)
 
 
 def purge_all(engine: Engine, older_than: timedelta = PURGE_AFTER) -> int:
@@ -183,9 +196,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     argparse.ArgumentParser(description=DESCRIPTION).parse_args(argv)
     engine = create_engine(get_settings().sqlalchemy_database_url, hide_parameters=True)
     try:
-        print(purge_all(engine))
+        removed = purge_all(engine)
+    except SQLAlchemyError:
+        # Never the error text: it can name the host, the role or a row.
+        print(ERROR_MESSAGE, file=sys.stderr)
+        raise SystemExit(1) from None
     finally:
         engine.dispose()
+    print(removed)
 
 
 if __name__ == "__main__":

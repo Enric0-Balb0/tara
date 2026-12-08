@@ -432,18 +432,14 @@ def pull_changes(
     # above, all committed by then. A row pushed meanwhile has a higher seq: next round.
     found: list[tuple[int, str, RowMapping]] = []
     for name in ORDER:
-        table = TABLES[name]
-        query = (
-            select(table)
-            .where(
-                table.c.user_id == user_id,
-                table.c.server_seq > since,
-                table.c.server_seq <= last,
-            )
-            .order_by(table.c.server_seq)
-            .limit(limit + 1)
-        )
-        found += [(row["server_seq"], name, row) for row in session.execute(query).mappings()]
+        found += [
+            (row["server_seq"], name, row)
+            for row in _read_table(session, name, user_id, since, last, limit + 1)
+        ]
+    # A purge committed during the reads (another device's push, the nightly job) may have
+    # removed a tombstone after `since` that the reads skipped: the phone must start over.
+    if 0 < since < _purged_seq(session, user_id):
+        return PullResponse(epoch=server_epoch, changes=[], next=0, has_more=False, reset=True)
     found.sort(key=lambda item: item[0])
     page = found[:limit]
     others = [(name, row) for _, name, row in page if row["origin_device"] != device_id]
@@ -470,3 +466,24 @@ def _nutrients_of(food_ids: list[uuid.UUID], session: Session) -> dict[uuid.UUID
         for value in session.execute(query).mappings():
             by_food.setdefault(value["food_id"], []).append(value)
     return by_food
+
+
+def _read_table(
+    session: Session, name: str, user_id: uuid.UUID, since: int, last: int, limit: int
+) -> list[RowMapping]:
+    table = TABLES[name]
+    query = (
+        select(table)
+        .where(
+            table.c.user_id == user_id,
+            table.c.server_seq > since,
+            table.c.server_seq <= last,
+        )
+        .order_by(table.c.server_seq)
+        .limit(limit)
+    )
+    return list(session.execute(query).mappings())
+
+
+def _purged_seq(session: Session, user_id: uuid.UUID) -> int:
+    return int(session.scalar(select(AppUser.purged_seq).where(AppUser.id == user_id)) or 0)

@@ -104,7 +104,9 @@ def pull(
     `reset` riparte da zero (ripristino da backup o tombstone già purgati)."""
     if not has_active_consent(session, user.id):
         raise HTTPException(status.HTTP_403_FORBIDDEN, CONSENT_DETAIL)
-    # Before the reset check: a purge here can move purged_seq past `since`.
+    # Before the reset check: a purge here can move purged_seq past `since`. A due purge
+    # (at most hourly per user) holds the app_user lock until this pull commits, so a
+    # push of the same user waits for the pull.
     purge_if_due(session, user.id)
     response = pull_changes(
         session, user.id, device_id, since, limit, uuid.UUID(epoch) if epoch else None

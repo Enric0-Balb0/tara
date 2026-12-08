@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
+from tara_api import sync_store
 from tara_api.auth import AuthenticatedUser, current_user
 from tara_api.db.models import AccountDeletion
 from tara_api.db.session import get_session
@@ -519,3 +520,28 @@ def test_pull_works_as_tara_api(
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM app_user WHERE id = :u"), {"u": committed_user})
             conn.execute(text("DELETE FROM food WHERE id = :id"), {"id": generic})
+
+
+def test_pull_resets_when_a_purge_lands_during_its_reads(
+    api: TestClient,
+    session: Session,
+    consented: Rows,
+    three: Changes,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Una pulizia committata da un'altra transazione fra la lettura di `purged_seq` e le
+    righe toglie un tombstone che il pull salterebbe: la risposta è `reset`."""
+    gone = consented["day_type"] | {"deleted_at": T2, "updated_at": T2}
+    push(api, [("day_type", gone)])  # seq 5
+    real_read = sync_store._read_table
+
+    def read_then_purge(db: Session, name: str, *args: Any) -> Any:
+        if name == "meal_slot":
+            # What a concurrent purge commits; under READ COMMITTED later reads see it.
+            db.execute(text("DELETE FROM day_type WHERE id = :id"), {"id": gone["id"]})
+            db.execute(text("UPDATE app_user SET purged_seq = 5 WHERE id = :id"), {"id": USER_ID})
+        return real_read(db, name, *args)
+
+    monkeypatch.setattr(sync_store, "_read_table", read_then_purge)
+    body = pull(api, since=4)
+    assert (body["changes"], body["next"], body["has_more"], body["reset"]) == ([], 0, False, True)
