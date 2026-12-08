@@ -1,6 +1,5 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,10 +18,10 @@ import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { freshAccessToken } from '@/data/accountDeletion';
 import { resolveBarcode } from '@/data/barcodeChain';
+import { useDatabase } from '@/data/DatabaseProvider';
 import { setPendingBarcode } from '@/data/pendingBarcode';
 import { lookupProduct } from '@/data/productLookup';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import { supabase } from '@/data/supabase';
 import { API_URL } from '@/config';
 import { normalizeBarcode } from '@/domain/barcode';
@@ -41,7 +40,7 @@ const INVALID_CODE = 'Il codice a barre ha da 8 a 14 cifre';
  */
 export default function ScanScreen() {
   const collega = useLocalSearchParams<{ collega?: string }>().collega === '1';
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
