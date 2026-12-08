@@ -4,7 +4,7 @@
 
 Tara tratta dati di salute (art. 9 GDPR): diario alimentare, peso, acqua, target, piano, ricette e pasti. Per prudenza li tratta tutti come tali.
 
-Stato al 02/12/2026: i dati di salute stanno sul telefono e, se l'utente ha attivo il backup automatico di Android, nel suo backup Google, finché non si imposta `allowBackup: false` (RNF-15). Sul server ci sono l'identificativo dell'account con la data del primo accesso, la traccia degli account eliminati e, in Supabase Auth, l'email. La sincronizzazione, i backup del server e le funzioni AI non esistono ancora.
+Stato al 05/12/2026: i dati di salute stanno sul telefono, in un database cifrato con SQLCipher e con la sessione cifrata (chiavi in SecureStore); `allowBackup` è `false`, quindi niente backup Android dei dati di Tara (RNF-15, implementato, da verificare sulla development build). L'utente scarica i suoi dati da Profilo > Privacy e consensi (RNF-09c). Sul server ci sono l'identificativo dell'account con la data del primo accesso, la traccia degli account eliminati e, in Supabase Auth, l'email. La sincronizzazione, i backup del server e le funzioni AI non esistono ancora.
 
 ## Documenti
 

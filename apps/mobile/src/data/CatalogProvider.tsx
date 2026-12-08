@@ -1,4 +1,3 @@
-import { useSQLiteContext } from 'expo-sqlite';
 import {
   createContext,
   type ReactNode,
@@ -15,7 +14,7 @@ import type { CatalogProgress } from '@/domain/searchStatus';
 
 import { type CatalogInfo, catalogInfo, clearCatalog } from './catalogStore';
 import { type SyncResult, syncCatalog } from './catalogSync';
-import type { SqlDatabase } from './sql';
+import { useDatabase } from './DatabaseProvider';
 
 interface CatalogState {
   info: CatalogInfo | null;
@@ -33,8 +32,7 @@ const CatalogContext = createContext<CatalogState | null>(null);
 
 /** All'avvio controlla il catalogo con il server; nel frattempo l'app usa quello che ha. */
 export function CatalogProvider({ children }: { children: ReactNode }) {
-  // L'assegnazione senza cast è la prova che expo-sqlite soddisfa SqlDatabase.
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const [info, setInfo] = useState<CatalogInfo | null>(null);
   const [last, setLast] = useState<SyncResult | null>(null);
   const [syncing, setSyncing] = useState(true);

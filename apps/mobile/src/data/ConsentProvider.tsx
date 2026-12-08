@@ -1,13 +1,12 @@
 import Constants from 'expo-constants';
-import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
 import { type ConsentRow, CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
 
 import { syncConsent } from './consentGate';
 import { grantConsent, latestConsent, revokeConsent } from './consentStore';
+import { useDatabase } from './DatabaseProvider';
 import { useSession } from './SessionProvider';
-import type { SqlDatabase } from './sql';
 
 interface ConsentState {
   /** L'ultimo consenso dell'utente che ha fatto l'accesso, o null. */
@@ -27,7 +26,7 @@ const ConsentContext = createContext<ConsentState | null>(null);
  * l'utente e dopo ogni consenso o revoca.
  */
 export function ConsentProvider({ children }: { children: ReactNode }) {
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const { session } = useSession();
   const userId = session?.user.id ?? null;
   const read = useCallback(

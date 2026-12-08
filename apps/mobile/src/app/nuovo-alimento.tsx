@@ -1,5 +1,4 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,10 +12,10 @@ import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { type EmptyReason, emptyFormNotice } from '@/data/barcodeChain';
 import { getFood } from '@/data/catalogStore';
+import { useDatabase } from '@/data/DatabaseProvider';
 import { BarcodeTakenError, createFood, deleteFood, updateFood } from '@/data/foodsStore';
 import { takePendingBarcode } from '@/data/pendingBarcode';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import { normalizeBarcode } from '@/domain/barcode';
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { formatNumber } from '@/domain/format';
@@ -37,9 +36,9 @@ import {
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
-// "n.a." non compare nell'interfaccia (docs/design.md): è ciò che si pesa così com'è.
+// "n.a." non compare nell'interfaccia (docs/design.md): Ã¨ ciÃ² che si pesa cosÃ¬ com'Ã¨.
 const STATES: readonly { key: FoodState; label: string }[] = [
-  { key: 'not_applicable', label: "Così com'è" },
+  { key: 'not_applicable', label: "CosÃ¬ com'Ã¨" },
   { key: 'raw', label: 'Crudo' },
   { key: 'cooked', label: 'Cotto' },
 ];
@@ -50,7 +49,7 @@ const UNITS: readonly { key: BaseUnit; label: string }[] = [
 
 /**
  * Nuovo alimento a mano (RF-18), o la modifica di uno del catalogo personale con `id`.
- * Dalla ricerca arriva il nome già scritto e, salvato, si apre la scheda per registrarlo
+ * Dalla ricerca arriva il nome giÃ  scritto e, salvato, si apre la scheda per registrarlo
  * nel pasto da cui si era partiti; dalla Dispensa si torna alla lista.
  */
 export default function NewFoodScreen() {
@@ -68,7 +67,7 @@ export default function NewFoodScreen() {
     esito?: string;
   }>();
   const editing = params.id;
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -93,7 +92,7 @@ export default function NewFoodScreen() {
       : null;
   const notice = prefill?.notice ?? (emptyReason === null ? null : emptyFormNotice(emptyReason));
 
-  // Dalla ricerca il nome arriva com'è scritto, di solito minuscolo: si alza la prima lettera.
+  // Dalla ricerca il nome arriva com'Ã¨ scritto, di solito minuscolo: si alza la prima lettera.
   const [name, setName] = useState(() => {
     if (prefill !== null) return prefill.name;
     const typed = params.name?.trim() ?? '';
@@ -110,11 +109,11 @@ export default function NewFoodScreen() {
   const [barcode, setBarcode] = useState(params.barcode ?? '');
   const [barcodeOpen, setBarcodeOpen] = useState(params.barcode !== undefined);
   const [barcodeError, setBarcodeError] = useState<string | null>(null);
-  // In modifica il form si mostra quando l'alimento è letto, per non sovrascriverlo vuoto;
-  // 'missing' se non c'è più (eliminato altrove) o non si legge.
+  // In modifica il form si mostra quando l'alimento Ã¨ letto, per non sovrascriverlo vuoto;
+  // 'missing' se non c'Ã¨ piÃ¹ (eliminato altrove) o non si legge.
   const [loaded, setLoaded] = useState<boolean | 'missing'>(editing === undefined);
   // I campi obbligatori si segnalano dopo il primo "Salva", non mentre si inizia a scrivere.
-  // Con valori mancanti il form si apre già con quei campi evidenziati (RF-12).
+  // Con valori mancanti il form si apre giÃ  con quei campi evidenziati (RF-12).
   const [tried, setTried] = useState((prefill?.missing.length ?? 0) > 0);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
@@ -195,7 +194,7 @@ export default function NewFoodScreen() {
     serving.errors.grams !== undefined && (tried || servingGrams.trim() !== '');
   const check = kcalCheckText(form.values);
   // Prima del primo tentativo solo gli errori dei valori scritti (un numero non valido, un
-  // "di cui" troppo grande); dopo, anche ciò che manca.
+  // "di cui" troppo grande); dopo, anche ciÃ² che manca.
   const shown = tried
     ? form.errors
     : Object.fromEntries(
@@ -224,13 +223,13 @@ export default function NewFoodScreen() {
       derived: form.derived,
       serving: serving.serving,
       provenances: provenancesOf(texts, baseline),
-      // In modifica `null` toglie il barcode; in creazione non c'è se non è scritto.
+      // In modifica `null` toglie il barcode; in creazione non c'Ã¨ se non Ã¨ scritto.
       ...(normalized !== null || editing !== undefined ? { barcode: normalized } : {}),
     };
     try {
       if (editing !== undefined) {
         if (!(await updateFood(db, userId, editing, input, new Date()))) {
-          Alert.alert('Modifiche non salvate', "L'alimento non è più nel tuo catalogo.");
+          Alert.alert('Modifiche non salvate', "L'alimento non Ã¨ piÃ¹ nel tuo catalogo.");
           router.dismiss(2);
           return;
         }
@@ -240,7 +239,7 @@ export default function NewFoodScreen() {
       const id = await createFood(db, userId, input, new Date());
       if (params.from === 'cerca' || params.from === 'scansiona') {
         // Dalla ricerca si va alla scheda, con pasto e giorno da cui si era partiti.
-        // Lo stesso dallo scanner, che apre il form quando il prodotto non è ancora tuo.
+        // Lo stesso dallo scanner, che apre il form quando il prodotto non Ã¨ ancora tuo.
         router.replace({
           pathname: '/alimento/[id]',
           params: {
@@ -256,21 +255,21 @@ export default function NewFoodScreen() {
       busy.current = false;
       setSaving(false);
       if (error instanceof BarcodeTakenError) {
-        const message = 'Questo codice a barre è già di un altro alimento del tuo catalogo.';
+        const message = 'Questo codice a barre Ã¨ giÃ  di un altro alimento del tuo catalogo.';
         setBarcodeError(message);
-        Alert.alert('Codice a barre già usato', message);
+        Alert.alert('Codice a barre giÃ  usato', message);
         return;
       }
       console.error('Alimento non salvato', error);
-      Alert.alert('Alimento non salvato', 'Il telefono non è riuscito a salvarlo. Riprova.');
+      Alert.alert('Alimento non salvato', 'Il telefono non Ã¨ riuscito a salvarlo. Riprova.');
     }
   }
 
   function confirmDelete() {
     if (editing === undefined || userId === undefined) return;
     Alert.alert(
-      `Eliminare «${name.trim()}»?`,
-      'Le voci già nel diario restano, con i valori di quando le hai registrate.',
+      `Eliminare Â«${name.trim()}Â»?`,
+      'Le voci giÃ  nel diario restano, con i valori di quando le hai registrate.',
       [
         { text: 'Annulla', style: 'cancel' },
         {
@@ -278,11 +277,11 @@ export default function NewFoodScreen() {
           style: 'destructive',
           onPress: () => {
             void deleteFood(db, userId, editing, new Date())
-              // Via la modifica e la scheda dell'alimento che non c'è più.
+              // Via la modifica e la scheda dell'alimento che non c'Ã¨ piÃ¹.
               .then(() => router.dismiss(2))
               .catch((error: unknown) => {
                 console.error('Alimento non eliminato', error);
-                Alert.alert('Alimento non eliminato', 'Il telefono non è riuscito. Riprova.');
+                Alert.alert('Alimento non eliminato', 'Il telefono non Ã¨ riuscito. Riprova.');
               });
           },
         },
@@ -293,7 +292,7 @@ export default function NewFoodScreen() {
   return (
     // Con l'edge-to-edge di Android la finestra non si ridimensiona per la tastiera: senza
     // padding le righe in basso dell'etichetta resterebbero sotto i tasti, irraggiungibili.
-    // L'intestazione è della schermata, così il calcolo del padding parte da 0.
+    // L'intestazione Ã¨ della schermata, cosÃ¬ il calcolo del padding parte da 0.
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}
       behavior="padding"
@@ -405,8 +404,8 @@ export default function NewFoodScreen() {
             <View style={styles.serving}>
               <TaraText variant="section">Porzione (facoltativa)</TaraText>
               <TaraText variant="caption" color="textSecondary">
-                Per i prodotti a pezzo: nella scheda compare come scorciatoia, ad esempio «1 vasetto
-                · 150 g».
+                Per i prodotti a pezzo: nella scheda compare come scorciatoia, ad esempio Â«1 vasetto
+                Â· 150 gÂ».
               </TaraText>
               <View style={styles.names}>
                 <View style={styles.name}>

@@ -1,12 +1,11 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
-import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 
 import { CatalogProvider } from '@/data/CatalogProvider';
 import { ConsentProvider, useConsent } from '@/data/ConsentProvider';
 import { consentGate } from '@/data/consentGate';
-import { initDatabase } from '@/data/schema';
+import { DatabaseProvider } from '@/data/DatabaseProvider';
 import { SessionProvider, useSession } from '@/data/SessionProvider';
 import { FONT_FILES } from '@/theme/fonts';
 import { MacroColorsProvider } from '@/theme/MacroColorsProvider';
@@ -20,11 +19,12 @@ export default function RootLayout() {
   // Un attimo all'avvio; se i caratteri non si caricano si usa quello di sistema.
   if (!fontsLoaded && !fontError) return null;
 
-  // Il database si apre e si migra prima della prima schermata; il catalogo si controlla
-  // con il server subito dopo, senza bloccare l'app. Il catalogo sta sopra l'accesso: il
-  // download parte mentre si inserisce l'email, così intanto il backend si sveglia.
+  // Database cifrato e sessione si preparano, poi il database si apre e si migra, prima della
+  // prima schermata (RNF-15); il catalogo si controlla con il server subito dopo, senza
+  // bloccare l'app. Il catalogo sta sopra l'accesso: il download parte mentre si inserisce
+  // l'email, così intanto il backend si sveglia.
   return (
-    <SQLiteProvider databaseName="tara.db" onInit={initDatabase}>
+    <DatabaseProvider>
       <CatalogProvider>
         <SessionProvider>
           <ConsentProvider>
@@ -36,7 +36,7 @@ export default function RootLayout() {
           </ConsentProvider>
         </SessionProvider>
       </CatalogProvider>
-    </SQLiteProvider>
+    </DatabaseProvider>
   );
 }
 

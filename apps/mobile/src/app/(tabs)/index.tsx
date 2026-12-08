@@ -1,5 +1,4 @@
 import { Link, useFocusEffect, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -27,6 +26,7 @@ import { shareDayImage } from '@/components/shareDayImage';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { WaterRow } from '@/components/WaterRow';
+import { useDatabase } from '@/data/DatabaseProvider';
 import {
   type DiaryEntry,
   deleteEntry,
@@ -40,7 +40,6 @@ import { confirmPlanItem, pendingPlan, type PlanItem, planFor } from '@/data/pla
 import { copyEntries } from '@/data/quickStore';
 import { saveMealFromDiary } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import {
   type DayTarget,
   type DayType,
@@ -81,7 +80,7 @@ import { useTheme } from '@/theme/useTheme';
  * una voce la modifica o la elimina.
  */
 export default function TodayScreen() {
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const { session } = useSession();
   const userId = session?.user.id;
   const router = useRouter();
