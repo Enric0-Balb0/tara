@@ -27,7 +27,15 @@
       "expo-router",
       "expo-font",
       "expo-sqlite",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Tara usa la fotocamera per leggere i codici a barre",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "scheme": "tara",
     "experiments": {

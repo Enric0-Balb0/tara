@@ -403,6 +403,16 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE consent_record ADD COLUMN app_version TEXT;
   `,
+  // 17: barcode degli alimenti personali (RF-10), normalizzato come nel backend (EAN-13 con
+  // lo zero davanti per gli UPC-A). Unico per utente tra gli alimenti non eliminati.
+  `
+  ALTER TABLE food ADD COLUMN barcode TEXT
+    CONSTRAINT food_barcode_valid
+    CHECK (barcode IS NULL OR (length(barcode) BETWEEN 8 AND 14 AND barcode NOT GLOB '*[^0-9]*'));
+
+  CREATE UNIQUE INDEX food_barcode_once ON food (user_id, barcode)
+    WHERE user_id IS NOT NULL AND barcode IS NOT NULL AND deleted_at IS NULL;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
