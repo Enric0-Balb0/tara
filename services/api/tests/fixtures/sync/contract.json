@@ -273,7 +273,8 @@
         "updated_at": "timestamp?",
         "deleted_at": "timestamp?",
         "serving_g": "number?",
-        "serving_name": "text?"
+        "serving_name": "text?",
+        "barcode": "text?"
       },
       "server_columns": {
         "serving_g": "serving_size"
@@ -298,6 +299,7 @@
         "deleted_at": null,
         "serving_g": 170.0,
         "serving_name": "vasetto",
+        "barcode": null,
         "nutrients": [
           {
             "code": "protein_g",
