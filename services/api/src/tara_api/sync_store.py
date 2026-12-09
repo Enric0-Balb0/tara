@@ -443,7 +443,7 @@ def pull_changes(
     found.sort(key=lambda item: item[0])
     page = found[:limit]
     others = [(name, row) for _, name, row in page if row["origin_device"] != device_id]
-    nutrients = _nutrients_of([row["id"] for name, row in others if name == "food"], session)
+    nutrients = nutrients_of([row["id"] for name, row in others if name == "food"], session)
     return PullResponse(
         epoch=server_epoch,
         changes=[
@@ -459,7 +459,7 @@ def pull_changes(
     )
 
 
-def _nutrients_of(food_ids: list[uuid.UUID], session: Session) -> dict[uuid.UUID, list[Stored]]:
+def nutrients_of(food_ids: list[uuid.UUID], session: Session) -> dict[uuid.UUID, list[Stored]]:
     by_food: dict[uuid.UUID, list[Stored]] = {}
     if food_ids:
         query = select(NutrientValue.__table__).where(NutrientValue.food_id.in_(food_ids))

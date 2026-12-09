@@ -215,7 +215,9 @@ def test_export_works_as_tara_api(
         id=committed_user, email=None
     )
     try:
-        body = TestClient(app).get(EXPORT).json()
+        response = TestClient(app).get(EXPORT)
+        assert response.status_code == 200, response.text
+        body = response.json()
         assert [r["id"] for r in body["tables"]["diary_entry"]] == [mine["diary_entry"]["id"]]
         for table in TABLES:
             assert len(body["tables"][table]) >= 1, table

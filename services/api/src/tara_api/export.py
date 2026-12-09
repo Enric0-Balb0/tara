@@ -20,7 +20,7 @@ from sqlalchemy import Table, select
 from sqlalchemy.orm import Session
 
 from tara_api.db.session import UserSession
-from tara_api.sync_store import _nutrients_of
+from tara_api.sync_store import nutrients_of
 from tara_api.sync_wire import ORDER, TABLES, WIRE_KEYS, to_wire, to_wire_instant
 from tara_api.users import ActiveUser
 
@@ -61,7 +61,7 @@ def _live_rows(session: Session, name: str, user_id: uuid.UUID) -> Iterator[list
 
 
 def _wire_batch(session: Session, name: str, batch: list[dict[str, Any]]) -> list[str]:
-    nutrients = _nutrients_of([r["id"] for r in batch], session) if name == "food" else {}
+    nutrients = nutrients_of([r["id"] for r in batch], session) if name == "food" else {}
     return [
         json.dumps(to_wire(name, row, nutrients.get(row["id"]) if name == "food" else None))
         for row in batch
