@@ -63,7 +63,8 @@ def push(
     """Riceve le righe cambiate sul telefono. Per ognuna vince la versione più recente
     (`updated_at`, poi l'id del dispositivo): `applied` se vince quella del telefono,
     `stale` con la riga del server se vince quella del server, `rejected` con il motivo se
-    la riga non si può accettare. Le altre righe del lotto non ne risentono."""
+    la riga non si può accettare. Le altre righe del lotto non ne risentono. Con il 403
+    `Consenso mancante` le righe di consenso del lotto restano salvate, quelle di dati no."""
     if body.schema_version < MIN_SCHEMA_VERSION:
         raise HTTPException(status.HTTP_426_UPGRADE_REQUIRED, UPGRADE_DETAIL)
     if len(body.changes) > MAX_ROWS:
@@ -74,7 +75,8 @@ def push(
         session.rollback()
         raise HTTPException(status.HTTP_410_GONE, GONE_DETAIL) from None
     except ConsentMissingError:
-        session.rollback()
+        # R23: the batch's consent rows (a revocation, above all) are kept; no data row.
+        session.commit()
         raise HTTPException(status.HTTP_403_FORBIDDEN, CONSENT_DETAIL) from None
     purge_if_due(session, user.id)
     session.commit()

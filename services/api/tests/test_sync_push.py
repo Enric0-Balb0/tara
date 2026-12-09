@@ -225,12 +225,37 @@ def test_data_push_without_active_consent_is_403(
         URL, json=body([("meal_slot", rows["meal_slot"]), ("consent_record", revoked)])
     )
     assert response.status_code == 403
-    assert count(session, "consent_record", user_id=USER_ID) == 0
+    # R23: the batch's consent rows are kept, its data rows are not.
+    assert stored(session, "consent_record", id=revoked["id"])["revoked_at"] == instant(T2)
     assert count(session, "meal_slot", user_id=USER_ID) == 0
+    assert stored(session, "app_user", id=USER_ID)["sync_seq"] == 1
 
     # A batch of consent rows only is always accepted, a revoked one too.
-    assert push(api, [("consent_record", revoked)])[0]["status"] == "applied"
+    other = revoked | {"id": str(uuid.uuid4())}
+    assert push(api, [("consent_record", other)])[0]["status"] == "applied"
     assert api.post(URL, json=body([("meal_slot", rows["meal_slot"])])).status_code == 403
+
+
+def test_revocation_in_a_refused_batch_reaches_other_devices(
+    api: TestClient, session: Session, consented: dict[str, dict[str, Any]]
+) -> None:
+    """R23 (spec 6.9): una revoca arriva al server anche se poi i dati vengono rifiutati."""
+    revoked = consented["consent_record"] | {"revoked_at": T2, "updated_at": T2}
+    response = api.post(
+        URL, json=body([("meal_slot", consented["meal_slot"]), ("consent_record", revoked)])
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Consenso mancante"
+    assert stored(session, "consent_record", id=revoked["id"])["revoked_at"] == instant(T2)
+    assert count(session, "meal_slot", user_id=USER_ID) == 0
+
+    pull: dict[str, str | int] = {"since": 1, "device_id": str(DEVICE_B)}
+    assert api.get("/v1/sync/pull", params=pull).status_code == 403
+    # Once device B gives its consent again, its next pull brings A's revocation.
+    again = consented["consent_record"] | {"id": str(uuid.uuid4()), "updated_at": T2}
+    assert push(api, [("consent_record", again)], device=DEVICE_B)[0]["status"] == "applied"
+    pulled = api.get("/v1/sync/pull", params=pull).json()["changes"]
+    assert pulled == [{"table": "consent_record", "row": revoked}]
 
 
 def test_consent_in_the_same_batch_unlocks_the_data(

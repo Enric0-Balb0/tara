@@ -181,7 +181,7 @@ Tutti gli endpoint usano `ActiveUser` (401 senza token, 410 con l'account elimin
   - `reset: true` se `since` è più vecchio dell'ultimo tombstone purgato (6.7) o se `epoch` non è quello del telefono (ripristino da backup, 6.11): il telefono fa la risincronizzazione completa.
 - **`GET /v1/me/export`**: il formato `tara-export` versione 1 del telefono, costruito dalle tabelle del server (6.9).
 - Codici in più:
-  - 403 `Consenso mancante` (6.9);
+  - 403 `Consenso mancante` (6.9); un push con righe di dati rifiutato così salva comunque le sue righe di consenso (una revoca, soprattutto) e nessuna riga di dati;
   - 426 `Aggiorna l'app` se `schema_version` è sotto il minimo che il server accetta.
 - **[scelta]** Compatibilità: il backend va online prima di ogni build del telefono, quindi conosce sempre almeno le colonne del telefono. Le colonne nuove sul server sono facoltative con un default, quelle tolte seguono le regole delle migrazioni di `processo.md`.
 - `GET /v1/me` resta il punto che crea `app_user`. Il push lo crea solo se manca e l'id non è in `account_deletion`, con la stessa istruzione che blocca la riga (6.5).

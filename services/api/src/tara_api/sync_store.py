@@ -133,7 +133,9 @@ def push_changes(session: Session, user_id: uuid.UUID, request: PushRequest) -> 
 
     Prima le righe di consenso, poi le altre nell'ordine del contratto (genitori prima). Se
     il lotto ha righe di dati e, dopo il consenso, l'utente non ne ha uno attivo, solleva
-    `ConsentMissingError`: il chiamante annulla tutto (R11). Non fa commit.
+    `ConsentMissingError` senza scrivere righe di dati: le righe di consenso già applicate,
+    con il loro `sync_seq`, restano da salvare, perché una revoca deve arrivare al server
+    anche se i dati vengono rifiutati (R23, spec 6.9). Non fa commit.
     """
     last = lock_user(session, user_id)
     counter = SeqCounter(last)
@@ -150,6 +152,7 @@ def push_changes(session: Session, user_id: uuid.UUID, request: PushRequest) -> 
     for index, change in sorted(enumerate(request.changes), key=rank):
         if change.table != CONSENT and not consent_checked:
             if not has_active_consent(session, user_id):
+                _save_seq(session, user_id, last, counter.value)
                 raise ConsentMissingError
             consent_checked = True
         mark = counter.value
@@ -157,12 +160,16 @@ def push_changes(session: Session, user_id: uuid.UUID, request: PushRequest) -> 
         if result.status == "rejected":
             counter.value = mark  # its savepoint is gone, and so are its numbers
         results[index] = result
-    if counter.value != last:
+    _save_seq(session, user_id, last, counter.value)
+    return [results[i] for i in range(len(request.changes))]
+
+
+def _save_seq(session: Session, user_id: uuid.UUID, last: int, seq: int) -> None:
+    if seq != last:
         session.execute(
             text("UPDATE app_user SET sync_seq = :seq WHERE id = :uid"),
-            {"seq": counter.value, "uid": user_id},
+            {"seq": seq, "uid": user_id},
         )
-    return [results[i] for i in range(len(request.changes))]
 
 
 def apply_change(
