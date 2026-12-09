@@ -143,6 +143,33 @@ def test_export_excludes_tombstones_and_other_users(
     assert [r["id"] for r in tables["food"]] == [rows["food"]["id"]]
 
 
+@pytest.mark.parametrize(
+    ("parent", "orphans"),
+    [
+        ("recipe_food", ["recipe", "recipe_item"]),
+        ("saved_meal", ["saved_meal", "saved_meal_item"]),
+        ("day_type", ["day_type", "day_type_target", "day_plan", "day_type_water", "plan_item"]),
+        ("meal_slot", ["meal_slot", "plan_item", "diary_entry"]),
+    ],
+)
+def test_export_excludes_children_of_tombstoned_parents(
+    api: TestClient, session: Session, rows: Rows, parent: str, orphans: list[str]
+) -> None:
+    """R24: come `aliveCondition` del telefono, una riga è viva se lo sono tutti i genitori."""
+    if parent == "recipe_food":
+        table, row_id = "food", rows["recipe"]["food_id"]
+    else:
+        table, row_id = parent, rows[parent]["id"]
+    session.execute(text(f"UPDATE {table} SET deleted_at = now() WHERE id = :id"), {"id": row_id})
+
+    tables = get_export(api)["tables"]
+
+    for name in orphans:
+        assert tables[name] == [], name
+    for name in set(TABLES) - set(orphans) - {"food"}:
+        assert len(tables[name]) == 1, name
+
+
 def test_export_allowed_without_consent(api: TestClient, session: Session, rows: Rows) -> None:
     session.execute(text("DELETE FROM consent_record WHERE user_id = :id"), {"id": USER_ID})
 

@@ -16,7 +16,7 @@ from typing import Any
 
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
-from sqlalchemy import Table, select
+from sqlalchemy import ColumnElement, FromClause, Table, exists, select
 from sqlalchemy.orm import Session
 
 from tara_api.db.session import UserSession
@@ -32,23 +32,49 @@ BATCH = 500
 FILENAME = "tara-export.json"
 
 
+def _parents(name: str) -> list[tuple[str, list[tuple[str, str]]]]:
+    """I genitori sincronizzati di `name` con una chiave composta (con `user_id`), con le
+    coppie (colonna del figlio, colonna del genitore) oltre a `user_id`. Non c'è
+    `food.parent_food_id`: punta anche ai generici, e non lega la vita dell'alimento."""
+    found = []
+    for fk in TABLES[name].foreign_key_constraints:
+        parent = fk.referred_table.name
+        pairs = [(e.parent.name, e.column.name) for e in fk.elements if e.parent.name != "user_id"]
+        if parent in TABLES and len(pairs) < len(fk.elements):
+            found.append((parent, pairs))
+    return found
+
+
+PARENTS = {name: _parents(name) for name in ORDER}
+
+
+def _alive(table: FromClause, name: str) -> list[ColumnElement[bool]]:
+    """Le condizioni perché una riga di `table` sia viva, come `aliveCondition` del telefono
+    (R24): niente `deleted_at` e ogni genitore vivo, ricorsivamente. Una ricetta, senza
+    `deleted_at`, vive con il suo alimento."""
+    conditions: list[ColumnElement[bool]] = []
+    if "deleted_at" in table.c:
+        conditions.append(table.c.deleted_at.is_(None))
+    for parent_name, pairs in PARENTS[name]:
+        parent = TABLES[parent_name].alias()
+        conditions.append(
+            exists().where(
+                parent.c.user_id == table.c.user_id,
+                *(parent.c[p] == table.c[c] for c, p in pairs),
+                *_alive(parent, parent_name),
+            )
+        )
+    return conditions
+
+
 def _live_rows(session: Session, name: str, user_id: uuid.UUID) -> Iterator[list[dict[str, Any]]]:
     """Le righe vive dell'utente, a lotti in ordine di chiave (paginazione per chiave)."""
     table: Table = TABLES[name]
     key = table.c[WIRE_KEYS[name][0]]
+    alive = _alive(table, name)
     after: Any = None
     while True:
-        query = select(table).where(table.c.user_id == user_id)
-        if "deleted_at" in table.c:
-            query = query.where(table.c.deleted_at.is_(None))
-        if name == "recipe":
-            # A recipe has no `deleted_at`: it follows its food.
-            food = TABLES["food"]
-            query = query.where(
-                key.in_(
-                    select(food.c.id).where(food.c.user_id == user_id, food.c.deleted_at.is_(None))
-                )
-            )
+        query = select(table).where(table.c.user_id == user_id, *alive)
         if after is not None:
             query = query.where(key > after)
         batch = [dict(r) for r in session.execute(query.order_by(key).limit(BATCH)).mappings()]
@@ -103,8 +129,9 @@ def stream_export(session: Session, user_id: uuid.UUID, exported_at: datetime) -
 )
 def export_me(user: ActiveUser, session: UserSession) -> StreamingResponse:
     """I dati personali dell'utente dal server, nel formato dell'export del telefono
-    (RNF-09c). Senza i tombstone, e con i valori nutrizionali dentro ogni alimento. Si può
-    scaricare anche senza un consenso attivo: i dati sono suoi."""
+    (RNF-09c). Senza i tombstone né i figli di un genitore eliminato, e con i valori
+    nutrizionali dentro ogni alimento. Si può scaricare anche senza un consenso attivo: i
+    dati sono suoi."""
     return StreamingResponse(
         stream_export(session, user.id, datetime.now(UTC)),
         media_type="application/json",
