@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy.orm import Session
 
 from tara_api.db.session import GONE_DETAIL, UserSession
 from tara_api.sync_purge import purge_if_due
@@ -27,11 +29,22 @@ from tara_api.sync_wire import (
 from tara_api.users import ActiveUser
 
 router = APIRouter(prefix="/v1/sync", tags=["sync"])
+logger = logging.getLogger(__name__)
 
 TOO_LARGE_DETAIL = f"Lotto troppo grande: al massimo {MAX_ROWS} righe e 1 MB"
 UPGRADE_DETAIL = "Aggiorna l'app"
 CONSENT_DETAIL = "Consenso mancante"
 UUID_OR_EMPTY = r"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$"
+
+
+def purge_safely(session: Session, user_id: uuid.UUID) -> None:
+    """`purge_if_due` in un savepoint: se la pulizia fallisce si annulla solo lei, e la sync
+    va avanti. Il log dice solo il tipo dell'errore: il messaggio può nominare righe o id."""
+    try:
+        with session.begin_nested():
+            purge_if_due(session, user_id)
+    except Exception as exc:
+        logger.error("Pulizia dei tombstone non riuscita: %s", type(exc).__name__)
 
 
 async def limit_body(request: Request) -> None:
@@ -78,7 +91,7 @@ def push(
         # R23: the batch's consent rows (a revocation, above all) are kept; no data row.
         session.commit()
         raise HTTPException(status.HTTP_403_FORBIDDEN, CONSENT_DETAIL) from None
-    purge_if_due(session, user.id)
+    purge_safely(session, user.id)
     session.commit()
     return PushResponse(results=results)
 
@@ -109,7 +122,7 @@ def pull(
     # Before the reset check: a purge here can move purged_seq past `since`. A due purge
     # (at most hourly per user) holds the app_user lock until this pull commits, so a
     # push of the same user waits for the pull.
-    purge_if_due(session, user.id)
+    purge_safely(session, user.id)
     response = pull_changes(
         session, user.id, device_id, since, limit, uuid.UUID(epoch) if epoch else None
     )
