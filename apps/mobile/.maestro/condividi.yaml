@@ -45,7 +45,8 @@ tags:
 - tapOn: Aggiungi 200 grammi
 
 # Con una voce il tasto è attivo: il tocco apre il foglio di condivisione, con il titolo
-# "Giornata del <data>" dato da shareDayImage.
+# "Giornata del <data>" dato da shareDayImage; sull'emulatore (API 36) il foglio di sistema ignora il titolo
+# e mostra "Sharing image" (o la sua traduzione), quindi vale anche quello.
 - extendedWaitUntil:
     visible:
       id: condividi-giornata
@@ -53,7 +54,7 @@ tags:
 - tapOn:
     id: condividi-giornata
 - extendedWaitUntil:
-    visible: "Giornata del .*"
+    visible: "Giornata del .*|Sharing image|Condivisione immagine|Condividi immagine"
     timeout: 15000
 - takeScreenshot: screenshots/condividi-foglio
 - back
