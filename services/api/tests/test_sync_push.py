@@ -842,6 +842,34 @@ def test_food_reference_is_checked_only_when_it_changes(
     assert push(api, [("favorite_food", tombstone)])[0]["status"] == "applied"
 
 
+@pytest.mark.parametrize("table", ["favorite_food", "recipe_item", "saved_meal_item"])
+def test_revived_food_reference_is_checked_again(
+    api: TestClient, session: Session, consented: dict[str, dict[str, Any]], table: str
+) -> None:
+    """Una riga tolta e poi riportata in vita punta a un alimento che intanto può essere
+    sparito (purgato): il riferimento si ricontrolla anche se non cambia."""
+    own_food = consented["food"] | {"nutrients": []}
+    column = "ingredient_food_id" if table == "recipe_item" else "food_id"
+    row = consented[table] | {column: own_food["id"]}
+    parents = {
+        "favorite_food": [],
+        "recipe_item": [
+            ("food", consented["recipe_food"] | {"nutrients": []}),
+            ("recipe", consented["recipe"]),
+        ],
+        "saved_meal_item": [("saved_meal", consented["saved_meal"])],
+    }[table]
+    changes = [("food", own_food), *parents, (table, row)]
+    assert {r["status"] for r in push(api, changes)} == {"applied"}
+    tombstone = row | {"deleted_at": T2, "updated_at": T2}
+    assert push(api, [(table, tombstone)])[0]["status"] == "applied"
+    session.execute(text("DELETE FROM nutrient_value WHERE food_id = :id"), {"id": own_food["id"]})
+    session.execute(text("DELETE FROM food WHERE id = :id"), {"id": own_food["id"]})
+
+    result = push(api, [(table, row | {"updated_at": wire_now(-timedelta(seconds=1))})])[0]
+    assert (result["status"], result["reason"]) == ("rejected", "food_not_allowed")
+
+
 def test_diary_entries_outside_the_plan_have_no_natural_key(
     api: TestClient, session: Session, consented: dict[str, dict[str, Any]]
 ) -> None:

@@ -341,12 +341,18 @@ class _RowWriter:
 
     def _food_ref_allowed(self, existing: Stored | None) -> bool:
         """Lo stesso controllo del trigger `food_ref_allowed`, per rispondere riga per riga:
-        solo quando il riferimento è nuovo o cambia."""
+        quando il riferimento è nuovo o cambia, e quando una riga tolta torna viva, perché il
+        suo alimento può essere stato purgato nel frattempo."""
         column = FOOD_REFS.get(self.name)
         if column is None:
             return True
         food_id = self.values[column]
-        if existing is not None and existing[column] == food_id:
+        revived = (
+            existing is not None
+            and existing["deleted_at"] is not None
+            and self.values["deleted_at"] is None
+        )
+        if existing is not None and existing[column] == food_id and not revived:
             return True
         return bool(
             self.session.scalar(
