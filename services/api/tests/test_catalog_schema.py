@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from tara_api.db.models import AppUser, Category, Food, FoodName, Nutrient, NutrientValue
 from tara_api.enums import BaseUnit, FoodSource, FoodState, Language, NameOrigin, Provenance
+from tests.sync_rows import SYNCED
 
 NUTRIENT_TABLE = Path(__file__).resolve().parents[3] / "pipelines/catalog/data/nutrienti.csv"
 
@@ -37,6 +38,8 @@ def add_food(session: Session, **fields: Any) -> Food:
         "source_code": uuid.uuid4().hex[:8],
     }
     values.update(fields)
+    if values.get("user_id") is not None:
+        values = SYNCED | values
     food = Food(**values)
     session.add(food)
     session.flush()
@@ -149,7 +152,7 @@ def test_food_rejects_values_outside_the_allowed_sets(
     # Alimento personale: nel catalogo condiviso una fonte sconosciuta violerebbe prima
     # il vincolo sulle fonti di riferimento, e il test passerebbe per il motivo sbagliato.
     user = add_user(session)
-    row = {"id": uuid.uuid4(), "user_id": user.id, "name": "Riso", "source": "manual"}
+    row = {"id": uuid.uuid4(), "user_id": user.id, "name": "Riso", "source": "manual", **SYNCED}
     row[column] = value
 
     expect_violation(
