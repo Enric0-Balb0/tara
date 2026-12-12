@@ -2,13 +2,28 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from tara_api.db.session import GONE_DETAIL, UserSession
-from tara_api.sync_store import AccountGoneError, ConsentMissingError, push_changes
-from tara_api.sync_wire import MAX_BYTES, MAX_ROWS, MIN_SCHEMA_VERSION, PushRequest, PushResponse
+from tara_api.sync_purge import purge_if_due
+from tara_api.sync_store import (
+    AccountGoneError,
+    ConsentMissingError,
+    has_active_consent,
+    pull_changes,
+    push_changes,
+)
+from tara_api.sync_wire import (
+    MAX_BYTES,
+    MAX_ROWS,
+    MIN_SCHEMA_VERSION,
+    PullResponse,
+    PushRequest,
+    PushResponse,
+)
 from tara_api.users import ActiveUser
 
 router = APIRouter(prefix="/v1/sync", tags=["sync"])
@@ -16,6 +31,7 @@ router = APIRouter(prefix="/v1/sync", tags=["sync"])
 TOO_LARGE_DETAIL = f"Lotto troppo grande: al massimo {MAX_ROWS} righe e 1 MB"
 UPGRADE_DETAIL = "Aggiorna l'app"
 CONSENT_DETAIL = "Consenso mancante"
+UUID_OR_EMPTY = r"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$"
 
 
 async def limit_body(request: Request) -> None:
@@ -60,5 +76,40 @@ def push(
     except ConsentMissingError:
         session.rollback()
         raise HTTPException(status.HTTP_403_FORBIDDEN, CONSENT_DETAIL) from None
+    purge_if_due(session, user.id)
     session.commit()
     return PushResponse(results=results)
+
+
+@router.get(
+    "/pull",
+    responses={
+        401: {"description": "Token mancante o non valido"},
+        403: {"description": "Consenso ai dati di salute mancante"},
+        410: {"description": "Account cancellato"},
+    },
+)
+def pull(
+    user: ActiveUser,
+    session: UserSession,
+    since: Annotated[int, Query(ge=0, description="Ultimo `next` ricevuto; 0 al primo giro")],
+    device_id: Annotated[uuid.UUID, Query(description="Il dispositivo che chiede")],
+    limit: Annotated[int, Query(ge=1, le=MAX_ROWS)] = MAX_ROWS,
+    epoch: Annotated[
+        str, Query(pattern=UUID_OR_EMPTY, description="L'epoch salvato; vuoto al primo giro")
+    ] = "",
+) -> PullResponse:
+    """Le righe cambiate sul server dopo `since`, in ordine di `server_seq`, senza quelle
+    scritte da questo dispositivo. Con `has_more` il telefono chiede ancora da `next`; con
+    `reset` riparte da zero (ripristino da backup o tombstone già purgati)."""
+    if not has_active_consent(session, user.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, CONSENT_DETAIL)
+    # Before the reset check: a purge here can move purged_seq past `since`. A due purge
+    # (at most hourly per user) holds the app_user lock until this pull commits, so a
+    # push of the same user waits for the pull.
+    purge_if_due(session, user.id)
+    response = pull_changes(
+        session, user.id, device_id, since, limit, uuid.UUID(epoch) if epoch else None
+    )
+    session.commit()
+    return response
