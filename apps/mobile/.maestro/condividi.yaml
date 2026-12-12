@@ -12,7 +12,10 @@ tags:
     visible:
       id: diario
     timeout: 30000
-- assertVisible: Pranzo
+# I pasti predefiniti arrivano poco dopo il diario: si aspettano.
+- extendedWaitUntil:
+    visible: Pranzo
+    timeout: 30000
 - assertVisible:
     text: "Condividi la giornata"
     enabled: false
