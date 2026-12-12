@@ -75,6 +75,20 @@ function migration17(): string {
     origin_device TEXT NOT NULL,
     PRIMARY KEY (user_id, table_name, row_key)
   ) STRICT;
+
+  -- Il server ammette zero tipi di giornata: una riga scaricata (con 'applying') non deve
+  -- essere bloccata dal vincolo "resta almeno un tipo". ensureDayTypes ricrea i predefiniti.
+  DROP TRIGGER day_type_keep_last;
+  CREATE TRIGGER day_type_keep_last BEFORE UPDATE OF deleted_at ON day_type
+  WHEN OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM sync_state WHERE key = 'applying')
+    AND NOT EXISTS (
+      SELECT 1 FROM day_type
+      WHERE user_id = NEW.user_id AND deleted_at IS NULL AND id <> NEW.id
+    )
+  BEGIN
+    SELECT RAISE(ABORT, 'day_type_last_one');
+  END;
 `,
   ];
   for (const { table, key } of MIGRATION_17_TABLES) {

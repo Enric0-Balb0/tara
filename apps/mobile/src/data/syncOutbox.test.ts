@@ -317,3 +317,28 @@ describe('queue operations', () => {
     expect(await deviceId(db)).toBe(first);
   });
 });
+
+describe('day_type_keep_last', () => {
+  async function onlyType() {
+    await db.runAsync(
+      "INSERT INTO day_type (id, user_id, name, position, updated_at) VALUES ('t1', ?, 'Allenamento', 0, 'x')",
+      USER,
+    );
+  }
+  const remove = () => db.runAsync("UPDATE day_type SET deleted_at = 'y' WHERE id = 't1'");
+
+  it('still aborts a normal delete of the last type', async () => {
+    await onlyType();
+    await expect(remove()).rejects.toThrow(/day_type_last_one/);
+  });
+
+  it('does not abort while applying', async () => {
+    await onlyType();
+    await db.runAsync("INSERT INTO sync_state (key, value) VALUES ('applying', '1')");
+    await remove();
+    const row = await db.getFirstAsync<{ deleted_at: string }>(
+      "SELECT deleted_at FROM day_type WHERE id = 't1'",
+    );
+    expect(row?.deleted_at).toBe('y');
+  });
+});
