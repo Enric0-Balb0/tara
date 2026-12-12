@@ -20,6 +20,10 @@ tags:
 - tapOn: Scansiona un codice a barre
 # Dopo clearState Android chiede di nuovo il permesso della fotocamera (l'emulatore ne ha una
 # virtuale): si consente, così resta coperto anche il percorso con la fotocamera.
+# Il dialogo arriva in ritardo dopo l'apertura dello scanner: si aspetta lui o la fotocamera.
+- extendedWaitUntil:
+    visible: "While using the app|Mentre usi l.app|Inquadra il codice a barre del prodotto"
+    timeout: 15000
 - tapOn:
     text: "While using the app|Mentre usi l.app"
     optional: true
@@ -35,13 +39,18 @@ tags:
     commands:
       - tapOn:
           id: codice-a-mano
+# Il campo prende il fuoco da solo: mentre la tastiera si apre Maestro vede solo la tastiera,
+# quindi la si chiude prima di toccare il campo.
+- hideKeyboard
 - tapOn:
     id: campo-codice
-- runFlow:
-    file: subflows/scrivi.yaml
-    env:
-      CAMPO: campo-codice
-      TESTO: '3017620422003'
+# Non subflows/scrivi.yaml: con il tastierino numerico aperto Maestro non vede il campo,
+# quindi si chiude la tastiera prima di rileggerlo.
+- inputText: '3017620422003'
+- hideKeyboard
+- copyTextFrom:
+    id: campo-codice
+- assertTrue: ${maestro.copiedText === '3017620422003'}
 - tapOn:
     id: cerca-codice
 # Il backend su Render Free può svegliarsi in una cinquantina di secondi (timeout dell'app: 20 s).
@@ -83,13 +92,18 @@ tags:
     commands:
       - tapOn:
           id: codice-a-mano
+# Il campo prende il fuoco da solo: mentre la tastiera si apre Maestro vede solo la tastiera,
+# quindi la si chiude prima di toccare il campo.
+- hideKeyboard
 - tapOn:
     id: campo-codice
-- runFlow:
-    file: subflows/scrivi.yaml
-    env:
-      CAMPO: campo-codice
-      TESTO: '3017620422003'
+# Non subflows/scrivi.yaml: con il tastierino numerico aperto Maestro non vede il campo,
+# quindi si chiude la tastiera prima di rileggerlo.
+- inputText: '3017620422003'
+- hideKeyboard
+- copyTextFrom:
+    id: campo-codice
+- assertTrue: ${maestro.copiedText === '3017620422003'}
 - tapOn:
     id: cerca-codice
 - extendedWaitUntil:
