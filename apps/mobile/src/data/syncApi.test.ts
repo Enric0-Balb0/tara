@@ -55,7 +55,7 @@ const codes = [
   [403, 'consent'],
   [426, 'upgrade'],
   [413, 'server'],
-  [422, 'server'],
+  [422, 'invalid'],
   [500, 'server'],
 ] as const;
 
@@ -93,6 +93,19 @@ describe('pushChanges', () => {
           init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
         }),
     );
+    const result = await pushChanges('t', pushBody, { ...opts(fetch), timeoutMs: 10 });
+    expect(result).toEqual({ kind: 'failed', reason: 'offline' });
+  });
+
+  it('maps an abort during the body read to offline', async () => {
+    const { fetch } = server(async (init) => {
+      const response = new Response('{}', { status: 200 });
+      response.json = () =>
+        new Promise((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        });
+      return response;
+    });
     const result = await pushChanges('t', pushBody, { ...opts(fetch), timeoutMs: 10 });
     expect(result).toEqual({ kind: 'failed', reason: 'offline' });
   });

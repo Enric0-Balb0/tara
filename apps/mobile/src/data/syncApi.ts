@@ -59,6 +59,7 @@ const STATUS_FAILURES: Record<number, SyncFailure> = {
   403: 'consent',
   410: 'gone',
   426: 'upgrade',
+  422: 'invalid',
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -113,6 +114,7 @@ async function request<T>(
     }
     const mapped = STATUS_FAILURES[response.status];
     if (mapped) return { kind: 'failed', reason: mapped };
+    // Anche un 2xx diverso da 200 (es. 204) è `server`: il contratto prevede solo 200.
     if (response.status !== 200) return { kind: 'failed', reason: 'server' };
     let body: unknown;
     try {
