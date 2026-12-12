@@ -82,7 +82,7 @@ def test_contract_special_cases(contract: dict[str, Any]) -> None:
         "food": {"serving_g": "serving_size"}
     }
     assert tables["food"]["embedded"] == {"nutrients": "nutrient_value"}
-    assert tables["food"]["local_only"] == ["search_text"]
+    assert tables["food"]["local_only"] == ["search_text", "barcode"]
 
 
 def test_contract_orders_parents_first(contract: dict[str, Any]) -> None:
