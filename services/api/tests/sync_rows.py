@@ -95,11 +95,10 @@ def insert_generic_food(db: Executor) -> uuid.UUID:
     return food_id
 
 
-def insert_user_rows(
-    db: Executor, user_id: uuid.UUID, generic_food: uuid.UUID
-) -> dict[str, dict[str, Any]]:
-    """Una riga d'esempio per tabella per `user_id` (che deve esistere in `app_user`), più
-    l'alimento della ricetta. Restituisce le righe scritte, con i nomi del filo."""
+def example_rows(user_id: uuid.UUID, generic_food: uuid.UUID) -> dict[str, dict[str, Any]]:
+    """Una riga d'esempio per tabella, con i nomi del filo, id nuovi e riferimenti coerenti
+    fra loro: genitori, voci che puntano a `generic_food`. In più, sotto `recipe_food`,
+    l'alimento della ricetta. Gli alimenti non portano `nutrients`."""
     remap: dict[str, str] = {EXAMPLE_USER: str(user_id), EXAMPLE_GENERIC: str(generic_food)}
 
     def fresh(value: Any, type_: str) -> Any:
@@ -110,17 +109,27 @@ def insert_user_rows(
     rows: dict[str, dict[str, Any]] = {}
     for table in TABLES:
         spec = CONTRACT["tables"][table]
-        row = {c: fresh(spec["example"][c], t) for c, t in spec["columns"].items()}
+        rows[table] = {c: fresh(spec["example"][c], t) for c, t in spec["columns"].items()}
+    rows["recipe_food"] = rows["food"] | {
+        "id": fresh(EXAMPLE_RECIPE, "uuid"),
+        "name": "Ragù",
+        "source": "recipe",
+        "brand": None,
+        "serving_g": None,
+        "serving_name": None,
+    }
+    return rows
+
+
+def insert_user_rows(
+    db: Executor, user_id: uuid.UUID, generic_food: uuid.UUID
+) -> dict[str, dict[str, Any]]:
+    """Una riga d'esempio per tabella per `user_id` (che deve esistere in `app_user`), più
+    l'alimento della ricetta. Restituisce le righe scritte, con i nomi del filo."""
+    rows = example_rows(user_id, generic_food)
+    recipe_food = rows.pop("recipe_food")
+    for table in TABLES:
         if table == "food":
-            recipe_food = row | {
-                "id": fresh(EXAMPLE_RECIPE, "uuid"),
-                "name": "Ragù",
-                "source": "recipe",
-                "brand": None,
-                "serving_g": None,
-                "serving_name": None,
-            }
             insert_row(db, "food", recipe_food)
-        insert_row(db, table, row)
-        rows[table] = row
+        insert_row(db, table, rows[table])
     return rows
