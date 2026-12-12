@@ -56,8 +56,11 @@ export interface PersonalFood {
   kcal: number | null;
 }
 
-/** Nome e marca, ognuno su una riga: la ricerca trova il prodotto anche dalla marca. */
-function searchText(input: PersonalFoodInput): string {
+/**
+ * Nome e marca, ognuno su una riga: la ricerca trova il prodotto anche dalla marca. Lo usa
+ * anche la sincronizzazione, perché `search_text` non viaggia sul filo.
+ */
+export function foodSearchText(input: { name: string; brand: string | null }): string {
   return [input.name, input.brand]
     .filter((text): text is string => text !== null && text.trim() !== '')
     .map(searchKey)
@@ -161,7 +164,7 @@ export async function createFood(
       input.name.trim(),
       input.state,
       input.baseUnit,
-      searchText(input),
+      foodSearchText(input),
       sourceOf(input),
       brandOf(input),
       ...servingOf(input),
@@ -194,7 +197,7 @@ export async function updateFood(
       input.name.trim(),
       input.state,
       input.baseUnit,
-      searchText(input),
+      foodSearchText(input),
       brandOf(input),
       ...servingOf(input),
       input.barcode === undefined ? 0 : 1,
