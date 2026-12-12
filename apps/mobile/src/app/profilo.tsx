@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -8,6 +9,7 @@ import { showPrompt } from '@/components/showPrompt';
 import { TaraText } from '@/components/TaraText';
 import { useCatalog } from '@/data/CatalogProvider';
 import { describeCatalog } from '@/data/catalogStatus';
+import { measureSqlcipher } from '@/data/cipherBenchmarkPorts';
 import { signOutFailure } from '@/data/session';
 import { useSession } from '@/data/SessionProvider';
 import { WIPE_PROMPT } from '@/domain/privacyPrompts';
@@ -20,6 +22,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const catalog = useCatalog();
   const { session, signOut } = useSession();
+  const [measuring, setMeasuring] = useState(false);
   const status = describeCatalog(catalog.info, catalog.last, catalog.syncing);
   const rowStyle = [styles.row, { backgroundColor: colors.surface, borderColor: colors.border }];
 
@@ -30,6 +33,18 @@ export default function ProfileScreen() {
       const { title, message } = signOutFailure(error);
       Alert.alert(title, message);
     });
+
+  // Solo sviluppo: tempi di importazione e ricerca con e senza SQLCipher (riga TARA_BENCH).
+  const measure = () => {
+    setMeasuring(true);
+    measureSqlcipher()
+      .then((line) => Alert.alert('Misura SQLCipher', line))
+      .catch((error: unknown) => {
+        console.error('Misura SQLCipher non riuscita', error);
+        Alert.alert('Misura SQLCipher', 'Non riuscita: vedi il log.');
+      })
+      .finally(() => setMeasuring(false));
+  };
 
   // Uscire toglie solo la sessione: il catalogo sul telefono resta per il prossimo accesso.
   const confirmSignOut = () =>
@@ -144,6 +159,14 @@ export default function ProfileScreen() {
             style={rowStyle}
           >
             <TaraText>Svuota e riscarica il catalogo</TaraText>
+          </PressableScale>
+          <PressableScale
+            testID="misura-sqlcipher"
+            onPress={measure}
+            disabled={measuring}
+            style={rowStyle}
+          >
+            <TaraText>{measuring ? 'Misura in corso…' : 'Misura SQLCipher'}</TaraText>
           </PressableScale>
           <PressableScale onPress={() => router.push('/design')} style={rowStyle}>
             <TaraText>Catalogo dei componenti</TaraText>

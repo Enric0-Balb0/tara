@@ -1,5 +1,4 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +8,7 @@ import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { useDatabase } from '@/data/DatabaseProvider';
 import { archivedMealSlots, ensureMealSlots, type MealSlot } from '@/data/diaryStore';
 import {
   addMealSlot,
@@ -22,7 +22,6 @@ import {
   slotsInUse,
 } from '@/data/mealSlotsStore';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -45,7 +44,7 @@ function normalizeTime(text: string): string | null {
  * azioni salvano prima ciò che è stato scritto.
  */
 export default function MealSlotsScreen() {
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { keyPragma } from './dbKey';
 import { initDatabase, MIGRATIONS, PERSONAL_TABLES, SCHEMA_VERSION } from './schema';
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase, SqlValue } from './sql';
 import { openTestDatabase } from './testing/nodeDatabase';
 
 let db: SqlDatabase;
@@ -51,7 +52,7 @@ describe('initDatabase', () => {
     ]);
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(16);
+    expect(SCHEMA_VERSION).toBe(17);
   });
 
   it('chi trova il database occupato aspetta invece di fallire subito', async () => {
@@ -137,6 +138,109 @@ describe('initDatabase', () => {
         1.5,
       ),
     ).rejects.toThrow(/nutrient_value_confidence_range/);
+  });
+});
+
+// Chiave finta a bassa entropia: valida per la forma, e gitleaks non la scambia per un segreto.
+const KEY = 'ab12'.repeat(16);
+
+/**
+ * Il database dei test con il registro di ogni istruzione eseguita, transazioni comprese.
+ * `cipherVersion` simula la risposta di `PRAGMA cipher_version`: null come SQLite senza
+ * SQLCipher (node:sqlite), una stringa come il binario di expo-sqlite con SQLCipher.
+ */
+function recordingDatabase(cipherVersion: string | null = null) {
+  const statements: string[] = [];
+  function record(target: SqlDatabase): SqlDatabase {
+    return {
+      execAsync(source) {
+        statements.push(source);
+        return target.execAsync(source);
+      },
+      runAsync(source, ...params) {
+        statements.push(source);
+        return target.runAsync(source, ...params);
+      },
+      getAllAsync<T>(source: string, ...params: SqlValue[]) {
+        statements.push(source);
+        return target.getAllAsync<T>(source, ...params);
+      },
+      async getFirstAsync<T>(source: string, ...params: SqlValue[]) {
+        statements.push(source);
+        if (/^PRAGMA cipher_version$/i.test(source.trim())) {
+          return (cipherVersion === null ? null : { cipher_version: cipherVersion }) as T | null;
+        }
+        return target.getFirstAsync<T>(source, ...params);
+      },
+      getFirstSync<T>(source: string, ...params: SqlValue[]) {
+        statements.push(source);
+        return target.getFirstSync<T>(source, ...params);
+      },
+      withExclusiveTransactionAsync: (task) =>
+        target.withExclusiveTransactionAsync((txn) => task(record(txn))),
+      withTransactionAsync: (task) => target.withTransactionAsync(task),
+    };
+  }
+  const inner = openTestDatabase();
+  return { db: record(inner), inner, statements };
+}
+
+describe('initDatabase con la chiave del database cifrato (RNF-15)', () => {
+  it('con la chiave la prima istruzione è esattamente PRAGMA key', async () => {
+    const { db: keyed, statements } = recordingDatabase();
+    await initDatabase(keyed, { key: KEY, requireCipher: false });
+    expect(statements[0]).toBe(keyPragma(KEY));
+    expect(statements.filter((s) => s.includes('PRAGMA key'))).toHaveLength(1);
+  });
+
+  it('con la chiave legge subito il database, così una chiave sbagliata emerge qui', async () => {
+    const { db: keyed, statements } = recordingDatabase();
+    await initDatabase(keyed, { key: KEY, requireCipher: false });
+    expect(statements[1]).toBe('SELECT count(*) FROM sqlite_master');
+  });
+
+  it('senza chiave nessuna istruzione contiene PRAGMA key', async () => {
+    for (const options of [undefined, {}, { key: null }, { key: null, requireCipher: true }]) {
+      const { db: plain, statements } = recordingDatabase();
+      await initDatabase(plain, options);
+      expect(statements.some((s) => s.includes('PRAGMA key'))).toBe(false);
+      expect(statements.some((s) => s.includes('cipher_version'))).toBe(false);
+    }
+  });
+
+  it('se SQLCipher manca e serve, fallisce con un errore chiaro e non migra nulla', async () => {
+    // Un binario senza SQLCipher ignora PRAGMA key: si scriverebbe in chiaro credendo di cifrare.
+    const { db: keyed, inner, statements } = recordingDatabase(null);
+    await expect(initDatabase(keyed, { key: KEY, requireCipher: true })).rejects.toThrow(
+      /SQLCipher/,
+    );
+    expect(statements).toEqual([keyPragma(KEY), 'PRAGMA cipher_version']);
+    const version = await inner.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+    expect(version?.user_version).toBe(0);
+    const tables = await inner.getAllAsync("SELECT name FROM sqlite_master WHERE type = 'table'");
+    expect(tables).toEqual([]);
+  });
+
+  it('con SQLCipher presente controlla la versione e poi migra', async () => {
+    const { db: keyed, statements } = recordingDatabase('4.10.0 community');
+    await initDatabase(keyed, { key: KEY, requireCipher: true });
+    expect(statements.slice(0, 3)).toEqual([
+      keyPragma(KEY),
+      'PRAGMA cipher_version',
+      'SELECT count(*) FROM sqlite_master',
+    ]);
+    const version = await keyed.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+    expect(version?.user_version).toBe(SCHEMA_VERSION);
+  });
+
+  it('senza requireCipher, su node:sqlite, lo schema migra normalmente', async () => {
+    // Le pragma sconosciute sono no-op in SQLite: PRAGMA key qui non fa nulla.
+    const { db: keyed } = recordingDatabase();
+    await initDatabase(keyed, { key: KEY, requireCipher: false });
+    const version = await keyed.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+    expect(version?.user_version).toBe(SCHEMA_VERSION);
+    const busy = await keyed.getFirstAsync<{ timeout: number }>('PRAGMA busy_timeout');
+    expect(busy?.timeout).toBeGreaterThanOrEqual(5000);
   });
 });
 
@@ -255,10 +359,55 @@ describe('migrazione alla versione 16', () => {
     );
     await initDatabase(old);
     const version = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(version?.user_version).toBe(16);
+    expect(version?.user_version).toBe(SCHEMA_VERSION);
     expect(await old.getFirstAsync("SELECT app_version FROM consent_record WHERE id = 'c1'")).toEqual(
       { app_version: null },
     );
+  });
+});
+
+describe('migrazione alla versione 17', () => {
+  const insert = (id: string, user: string | null, barcode: string | null, extra = '') =>
+    db.runAsync(
+      `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, created_at,
+         updated_at, barcode, deleted_at)
+       VALUES (?, ?, 'Skyr', 'not_applicable', 'g', 'skyr', 'manual', 'x', 'x', ?, ${extra || 'NULL'})`,
+      id,
+      user,
+      barcode,
+    );
+
+  it('migra un database della versione 16: gli alimenti restano, senza barcode', async () => {
+    const old = openTestDatabase();
+    for (const migration of MIGRATIONS.slice(0, 16)) await old.execAsync(migration);
+    await old.execAsync('PRAGMA user_version = 16');
+    await old.runAsync(
+      "INSERT INTO food (id, name, state, base_unit, search_text) VALUES ('f1', 'Skyr', 'not_applicable', 'g', 'skyr')",
+    );
+    await initDatabase(old);
+    expect(await old.getFirstAsync("SELECT barcode FROM food WHERE id = 'f1'")).toEqual({
+      barcode: null,
+    });
+  });
+
+  it('un barcode è unico per utente tra gli alimenti non eliminati (food_barcode_once)', async () => {
+    await insert('a', 'u1', '3017620422003');
+    await expect(insert('b', 'u1', '3017620422003')).rejects.toThrow(/food_barcode_once|food.user_id, food.barcode/);
+    await insert('c', 'u2', '3017620422003');
+  });
+
+  it('un alimento eliminato libera il barcode, senza barcode nessun limite', async () => {
+    await insert('a', 'u1', '3017620422003', "'2026-11-28T08:00:00.000Z'");
+    await insert('b', 'u1', '3017620422003');
+    await insert('c', 'u1', null);
+    await insert('d', 'u1', null);
+  });
+
+  it('il barcode è fatto di sole cifre, da 8 a 14 (food_barcode_valid)', async () => {
+    await expect(insert('a', 'u1', '123')).rejects.toThrow(/food_barcode_valid/);
+    await expect(insert('b', 'u1', '30176204220ab')).rejects.toThrow(/food_barcode_valid/);
+    await expect(insert('c', 'u1', '123456789012345')).rejects.toThrow(/food_barcode_valid/);
+    await insert('d', 'u1', '96385074');
   });
 });
 

@@ -1,3 +1,4 @@
+import * as Sharing from 'expo-sharing';
 import { useRef, useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -15,21 +16,25 @@ import {
   runAccountDeletion,
 } from '@/data/accountDeletion';
 import { useConsent } from '@/data/ConsentProvider';
+import { useDatabase, useDatabaseStatus } from '@/data/DatabaseProvider';
+import { encryptionStatusLabel } from '@/data/databaseStatus';
+import { SharingUnavailableError, sharePersonalExport } from '@/data/personalExport';
 import { useSession } from '@/data/SessionProvider';
+import { clearSharedDirectory, sharedFile } from '@/data/sharedFilesPorts';
 import { supabase } from '@/data/supabase';
 import { formatDate, formatTime } from '@/domain/format';
 import { DELETE_ACCOUNT_PROMPT, REVOKE_PROMPT } from '@/domain/privacyPrompts';
 import { radius, space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
-/** Testo della voce che arriva con il prossimo task del piano privacy (P5). */
-const COMING = 'Arriva con il prossimo aggiornamento';
-
 /**
  * Privacy e consensi (RNF-09a), dal Profilo: lo stato del consenso ai dati di salute e la
  * revoca. Dopo la revoca la guardia di `_layout.tsx` riporta alla schermata del consenso; i
  * dati restano sul telefono. L'eliminazione dell'account (RNF-09b) chiede due conferme, la
- * seconda scrivendo ELIMINA; l'export (RNF-09c) arriva qui con il task P5.
+ * seconda scrivendo ELIMINA. L'export (RNF-09c) scrive un JSON con tutti i dati dell'utente
+ * in un file temporaneo e lo passa al foglio di condivisione; il file resta in cache fino al
+ * prossimo export o all'uscita. La riga "Dati sul telefono" dice se il database è cifrato
+ * (RNF-15) o se, per questo avvio, è ancora in chiaro.
  */
 export default function PrivacyScreen() {
   const { colors } = useTheme();
@@ -37,6 +42,10 @@ export default function PrivacyScreen() {
   const { session, signOut } = useSession();
   const revoking = useRef(false);
   const deleting = useRef(false);
+  const exporting = useRef(false);
+  const db = useDatabase();
+  const { outcome } = useDatabaseStatus();
+  const [exportBusy, setExportBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -91,6 +100,43 @@ export default function PrivacyScreen() {
     Alert.alert('Account non eliminato', deleteAccountFailure(outcome));
   };
 
+  const downloadData = async () => {
+    if (session === null || exporting.current) return;
+    exporting.current = true;
+    setExportBusy(true);
+    try {
+      await sharePersonalExport({
+        db,
+        userId: session.user.id,
+        now: new Date(),
+        isSharingAvailable: () => Sharing.isAvailableAsync(),
+        clearPrevious: async () => clearSharedDirectory(),
+        writeFile: async (name, text) => {
+          const file = sharedFile(name);
+          file.create({ overwrite: true });
+          file.writeSync(text);
+          return { uri: file.uri };
+        },
+        share: (uri) =>
+          Sharing.shareAsync(uri, {
+            mimeType: 'application/json',
+            dialogTitle: 'Scarica i miei dati',
+            UTI: 'public.json',
+          }),
+      });
+    } catch (error) {
+      if (error instanceof SharingUnavailableError) {
+        Alert.alert('Condivisione non disponibile', 'Su questo telefono non posso condividere file.');
+      } else {
+        console.error('Export dei dati non riuscito', error);
+        Alert.alert('Non sono riuscito a preparare i tuoi dati', 'Riprova.');
+      }
+    } finally {
+      exporting.current = false;
+      setExportBusy(false);
+    }
+  };
+
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
@@ -126,12 +172,19 @@ export default function PrivacyScreen() {
         <TaraText variant="minimum" color="textSecondary">
           I tuoi dati
         </TaraText>
-        <View accessible accessibilityLabel={`Scarica i miei dati. ${COMING}`} style={panel}>
-          <TaraText>Scarica i miei dati</TaraText>
-          <TaraText variant="caption" color="textSecondary">
-            {COMING}
-          </TaraText>
+        <View style={panel} testID="stato-cifratura">
+          <TaraText variant="bodyStrong">{encryptionStatusLabel(outcome)}</TaraText>
         </View>
+        <Button
+          kind="secondary"
+          label="Scarica i miei dati"
+          onPress={() => void downloadData()}
+          loading={exportBusy}
+          testID="scarica-dati"
+        />
+        <TaraText variant="caption" color="textSecondary">
+          Un file JSON con tutti i dati che hai su questo telefono.
+        </TaraText>
         {confirmingDelete ? (
           <View style={panel} testID="conferma-eliminazione">
             <TaraText variant="bodyStrong">Elimina l’account</TaraText>

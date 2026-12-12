@@ -41,7 +41,7 @@ Una riga di `consent_record` sul telefono (migrazioni 15 e 16), in seguito sincr
 | `revoked_at` | Data e ora della revoca, NULL finché vale |
 | `created_at`, `updated_at`, `deleted_at` | Come le altre tabelle sincronizzate |
 
-Le righe sono append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova. Così resta la prova di chi ha acconsentito, a quale versione e quando (art. 7.1 GDPR). Oggi la prova sta sul telefono (e nel backup automatico di Android, se attivo, finché non arriva `allowBackup: false`) e "Esci e cancella i dati" la cancella con il resto; con la sincronizzazione resterà anche sul server (piano della sincronizzazione, Task H del piano di ripresa).
+Le righe sono append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova. Così resta la prova di chi ha acconsentito, a quale versione e quando (art. 7.1 GDPR). Oggi la prova sta solo sul telefono, nel database cifrato (il backup automatico di Android è disattivato con `allowBackup: false`), e "Esci e cancella i dati" la cancella con il resto; con la sincronizzazione resterà anche sul server (piano della sincronizzazione, Task H del piano di ripresa).
 
 ## Revoca
 

@@ -1,0 +1,61 @@
+# Immagine della giornata (RF-47; serve il backend per l'accesso e il primo download): in un
+# giorno vuoto "Condividi la giornata" è disattivato; registro albume 200 g a pranzo, lo tocco
+# e compare il foglio di condivisione del sistema (poi indietro).
+appId: com.enricobalbo.tara
+name: Condividi la giornata
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+- assertVisible: Pranzo
+- assertVisible:
+    text: "Condividi la giornata"
+    enabled: false
+
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 90000
+- tapOn:
+    text: "Albume d'uovo"
+    index: 0
+- extendedWaitUntil:
+    visible: Aggiungi a Pranzo
+    timeout: 10000
+- tapOn: Aggiungi a Pranzo
+- tapOn:
+    id: tasto-2
+- tapOn:
+    id: tasto-0
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 200 grammi
+
+# Con una voce il tasto è attivo: il tocco apre il foglio di condivisione, con il titolo
+# "Giornata del <data>" dato da shareDayImage; sull'emulatore (API 36) il foglio di sistema ignora il titolo
+# e mostra "Sharing image" (o la sua traduzione), quindi vale anche quello.
+- extendedWaitUntil:
+    visible:
+      id: condividi-giornata
+    timeout: 10000
+- tapOn:
+    id: condividi-giornata
+- extendedWaitUntil:
+    visible: "Giornata del .*|Sharing image|Condivisione immagine|Condividi immagine"
+    timeout: 15000
+- takeScreenshot: screenshots/condividi-foglio
+- back
+- assertVisible: Pranzo
