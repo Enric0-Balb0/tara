@@ -285,6 +285,73 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Sync",
+      "item": [
+        {
+          "name": "Push senza token (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"device_id\": \"0190a3c4-0000-7000-8000-0000000000de\", \"schema_version\": 17, \"changes\": []}"
+            },
+            "url": "{{baseUrl}}/v1/sync/push"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('rifiutata con 401', () => pm.response.to.have.status(401));",
+                  "pm.test('chiede un token Bearer', () => pm.response.to.have.header('WWW-Authenticate', 'Bearer'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pull senza token (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/v1/sync/pull?since=0&limit=500&device_id=0190a3c4-0000-7000-8000-0000000000de&epoch="
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('rifiutata con 401', () => pm.response.to.have.status(401));",
+                  "pm.test('chiede un token Bearer', () => pm.response.to.have.header('WWW-Authenticate', 'Bearer'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Export senza token (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/v1/me/export"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('rifiutato con 401', () => pm.response.to.have.status(401));",
+                  "pm.test('chiede un token Bearer', () => pm.response.to.have.header('WWW-Authenticate', 'Bearer'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

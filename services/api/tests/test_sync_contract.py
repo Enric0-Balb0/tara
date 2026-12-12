@@ -1,7 +1,7 @@
 """Il contratto sul filo (`fixtures/sync/contract.json`), condiviso con il telefono.
 
-Qui si verifica che sia ben formato; il confronto con lo schema del telefono sta in
-`apps/mobile/src/data/syncContract.test.ts`, quello con le tabelle del server arriva con B3.
+Qui si verifica che sia ben formato e che le tabelle del server lo rispettino; il confronto
+con lo schema del telefono sta in `apps/mobile/src/data/syncContract.test.ts`.
 """
 
 import json
@@ -10,6 +10,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy import Engine, inspect
+from sqlalchemy import types as sqltypes
+
+from tests.sync_rows import SERVER_ONLY
 
 CONTRACT_PATH = Path(__file__).parent / "fixtures" / "sync" / "contract.json"
 BASE_TYPES = {"uuid", "text", "integer", "number", "date", "timestamp", "json", "bool"}
@@ -90,9 +94,57 @@ def test_contract_orders_parents_first(contract: dict[str, Any]) -> None:
         "day_plan": ["day_type"],
         "day_type_water": ["day_type"],
         "recipe": ["food"],
-        "recipe_item": ["recipe"],
-        "saved_meal_item": ["saved_meal"],
+        "recipe_item": ["recipe", "food"],
+        "saved_meal_item": ["saved_meal", "food"],
+        # food_ref_allowed: a favorite of a personal food must not arrive before the food.
+        "favorite_food": ["food"],
     }
     for child, ps in parents.items():
         for parent in ps:
             assert order.index(parent) < order.index(child), f"{parent} before {child}"
+
+
+FOOD_CATALOG_ONLY = {"category_code", "barcode", "density_g_ml", "parent_food_id", "source_code"}
+"""Colonne del catalogo condiviso che gli alimenti personali non usano sul filo."""
+
+STRICTER_ON_SERVER = {("food", "source"), ("food", "created_at"), ("food", "updated_at")}
+"""NOT NULL sul server, facoltative sul filo perché il telefono le lascia vuote per i generici.
+Viaggiano solo gli alimenti personali, che le hanno sempre (`food_personal_dated`, e la
+fonte la imposta sempre `foodsStore`); un alimento senza è rifiutato `invalid` (R9)."""
+
+SERVER_TYPES: dict[str, tuple[type[sqltypes.TypeEngine[Any]], ...]] = {
+    "uuid": (sqltypes.Uuid,),
+    "text": (sqltypes.String,),
+    "integer": (sqltypes.Integer,),
+    "number": (sqltypes.Numeric,),
+    "date": (sqltypes.Date,),
+    "timestamp": (sqltypes.DateTime,),
+    "json": (sqltypes.JSON,),
+    "bool": (sqltypes.Boolean,),
+}
+
+
+def test_server_tables_match_contract(contract: dict[str, Any], engine: Engine) -> None:
+    """Colonne, tipi e nullabilità del server uguali al filo, a parte le colonne solo del
+    server e quelle elencate qui sopra."""
+    with engine.connect() as conn:
+        inspector = inspect(conn)
+        for name, table in contract["tables"].items():
+            wire_of = {server: wire for wire, server in table["server_columns"].items()}
+            ignored = set(SERVER_ONLY) | (FOOD_CATALOG_ONLY if name == "food" else set())
+            server = {
+                wire_of.get(c["name"], c["name"]): c
+                for c in inspector.get_columns(name)
+                if c["name"] not in ignored
+            }
+            assert set(server) == set(table["columns"]), name
+            for column, type_ in table["columns"].items():
+                found = server[column]
+                base = type_.removesuffix("?")
+                expected = SERVER_TYPES[base]
+                assert isinstance(found["type"], expected), (name, column, found["type"])
+                assert not isinstance(found["type"], sqltypes.Float), (name, column)
+                if base == "timestamp":
+                    assert getattr(found["type"], "timezone", False), (name, column)
+                nullable = type_.endswith("?") and (name, column) not in STRICTER_ON_SERVER
+                assert found["nullable"] is nullable, (name, column)

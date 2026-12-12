@@ -22,6 +22,7 @@ from tara_api.enums import FoodSource, Language, NameOrigin, Provenance
 from tara_api.main import app
 from tara_api.supabase_admin import get_admin_client
 from tests.conftest import LogCollector
+from tests.sync_rows import SYNCED
 
 USER_ID = uuid.UUID("0190a6e2-7c1e-7b3a-9f00-0000000000d1")
 OTHER_ID = uuid.UUID("0190a6e2-7c1e-7b3a-9f00-0000000000d2")
@@ -64,8 +65,8 @@ def seed(session: Session) -> None:
     session.add_all([AppUser(id=USER_ID), AppUser(id=OTHER_ID)])
     session.flush()
     foods = [
-        Food(user_id=USER_ID, name="Mio", source=FoodSource.MANUAL),
-        Food(user_id=OTHER_ID, name="Altrui", source=FoodSource.MANUAL),
+        Food(user_id=USER_ID, name="Mio", source=FoodSource.MANUAL, **SYNCED),
+        Food(user_id=OTHER_ID, name="Altrui", source=FoodSource.MANUAL, **SYNCED),
         Food(user_id=None, name="Generico", source=FoodSource.CIQUAL, source_code="1"),
     ]
     session.add_all(foods)

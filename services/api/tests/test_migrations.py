@@ -98,3 +98,44 @@ def test_offline_sql_covers_the_distinct_names_migration(
         command.upgrade(alembic_config(url), f"{FOOD_COOKING}:head", sql=True)
 
     assert "ex_food_shared_name_state_cooking" in capsys.readouterr().out
+
+
+BEFORE_PERSONAL_TABLES = "5d1c8e2f7a90"
+
+
+def test_personal_tables_migration_numbers_existing_personal_foods() -> None:
+    """Prima della sync il server non scrive alimenti personali; se ce n'è uno, riceve il suo
+    numero (e il cursore dell'utente avanza), così `personal_food_synced` vale."""
+    with temporary_database() as url:
+        cfg = alembic_config(url)
+        command.upgrade(cfg, BEFORE_PERSONAL_TABLES)
+        engine = create_engine(url)
+        try:
+            with engine.begin() as conn:
+                user = conn.scalar(
+                    text("INSERT INTO app_user (id) VALUES (gen_random_uuid()) RETURNING id")
+                )
+                for name in ("Primo", "Secondo"):
+                    conn.execute(
+                        text(
+                            "INSERT INTO food (id, user_id, name, source) "
+                            "VALUES (gen_random_uuid(), :user, :name, 'manual')"
+                        ),
+                        {"user": user, "name": name},
+                    )
+
+            command.upgrade(cfg, "head")
+
+            with engine.connect() as conn:
+                seqs = conn.scalars(
+                    text("SELECT server_seq FROM food WHERE user_id = :u ORDER BY server_seq"),
+                    {"u": user},
+                ).all()
+                cursor = conn.scalar(
+                    text("SELECT sync_seq FROM app_user WHERE id = :u"), {"u": user}
+                )
+        finally:
+            engine.dispose()
+
+    assert seqs == [1, 2]
+    assert cursor == 2
