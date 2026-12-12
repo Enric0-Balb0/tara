@@ -6,6 +6,134 @@
 
 import type { SqlDatabase } from './sql';
 
+/**
+ * Le tabelle sincronizzate al momento della migrazione 17, con le colonne della chiave. Copia
+ * congelata di `SYNC_TABLES`: una migrazione già distribuita non si riscrive se il contratto
+ * cambia. Una tabella nuova avrà i suoi trigger in una migrazione nuova (lo verifica un test
+ * sullo schema, che confronta `sqlite_master` con `SYNC_TABLES`).
+ */
+const MIGRATION_17_TABLES: readonly { table: string; key: string }[] = [
+  'meal_slot',
+  'day_type',
+  'day_type_target',
+  'day_plan',
+  'day_type_water',
+  'plan_item',
+  'diary_entry',
+  'favorite_food',
+  'food',
+  'recipe',
+  'recipe_item',
+  'saved_meal',
+  'saved_meal_item',
+  'water_entry',
+  'weight_entry',
+  'user_setting',
+  'consent_record',
+].map((table) => ({
+  table,
+  key: table === 'recipe' ? 'food_id' : table === 'user_setting' ? 'key' : 'id',
+}));
+
+const NOW_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
+
+/**
+ * Accoda (o riaccoda) una riga. `queued_at` cresce sempre: se l'istante è lo stesso (o
+ * minore) di quello già in coda, vale quello in coda più un millisecondo, così una modifica
+ * fatta subito dopo la lettura del push non viene tolta dalla coda insieme alla vecchia.
+ */
+const UPSERT_OUTBOX = `ON CONFLICT (user_id, table_name, row_key) DO UPDATE SET
+       queued_at = CASE WHEN excluded.queued_at > sync_outbox.queued_at THEN excluded.queued_at
+         ELSE strftime('%Y-%m-%dT%H:%M:%fZ', sync_outbox.queued_at, '+0.001 seconds') END,
+       attempts = 0, last_error = NULL`;
+
+/** Condizione dei trigger: le scritture della sincronizzazione stessa non si riaccodano. */
+const NOT_APPLYING = "NOT EXISTS (SELECT 1 FROM sync_state WHERE key = 'applying')";
+
+function migration17(): string {
+  const parts: string[] = [
+    `
+  -- Le modifiche personali non ancora inviate: una riga per riga modificata, tolta quando il
+  -- server la conferma. row_key è la chiave come JSON ('["<id>"]'). Una voce con last_error è
+  -- stata rifiutata dal server e non si rimanda finché la riga non cambia.
+  CREATE TABLE sync_outbox (
+    user_id TEXT NOT NULL,
+    table_name TEXT NOT NULL,
+    row_key TEXT NOT NULL,
+    queued_at TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    PRIMARY KEY (user_id, table_name, row_key)
+  ) STRICT;
+
+  -- Da quale dispositivo viene l'ultima scrittura nota di ogni riga: serve a decidere chi
+  -- vince a parità di istante.
+  CREATE TABLE sync_row_origin (
+    user_id TEXT NOT NULL,
+    table_name TEXT NOT NULL,
+    row_key TEXT NOT NULL,
+    origin_device TEXT NOT NULL,
+    PRIMARY KEY (user_id, table_name, row_key)
+  ) STRICT;
+
+  -- Il server ammette zero tipi di giornata: una riga scaricata (con 'applying') non deve
+  -- essere bloccata dal vincolo "resta almeno un tipo". ensureDayTypes ricrea i predefiniti.
+  DROP TRIGGER day_type_keep_last;
+  CREATE TRIGGER day_type_keep_last BEFORE UPDATE OF deleted_at ON day_type
+  WHEN OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM sync_state WHERE key = 'applying')
+    AND NOT EXISTS (
+      SELECT 1 FROM day_type
+      WHERE user_id = NEW.user_id AND deleted_at IS NULL AND id <> NEW.id
+    )
+  BEGIN
+    SELECT RAISE(ABORT, 'day_type_last_one');
+  END;
+`,
+  ];
+  for (const { table, key } of MIGRATION_17_TABLES) {
+    // Del catalogo condiviso (food con user_id NULL) non si accoda niente.
+    const when = table === 'food' ? `NEW.user_id IS NOT NULL AND ${NOT_APPLYING}` : NOT_APPLYING;
+    const queue = `INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
+    VALUES (NEW.user_id, '${table}', json_array(NEW.${key}), ${NOW_SQL})
+    ${UPSERT_OUTBOX};`;
+    for (const event of ['insert', 'update']) {
+      parts.push(`
+  CREATE TRIGGER ${table}_sync_${event} AFTER ${event.toUpperCase()} ON ${table}
+  WHEN ${when}
+  BEGIN
+    ${queue}
+  END;`);
+    }
+    const select = `INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
+  SELECT user_id, '${table}', json_array(${key}), ${NOW_SQL} FROM ${table}
+  WHERE ${table === 'food' ? 'user_id IS NOT NULL' : 'true'}
+  ON CONFLICT (user_id, table_name, row_key) DO NOTHING;`;
+    parts.push(`\n  ${select}`);
+  }
+  // I valori di un alimento personale non sono righe sul filo: viaggiano dentro il `food`. Una
+  // modifica ai valori accoda l'alimento, ma non le ricette (i loro valori si ricalcolano) né
+  // il catalogo condiviso (un download ne riscrive migliaia): la WHEN resta una ricerca per
+  // chiave.
+  for (const [event, row] of [
+    ['insert', 'NEW'],
+    ['update', 'NEW'],
+    ['delete', 'OLD'],
+  ] as const) {
+    parts.push(`
+  CREATE TRIGGER nutrient_value_sync_${event} AFTER ${event.toUpperCase()} ON nutrient_value
+  WHEN ${NOT_APPLYING}
+  BEGIN
+    INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
+    SELECT f.user_id, 'food', json_array(f.id), ${NOW_SQL} FROM food AS f
+    WHERE f.id = ${row}.food_id AND f.user_id IS NOT NULL AND f.source IS NOT 'recipe'
+      AND f.deleted_at IS NULL
+    ${UPSERT_OUTBOX};
+  END;`);
+  }
+  return parts.join('\n');
+}
+
 /** La migrazione `i` porta il database dalla versione `i` alla `i + 1`. Esportate per i test. */
 export const MIGRATIONS: readonly string[] = [
   `
@@ -403,6 +531,9 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE consent_record ADD COLUMN app_version TEXT;
   `,
+  // 17: coda delle modifiche personali per la sincronizzazione (RNF-03): i trigger accodano ogni
+  // scrittura, e le righe già presenti si accodano subito.
+  migration17(),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -423,6 +554,12 @@ export async function initDatabase(db: SqlDatabase): Promise<void> {
     });
   }
 }
+
+/**
+ * Tabelle di servizio della sincronizzazione che hanno `user_id` ma non sono dati personali da
+ * esportare: si svuotano per utente con la pulizia, ma non stanno in `PERSONAL_TABLES`.
+ */
+export const SYNC_BOOKKEEPING_TABLES: readonly string[] = ['sync_outbox', 'sync_row_origin'];
 
 /**
  * Le tabelle con una colonna `user_id`: i dati personali sul telefono, da pulire (RNF-09b) ed

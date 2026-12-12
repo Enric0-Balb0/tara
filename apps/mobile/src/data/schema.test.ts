@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { initDatabase, MIGRATIONS, PERSONAL_TABLES, SCHEMA_VERSION } from './schema';
+import {
+  initDatabase,
+  MIGRATIONS,
+  PERSONAL_TABLES,
+  SCHEMA_VERSION,
+  SYNC_BOOKKEEPING_TABLES,
+} from './schema';
 import type { SqlDatabase } from './sql';
 import { openTestDatabase } from './testing/nodeDatabase';
 
@@ -44,6 +50,8 @@ describe('initDatabase', () => {
       'recipe_item',
       'saved_meal',
       'saved_meal_item',
+      'sync_outbox',
+      'sync_row_origin',
       'sync_state',
       'user_setting',
       'water_entry',
@@ -51,7 +59,6 @@ describe('initDatabase', () => {
     ]);
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(16);
   });
 
   it('chi trova il database occupato aspetta invece di fallire subito', async () => {
@@ -243,7 +250,7 @@ describe('migrazione alla versione 15', () => {
 });
 
 describe('migrazione alla versione 16', () => {
-  it("aggiunge app_version ai consensi già dati, che restano validi con la versione NULL", async () => {
+  it('aggiunge app_version ai consensi già dati, che restano validi con la versione NULL', async () => {
     const old = openTestDatabase();
     for (const migration of MIGRATIONS.slice(0, 15)) await old.execAsync(migration);
     await old.execAsync('PRAGMA user_version = 15');
@@ -255,10 +262,10 @@ describe('migrazione alla versione 16', () => {
     );
     await initDatabase(old);
     const version = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(version?.user_version).toBe(16);
-    expect(await old.getFirstAsync("SELECT app_version FROM consent_record WHERE id = 'c1'")).toEqual(
-      { app_version: null },
-    );
+    expect(version?.user_version).toBe(SCHEMA_VERSION);
+    expect(
+      await old.getFirstAsync("SELECT app_version FROM consent_record WHERE id = 'c1'"),
+    ).toEqual({ app_version: null });
   });
 });
 
@@ -274,7 +281,12 @@ describe('PERSONAL_TABLES', () => {
          AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) WHERE name = 'user_id')
        ORDER BY m.name`,
     );
-    expect([...PERSONAL_TABLES].sort()).toEqual(withUserId.map((t) => t.name));
+    // Le tabelle di servizio della sincronizzazione hanno user_id ma non sono dati da esportare.
+    const personal = withUserId
+      .map((t) => t.name)
+      .filter((t) => !SYNC_BOOKKEEPING_TABLES.includes(t));
+    expect([...PERSONAL_TABLES].sort()).toEqual(personal);
+    expect([...SYNC_BOOKKEEPING_TABLES].sort()).toEqual(['sync_outbox', 'sync_row_origin']);
   });
 
   it('mette ogni tabella prima di quelle a cui fa riferimento (ordine della pulizia)', async () => {
