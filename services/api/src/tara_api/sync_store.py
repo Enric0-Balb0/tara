@@ -133,7 +133,9 @@ def push_changes(session: Session, user_id: uuid.UUID, request: PushRequest) -> 
 
     Prima le righe di consenso, poi le altre nell'ordine del contratto (genitori prima). Se
     il lotto ha righe di dati e, dopo il consenso, l'utente non ne ha uno attivo, solleva
-    `ConsentMissingError`: il chiamante annulla tutto (R11). Non fa commit.
+    `ConsentMissingError` senza scrivere righe di dati: le righe di consenso già applicate,
+    con il loro `sync_seq`, restano da salvare, perché una revoca deve arrivare al server
+    anche se i dati vengono rifiutati (R23, spec 6.9). Non fa commit.
     """
     last = lock_user(session, user_id)
     counter = SeqCounter(last)
@@ -150,6 +152,7 @@ def push_changes(session: Session, user_id: uuid.UUID, request: PushRequest) -> 
     for index, change in sorted(enumerate(request.changes), key=rank):
         if change.table != CONSENT and not consent_checked:
             if not has_active_consent(session, user_id):
+                _save_seq(session, user_id, last, counter.value)
                 raise ConsentMissingError
             consent_checked = True
         mark = counter.value
@@ -157,12 +160,16 @@ def push_changes(session: Session, user_id: uuid.UUID, request: PushRequest) -> 
         if result.status == "rejected":
             counter.value = mark  # its savepoint is gone, and so are its numbers
         results[index] = result
-    if counter.value != last:
+    _save_seq(session, user_id, last, counter.value)
+    return [results[i] for i in range(len(request.changes))]
+
+
+def _save_seq(session: Session, user_id: uuid.UUID, last: int, seq: int) -> None:
+    if seq != last:
         session.execute(
             text("UPDATE app_user SET sync_seq = :seq WHERE id = :uid"),
-            {"seq": counter.value, "uid": user_id},
+            {"seq": seq, "uid": user_id},
         )
-    return [results[i] for i in range(len(request.changes))]
 
 
 def apply_change(
@@ -334,12 +341,18 @@ class _RowWriter:
 
     def _food_ref_allowed(self, existing: Stored | None) -> bool:
         """Lo stesso controllo del trigger `food_ref_allowed`, per rispondere riga per riga:
-        solo quando il riferimento è nuovo o cambia."""
+        quando il riferimento è nuovo o cambia, e quando una riga tolta torna viva, perché il
+        suo alimento può essere stato purgato nel frattempo."""
         column = FOOD_REFS.get(self.name)
         if column is None:
             return True
         food_id = self.values[column]
-        if existing is not None and existing[column] == food_id:
+        revived = (
+            existing is not None
+            and existing["deleted_at"] is not None
+            and self.values["deleted_at"] is None
+        )
+        if existing is not None and existing[column] == food_id and not revived:
             return True
         return bool(
             self.session.scalar(
@@ -443,7 +456,7 @@ def pull_changes(
     found.sort(key=lambda item: item[0])
     page = found[:limit]
     others = [(name, row) for _, name, row in page if row["origin_device"] != device_id]
-    nutrients = _nutrients_of([row["id"] for name, row in others if name == "food"], session)
+    nutrients = nutrients_of([row["id"] for name, row in others if name == "food"], session)
     return PullResponse(
         epoch=server_epoch,
         changes=[
@@ -459,7 +472,7 @@ def pull_changes(
     )
 
 
-def _nutrients_of(food_ids: list[uuid.UUID], session: Session) -> dict[uuid.UUID, list[Stored]]:
+def nutrients_of(food_ids: list[uuid.UUID], session: Session) -> dict[uuid.UUID, list[Stored]]:
     by_food: dict[uuid.UUID, list[Stored]] = {}
     if food_ids:
         query = select(NutrientValue.__table__).where(NutrientValue.food_id.in_(food_ids))

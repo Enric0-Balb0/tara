@@ -17,12 +17,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
-from tara_api import sync_store
+from tara_api import sync_purge, sync_store
 from tara_api.auth import AuthenticatedUser, current_user
 from tara_api.db.models import AccountDeletion
 from tara_api.db.session import get_session
 from tara_api.main import app
 from tara_api.sync_wire import MIN_SCHEMA_VERSION
+from tests.conftest import LogCollector
 from tests.sync_rows import example_rows, insert_generic_food
 
 USER_ID = uuid.UUID("0190a6e2-7c1e-7b3a-9f00-0000000000b1")
@@ -435,6 +436,39 @@ def test_push_purges_old_tombstones(
     assert (
         session.scalar(text("SELECT purged_seq FROM app_user WHERE id = :id"), {"id": USER_ID}) == 2
     )
+
+
+SECRET = "pane-integrale-segreto"
+
+
+def test_a_failing_purge_never_blocks_sync(
+    api: TestClient,
+    session: Session,
+    consented: Rows,
+    monkeypatch: pytest.MonkeyPatch,
+    logs: LogCollector,
+) -> None:
+    """Un errore della pulizia annulla solo la pulizia: push e pull vanno avanti, e il log
+    dice solo il tipo dell'errore, senza id né valori."""
+
+    def broken(db: Session, user_id: uuid.UUID, *_args: Any) -> int:
+        db.execute(text("SELECT 1 / 0 WHERE CAST(:food AS text) IS NOT NULL"), {"food": SECRET})
+        return 0
+
+    monkeypatch.setattr(sync_purge, "_purge_claimed", broken)
+
+    purge_due(session)
+    push(api, [("meal_slot", consented["meal_slot"])])
+    assert exists(session, "meal_slot", consented["meal_slot"]["id"])
+    # The failed purge left `purged_at` as it was: every request tries again.
+    assert [c["row"]["id"] for c in pull(api, since=1, device=DEVICE_A)["changes"]] == []
+    assert pull(api, since=0)["changes"][-1]["row"]["id"] == consented["meal_slot"]["id"]
+
+    failures = [m for m in logs.messages("tara_api.sync") if "Pulizia" in m]
+    assert failures == ["Pulizia dei tombstone non riuscita: DataError"] * 3
+    text_logged = logs.text()
+    for secret in (SECRET, str(USER_ID), consented["meal_slot"]["id"], "division"):
+        assert secret not in text_logged
 
 
 # --- Ruolo dell'API -----------------------------------------------------------------------

@@ -331,6 +331,25 @@
               }
             }
           ]
+        },
+        {
+          "name": "Export senza token (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/v1/me/export"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('rifiutato con 401', () => pm.response.to.have.status(401));",
+                  "pm.test('chiede un token Bearer', () => pm.response.to.have.header('WWW-Authenticate', 'Bearer'));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

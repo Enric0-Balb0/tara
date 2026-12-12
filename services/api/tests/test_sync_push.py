@@ -225,12 +225,37 @@ def test_data_push_without_active_consent_is_403(
         URL, json=body([("meal_slot", rows["meal_slot"]), ("consent_record", revoked)])
     )
     assert response.status_code == 403
-    assert count(session, "consent_record", user_id=USER_ID) == 0
+    # R23: the batch's consent rows are kept, its data rows are not.
+    assert stored(session, "consent_record", id=revoked["id"])["revoked_at"] == instant(T2)
     assert count(session, "meal_slot", user_id=USER_ID) == 0
+    assert stored(session, "app_user", id=USER_ID)["sync_seq"] == 1
 
     # A batch of consent rows only is always accepted, a revoked one too.
-    assert push(api, [("consent_record", revoked)])[0]["status"] == "applied"
+    other = revoked | {"id": str(uuid.uuid4())}
+    assert push(api, [("consent_record", other)])[0]["status"] == "applied"
     assert api.post(URL, json=body([("meal_slot", rows["meal_slot"])])).status_code == 403
+
+
+def test_revocation_in_a_refused_batch_reaches_other_devices(
+    api: TestClient, session: Session, consented: dict[str, dict[str, Any]]
+) -> None:
+    """R23 (spec 6.9): una revoca arriva al server anche se poi i dati vengono rifiutati."""
+    revoked = consented["consent_record"] | {"revoked_at": T2, "updated_at": T2}
+    response = api.post(
+        URL, json=body([("meal_slot", consented["meal_slot"]), ("consent_record", revoked)])
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Consenso mancante"
+    assert stored(session, "consent_record", id=revoked["id"])["revoked_at"] == instant(T2)
+    assert count(session, "meal_slot", user_id=USER_ID) == 0
+
+    pull: dict[str, str | int] = {"since": 1, "device_id": str(DEVICE_B)}
+    assert api.get("/v1/sync/pull", params=pull).status_code == 403
+    # Once device B gives its consent again, its next pull brings A's revocation.
+    again = consented["consent_record"] | {"id": str(uuid.uuid4()), "updated_at": T2}
+    assert push(api, [("consent_record", again)], device=DEVICE_B)[0]["status"] == "applied"
+    pulled = api.get("/v1/sync/pull", params=pull).json()["changes"]
+    assert pulled == [{"table": "consent_record", "row": revoked}]
 
 
 def test_consent_in_the_same_batch_unlocks_the_data(
@@ -815,6 +840,34 @@ def test_food_reference_is_checked_only_when_it_changes(
 
     tombstone = favorite | {"deleted_at": T2, "updated_at": T2}
     assert push(api, [("favorite_food", tombstone)])[0]["status"] == "applied"
+
+
+@pytest.mark.parametrize("table", ["favorite_food", "recipe_item", "saved_meal_item"])
+def test_revived_food_reference_is_checked_again(
+    api: TestClient, session: Session, consented: dict[str, dict[str, Any]], table: str
+) -> None:
+    """Una riga tolta e poi riportata in vita punta a un alimento che intanto può essere
+    sparito (purgato): il riferimento si ricontrolla anche se non cambia."""
+    own_food = consented["food"] | {"nutrients": []}
+    column = "ingredient_food_id" if table == "recipe_item" else "food_id"
+    row = consented[table] | {column: own_food["id"]}
+    parents = {
+        "favorite_food": [],
+        "recipe_item": [
+            ("food", consented["recipe_food"] | {"nutrients": []}),
+            ("recipe", consented["recipe"]),
+        ],
+        "saved_meal_item": [("saved_meal", consented["saved_meal"])],
+    }[table]
+    changes = [("food", own_food), *parents, (table, row)]
+    assert {r["status"] for r in push(api, changes)} == {"applied"}
+    tombstone = row | {"deleted_at": T2, "updated_at": T2}
+    assert push(api, [(table, tombstone)])[0]["status"] == "applied"
+    session.execute(text("DELETE FROM nutrient_value WHERE food_id = :id"), {"id": own_food["id"]})
+    session.execute(text("DELETE FROM food WHERE id = :id"), {"id": own_food["id"]})
+
+    result = push(api, [(table, row | {"updated_at": wire_now(-timedelta(seconds=1))})])[0]
+    assert (result["status"], result["reason"]) == ("rejected", "food_not_allowed")
 
 
 def test_diary_entries_outside_the_plan_have_no_natural_key(

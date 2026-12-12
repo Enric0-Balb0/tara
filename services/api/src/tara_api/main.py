@@ -13,7 +13,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from tara_api import __version__, foods, products, sync, users
+from tara_api import __version__, export, foods, products, sync, users
 from tara_api.config import get_settings
 from tara_api.db.session import get_session
 from tara_api.request_log import RequestLogMiddleware
@@ -61,6 +61,7 @@ app.include_router(foods.router)
 app.include_router(products.router)
 app.include_router(users.router)
 app.include_router(sync.router)
+app.include_router(export.router)
 
 
 @app.get("/health")
