@@ -101,6 +101,21 @@ async function localVersion(
   return { updated_at: updatedAt, origin_device: origin?.origin_device ?? '' };
 }
 
+/**
+ * Istante di una scrittura fatta qui per risolvere un conflitto: almeno `now` e un
+ * millisecondo sopra ogni versione che risolve. Con l'orologio del telefono indietro, una
+ * rinomina o un tombstone datati `now` perderebbero sul server, tornerebbero `stale` e si
+ * rifarebbero a ogni giro.
+ */
+function stampAbove(now: string, ...versions: unknown[]): string {
+  let stamp = Date.parse(now);
+  for (const version of versions) {
+    const at = typeof version === 'string' ? Date.parse(version) : NaN;
+    if (!Number.isNaN(at) && at + 1 > stamp) stamp = at + 1;
+  }
+  return new Date(stamp).toISOString();
+}
+
 const incomingVersion = (row: WireRow): RowVersion => ({
   updated_at: typeof row.updated_at === 'string' ? row.updated_at : '',
   // Il server non dice da quale dispositivo viene la riga: a parità di istante perde.
@@ -137,10 +152,11 @@ async function settleNaturalKey(
     if (versionWins(local, incomingVersion(row))) return false;
   }
   for (const rival of rivals) {
+    const stamp = stampAbove(now, row.updated_at, rival.updated_at);
     await txn.runAsync(
       `UPDATE ${table} SET deleted_at = ?, updated_at = ? WHERE id = ?`,
-      now,
-      now,
+      stamp,
+      stamp,
       rival.id,
     );
     await queueRow(txn, userId, table, rowKeyOf(table, rival));
@@ -183,7 +199,7 @@ async function renameOnClash(
   }
   let suffix = 2;
   while ((await taken(`${base} (${suffix})`)).length > 0) suffix += 1;
-  return { ...row, name: `${base} (${suffix})`, updated_at: now };
+  return { ...row, name: `${base} (${suffix})`, updated_at: stampAbove(now, row.updated_at) };
 }
 
 /**
@@ -226,6 +242,8 @@ export async function applyRows(
     let write = row;
     let renamed = false;
     if ((row.deleted_at ?? null) === null) {
+      // Anche per una riga `stale` (unconditional): se perde contro una rivale locale in coda
+      // si salta, e la rivale, datata sopra, la sostituirà sul server con il prossimo invio.
       if (!(await settleNaturalKey(txn, userId, table, row, device, now))) continue;
       if (table === 'meal_slot') {
         const other = await renameOnClash(txn, userId, row, now);

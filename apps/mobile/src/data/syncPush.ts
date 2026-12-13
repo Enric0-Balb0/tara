@@ -20,7 +20,8 @@ import { ackQueued, deviceId, markRejected, type QueuedEntry, queuedKeys } from 
 import { readWireRow } from './syncRows';
 
 export type PushOutcome =
-  { kind: 'ok'; pushed: number; rejected: number } | { kind: 'failed'; reason: SyncFailure };
+  | { kind: 'ok'; pushed: number; rejected: number; recipesTouched: boolean }
+  | { kind: 'failed'; reason: SyncFailure };
 
 export interface PushOptions extends SyncApiOptions {
   /** Istante delle scritture del telefono nell'applicare le righe `stale`. */
@@ -31,6 +32,13 @@ const MAX_ROWS = 500;
 /** Margine sotto il megabyte del server per corpo della richiesta. */
 const MAX_BYTES = 900_000;
 const ENVELOPE_BYTES = 200;
+
+interface Totals {
+  pushed: number;
+  rejected: number;
+  /** Righe `stale` di food, recipe o recipe_item applicate: le ricette vanno ricalcolate. */
+  recipesTouched: boolean;
+}
 
 interface Pending {
   entry: QueuedEntry;
@@ -66,7 +74,7 @@ async function sendBatch(
   token: string,
   opts: PushOptions,
   batch: readonly Pending[],
-  totals: { pushed: number; rejected: number },
+  totals: Totals,
 ): Promise<SyncFailure | null> {
   const response = await pushChanges(
     token,
@@ -113,10 +121,12 @@ async function sendBatch(
           entry.rowKey,
         );
         if (current?.queued_at !== entry.queuedAt) continue;
-        await applyRows(txn, userId, [{ table: entry.table, row }], {
+        const applied = await applyRows(txn, userId, [{ table: entry.table, row }], {
           now: opts.now,
           unconditional: true,
         });
+        if (applied.recipesTouched) totals.recipesTouched = true;
+        totals.pushed += 1;
         await txn.runAsync(
           `DELETE FROM sync_outbox
            WHERE user_id = ? AND table_name = ? AND row_key = ? AND queued_at = ?`,
@@ -128,7 +138,7 @@ async function sendBatch(
       }
     });
   }
-  totals.pushed += acked.length + stale.length;
+  totals.pushed += acked.length;
   return null;
 }
 
@@ -140,7 +150,7 @@ async function pushTables(
   opts: PushOptions,
   tables: readonly string[],
 ): Promise<PushOutcome> {
-  const totals = { pushed: 0, rejected: 0 };
+  const totals: Totals = { pushed: 0, rejected: 0, recipesTouched: false };
   let batch: Pending[] = [];
   let bytes = ENVELOPE_BYTES;
   for (const table of tables) {
@@ -161,6 +171,12 @@ async function pushTables(
       }
       const change: Change = { table, row };
       const size = utf8Length(JSON.stringify(change)) + 1;
+      if (ENVELOPE_BYTES + size > MAX_BYTES) {
+        // Da sola supera il limite del server (413 a ogni giro): rifiutata qui, senza inviarla.
+        await markRejected(db, userId, entry, 'too_large');
+        totals.rejected += 1;
+        continue;
+      }
       if (batch.length > 0 && (batch.length >= MAX_ROWS || bytes + size > MAX_BYTES)) {
         const failure = await sendBatch(db, userId, token, opts, batch, totals);
         if (failure) return { kind: 'failed', reason: failure };
@@ -209,5 +225,6 @@ export async function pushOutbox(
     kind: 'ok',
     pushed: consent.pushed + rest.pushed,
     rejected: consent.rejected + rest.rejected,
+    recipesTouched: consent.recipesTouched || rest.recipesTouched,
   };
 }

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { grantConsent } from './consentStore';
+import { createFood } from './foodsStore';
 import { SCHEMA_VERSION, initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import type { PushBody, PushResult } from './syncApi';
 import { deviceId, pendingCount, queuedKeys } from './syncOutbox';
+import { applyRows, withApplying } from './syncApply';
 import { pushConsent, pushOutbox } from './syncPush';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { setWaterIncrements } from './waterStore';
@@ -66,6 +68,7 @@ describe('pushOutbox', () => {
       kind: 'ok',
       pushed: 0,
       rejected: 0,
+      recipesTouched: false,
     });
     expect(bodies).toEqual([]);
   });
@@ -79,6 +82,7 @@ describe('pushOutbox', () => {
       kind: 'ok',
       pushed: 2,
       rejected: 0,
+      recipesTouched: false,
     });
 
     expect(bodies.map((body) => body.changes.map((change) => change.table))).toEqual([
@@ -104,6 +108,7 @@ describe('pushOutbox', () => {
       kind: 'ok',
       pushed: 1,
       rejected: 0,
+      recipesTouched: false,
     });
     expect(bodies).toHaveLength(1);
     expect(await pendingCount(db, USER)).toBe(1);
@@ -132,6 +137,7 @@ describe('pushOutbox', () => {
       kind: 'ok',
       pushed: 1,
       rejected: 0,
+      recipesTouched: false,
     });
     expect(await weightRow()).toMatchObject({ kg: 90, updated_at: LATER });
     expect(await pendingCount(db, USER)).toBe(0);
@@ -147,9 +153,94 @@ describe('pushOutbox', () => {
         ),
       );
     });
-    await pushOutbox(db, USER, 'tok', opts);
+    expect(await pushOutbox(db, USER, 'tok', opts)).toMatchObject({ pushed: 0 });
     expect(await weightRow()).toMatchObject({ kg: 81 });
     expect(await pendingCount(db, USER)).toBe(1);
+  });
+
+  it('reports recipes touched by stale rows', async () => {
+    await createFood(
+      db,
+      USER,
+      { name: 'Avena', brand: null, state: 'raw', baseUnit: 'g', values: { protein_g: 13 } },
+      NOW,
+    );
+    const { opts } = server((body) =>
+      respond(
+        body.changes.map((change) =>
+          result('stale', null, { ...change.row, name: 'Avena fine', updated_at: LATER })(change),
+        ),
+      ),
+    );
+    expect(await pushOutbox(db, USER, 'tok', opts)).toEqual({
+      kind: 'ok',
+      pushed: 1,
+      rejected: 0,
+      recipesTouched: true,
+    });
+  });
+
+  it('does not rename a meal slot again when the phone clock is behind', async () => {
+    await db.runAsync(
+      `INSERT INTO meal_slot (id, user_id, name, position, updated_at)
+       VALUES ('mine', ?, 'Spuntino', 0, ?)`,
+      USER,
+      NOW.toISOString(),
+    );
+    // La riga del server è di un'ora dopo l'orologio del telefono.
+    const theirs = {
+      id: 'theirs',
+      user_id: USER,
+      name: 'Spuntino',
+      position: 1,
+      expected_time: null,
+      updated_at: LATER,
+      deleted_at: null,
+      archived_at: null,
+    };
+    await withApplying(db, async (txn) => {
+      await applyRows(txn, USER, [{ table: 'meal_slot', row: theirs }], { now: NOW });
+    });
+    // Server finto con memoria: una riga più vecchia della sua torna `stale`.
+    const stored = new Map<string, Record<string, unknown>>([['theirs', theirs]]);
+    const { opts } = server((body) =>
+      respond(
+        body.changes.map((change) => {
+          const own = stored.get(String(change.row.id));
+          if (own && String(change.row.updated_at) < String(own.updated_at)) {
+            return result('stale', null, own)(change);
+          }
+          stored.set(String(change.row.id), change.row);
+          return result('applied')(change);
+        }),
+      ),
+    );
+    await pushOutbox(db, USER, 'tok', { ...opts, now: NOW });
+    await pushOutbox(db, USER, 'tok', { ...opts, now: NOW });
+    expect(await pendingCount(db, USER)).toBe(0);
+    expect(stored.get('theirs')).toMatchObject({
+      name: 'Spuntino (2)',
+      updated_at: '2026-12-05T11:00:00.001Z',
+    });
+  });
+
+  it('rejects locally a row too large for any request and sends the rest', async () => {
+    await db.runAsync(
+      'INSERT INTO user_setting (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)',
+      USER,
+      'huge',
+      'x'.repeat(950_000),
+      NOW.toISOString(),
+    );
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+    const { bodies, opts } = server();
+    expect(await pushOutbox(db, USER, 'tok', opts)).toMatchObject({ pushed: 1, rejected: 1 });
+    expect(bodies.flatMap((body) => body.changes.map((change) => change.table))).toEqual([
+      'weight_entry',
+    ]);
+    expect(await db.getAllAsync('SELECT row_key, last_error FROM sync_outbox')).toEqual([
+      { row_key: '["huge"]', last_error: 'too_large' },
+    ]);
   });
 
   it('marks rejected rows and does not resend them until they change', async () => {
@@ -162,6 +253,7 @@ describe('pushOutbox', () => {
       kind: 'ok',
       pushed: 0,
       rejected: 1,
+      recipesTouched: false,
     });
     expect(await db.getAllAsync('SELECT last_error FROM sync_outbox')).toEqual([
       { last_error: 'invalid' },
@@ -257,7 +349,12 @@ describe('pushOutbox', () => {
   it('acks a stale result that carries no row', async () => {
     await setWeight(db, USER, '2026-12-05', 80, NOW);
     const { opts } = server((body) => respond(body.changes.map(result('stale'))));
-    expect(await pushOutbox(db, USER, 'tok', opts)).toEqual({ kind: 'ok', pushed: 1, rejected: 0 });
+    expect(await pushOutbox(db, USER, 'tok', opts)).toEqual({
+      kind: 'ok',
+      pushed: 1,
+      rejected: 0,
+      recipesTouched: false,
+    });
     expect(await weightRow()).toMatchObject({ kg: 80 });
     expect(await pendingCount(db, USER)).toBe(0);
   });
@@ -274,6 +371,7 @@ describe('pushOutbox', () => {
       kind: 'ok',
       pushed: 0,
       rejected: 0,
+      recipesTouched: false,
     });
     expect(bodies).toEqual([]);
     expect(await db.getAllAsync('SELECT * FROM sync_outbox')).toEqual([]);

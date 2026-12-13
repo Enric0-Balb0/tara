@@ -124,6 +124,8 @@ describe('applyRows', () => {
   });
 
   it('applies children before parents within one transaction', async () => {
+    // In nodeDatabase le chiavi esterne sono spente nella transazione (come sul telefono): il
+    // test verifica la pragma, non il rinvio vero del controllo al commit.
     let deferred: unknown;
     await withApplying(db, async (txn) => {
       deferred = await txn.getFirstAsync('PRAGMA defer_foreign_keys');
@@ -193,6 +195,19 @@ describe('applyRows', () => {
     const result = await apply([weight('remote', 90, T1)]);
     expect(result.applied).toBe(0);
     expect(await weights()).toMatchObject([{ id: 'local', deleted_at: null }]);
+  });
+
+  it('stamps a rival tombstone above the incoming row when the clock is behind', async () => {
+    await writeLocal(weight('local', 80, T1));
+    await db.runAsync('DELETE FROM sync_outbox');
+    const ahead = '2026-12-05T11:00:00.000Z';
+    await apply([weight('remote', 90, ahead)]);
+    expect(
+      await db.getFirstAsync(
+        'SELECT updated_at, deleted_at FROM weight_entry WHERE id = ?',
+        'local',
+      ),
+    ).toEqual({ updated_at: '2026-12-05T11:00:00.001Z', deleted_at: '2026-12-05T11:00:00.001Z' });
   });
 
   it('resolves a collision on a plan-confirmed diary entry only', async () => {
