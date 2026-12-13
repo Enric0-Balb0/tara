@@ -262,6 +262,8 @@ export interface FoodDetail {
   nutrients: FoodNutrient[];
   /** Porzione dichiarata (RF-02): grammi o ml e nome ("vasetto"), se c'è. */
   serving: { grams: number; name: string | null } | null;
+  /** Barcode normalizzato di un alimento personale (RF-10). */
+  barcode: string | null;
 }
 
 interface FoodRow {
@@ -344,9 +346,11 @@ export async function getFood(db: SqlDatabase, id: string): Promise<FoodDetail |
       user_id: string | null;
       serving_g: number | null;
       serving_name: string | null;
+      barcode: string | null;
     }
   >(
-    `SELECT id, name, state, cooking, base_unit, brand, source, user_id, serving_g, serving_name
+    `SELECT id, name, state, cooking, base_unit, brand, source, user_id, serving_g, serving_name,
+            barcode
      FROM food WHERE id = ? AND deleted_at IS NULL`,
     id,
   );
@@ -370,6 +374,7 @@ export async function getFood(db: SqlDatabase, id: string): Promise<FoodDetail |
     personal: food.user_id !== null,
     nutrients,
     serving: food.serving_g === null ? null : { grams: food.serving_g, name: food.serving_name },
+    barcode: food.barcode,
   };
 }
 

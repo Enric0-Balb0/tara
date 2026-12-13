@@ -279,7 +279,8 @@
         "serving_g": "serving_size"
       },
       "local_only": [
-        "search_text"
+        "search_text",
+        "barcode"
       ],
       "embedded": {
         "nutrients": "nutrient_value"

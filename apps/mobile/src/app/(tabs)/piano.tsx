@@ -1,5 +1,4 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { type ComponentRef, useCallback, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -14,10 +13,10 @@ import { PressableScale } from '@/components/PressableScale';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Segmented } from '@/components/Segmented';
 import { TaraText } from '@/components/TaraText';
+import { useDatabase } from '@/data/DatabaseProvider';
 import { ensureMealSlots, type MealSlot } from '@/data/diaryStore';
 import { deletePlanItem, type PlanItem, planFor, updatePlanQuantity } from '@/data/planStore';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import {
   addDayType,
   type DayTarget,
@@ -54,7 +53,7 @@ interface Loaded {
  * giorni passati restano confrontati con il loro. In Oggi il piano diventa voci previste.
  */
 export default function PlanScreen() {
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const { session } = useSession();
   const userId = session?.user.id;

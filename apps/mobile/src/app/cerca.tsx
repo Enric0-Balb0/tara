@@ -1,5 +1,4 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, FlatList, Modal, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -15,6 +14,7 @@ import { SearchField } from '@/components/SearchField';
 import { TaraText } from '@/components/TaraText';
 import { useCatalog } from '@/data/CatalogProvider';
 import { type FoodHit, searchFoods } from '@/data/catalogStore';
+import { useDatabase } from '@/data/DatabaseProvider';
 import { ensureMealSlots } from '@/data/diaryStore';
 import { getDraft } from '@/data/recipeDraft';
 import { ingredientValues, recipesContaining } from '@/data/recipesStore';
@@ -33,7 +33,6 @@ import {
   unavailableFoodIds,
 } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import { foodCountLabel, toLocalDate } from '@/domain/diary';
 import { formatAmount } from '@/domain/format';
 import { catalogReadyNotice, downloadProgress, searchStatus } from '@/domain/searchStatus';
@@ -56,7 +55,7 @@ export default function SearchScreen() {
     plan?: string;
     ricetta?: string;
   }>();
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const { info, syncing, progress, refresh } = useCatalog();
   const [query, setQuery] = useState('');
   // I risultati restano legati alla ricerca che li ha prodotti.

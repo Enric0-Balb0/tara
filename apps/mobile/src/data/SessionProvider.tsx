@@ -1,5 +1,4 @@
 import type { Session } from '@supabase/supabase-js';
-import { useSQLiteContext } from 'expo-sqlite';
 import {
   createContext,
   type ReactNode,
@@ -12,11 +11,15 @@ import {
 
 import { API_URL } from '@/config';
 
+import { useDatabase } from './DatabaseProvider';
+import { clearAsideDatabases } from './dbEncryption';
+import { asideDatabasesPorts } from './dbEncryptionPorts';
 import { registerMe } from './me';
 import { wipePersonalData } from './privacyStore';
 import { nextSession, readStoredSession, runSignOut } from './session';
-import type { SqlDatabase } from './sql';
-import { AUTH_STORAGE_KEY, supabase } from './supabase';
+import { clearSharedFiles } from './sharedFiles';
+import { sharedFilesPorts } from './sharedFilesPorts';
+import { AUTH_STORAGE_KEY, authStorage, supabase } from './supabase';
 
 interface SessionState {
   /** Sessione salvata sul telefono: c'è finché non si esce (vedi `session.ts`). */
@@ -42,14 +45,16 @@ export function announceSignIn(accessToken: string): void {
 const SessionContext = createContext<SessionState | null>(null);
 
 /**
- * Sessione di Supabase Auth per tutta l'app. Il localStorage di expo-sqlite è sincrono:
- * la sessione salvata si legge al primo render, quindi l'app non mostra mai la schermata
- * di accesso a chi è già dentro, nemmeno per un istante.
+ * Sessione di Supabase Auth per tutta l'app. La sessione salvata (cifrata, vedi
+ * `secureSessionStorage.ts`) si legge al primo render con `peek`, sincrono: il gate d'avvio
+ * (`DatabaseProvider`) ha già atteso `authStorage.load([AUTH_STORAGE_KEY])` prima di montare
+ * questo provider, quindi l'app non mostra mai la schermata di accesso a chi è già dentro,
+ * nemmeno per un istante.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const [session, setSession] = useState<Session | null>(() =>
-    readStoredSession(localStorage.getItem(AUTH_STORAGE_KEY)),
+    readStoredSession(authStorage.peek(AUTH_STORAGE_KEY)),
   );
 
   useEffect(() => {
@@ -67,7 +72,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       runSignOut({
         wipe,
         userId,
-        wipeData: (id) => wipePersonalData(db, id),
+        wipeData: async (id) => {
+          await wipePersonalData(db, id);
+          // Anche i database messi da parte dalla cifratura (RNF-15): possono avere dati.
+          await clearAsideDatabases(asideDatabasesPorts);
+        },
+        // Export e immagini della giornata lasciati in cache (RNF-15).
+        clearFiles: () => clearSharedFiles(sharedFilesPorts),
         // scope local: supabase-js toglie la sessione da questo telefono prima della richiesta,
         // anche offline; l'errore restituito riguarda solo la revoca del token sul server, che
         // è un tentativo in più. Conta solo un'eccezione.

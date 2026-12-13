@@ -147,6 +147,7 @@ describe('getFood', () => {
       brand: null,
       personal: false,
       serving: null,
+      barcode: null,
       nutrients: [
         {
           code: 'energy_kcal',

@@ -1,0 +1,113 @@
+# Barcode (RF-10, RF-11, RF-12): senza fotocamera (emulatore) si scrive il codice a mano.
+# Codice di prova: 3017620422003, la Nutella di Ferrero, stabile su Open Food Facts da anni.
+# Prima lettura: nessun alimento tuo con quel codice, il backend risponde e il form si apre
+# precompilato; si salva e la scheda si apre. Seconda lettura: l'alimento è già nel catalogo
+# personale e si apre direttamente la scheda, senza rete.
+# Gira solo sulla development build con expo-camera e con il backend raggiungibile.
+appId: com.enricobalbo.tara
+name: Barcode
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+
+# Prima lettura: Open Food Facts precompila il form.
+- tapOn: Scansiona un codice a barre
+# Dopo clearState Android chiede di nuovo il permesso della fotocamera (l'emulatore ne ha una
+# virtuale): si consente, così resta coperto anche il percorso con la fotocamera.
+# Il dialogo arriva in ritardo dopo l'apertura dello scanner: si aspetta lui o la fotocamera.
+- extendedWaitUntil:
+    visible: "While using the app|Mentre usi l.app|Inquadra il codice a barre del prodotto"
+    timeout: 15000
+- tapOn:
+    text: "While using the app|Mentre usi l.app"
+    optional: true
+# Con la fotocamera consentita c'è il pulsante; senza permesso il campo è già aperto.
+- extendedWaitUntil:
+    visible:
+      id: campo-codice|codice-a-mano
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: codice-a-mano
+    commands:
+      - tapOn:
+          id: codice-a-mano
+# Il campo prende il fuoco da solo: mentre la tastiera si apre Maestro vede solo la tastiera,
+# quindi la si chiude prima di toccare il campo.
+- hideKeyboard
+- tapOn:
+    id: campo-codice
+# Non subflows/scrivi.yaml: con il tastierino numerico aperto Maestro non vede il campo,
+# quindi si chiude la tastiera prima di rileggerlo.
+- inputText: '3017620422003'
+- hideKeyboard
+- copyTextFrom:
+    id: campo-codice
+- assertTrue: ${maestro.copiedText === '3017620422003'}
+- tapOn:
+    id: cerca-codice
+# Il backend su Render Free può svegliarsi in una cinquantina di secondi (timeout dell'app: 20 s).
+- extendedWaitUntil:
+    visible:
+      id: nuovo-alimento
+    timeout: 60000
+- copyTextFrom:
+    id: campo-nome
+- assertTrue: ${maestro.copiedText.length > 0}
+# Il campo del codice sta in fondo al form, sotto i valori: la tastiera si chiude e si scorre.
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: campo-barcode
+    direction: DOWN
+    timeout: 15000
+- copyTextFrom:
+    id: campo-barcode
+- assertTrue: ${maestro.copiedText === '3017620422003'}
+- takeScreenshot: screenshots/barcode-form
+- tapOn: Salva nel mio catalogo
+- extendedWaitUntil:
+    visible: 'Fonte: Open Food Facts'
+    timeout: 15000
+- takeScreenshot: screenshots/barcode-scheda
+- back
+
+# Seconda lettura: lo stesso codice apre subito la scheda dal catalogo personale.
+- tapOn: Scansiona un codice a barre
+- extendedWaitUntil:
+    visible:
+      id: campo-codice|codice-a-mano
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: codice-a-mano
+    commands:
+      - tapOn:
+          id: codice-a-mano
+# Il campo prende il fuoco da solo: mentre la tastiera si apre Maestro vede solo la tastiera,
+# quindi la si chiude prima di toccare il campo.
+- hideKeyboard
+- tapOn:
+    id: campo-codice
+# Non subflows/scrivi.yaml: con il tastierino numerico aperto Maestro non vede il campo,
+# quindi si chiude la tastiera prima di rileggerlo.
+- inputText: '3017620422003'
+- hideKeyboard
+- copyTextFrom:
+    id: campo-codice
+- assertTrue: ${maestro.copiedText === '3017620422003'}
+- tapOn:
+    id: cerca-codice
+- extendedWaitUntil:
+    visible: 'Fonte: Open Food Facts'
+    timeout: 5000
+- assertNotVisible:
+    id: nuovo-alimento

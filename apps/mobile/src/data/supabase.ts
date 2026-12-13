@@ -1,7 +1,8 @@
 /**
  * Client Supabase per l'accesso (Supabase Auth). La sessione resta nel localStorage di
- * expo-sqlite, così si resta dentro tra un avvio e l'altro; il rinnovo del token gira solo
- * con l'app in primo piano. Niente polyfill per URL: Expo lo installa già.
+ * expo-sqlite, cifrata con una chiave nel SecureStore (`secureSessionStorage.ts`, RNF-15),
+ * così si resta dentro tra un avvio e l'altro; il rinnovo del token gira solo con l'app in
+ * primo piano. Niente polyfill per URL: Expo lo installa già.
  * Colla di piattaforma, fuori dai test di Vitest: la logica dell'accesso è in
  * `src/domain/accesso.ts`.
  */
@@ -11,6 +12,10 @@ import { createClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/config';
+
+import { createSecureSessionStorage } from './secureSessionStorage';
+import { secureKeyStore } from './secureStore';
+import { sessionCipher } from './sessionCipher';
 
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
   throw new Error(
@@ -24,9 +29,20 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
  */
 export const AUTH_STORAGE_KEY = 'tara-auth';
 
+/**
+ * Lo storage cifrato della sessione: il gate d'avvio attende `load([AUTH_STORAGE_KEY])`,
+ * poi `SessionProvider` legge la sessione con `peek`. Alla prima lettura la sessione in
+ * chiaro delle versioni precedenti viene cifrata sul posto.
+ */
+export const authStorage = createSecureSessionStorage({
+  kv: localStorage,
+  keyStore: secureKeyStore,
+  cipher: sessionCipher,
+});
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    storage: localStorage,
+    storage: authStorage,
     storageKey: AUTH_STORAGE_KEY,
     persistSession: true,
     autoRefreshToken: true,

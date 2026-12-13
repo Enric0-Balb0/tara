@@ -1,5 +1,4 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +13,7 @@ import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { type FoodDetail, getFood, getVariant } from '@/data/catalogStore';
+import { useDatabase } from '@/data/DatabaseProvider';
 import { addEntry, ensureMealSlots, lastQuantity, type MealSlot } from '@/data/diaryStore';
 import { addItem as addRecipeItem, getDraft } from '@/data/recipeDraft';
 import {
@@ -25,7 +25,6 @@ import {
 import { addPlanItem } from '@/data/planStore';
 import { isFavorite, setFavorite } from '@/data/quickStore';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import { minutesOfDay, slotForTime, toLocalDate } from '@/domain/diary';
 import { parseLabelValue } from '@/domain/foodForm';
 import { formatAmount, formatTime } from '@/domain/format';
@@ -52,7 +51,7 @@ export default function FoodScreen() {
     ricetta?: string;
   }>();
   const { id } = params;
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();

@@ -1,5 +1,4 @@
 import { useFocusEffect } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Modal, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -9,8 +8,8 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { TaraText } from '@/components/TaraText';
 import { WeightChart } from '@/components/WeightChart';
 import { WeightSheet } from '@/components/WeightSheet';
+import { useDatabase } from '@/data/DatabaseProvider';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import { deleteWeight, latestWeights, setWeight, weights } from '@/data/weightStore';
 import { addDays, dayLabel, shortDayLabel, toLocalDate } from '@/domain/diary';
 import { formatNumber } from '@/domain/format';
@@ -38,7 +37,7 @@ const kgSpoken = (kg: number) => `${formatNumber(kg, 1)} chili`;
  * degli ultimi 30 giorni e le ultime pesate, da correggere o eliminare con un tocco.
  */
 export default function TrendScreen() {
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const { session } = useSession();
   const userId = session?.user.id;
   const { colors } = useTheme();

@@ -329,6 +329,8 @@ NOT_IN_CONTRACT = {
     "nutrient_value_amount_non_negative",
     "nutrient_value_provenance_valid",
     "nutrient_value_confidence_range",
+    # Il barcode degli alimenti personali resta sul telefono (local_only nel contratto).
+    "food_barcode_valid",
 }
 
 

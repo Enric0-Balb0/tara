@@ -1,5 +1,4 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +10,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { useDatabase } from '@/data/DatabaseProvider';
 import {
   deleteSavedMeal,
   removeSavedMealItem,
@@ -22,7 +22,6 @@ import {
 } from '@/data/savedMealsStore';
 import { ingredientValues } from '@/data/recipesStore';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import { formatAmount } from '@/domain/format';
 import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -34,7 +33,7 @@ import { useTheme } from '@/theme/useTheme';
  */
 export default function SavedMealScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();

@@ -1,10 +1,9 @@
-import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { Alert } from 'react-native';
 
+import { useDatabase } from '@/data/DatabaseProvider';
 import { macroColorChoice, setMacroColorChoice } from '@/data/macroColorsStore';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 
 import type { MacroToken } from './colors';
 import type { MacroColorChoice } from './macroColors';
@@ -28,7 +27,7 @@ export const MacroColorsContext = createContext<MacroColorsState | null>(null);
  * qui solo il collegamento con il database, la sessione e React.
  */
 export function MacroColorsProvider({ children }: { children: ReactNode }) {
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const { session } = useSession();
   const userId = session?.user.id;
   const [choice, setChoice] = useState<MacroColorChoice>({});

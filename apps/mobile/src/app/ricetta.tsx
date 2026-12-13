@@ -1,5 +1,4 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +12,7 @@ import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { useDatabase } from '@/data/DatabaseProvider';
 import {
   clearDraft,
   getDraft,
@@ -33,7 +33,6 @@ import {
   updateRecipe,
 } from '@/data/recipesStore';
 import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
 import { formatAmount } from '@/domain/format';
 import { MISSING_INGREDIENT_TEXT, recipeValues } from '@/domain/recipe';
 import { space, touch } from '@/theme/layout';
@@ -56,7 +55,7 @@ const typed = (value: number) => String(value).replace('.', ',');
  */
 export default function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const db: SqlDatabase = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();

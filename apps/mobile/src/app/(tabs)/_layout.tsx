@@ -17,7 +17,7 @@ function tabIcon(name: IconName) {
 /**
  * Le quattro tab di docs/design.md. Ognuna disegna la sua intestazione (ScreenHeader, titolo
  * grande) al posto di quella nativa; il profilo si apre dall'intestazione di Oggi. La ricerca
- * sta sopra le tab, a un tocco da ogni schermata; lo scanner arriva in F1 (RF-10).
+ * sta sopra le tab, a un tocco da ogni schermata; accanto c'è lo scanner (RF-10).
  */
 export default function TabsLayout() {
   const { colors } = useTheme();
@@ -26,7 +26,10 @@ export default function TabsLayout() {
     <Tabs
       tabBar={(props) => (
         <View>
-          <SearchDock onSearch={() => router.push('/cerca')} />
+          <SearchDock
+            onSearch={() => router.push('/cerca')}
+            onScan={() => router.push('/scansiona')}
+          />
           <BottomTabBar {...props} />
         </View>
       )}

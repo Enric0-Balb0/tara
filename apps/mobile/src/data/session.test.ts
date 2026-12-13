@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   nextSession,
@@ -88,6 +88,10 @@ describe('nextSession', () => {
 });
 
 describe('runSignOut', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const steps = () => {
     const calls: string[] = [];
     return {
@@ -95,34 +99,37 @@ describe('runSignOut', () => {
       wipeData: async (userId: string) => {
         calls.push(`wipe ${userId}`);
       },
+      clearFiles: async () => {
+        calls.push('clearFiles');
+      },
       endSession: async () => {
         calls.push('signOut');
       },
     };
   };
 
-  it('con wipe pulisce prima ed esce dopo', async () => {
+  it('con wipe pulisce il database, poi i file condivisi, ed esce per ultimo', async () => {
     const s = steps();
     await runSignOut({ wipe: true, userId: 'u-1', ...s });
-    expect(s.calls).toEqual(['wipe u-1', 'signOut']);
+    expect(s.calls).toEqual(['wipe u-1', 'clearFiles', 'signOut']);
   });
 
-  it('senza wipe, o senza utente, esce soltanto', async () => {
+  it('senza wipe, o senza utente, toglie i file condivisi ed esce', async () => {
     const a = steps();
     await runSignOut({ wipe: false, userId: 'u-1', ...a });
-    expect(a.calls).toEqual(['signOut']);
+    expect(a.calls).toEqual(['clearFiles', 'signOut']);
     const b = steps();
     await runSignOut({ wipe: true, userId: null, ...b });
-    expect(b.calls).toEqual(['signOut']);
+    expect(b.calls).toEqual(['clearFiles', 'signOut']);
   });
 
   it('se la pulizia fallisce non esce e lo dice', async () => {
     const s = steps();
     const failure = await runSignOut({
+      ...s,
       wipe: true,
       userId: 'u-1',
       wipeData: () => Promise.reject(new Error('disco')),
-      endSession: s.endSession,
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(SignOutError);
     expect(failure).toMatchObject({ step: 'wipe', wiped: false });
@@ -133,12 +140,48 @@ describe('runSignOut', () => {
     });
   });
 
+  it('con wipe, se i file condivisi non si cancellano non esce: fanno parte della pulizia', async () => {
+    const s = steps();
+    const cause = new Error('cache');
+    const failure = await runSignOut({
+      ...s,
+      wipe: true,
+      userId: 'u-1',
+      clearFiles: () => Promise.reject(cause),
+    }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(SignOutError);
+    expect(failure).toMatchObject({ step: 'wipe', wiped: false, cause });
+    expect(s.calls).toEqual(['wipe u-1']);
+    expect(signOutFailure(failure)).toEqual({
+      title: 'Non sono riuscito a cancellare i dati',
+      message: 'Non sei uscito. Riprova.',
+    });
+  });
+
+  it("senza wipe, un errore sui file condivisi finisce nel log e l'uscita continua", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const cause = new Error('cache');
+    // Uscita semplice, e wipe chiesto senza un utente: in nessuno dei due c'è una pulizia.
+    for (const userId of ['u-1', null]) {
+      const s = steps();
+      await runSignOut({
+        ...s,
+        wipe: userId === null,
+        userId,
+        clearFiles: () => Promise.reject(cause),
+      });
+      expect(s.calls).toEqual(['signOut']);
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('File condivisi'), cause);
+  });
+
   it("se la pulizia riesce e l'uscita no, dice che i dati sono già cancellati", async () => {
     const s = steps();
     const failure = await runSignOut({
+      ...s,
       wipe: true,
       userId: 'u-1',
-      wipeData: s.wipeData,
       endSession: () => Promise.reject(new Error('rete')),
     }).catch((error: unknown) => error);
     expect(failure).toMatchObject({ step: 'signOut', wiped: true });
@@ -153,6 +196,7 @@ describe('runSignOut', () => {
       wipe: false,
       userId: 'u-1',
       wipeData: async () => undefined,
+      clearFiles: async () => undefined,
       endSession: () => Promise.reject(new Error('rete')),
     }).catch((error: unknown) => error);
     expect(signOutFailure(failure)).toEqual({
