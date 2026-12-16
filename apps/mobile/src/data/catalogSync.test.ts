@@ -62,6 +62,13 @@ async function downloadFirstCatalog() {
   return catalogInfo(db);
 }
 
+async function recipesStale() {
+  const row = await db.getFirstAsync<{ value: string }>(
+    "SELECT value FROM sync_state WHERE key = 'recipes_stale'",
+  );
+  return row?.value ?? null;
+}
+
 describe('syncCatalog', () => {
   it('al primo avvio scarica il catalogo', async () => {
     const { fetch, requests } = server(ok(snapshotText(), '"v1"'));
@@ -140,12 +147,12 @@ describe('syncCatalog', () => {
 
   it('se il ricalcolo delle ricette fallisce la sincronizzazione riesce lo stesso', async () => {
     await downloadFirstCatalog();
+    expect(await recipesStale()).toBe('0');
     await db.execAsync('DROP TABLE recipe_item; DROP TABLE recipe');
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { fetch } = server(ok(snapshotText(TEST_FOODS, 'v2'), '"v2"'));
     expect(await sync(fetch, LATER)).toMatchObject({ kind: 'updated', version: 'v2' });
-    expect(error).toHaveBeenCalled();
-    error.mockRestore();
+    // Il segno resta: il ricalcolo riparte al prossimo avvio o giro di sincronizzazione.
+    expect(await recipesStale()).toBe('1');
   });
 
   it('se il catalogo nuovo non ha più un ingrediente la ricetta tiene i valori di prima', async () => {

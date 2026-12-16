@@ -23,6 +23,15 @@ export type PushOutcome =
   | { kind: 'ok'; pushed: number; rejected: number; recipesTouched: boolean }
   | { kind: 'failed'; reason: SyncFailure };
 
+/**
+ * Il token e il timeout della prossima richiesta, chiesti subito prima di farla; null se
+ * l'utente non c'è più (uscito, o un altro utente sul telefono): allora non si invia niente.
+ */
+export type RequestAuth = () => Promise<{ token: string; timeoutMs: number } | null>;
+
+/** Un token fisso con il timeout delle opzioni, o `RequestAuth` per ogni richiesta. */
+export type PushAuth = string | RequestAuth;
+
 export interface PushOptions extends SyncApiOptions {
   /** Istante delle scritture del telefono nell'applicare le righe `stale`. */
   now?: Date;
@@ -71,19 +80,23 @@ function matches(result: PushResult, change: Change): boolean {
 async function sendBatch(
   db: SqlDatabase,
   userId: string,
-  token: string,
+  auth: PushAuth,
   opts: PushOptions,
   batch: readonly Pending[],
   totals: Totals,
 ): Promise<SyncFailure | null> {
+  const slot =
+    typeof auth === 'string' ? { token: auth, timeoutMs: opts.timeoutMs } : await auth();
+  // Senza sessione il lotto resta in coda, intatto.
+  if (slot === null) return 'unauthorized';
   const response = await pushChanges(
-    token,
+    slot.token,
     {
       device_id: await deviceId(db),
       schema_version: SCHEMA_VERSION,
       changes: batch.map((pending) => pending.change),
     },
-    opts,
+    { ...opts, timeoutMs: slot.timeoutMs },
   );
   // Ogni fallimento (anche il 403 del consenso) lascia in coda tutte le righe del lotto.
   if (response.kind === 'failed') return response.reason;
@@ -146,7 +159,7 @@ async function sendBatch(
 async function pushTables(
   db: SqlDatabase,
   userId: string,
-  token: string,
+  auth: PushAuth,
   opts: PushOptions,
   tables: readonly string[],
 ): Promise<PushOutcome> {
@@ -178,7 +191,7 @@ async function pushTables(
         continue;
       }
       if (batch.length > 0 && (batch.length >= MAX_ROWS || bytes + size > MAX_BYTES)) {
-        const failure = await sendBatch(db, userId, token, opts, batch, totals);
+        const failure = await sendBatch(db, userId, auth, opts, batch, totals);
         if (failure) return { kind: 'failed', reason: failure };
         batch = [];
         bytes = ENVELOPE_BYTES;
@@ -188,7 +201,7 @@ async function pushTables(
     }
   }
   if (batch.length > 0) {
-    const failure = await sendBatch(db, userId, token, opts, batch, totals);
+    const failure = await sendBatch(db, userId, auth, opts, batch, totals);
     if (failure) return { kind: 'failed', reason: failure };
   }
   return { kind: 'ok', ...totals };
@@ -198,25 +211,25 @@ async function pushTables(
 export function pushConsent(
   db: SqlDatabase,
   userId: string,
-  token: string,
+  auth: PushAuth,
   opts: PushOptions,
 ): Promise<PushOutcome> {
-  return pushTables(db, userId, token, opts, ['consent_record']);
+  return pushTables(db, userId, auth, opts, ['consent_record']);
 }
 
 /** Tutta la coda dell'utente: prima il consenso, poi il resto in ordine genitori → figli. */
 export async function pushOutbox(
   db: SqlDatabase,
   userId: string,
-  token: string,
+  auth: PushAuth,
   opts: PushOptions,
 ): Promise<PushOutcome> {
-  const consent = await pushConsent(db, userId, token, opts);
+  const consent = await pushConsent(db, userId, auth, opts);
   if (consent.kind === 'failed') return consent;
   const rest = await pushTables(
     db,
     userId,
-    token,
+    auth,
     opts,
     SYNC_TABLES.filter((table) => table !== 'consent_record'),
   );
