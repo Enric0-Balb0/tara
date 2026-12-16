@@ -1,13 +1,13 @@
 /**
  * Righe sul filo della sincronizzazione (RNF-03): dalla tabella del telefono al JSON del
  * contratto e ritorno. Sul filo ci sono le colonne del telefono, tranne quelle solo locali
- * (`search_text`); lo snapshot dei valori è un oggetto, i booleani sono `true`/`false` e un
+ * (`search_text` e `barcode` di un alimento); lo snapshot dei valori è un oggetto, i booleani sono `true`/`false` e un
  * alimento personale porta con sé i suoi `nutrients` (le ricette no: si ricalcolano qui).
  */
 
 import { foodSearchText } from './foodsStore';
 import type { SqlDatabase, SqlValue } from './sql';
-import { syncKey } from './syncContract';
+import { localOnlyColumns, syncKey } from './syncContract';
 
 /** Una riga come viaggia sul filo: nomi di colonna del telefono e valori JSON. */
 export type WireRow = Record<string, unknown>;
@@ -18,7 +18,6 @@ export interface RowVersion {
   origin_device: string;
 }
 
-const LOCAL_ONLY = new Set(['search_text']);
 const JSON_COLUMNS = new Set(['nutrients_snapshot']);
 const BOOL_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   consent_record: ['age_confirmed'],
@@ -69,7 +68,8 @@ export async function readWireRow(
   const keys = syncKey(table);
   const values = JSON.parse(rowKey) as unknown;
   if (!Array.isArray(values) || values.length !== keys.length) return null;
-  const columns = (await tableColumns(db, table)).filter((column) => !LOCAL_ONLY.has(column));
+  const localOnly = localOnlyColumns(table);
+  const columns = (await tableColumns(db, table)).filter((column) => !localOnly.includes(column));
   const row = await db.getFirstAsync<WireRow>(
     `SELECT ${columns.join(', ')} FROM ${table}
      WHERE user_id = ? AND ${keys.map((key) => `${key} = ?`).join(' AND ')}`,
@@ -102,14 +102,16 @@ function toSql(value: unknown): SqlValue {
 
 /**
  * Scrive (o sostituisce) una riga arrivata dal server. Le chiavi che la tabella non ha si
- * ignorano. Per un `food` ricava `search_text` e, se la riga porta `nutrients`, sostituisce i
- * suoi valori; una ricetta tiene i valori calcolati qui.
+ * ignorano, e le colonne solo locali (il barcode) restano quelle del telefono. Per un `food`
+ * ricava `search_text` e, se la riga porta `nutrients`, sostituisce i suoi valori; una ricetta
+ * tiene i valori calcolati qui.
  */
 export async function writeWireRow(db: SqlDatabase, table: string, row: WireRow): Promise<void> {
   const known = await tableColumns(db, table);
+  const localOnly = localOnlyColumns(table);
   const values = new Map<string, SqlValue>();
   for (const column of known) {
-    if (!LOCAL_ONLY.has(column) && column in row) values.set(column, toSql(row[column]));
+    if (!localOnly.includes(column) && column in row) values.set(column, toSql(row[column]));
   }
   if (table === 'food') {
     values.set(

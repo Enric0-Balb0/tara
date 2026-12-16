@@ -72,6 +72,21 @@ describe('wire rows', () => {
     ]);
   });
 
+  it('keeps the barcode of a food on the phone: never sent, never cleared by a pull', async () => {
+    const food = structuredClone(contract.tables.food!.example);
+    await withApplying(db, async (txn) => {
+      await writeWireRow(txn, 'food', food);
+      await txn.runAsync("UPDATE food SET barcode = '3017620422003' WHERE id = ?", food.id as string);
+      await writeWireRow(txn, 'food', { ...food, name: 'Yogurt', barcode: '96385074' });
+    });
+    expect(
+      await db.getFirstAsync('SELECT name, barcode FROM food WHERE id = ?', food.id as string),
+    ).toEqual({ name: 'Yogurt', barcode: '3017620422003' });
+    expect(await readWireRow(db, USER, 'food', rowKeyOf('food', food))).not.toHaveProperty(
+      'barcode',
+    );
+  });
+
   it('omits the values of a recipe and keeps its local ones', async () => {
     const food: Record<string, unknown> = {
       ...structuredClone(contract.tables.food!.example),
