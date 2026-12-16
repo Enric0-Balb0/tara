@@ -67,7 +67,7 @@ Un nuovo prodotto entra nel catalogo da barcode, foto dell'etichetta o inserimen
 
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
-| RF-10 | Scansione barcode con catena di ricerca: catalogo personale → Open Food Facts → foto etichetta → inserimento manuale. | M | F1 |
+| RF-10 | Scansione barcode con catena di ricerca: catalogo personale → Open Food Facts → foto etichetta → inserimento manuale. Fatto il 13/12 (#103) senza il passo della foto dell'etichetta, che arriva con l'AI (RF-13). Il barcode di un alimento personale per ora resta sul telefono: nel contratto della sync è `local_only`, perché il server lo accetta solo per il catalogo (decisione provvisoria). | M | F1 |
 | RF-11 | I dati di Open Food Facts arrivano in un form precompilato; alla conferma se ne salva una copia nel catalogo personale. | M | F1 |
 | RF-12 | Se mancano kcal, proteine, carboidrati o grassi, l'app apre direttamente l'acquisizione dell'etichetta. L'energia conta come presente anche se Open Food Facts dà solo i kJ: il proxy non converte, l'app ricava i kcal e li segna come stimati. Finché non c'è l'AI (F3), il form si apre con quei campi evidenziati e il messaggio "Open Food Facts non ha tutti i valori: copiali dall'etichetta". | M | F1 |
 
@@ -125,7 +125,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | RF-44 | Preferiti, recenti, copia di un pasto da un altro giorno, copia di una giornata intera. | M | F1 |
 | RF-45 | Riepilogo di kcal e macro consumati, target e residuo, per pasto e per giornata. | M | F1 |
 | RF-46 | Inserimento testuale rapido ("riso 80 pollo 200 olio 10") con parser deterministico sul catalogo personale; voci ambigue risolte con una scelta. | S | F2 |
-| RF-47 | Immagine della giornata come etichetta (totali contro il piano, pasti con voci e grammi, attribuzione delle fonti) da condividere. | S | F1 |
+| RF-47 | Immagine della giornata come etichetta (totali contro il piano, pasti con voci e grammi, attribuzione delle fonti) da condividere. Fatto: su main con #103 il 13/12; il PNG passa da `cache/tara-share`, che si cancella all'uscita. | S | F1 |
 | RF-130 | Piano alimentare per tipo di giornata: pasti con alimenti e grammi; il diario del giorno parte dal piano con voci previste, confermabili una per una o per pasto, modificabili e sostituibili. | M | F1 |
 
 ### Target, tipi di giornata e fasi della dieta
