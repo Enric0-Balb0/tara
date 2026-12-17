@@ -275,8 +275,9 @@ export async function refreshStaleRecipes(db: SqlDatabase): Promise<void> {
       await refreshAll(db, await liveRecipeIds(db));
       await db.runAsync("UPDATE sync_state SET value = '0' WHERE key = ?", RECIPES_STALE);
     });
-  } catch {
+  } catch (error) {
     // Il segno resta: si riprova al prossimo giro.
+    console.error('Ricalcolo delle ricette non riuscito', error);
   }
 }
 

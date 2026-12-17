@@ -43,6 +43,27 @@ const cursorKey = (userId: string) => `cursor:${userId}`;
 const epochKey = (userId: string) => `epoch:${userId}`;
 const lastSuccessKey = (userId: string) => `last_success_at:${userId}`;
 
+/**
+ * Colonne che puntano a un alimento senza chiave esterna sul telefono, come `FOOD_REFS` del
+ * server: un alimento a cui punta ancora una di queste righe vive non si cancella. Una ricetta
+ * legge i suoi ingredienti anche se eliminati, e senza di loro non si modifica più.
+ */
+const FOOD_REFS: Readonly<Record<string, string>> = {
+  favorite_food: 'food_id',
+  saved_meal_item: 'food_id',
+  recipe_item: 'ingredient_food_id',
+};
+
+/** Nessuna riga viva dell'utente punta all'alimento `<alias>.id`. */
+const noLiveFoodRefs = (alias: string) =>
+  Object.entries(FOOD_REFS)
+    .map(
+      ([table, column]) =>
+        `NOT EXISTS (SELECT 1 FROM ${table} AS r WHERE r.user_id = ${alias}.user_id
+           AND r.${column} = ${alias}.id AND r.deleted_at IS NULL)`,
+    )
+    .join(' AND ');
+
 /** Le tabelle sincronizzate dai figli ai genitori: l'ordine di ogni cancellazione. */
 const CHILDREN_FIRST = PERSONAL_TABLES.filter((table) => SYNC_TABLES.includes(table));
 
@@ -134,6 +155,7 @@ async function dropRows(
         `NOT EXISTS (SELECT 1 FROM ${link.table} AS c
            WHERE c.${link.column} = ${table}.${link.parentColumn})`,
     ),
+    ...(table === 'food' ? [noLiveFoodRefs('food')] : []),
   ].join(' AND ');
   const args = [userId, ...params];
   if (table === 'food') {
@@ -147,7 +169,8 @@ async function dropRows(
 
 /**
  * Toglie i tombstone dell'utente più vecchi di 30 giorni che non sono in coda (spec 6.7),
- * dai figli ai genitori; un genitore a cui punta ancora un figlio resta. Una ricetta non ha
+ * dai figli ai genitori; un genitore a cui punta ancora un figlio resta, e così un alimento
+ * a cui punta ancora un preferito, un ingrediente o un pasto salvato vivo. Una ricetta non ha
  * tombstone suo: se ne va con quello del suo alimento, se non ha più ingredienti.
  */
 export async function purgeLocalTombstones(
@@ -165,7 +188,8 @@ export async function purgeLocalTombstones(
           table,
           `EXISTS (SELECT 1 FROM food AS f WHERE f.id = recipe.food_id AND f.deleted_at < ?
              AND NOT EXISTS (SELECT 1 FROM sync_outbox AS o WHERE o.user_id = f.user_id
-               AND o.table_name = 'food' AND o.row_key = json_array(f.id)))`,
+               AND o.table_name = 'food' AND o.row_key = json_array(f.id))
+             AND ${noLiveFoodRefs('f')})`,
           [cutoff],
         );
       } else if (await hasTombstones(txn, table)) {
@@ -307,7 +331,12 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
     return failed('invalid');
   }
 
-  await purgeLocalTombstones(db, userId, now);
+  try {
+    await purgeLocalTombstones(db, userId, now);
+  } catch (error) {
+    // Dati e cursore sono già salvati: la pulizia riprova al prossimo giro.
+    console.error('Pulizia dei tombstone non riuscita', error);
+  }
   const at = ctx.now().toISOString();
   await writeState(db, lastSuccessKey(userId), at);
   return {
@@ -324,7 +353,9 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
  * `gone` non cancella niente qui: la pulizia spetta a chi chiama.
  */
 export async function runSync(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
-  const outcome = await round(db, ctx);
-  await refreshStaleRecipes(db);
-  return outcome;
+  try {
+    return await round(db, ctx);
+  } finally {
+    await refreshStaleRecipes(db);
+  }
 }

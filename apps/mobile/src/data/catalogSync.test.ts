@@ -149,8 +149,11 @@ describe('syncCatalog', () => {
     await downloadFirstCatalog();
     expect(await recipesStale()).toBe('0');
     await db.execAsync('DROP TABLE recipe_item; DROP TABLE recipe');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { fetch } = server(ok(snapshotText(TEST_FOODS, 'v2'), '"v2"'));
     expect(await sync(fetch, LATER)).toMatchObject({ kind: 'updated', version: 'v2' });
+    expect(error).toHaveBeenCalledWith('Ricalcolo delle ricette non riuscito', expect.any(Error));
+    error.mockRestore();
     // Il segno resta: il ricalcolo riparte al prossimo avvio o giro di sincronizzazione.
     expect(await recipesStale()).toBe('1');
   });

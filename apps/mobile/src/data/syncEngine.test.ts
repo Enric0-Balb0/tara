@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createRecipe, markRecipesStale, refreshStaleRecipes } from './recipesStore';
+import { createFood, deleteFood } from './foodsStore';
+import {
+  createRecipe,
+  markRecipesStale,
+  recipeDetail,
+  refreshStaleRecipes,
+  setCookedWeight,
+  updateRecipe,
+} from './recipesStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import type { PushBody, PushResult } from './syncApi';
@@ -509,8 +517,10 @@ describe('runSync', () => {
         failRecompute ? Promise.reject(new Error('boom')) : db.withTransactionAsync(task),
     };
 
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await runSync(flaky, context(server))).toMatchObject({ kind: 'ok' });
     expect(await state('recipes_stale')).toBe('1');
+    error.mockRestore();
 
     failRecompute = false;
     expect(await runSync(flaky, context(server))).toMatchObject({ kind: 'ok' });
@@ -546,8 +556,80 @@ describe('runSync', () => {
       withTransactionAsync: () => Promise.reject(new Error('boom')),
     };
 
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await runSync(flaky, context(server))).toMatchObject({ kind: 'ok', pending: 0 });
     expect(await state('recipes_stale')).toBe('1');
+    error.mockRestore();
+  });
+  it('takes the new-epoch path when the epoch changes in the middle of a pull', async () => {
+    const server = fakeServer({ pageSize: 1 });
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    server.put('weight_entry', weight('w-2', '2026-12-02', 82));
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+    await clearQueue(); // una riga locale già confermata, che il server non ha
+    // Il backup viene ripristinato dopo la prima pagina del primo pull di sempre.
+    server.state.intercept = (request) => {
+      if (request.path === '/v1/sync/pull' && server.pulls().length === 2) {
+        server.state.epoch = RESTORED;
+      }
+      return undefined;
+    };
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', pending: 0 });
+
+    expect(await weights()).toHaveLength(3);
+    // Le righe della prima pagina non erano ancora applicate: si reinvia solo quella locale.
+    const resent = server.pushes().flatMap((push) => push.body!.changes);
+    expect(resent.map((change) => change.row.date)).toEqual(['2026-12-05']);
+    const asked = server.pulls().map((pull) => [pull.query.get('since'), pull.query.get('epoch')]);
+    expect(asked.slice(0, 3)).toEqual([
+      ['0', ''],
+      ['1', EPOCH],
+      ['0', RESTORED],
+    ]);
+    expect(await state(`epoch:${USER}`)).toBe(RESTORED);
+  });
+
+  it('retries the recipes even when the round throws', async () => {
+    const server = fakeServer();
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+    await markRecipesStale(db);
+    // La prima transazione sulla connessione principale (l'ack del push) fallisce.
+    let calls = 0;
+    const broken: SqlDatabase = {
+      ...db,
+      withTransactionAsync: (task) =>
+        ++calls === 1 ? Promise.reject(new Error('disk I/O error')) : db.withTransactionAsync(task),
+    };
+
+    await expect(runSync(broken, context(server))).rejects.toThrow('disk I/O error');
+    expect(await state('recipes_stale')).toBe('0');
+  });
+
+  it('keeps a successful round when the tombstone purge fails', async () => {
+    const server = fakeServer();
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    let exclusive = 0;
+    const busy: SqlDatabase = {
+      ...db,
+      // La prima transazione esclusiva applica il pull; la seconda (la pulizia) è occupata.
+      withExclusiveTransactionAsync: (task) =>
+        ++exclusive === 2
+          ? Promise.reject(new Error('database is locked'))
+          : db.withExclusiveTransactionAsync(task),
+    };
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(await runSync(busy, context(server))).toEqual({
+      kind: 'ok',
+      at: NOW.toISOString(),
+      pending: 0,
+      rejected: 0,
+    });
+    expect(await weights()).toEqual(['w-1']);
+    expect(await state(`last_success_at:${USER}`)).toBe(NOW.toISOString());
+    expect(error).toHaveBeenCalledWith('Pulizia dei tombstone non riuscita', expect.any(Error));
+    error.mockRestore();
   });
 });
 
@@ -597,7 +679,10 @@ describe('refreshStaleRecipes', () => {
       ...db,
       withTransactionAsync: () => Promise.reject(new Error('boom')),
     };
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await refreshStaleRecipes(broken);
+    expect(error).toHaveBeenCalledWith('Ricalcolo delle ricette non riuscito', expect.any(Error));
+    error.mockRestore();
     expect(await state('recipes_stale')).toBe('1');
     expect(await kcal()).toBeNull();
 
@@ -729,6 +814,152 @@ describe('purgeLocalTombstones', () => {
 
     expect(await db.getAllAsync('SELECT food_id FROM recipe')).toHaveLength(1);
     expect(await db.getAllAsync("SELECT id FROM food WHERE id = 'recipe-old'")).toHaveLength(1);
+  });
+
+  const WHEY = {
+    name: 'Whey',
+    brand: null,
+    state: 'not_applicable' as const,
+    baseUnit: 'g' as const,
+    values: { energy_kcal: 400 },
+  };
+
+  it('keeps a deleted food that a live recipe still uses', async () => {
+    const whey = await createFood(db, USER, WHEY, new Date(old));
+    const recipe = await createRecipe(
+      db,
+      USER,
+      {
+        name: 'Pancake proteici',
+        yield: { mode: 'weight', cookedWeightG: 150 },
+        items: [{ foodId: whey, gramsRaw: 30 }],
+      },
+      new Date(old),
+    );
+    await deleteFood(db, USER, whey, new Date(old));
+    await clearQueue();
+
+    await purgeLocalTombstones(db, USER, NOW);
+
+    expect(await db.getAllAsync('SELECT id FROM food WHERE id = ?', whey)).toHaveLength(1);
+    expect(
+      await db.getAllAsync('SELECT nutrient_code FROM nutrient_value WHERE food_id = ?', whey),
+    ).toHaveLength(1);
+    expect((await recipeDetail(db, USER, recipe))?.missingIngredients).toEqual([]);
+    expect(await setCookedWeight(db, USER, recipe, 160, NOW)).toBe('updated');
+    expect(
+      await updateRecipe(
+        db,
+        USER,
+        recipe,
+        {
+          name: 'Pancake',
+          yield: { mode: 'weight', cookedWeightG: 160 },
+          items: [{ foodId: whey, gramsRaw: 40 }],
+        },
+        NOW,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps a deleted food that a live favorite or saved meal item points to', async () => {
+    for (const id of ['fav-food', 'meal-food', 'dead-ref-food']) {
+      await db.runAsync(
+        `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, created_at,
+           updated_at, deleted_at)
+         VALUES (?, ?, 'Barretta', 'not_applicable', 'g', 'barretta', 'label', ?, ?, ?)`,
+        id,
+        USER,
+        old,
+        old,
+        old,
+      );
+    }
+    await db.runAsync(
+      `INSERT INTO favorite_food (id, user_id, food_id, food_name, food_state, created_at,
+         updated_at, deleted_at)
+       VALUES ('fav', ?, 'fav-food', 'Barretta', 'not_applicable', ?, ?, NULL),
+              ('fav-dead', ?, 'dead-ref-food', 'Barretta', 'not_applicable', ?, ?, ?)`,
+      USER,
+      old,
+      old,
+      USER,
+      recent,
+      recent,
+      recent,
+    );
+    await db.runAsync(
+      `INSERT INTO saved_meal (id, user_id, name, created_at, updated_at)
+       VALUES ('meal', ?, 'Spuntino', ?, ?)`,
+      USER,
+      old,
+      old,
+    );
+    await db.runAsync(
+      `INSERT INTO saved_meal_item (id, user_id, saved_meal_id, food_id, food_name, food_state,
+         quantity, unit, position, created_at, updated_at)
+       VALUES ('item', ?, 'meal', 'meal-food', 'Barretta', 'not_applicable', 50, 'g', 0, ?, ?)`,
+      USER,
+      old,
+      old,
+    );
+    await clearQueue();
+
+    await purgeLocalTombstones(db, USER, NOW);
+
+    // Un riferimento già eliminato (un tombstone recente) non trattiene l'alimento.
+    const foods = await db.getAllAsync<{ id: string }>('SELECT id FROM food ORDER BY id');
+    expect(foods.map((food) => food.id)).toEqual(['fav-food', 'meal-food']);
+  });
+
+  it('keeps a deleted recipe and its food while another live recipe uses it', async () => {
+    const base = await createRecipe(
+      db,
+      USER,
+      { name: 'Impasto', yield: { mode: 'portions', portions: 1 }, items: [] },
+      new Date(old),
+    );
+    await db.runAsync('UPDATE food SET deleted_at = ?, updated_at = ? WHERE id = ?', old, old, base);
+    await createRecipe(
+      db,
+      USER,
+      {
+        name: 'Pizza',
+        yield: { mode: 'portions', portions: 2 },
+        items: [{ foodId: base, gramsRaw: 200 }],
+      },
+      new Date(old),
+    );
+    await clearQueue();
+
+    await purgeLocalTombstones(db, USER, NOW);
+
+    expect(await db.getAllAsync('SELECT food_id FROM recipe WHERE food_id = ?', base)).toHaveLength(
+      1,
+    );
+    expect(await db.getAllAsync('SELECT id FROM food WHERE id = ?', base)).toHaveLength(1);
+  });
+
+  it('removes nothing a live recipe still uses after a reset', async () => {
+    const server = fakeServer();
+    const whey = await createFood(db, USER, WHEY, NOW);
+    await createRecipe(
+      db,
+      USER,
+      {
+        name: 'Pancake proteici',
+        yield: { mode: 'portions', portions: 1 },
+        items: [{ foodId: whey, gramsRaw: 30 }],
+      },
+      NOW,
+    );
+    await runSync(db, context(server));
+    // Il server ha ancora la ricetta ma non più l'alimento, purgato oltre il cursore.
+    server.state.rows.delete(`food|${whey}`);
+    server.state.purgedSeq = 100;
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok' });
+    expect(await db.getAllAsync('SELECT id FROM food WHERE id = ?', whey)).toHaveLength(1);
   });
 
   it('runs after a successful round', async () => {
