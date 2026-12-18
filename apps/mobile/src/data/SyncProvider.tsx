@@ -19,7 +19,7 @@ import { refreshStaleRecipes } from './recipesStore';
 import { signOutFailure } from './session';
 import { useSession } from './SessionProvider';
 import { supabase } from './supabase';
-import { runSync, type SyncOutcome, syncStatus } from './syncEngine';
+import { type SyncOutcome, syncStatus, syncWithConsent } from './syncEngine';
 import { pendingCount } from './syncOutbox';
 import {
   createSyncScheduler,
@@ -113,7 +113,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const created = createSyncScheduler({
       run: async () => {
         await startup.current;
-        return runSync(db, { userId, getToken, apiUrl: API_URL, now: () => new Date() });
+        // Senza consenso su questo telefono solo le righe di consenso (spec 6.9): il consenso
+        // si legge dal database a ogni giro, la stessa fonte di `ConsentProvider`.
+        return syncWithConsent(db, { userId, getToken, apiUrl: API_URL, now: () => new Date() });
       },
       status: () => syncStatus(db, userId),
       onGone: async (message) => {

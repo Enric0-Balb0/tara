@@ -27,16 +27,17 @@ export default function ProfileScreen() {
   const sync = useSync();
   const syncText = describeSync(sync.state, new Date());
   const [measuring, setMeasuring] = useState(false);
+  const [wiping, setWiping] = useState(false);
   const status = describeCatalog(catalog.info, catalog.last, catalog.syncing);
   const rowStyle = [styles.row, { backgroundColor: colors.surface, borderColor: colors.border }];
 
   // Un'uscita non riuscita lo dice, distinguendo la pulizia dall'uscita (session.ts).
-  const leave = (wipe: boolean) => () =>
-    void signOut({ wipe }).catch((error: unknown) => {
-      console.error('Uscita non riuscita', error);
-      const { title, message } = signOutFailure(error);
-      Alert.alert(title, message);
-    });
+  const reportSignOut = (error: unknown) => {
+    console.error('Uscita non riuscita', error);
+    const { title, message } = signOutFailure(error);
+    Alert.alert(title, message);
+  };
+  const leave = (wipe: boolean) => () => void signOut({ wipe }).catch(reportSignOut);
 
   // Solo sviluppo: tempi di importazione e ricerca con e senza SQLCipher (riga TARA_BENCH).
   const measure = () => {
@@ -59,13 +60,19 @@ export default function ProfileScreen() {
 
   // Toglie dal telefono i dati dell'utente (RNF-09b). Le modifiche non ancora sul server le
   // protegge la sync: prima un giro, poi l'avviso (spec 6.13).
-  const confirmWipe = () =>
+  // Il giro prima dell'uscita può durare: il pulsante aspetta e un secondo tocco non conta.
+  const confirmWipe = () => {
+    if (wiping) return;
     showPrompt(WIPE_PROMPT, {
-      signOutAndWipe: () =>
+      signOutAndWipe: () => {
+        setWiping(true);
         void sync
-          .signOutAndWipe(async () => leave(true)())
-          .catch((error: unknown) => console.error('Uscita non riuscita', error)),
+          .signOutAndWipe(() => signOut({ wipe: true }).catch(reportSignOut))
+          .catch(reportSignOut)
+          .finally(() => setWiping(false));
+      },
     });
+  };
   return (
     // Scorre: con le voci di sviluppo il profilo non sta più in uno schermo piccolo.
     <ScrollView
@@ -147,6 +154,7 @@ export default function ProfileScreen() {
           kind="quiet"
           label="Esci e cancella i dati da questo telefono"
           onPress={confirmWipe}
+          loading={wiping}
         />
       </View>
 

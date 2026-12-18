@@ -55,23 +55,27 @@ export default function SyncScreen() {
         : null;
 
   const discard = (entry: RejectedEntry) =>
-    Alert.alert('Scartare la modifica?', 'Sul telefono torna la versione del server.', [
-      { text: 'Annulla', style: 'cancel' },
-      {
-        text: 'Scarta',
-        style: 'destructive',
-        onPress: () => {
-          if (userId === null) return;
-          void discardRejected(db, userId, entry.table, entry.rowKey)
-            .then(load)
-            .then(() => syncNow())
-            .catch((error: unknown) => {
-              console.error('Modifica non scartata', error);
-              Alert.alert('Non sono riuscito a scartare la modifica', 'Riprova.');
-            });
+    Alert.alert(
+      'Scartare la modifica?',
+      'Sul telefono torna la versione del server; se il server non ce l’ha, il dato viene tolto.',
+      [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Scarta',
+          style: 'destructive',
+          onPress: () => {
+            if (userId === null) return;
+            void discardRejected(db, userId, entry.table, entry.rowKey)
+              .then(load)
+              .then(() => syncNow())
+              .catch((error: unknown) => {
+                console.error('Modifica non scartata', error);
+                Alert.alert('Non sono riuscito a scartare la modifica', 'Riprova.');
+              });
+          },
         },
-      },
-    ]);
+      ],
+    );
 
   return (
     <ScrollView

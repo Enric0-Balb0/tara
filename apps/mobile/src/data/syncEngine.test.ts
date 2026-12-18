@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { grantConsent, revokeConsent } from './consentStore';
 import { createFood, deleteFood } from './foodsStore';
 import {
   createRecipe,
@@ -12,7 +13,13 @@ import {
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import type { PushBody, PushResult } from './syncApi';
-import { purgeLocalTombstones, runSync, type SyncContext, syncStatus } from './syncEngine';
+import {
+  purgeLocalTombstones,
+  runSync,
+  type SyncContext,
+  syncStatus,
+  syncWithConsent,
+} from './syncEngine';
 import {
   deviceId,
   discardRejected,
@@ -639,6 +646,73 @@ describe('runSync', () => {
     expect(await state(`last_success_at:${USER}`)).toBe(NOW.toISOString());
     expect(error).toHaveBeenCalledWith('Pulizia dei tombstone non riuscita', expect.any(Error));
     error.mockRestore();
+  });
+});
+
+describe('syncWithConsent', () => {
+  const tables = (server: Server) =>
+    server.pushes().map((push) => push.body!.changes.map((change) => change.table));
+
+  it('makes no pull and pushes no health data while consent is needed', async () => {
+    const server = fakeServer();
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+
+    expect(await syncWithConsent(db, context(server))).toEqual({
+      kind: 'failed',
+      reason: 'consent',
+    });
+    expect(server.state.requests).toEqual([]);
+    expect(await weights()).toHaveLength(1);
+    expect(await pendingCount(db, USER)).toBe(1);
+  });
+
+  it('still sends a local revocation, and nothing else', async () => {
+    const server = fakeServer();
+    await grantConsent(db, USER, NOW, '1.0.0');
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+    await revokeConsent(db, USER, NOW);
+
+    expect(await syncWithConsent(db, context(server))).toEqual({
+      kind: 'failed',
+      reason: 'consent',
+    });
+    expect(server.pulls()).toEqual([]);
+    expect(tables(server)).toEqual([['consent_record']]);
+    expect(server.pushes()[0]!.body!.changes[0]!.row.revoked_at).toBe(NOW.toISOString());
+    expect(await pendingCount(db, USER)).toBe(1);
+  });
+
+  it('stops for consent after a policy change, even if the server still has the old one', async () => {
+    const server = fakeServer();
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    await grantConsent(db, USER, NOW, '1.0.0');
+
+    expect(await syncWithConsent(db, context(server), 'informativa-nuova')).toEqual({
+      kind: 'failed',
+      reason: 'consent',
+    });
+    expect(server.pulls()).toEqual([]);
+    expect(await weights()).toEqual([]);
+  });
+
+  it('returns the failure of the consent push', async () => {
+    const server = fakeServer();
+    await grantConsent(db, USER, NOW, '1.0.0');
+    await revokeConsent(db, USER, NOW);
+    server.state.intercept = () => new Response('boom', { status: 500 });
+    expect(await syncWithConsent(db, context(server))).toEqual({
+      kind: 'failed',
+      reason: 'server',
+    });
+  });
+
+  it('runs a full round once consent is active', async () => {
+    const server = fakeServer();
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    await grantConsent(db, USER, NOW, '1.0.0');
+    expect(await syncWithConsent(db, context(server))).toMatchObject({ kind: 'ok' });
+    expect(await weights()).toEqual(['w-1']);
   });
 });
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { SYNC_TABLES } from '@/data/syncContract';
+
 import {
   describeSync,
   failureDetail,
@@ -43,9 +45,19 @@ describe('describeSync', () => {
   });
 
   it('says a failed round will be retried', () => {
-    expect(describeSync(view({ pending: 3, rejected: 1, lastFailure: 'offline' }), NOW)).toBe(
-      'Non riuscita, riprovo tra poco',
-    );
+    for (const reason of ['offline', 'server', 'invalid']) {
+      expect(describeSync(view({ pending: 3, rejected: 1, lastFailure: reason }), NOW)).toBe(
+        'Non riuscita, riprovo tra poco',
+      );
+    }
+  });
+
+  it('names the stops that a retry cannot fix', () => {
+    const text = (reason: string) => describeSync(view({ lastFailure: reason }), NOW);
+    expect(text('consent')).toBe('Ferma: manca il consenso');
+    expect(text('upgrade')).toBe('Aggiorna l’app per sincronizzare');
+    expect(text('unauthorized')).toBe('Ferma: accesso da rinnovare');
+    expect(text('gone')).toBe('Account eliminato');
   });
 
   it('counts the changes the server did not accept before the ones to send', () => {
@@ -75,6 +87,10 @@ describe('failureDetail', () => {
 });
 
 describe('tableLabel and rejectionReason', () => {
+  it('has an Italian name for every synced table', () => {
+    for (const table of SYNC_TABLES) expect(tableLabel(table), table).not.toBe('Dato');
+  });
+
   it('names the tables in Italian', () => {
     expect(tableLabel('diary_entry')).toBe('Voce di diario');
     expect(tableLabel('meal_slot')).toBe('Pasto');

@@ -8,6 +8,9 @@
  * c'è più (uscito, o un altro utente sul telefono) si ferma senza scrivere niente.
  */
 
+import { CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
+
+import { latestConsent } from './consentStore';
 import { markRecipesStale, refreshStaleRecipes } from './recipesStore';
 import { PERSONAL_TABLES } from './schema';
 import type { SqlDatabase, SqlValue } from './sql';
@@ -22,7 +25,7 @@ import {
   requeueAll,
   resyncKey,
 } from './syncOutbox';
-import { pushOutbox, type RequestAuth } from './syncPush';
+import { pushConsent, pushOutbox, type RequestAuth } from './syncPush';
 import { rowKeyOf } from './syncRows';
 
 export type SyncOutcome =
@@ -280,18 +283,29 @@ async function push(
   return null;
 }
 
-async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
-  const { userId } = ctx;
-  const now = ctx.now();
+/** Token fresco prima di ogni richiesta del giro: 90 s per la prima, 30 s per le altre. */
+function roundAuth(ctx: SyncContext): RequestAuth {
   let first = true;
-  const auth: RequestAuth = async () => {
+  return async () => {
     const token = await ctx.getToken();
     if (token === null) return null;
     const timeoutMs = first ? FIRST_TIMEOUT_MS : TIMEOUT_MS;
     first = false;
     return { token, timeoutMs };
   };
-  const api: SyncApiOptions = { apiUrl: ctx.apiUrl, fetch: ctx.fetch, timeoutMs: TIMEOUT_MS };
+}
+
+const apiOptions = (ctx: SyncContext): SyncApiOptions => ({
+  apiUrl: ctx.apiUrl,
+  fetch: ctx.fetch,
+  timeoutMs: TIMEOUT_MS,
+});
+
+async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
+  const { userId } = ctx;
+  const now = ctx.now();
+  const auth = roundAuth(ctx);
+  const api = apiOptions(ctx);
 
   const pushFailure = await push(db, userId, auth, api, now);
   if (pushFailure) return failed(pushFailure);
@@ -382,6 +396,25 @@ export async function runSync(db: SqlDatabase, ctx: SyncContext): Promise<SyncOu
   } finally {
     await refreshStaleRecipes(db);
   }
+}
+
+/**
+ * Il giro dell'app (RNF-09a, spec 6.9): senza un consenso valido su questo telefono (mai dato,
+ * revocato, o per un'informativa vecchia) non scarica e non invia dati di salute, anche se il
+ * server ha il consenso di un altro telefono. Invia solo le righe di consenso, così una revoca
+ * arriva comunque al server, e si ferma con `consent`. Altrimenti è `runSync`.
+ */
+export async function syncWithConsent(
+  db: SqlDatabase,
+  ctx: SyncContext,
+  policyVersion: string = CURRENT_POLICY_VERSION,
+): Promise<SyncOutcome> {
+  if (!needsConsent(latestConsent(db, ctx.userId), policyVersion)) return runSync(db, ctx);
+  const pushed = await pushConsent(db, ctx.userId, roundAuth(ctx), {
+    ...apiOptions(ctx),
+    now: ctx.now(),
+  });
+  return failed(pushed.kind === 'failed' ? pushed.reason : 'consent');
 }
 
 /** Lo stato della sincronizzazione dell'utente, per il Profilo e per lo scheduler. */

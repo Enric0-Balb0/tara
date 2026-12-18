@@ -318,8 +318,6 @@ describe('createSyncScheduler', () => {
     await flush();
     expect(scheduler.state.lastFailure).toBe('consent');
 
-    scheduler.setForeground(false);
-    scheduler.setForeground(true);
     scheduler.notifyWrite();
     await vi.advanceTimersByTimeAsync(3_600_000);
     expect(runs).toHaveLength(1);
@@ -331,6 +329,59 @@ describe('createSyncScheduler', () => {
     scheduler.notifyWrite();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(runs).toHaveLength(3);
+    scheduler.dispose();
+  });
+
+  it('tries once more on every return to foreground after a consent stop', async () => {
+    // Il consenso può tornare dato su un altro telefono: un 403 per ritorno nell'app.
+    const { scheduler, runs } = setup({ steps: [failed('consent'), failed('consent')] });
+    scheduler.start();
+    await flush();
+    scheduler.setForeground(false);
+    scheduler.setForeground(true);
+    await flush();
+    expect(runs).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(runs).toHaveLength(2);
+    scheduler.setForeground(false);
+    scheduler.setForeground(true);
+    await flush();
+    expect(runs).toHaveLength(3);
+    expect(scheduler.state.lastFailure).toBeNull();
+    scheduler.dispose();
+  });
+
+  it('re-arms the retry after a wipe that blocked it and then failed', async () => {
+    const first = deferred();
+    const { scheduler, runs } = setup({ steps: [first] });
+    scheduler.start();
+    await flush();
+    const wipe = scheduler.exclusive(async () => {
+      // La pulizia dura più del primo tentativo.
+      await new Promise((done) => setTimeout(done, 60_000));
+      throw new Error('wipe');
+    });
+    first.resolve(failed('offline'));
+    const settled = expect(wipe).rejects.toThrow('wipe');
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settled;
+    expect(runs).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(runs).toHaveLength(2);
+    scheduler.dispose();
+  });
+
+  it('does not report a state when the 10 s check finds nothing new', async () => {
+    const { scheduler, states, setStatus } = setup();
+    scheduler.start();
+    await flush();
+    const seen = states.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(states).toHaveLength(seen);
+    setStatus({ rejected: 1 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(states).toHaveLength(seen + 1);
+    expect(scheduler.state.rejected).toBe(1);
     scheduler.dispose();
   });
 
@@ -509,9 +560,10 @@ describe('signOutProtectingChanges', () => {
     );
   });
 
-  it('does not leave again when the round finds the account gone', async () => {
+  it('leaves at once when the round finds the account gone', async () => {
+    // L'account non c'è più: la coda non arriverà mai al server (spec 6.10).
     const { promise, calls } = flow([2], [], failed('gone'));
     await promise;
-    expect(calls).toEqual(['pending', 'sync']);
+    expect(calls).toEqual(['pending', 'sync', 'leave']);
   });
 });

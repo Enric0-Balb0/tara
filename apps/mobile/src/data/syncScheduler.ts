@@ -7,7 +7,8 @@
  * come dipendenze (`SyncProvider` le lega all'app). Alcuni motivi fermano i giri automatici
  * invece di riprovare:
  * - `gone`: l'account non c'è più; si cancellano i dati locali e si esce (`onGone`);
- * - `consent`: il server non ha un consenso attivo; si riparte quando torna attivo;
+ * - `consent`: manca il consenso (sul telefono o sul server); si riparte quando torna attivo,
+ *   e con un tentativo a ogni ritorno nell'app;
  * - `unauthorized`: sessione persa o token rifiutato; decide la sessione (rinnovo, ritorno
  *   nell'app), non un timer.
  */
@@ -100,8 +101,13 @@ export function createSyncScheduler(deps: SchedulerDeps): SyncScheduler {
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
 
+  /** Aggiorna lo stato e lo segnala, solo se qualcosa è cambiato davvero. */
   const set = (patch: Partial<SyncState>) => {
     if (halt === 'disposed') return;
+    const changed = (Object.keys(patch) as (keyof SyncState)[]).some(
+      (key) => patch[key] !== state[key],
+    );
+    if (!changed) return;
     state = { ...state, ...patch };
     deps.onChange(state);
   };
@@ -162,11 +168,16 @@ export function createSyncScheduler(deps: SchedulerDeps): SyncScheduler {
       halt = 'session';
     } else {
       failures += 1;
-      retryTimer = setTimeout(() => {
-        retryTimer = null;
-        if (foreground && canRunAutomatically()) void runRound();
-      }, nextDelayMs(failures));
+      armRetry();
     }
+  };
+
+  const armRetry = () => {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (foreground && canRunAutomatically()) void runRound();
+    }, nextDelayMs(failures));
   };
 
   const round = async (): Promise<SyncOutcome> => {
@@ -242,8 +253,9 @@ export function createSyncScheduler(deps: SchedulerDeps): SyncScheduler {
       }
       if (halt === 'gone') return;
       startPolling();
-      // Tornare nell'app vale anche dopo un `unauthorized`: la sessione si rinnova lì.
-      if (halt === 'session') halt = null;
+      // Tornare nell'app vale anche dopo un `unauthorized` (la sessione si rinnova lì) e dopo
+      // un `consent` (può essere tornato attivo su un altro telefono): un tentativo a ritorno.
+      if (halt === 'session' || halt === 'consent') halt = null;
       if (canRunAutomatically()) void runRound();
     },
 
@@ -285,6 +297,9 @@ export function createSyncScheduler(deps: SchedulerDeps): SyncScheduler {
         return await result;
       } finally {
         locks -= 1;
+        // Una pulizia non riuscita lascia l'utente dentro: il tentativo che la pulizia ha
+        // bloccato (o tolto) si rimette in fila.
+        if (locks === 0 && halt === null && failures > 0 && foreground && !retryTimer) armRetry();
       }
     },
 
@@ -300,8 +315,8 @@ export function createSyncScheduler(deps: SchedulerDeps): SyncScheduler {
 /**
  * "Esci e cancella i dati da questo telefono" (spec 6.13): con modifiche in coda prova prima un
  * giro; se la coda resta piena chiede se riprovare o uscire lo stesso (o restare, con
- * "Annulla": offline "Riprova" non basta). Se il giro scopre che l'account non c'è più,
- * l'uscita la fa già lo scheduler.
+ * "Annulla": offline "Riprova" non basta). Se il giro scopre che l'account non c'è più si
+ * esce subito: una seconda pulizia, se lo scheduler ne ha già fatta una, non cambia niente.
  */
 export async function signOutProtectingChanges(options: {
   pending: () => Promise<number>;
@@ -312,7 +327,8 @@ export async function signOutProtectingChanges(options: {
   if ((await options.pending()) > 0) {
     for (;;) {
       const outcome = await options.syncNow();
-      if (outcome.kind === 'failed' && outcome.reason === 'gone') return;
+      // Account eliminato: la coda non arriverà mai al server, si esce (spec 6.10).
+      if (outcome.kind === 'failed' && outcome.reason === 'gone') break;
       const left = await options.pending();
       if (left === 0) break;
       const answer = await options.ask(unsentChangesMessage(left));

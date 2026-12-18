@@ -22,12 +22,23 @@ const twoDigits = (value: number) => String(value).padStart(2, '0');
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
+/** Fermate che un nuovo tentativo non risolve: dicono cosa aspetta la sync. */
+const STOPS: Readonly<Record<string, string>> = {
+  consent: 'Ferma: manca il consenso',
+  upgrade: 'Aggiorna l’app per sincronizzare',
+  unauthorized: 'Ferma: accesso da rinnovare',
+  gone: 'Account eliminato',
+};
+
 /**
- * La riga del Profilo. Prima un giro fallito, poi le modifiche rifiutate (vogliono l'utente),
- * poi quelle da inviare, poi l'ultimo giro riuscito.
+ * La riga del Profilo. Prima un giro fallito (una fermata, o "riprovo tra poco" se si
+ * riprova da solo), poi le modifiche rifiutate (vogliono l'utente), poi quelle da inviare,
+ * poi l'ultimo giro riuscito.
  */
 export function describeSync(view: SyncView, now: Date): string {
-  if (view.lastFailure !== null) return 'Non riuscita, riprovo tra poco';
+  if (view.lastFailure !== null) {
+    return STOPS[view.lastFailure] ?? 'Non riuscita, riprovo tra poco';
+  }
   if (view.rejected > 0) {
     return changes(view.rejected, 'modifica non accettata', 'modifiche non accettate') + ' dal server';
   }
