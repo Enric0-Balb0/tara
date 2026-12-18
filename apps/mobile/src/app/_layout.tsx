@@ -7,6 +7,7 @@ import { ConsentProvider, useConsent } from '@/data/ConsentProvider';
 import { consentGate } from '@/data/consentGate';
 import { DatabaseProvider } from '@/data/DatabaseProvider';
 import { SessionProvider, useSession } from '@/data/SessionProvider';
+import { SyncProvider } from '@/data/SyncProvider';
 import { FONT_FILES } from '@/theme/fonts';
 import { MacroColorsProvider } from '@/theme/MacroColorsProvider';
 import { textStyles } from '@/theme/typography';
@@ -28,11 +29,14 @@ export default function RootLayout() {
       <CatalogProvider>
         <SessionProvider>
           <ConsentProvider>
-            <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-            {/* I colori dei macro scelti dall'utente valgono per tutte le schermate (RF-59). */}
-            <MacroColorsProvider>
-              <Screens />
-            </MacroColorsProvider>
+            {/* Sincronizzazione dell'utente dentro sessione e consenso (RNF-03). */}
+            <SyncProvider>
+              <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+              {/* I colori dei macro scelti dall'utente valgono per tutte le schermate (RF-59). */}
+              <MacroColorsProvider>
+                <Screens />
+              </MacroColorsProvider>
+            </SyncProvider>
           </ConsentProvider>
         </SessionProvider>
       </CatalogProvider>
@@ -65,6 +69,7 @@ function Screens() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="profilo" options={{ title: 'Profilo' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy e consensi' }} />
+        <Stack.Screen name="sincronizzazione" options={{ title: 'Sincronizzazione' }} />
         <Stack.Screen name="pasti" options={{ headerShown: false }} />
         <Stack.Screen name="colori" options={{ headerShown: false }} />
         <Stack.Screen name="cerca" options={{ title: 'Cerca un alimento' }} />

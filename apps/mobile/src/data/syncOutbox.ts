@@ -145,3 +145,71 @@ export async function requeueAll(db: SqlDatabase, userId: string): Promise<void>
     }
   });
 }
+
+/** Il segno di "chiedi al prossimo giro un pull completo" dell'utente, in `sync_state`. */
+export const resyncKey = (userId: string) => `resync:${userId}`;
+
+/** Una modifica rifiutata dal server, per la schermata della sincronizzazione. */
+export interface RejectedEntry {
+  table: string;
+  rowKey: string;
+  reason: string;
+  queuedAt: string;
+}
+
+/** Le voci rifiutate dell'utente, dalla più vecchia. */
+export async function rejectedEntries(db: SqlDatabase, userId: string): Promise<RejectedEntry[]> {
+  return db.getAllAsync<RejectedEntry>(
+    `SELECT table_name AS "table", row_key AS rowKey, last_error AS reason, queued_at AS queuedAt
+     FROM sync_outbox WHERE user_id = ? AND last_error IS NOT NULL
+     ORDER BY queued_at, table_name, row_key`,
+    userId,
+  );
+}
+
+/**
+ * "Scarta la modifica": toglie la voce rifiutata e chiede al prossimo giro un pull completo
+ * (`resyncKey`), che riporta la riga com'è sul server o la toglie se il server non l'ha.
+ * Un pull normale non basta: la riga del server può essere già passata. Non fa niente se la
+ * voce non è più rifiutata (la riga è cambiata di nuovo ed è in coda). Restituisce se l'ha tolta.
+ */
+export async function discardRejected(
+  db: SqlDatabase,
+  userId: string,
+  table: string,
+  rowKey: string,
+): Promise<boolean> {
+  let discarded = false;
+  await db.withTransactionAsync(async () => {
+    const result = await db.runAsync(
+      `DELETE FROM sync_outbox
+       WHERE user_id = ? AND table_name = ? AND row_key = ? AND last_error IS NOT NULL`,
+      userId,
+      table,
+      rowKey,
+    );
+    discarded = result.changes > 0;
+    if (!discarded) return;
+    // Un valore nuovo a ogni scarto: il giro toglie il segno solo se è quello che ha letto.
+    await db.runAsync(
+      `INSERT INTO sync_state (key, value) VALUES (?, ?)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      resyncKey(userId),
+      newId(),
+    );
+  });
+  return discarded;
+}
+
+/**
+ * Un segno che cambia a ogni scrittura in coda dell'utente: numero di voci e `queued_at` più
+ * recente, che cresce a ogni nuova modifica anche della stessa riga. Serve a notare le
+ * scritture controllando la coda ogni tanto.
+ */
+export async function outboxMark(db: SqlDatabase, userId: string): Promise<string> {
+  const row = await db.getFirstAsync<{ count: number; latest: string | null }>(
+    'SELECT count(*) AS count, max(queued_at) AS latest FROM sync_outbox WHERE user_id = ?',
+    userId,
+  );
+  return `${row?.count ?? 0}|${row?.latest ?? ''}`;
+}

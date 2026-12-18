@@ -12,8 +12,10 @@ import { describeCatalog } from '@/data/catalogStatus';
 import { measureSqlcipher } from '@/data/cipherBenchmarkPorts';
 import { signOutFailure } from '@/data/session';
 import { useSession } from '@/data/SessionProvider';
+import { useSync } from '@/data/SyncProvider';
 import { WIPE_PROMPT } from '@/domain/privacyPrompts';
 import { CIQUAL_ATTRIBUTION } from '@/domain/sources';
+import { describeSync } from '@/domain/syncText';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -22,6 +24,8 @@ export default function ProfileScreen() {
   const router = useRouter();
   const catalog = useCatalog();
   const { session, signOut } = useSession();
+  const sync = useSync();
+  const syncText = describeSync(sync.state, new Date());
   const [measuring, setMeasuring] = useState(false);
   const status = describeCatalog(catalog.info, catalog.last, catalog.syncing);
   const rowStyle = [styles.row, { backgroundColor: colors.surface, borderColor: colors.border }];
@@ -53,9 +57,15 @@ export default function ProfileScreen() {
       { text: 'Esci', style: 'destructive', onPress: leave(false) },
     ]);
 
-  // Toglie dal telefono i dati dell'utente (RNF-09b). Oggi non c'è sincronizzazione: i dati
-  // stanno solo qui e si perdono tutti, la conferma lo dice.
-  const confirmWipe = () => showPrompt(WIPE_PROMPT, { signOutAndWipe: leave(true) });
+  // Toglie dal telefono i dati dell'utente (RNF-09b). Le modifiche non ancora sul server le
+  // protegge la sync: prima un giro, poi l'avviso (spec 6.13).
+  const confirmWipe = () =>
+    showPrompt(WIPE_PROMPT, {
+      signOutAndWipe: () =>
+        void sync
+          .signOutAndWipe(async () => leave(true)())
+          .catch((error: unknown) => console.error('Uscita non riuscita', error)),
+    });
   return (
     // Scorre: con le voci di sviluppo il profilo non sta più in uno schermo piccolo.
     <ScrollView
@@ -109,6 +119,20 @@ export default function ProfileScreen() {
             {session?.user.email ?? '–'}
           </TaraText>
         </View>
+        <PressableScale
+          testID="sincronizzazione"
+          onPress={() => router.push('/sincronizzazione')}
+          accessibilityLabel={`Sincronizzazione: ${syncText}`}
+          style={rowStyle}
+        >
+          <View style={styles.rowText}>
+            <TaraText>Sincronizzazione</TaraText>
+            <TaraText variant="caption" color="textSecondary" numberOfLines={1}>
+              {syncText}
+            </TaraText>
+          </View>
+          <Icon name="chevronRight" color="textSecondary" />
+        </PressableScale>
         <PressableScale
           testID="privacy-consensi"
           onPress={() => router.push('/privacy')}
@@ -182,6 +206,7 @@ const styles = StyleSheet.create({
   screen: { flexGrow: 1, padding: space.l },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.s },
   center: { textAlign: 'center' },
+  rowText: { flex: 1, gap: space.xs, paddingVertical: space.s },
   section: { gap: space.s, marginTop: space.l },
   panel: {
     borderRadius: radius.button,

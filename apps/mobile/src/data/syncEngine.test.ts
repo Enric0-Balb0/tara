@@ -12,8 +12,17 @@ import {
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import type { PushBody, PushResult } from './syncApi';
-import { purgeLocalTombstones, runSync, type SyncContext } from './syncEngine';
-import { deviceId, markRejected, pendingCount, rejectedCount } from './syncOutbox';
+import { purgeLocalTombstones, runSync, type SyncContext, syncStatus } from './syncEngine';
+import {
+  deviceId,
+  discardRejected,
+  markRejected,
+  outboxMark,
+  pendingCount,
+  rejectedCount,
+  rejectedEntries,
+  resyncKey,
+} from './syncOutbox';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { setWeight } from './weightStore';
 
@@ -630,6 +639,81 @@ describe('runSync', () => {
     expect(await state(`last_success_at:${USER}`)).toBe(NOW.toISOString());
     expect(error).toHaveBeenCalledWith('Pulizia dei tombstone non riuscita', expect.any(Error));
     error.mockRestore();
+  });
+});
+
+describe('discarded changes', () => {
+  it('a discarded rejection brings back the server row on the next round', async () => {
+    const server = fakeServer({ reject: new Set(['w-1', 'w-new']) });
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    await runSync(db, context(server));
+    await db.runAsync(
+      "UPDATE weight_entry SET kg = 90, updated_at = ? WHERE id = 'w-1'",
+      NOW.toISOString(),
+    );
+    await insertWeight(weight('w-new', '2026-12-02', 82));
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', rejected: 2 });
+
+    for (const entry of await rejectedEntries(db, USER)) {
+      expect(await discardRejected(db, USER, entry.table, entry.rowKey)).toBe(true);
+    }
+    const before = server.pulls().length;
+    expect(await runSync(db, context(server))).toMatchObject({
+      kind: 'ok',
+      pending: 0,
+      rejected: 0,
+    });
+
+    const pulls = server.pulls().slice(before);
+    expect(pulls.map((pull) => [pull.query.get('since'), pull.query.get('device_id')])).toEqual([
+      ['0', NIL_DEVICE],
+    ]);
+    expect(await weights()).toEqual(['w-1']);
+    const kept = await db.getFirstAsync<{ kg: number }>(
+      "SELECT kg FROM weight_entry WHERE id = 'w-1'",
+    );
+    expect(kept?.kg).toBe(81);
+    expect(await state(resyncKey(USER))).toBeNull();
+
+    // Il giro dopo torna al pull normale.
+    await runSync(db, context(server));
+    expect(server.pulls().at(-1)!.query.get('device_id')).toBe(await deviceId(db));
+  });
+
+  it('keeps the full-pull request when the round fails', async () => {
+    const server = fakeServer({ reject: new Set(['w-new']) });
+    await insertWeight(weight('w-new', '2026-12-02', 82));
+    await runSync(db, context(server));
+    await discardRejected(db, USER, 'weight_entry', JSON.stringify(['w-new']));
+    server.state.intercept = (request) =>
+      request.path === '/v1/sync/pull' ? new Response('boom', { status: 500 }) : undefined;
+
+    expect(await runSync(db, context(server))).toEqual({ kind: 'failed', reason: 'server' });
+    expect(await state(resyncKey(USER))).not.toBeNull();
+    expect(await weights()).toEqual(['w-new']);
+  });
+});
+
+describe('syncStatus', () => {
+  it('reads pending, rejected, the last success and the outbox mark of the user', async () => {
+    expect(await syncStatus(db, USER)).toEqual({
+      pending: 0,
+      rejected: 0,
+      lastSuccessAt: null,
+      mark: await outboxMark(db, USER),
+    });
+    const server = fakeServer({ reject: new Set(['w-new']) });
+    await insertWeight(weight('w-new', '2026-12-02', 82));
+    await runSync(db, context(server));
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+
+    expect(await syncStatus(db, USER)).toEqual({
+      pending: 1,
+      rejected: 1,
+      lastSuccessAt: NOW.toISOString(),
+      mark: await outboxMark(db, USER),
+    });
+    expect((await syncStatus(db, OTHER)).lastSuccessAt).toBeNull();
   });
 });
 

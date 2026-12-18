@@ -62,6 +62,26 @@ export async function runSignOut(options: {
   wipeData: (userId: string) => Promise<void>;
   clearFiles: () => Promise<void>;
   endSession: () => Promise<void>;
+  /**
+   * Con la pulizia, pulizia e uscita girano qui dentro: la sincronizzazione aspetta il giro in
+   * corso e non ne fa partire altri, così nessuna sua scrittura arriva dopo la pulizia.
+   */
+  exclusive?: Exclusive;
+}): Promise<void> {
+  const { wipe, userId, exclusive } = options;
+  if (wipe && userId !== null && exclusive) return exclusive(() => signOutNow(options));
+  return signOutNow(options);
+}
+
+/** Chi esegue un compito senza giri di sincronizzazione in corso (`SyncScheduler.exclusive`). */
+export type Exclusive = <T>(task: () => Promise<T>) => Promise<T>;
+
+async function signOutNow(options: {
+  wipe: boolean;
+  userId: string | null;
+  wipeData: (userId: string) => Promise<void>;
+  clearFiles: () => Promise<void>;
+  endSession: () => Promise<void>;
 }): Promise<void> {
   const { wipe, userId, wipeData, clearFiles, endSession } = options;
   const wiping = wipe && userId !== null;

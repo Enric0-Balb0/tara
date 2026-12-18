@@ -1,4 +1,4 @@
-import { PERSONAL_TABLES } from './schema';
+import { PERSONAL_TABLES, SYNC_BOOKKEEPING_TABLES } from './schema';
 import type { SqlDatabase } from './sql';
 
 /** Export dei dati di un utente (RNF-09c): il formato è stabile, `version` cambia se cambia. */
@@ -107,6 +107,11 @@ export async function exportPersonalData(
  * Toglie dal telefono tutti i dati dell'utente, davvero (DELETE, non `deleted_at`), in una
  * transazione: o c'è tutto o non è cambiato niente. Il catalogo e le righe degli altri
  * utenti restano.
+ *
+ * Con i dati se ne vanno la coda della sincronizzazione, l'origine delle righe e lo stato
+ * della sync dell'utente (cursore, epoch, primo pull): al prossimo accesso il telefono
+ * riscarica tutto da zero. La coda si svuota per ultima, perché togliere i valori
+ * nutrizionali rimette in coda il loro alimento (trigger di `nutrient_value`).
  */
 export async function wipePersonalData(db: SqlDatabase, userId: string): Promise<void> {
   await db.withTransactionAsync(async () => {
@@ -115,6 +120,16 @@ export async function wipePersonalData(db: SqlDatabase, userId: string): Promise
       if (table === 'food') {
         await db.runAsync(`DELETE FROM nutrient_value WHERE food_id IN ${OWN_FOOD}`, userId);
       }
+      await db.runAsync(`DELETE FROM ${table} WHERE user_id = ?`, userId);
+    }
+    // Le chiavi della sync che finiscono con `:<userId>`; `device_id` è del telefono e resta.
+    const suffix = `:${userId}`;
+    await db.runAsync(
+      'DELETE FROM sync_state WHERE substr(key, -length(?)) = ?',
+      suffix,
+      suffix,
+    );
+    for (const table of SYNC_BOOKKEEPING_TABLES) {
       await db.runAsync(`DELETE FROM ${table} WHERE user_id = ?`, userId);
     }
   });

@@ -11,10 +11,14 @@ import type { SqlDatabase } from './sql';
 import {
   ackQueued,
   deviceId,
+  discardRejected,
   markRejected,
+  outboxMark,
   pendingCount,
   queuedKeys,
+  rejectedEntries,
   requeueAll,
+  resyncKey,
 } from './syncOutbox';
 import { SYNC_TABLES } from './syncContract';
 import { openTestDatabase } from './testing/nodeDatabase';
@@ -315,6 +319,70 @@ describe('queue operations', () => {
     const first = await deviceId(db);
     expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(await deviceId(db)).toBe(first);
+  });
+});
+
+describe('rejected changes', () => {
+  async function rejectWeight(user: string, date: string, reason: string) {
+    await setWeight(db, user, date, 80, NOW);
+    const entries = await queuedKeys(db, user, 'weight_entry');
+    const entry = entries.at(-1)!;
+    await markRejected(db, user, { table: 'weight_entry', ...entry }, reason);
+    return entry.rowKey;
+  }
+
+  const resyncFlag = async (user = USER) =>
+    (
+      await db.getFirstAsync<{ value: string }>(
+        'SELECT value FROM sync_state WHERE key = ?',
+        resyncKey(user),
+      )
+    )?.value ?? null;
+
+  it('lists the rejected entries of the user with their reason', async () => {
+    const first = await rejectWeight(USER, '2026-12-05', 'clock_ahead');
+    const second = await rejectWeight(USER, '2026-12-06', 'invalid');
+    await rejectWeight(OTHER, '2026-12-05', 'invalid');
+    await addWater(db, USER, '2026-12-05', 250, NOW);
+
+    const listed = await rejectedEntries(db, USER);
+    expect(listed.map(({ table, rowKey, reason }) => ({ table, rowKey, reason }))).toEqual([
+      { table: 'weight_entry', rowKey: first, reason: 'clock_ahead' },
+      { table: 'weight_entry', rowKey: second, reason: 'invalid' },
+    ]);
+  });
+
+  it('discarding drops the entry and asks the next round for a full pull', async () => {
+    const rowKey = await rejectWeight(USER, '2026-12-05', 'invalid');
+    expect(await resyncFlag()).toBeNull();
+
+    expect(await discardRejected(db, USER, 'weight_entry', rowKey)).toBe(true);
+    expect(await rejectedEntries(db, USER)).toEqual([]);
+    expect(await resyncFlag()).not.toBeNull();
+    // La riga resta finché il pull non porta quella del server.
+    expect(await db.getFirstAsync('SELECT 1 FROM weight_entry WHERE user_id = ?', USER)).not
+      .toBeNull();
+  });
+
+  it('does not discard an entry that is no longer rejected', async () => {
+    const rowKey = await rejectWeight(USER, '2026-12-05', 'invalid');
+    await db.runAsync('UPDATE weight_entry SET kg = 81');
+    expect(await discardRejected(db, USER, 'weight_entry', rowKey)).toBe(false);
+    expect(await discardRejected(db, OTHER, 'weight_entry', rowKey)).toBe(false);
+    expect(await pendingCount(db, USER)).toBe(1);
+    expect(await resyncFlag()).toBeNull();
+  });
+
+  it('outboxMark changes with every write of the user and only theirs', async () => {
+    const empty = await outboxMark(db, USER);
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+    const one = await outboxMark(db, USER);
+    expect(one).not.toBe(empty);
+    await setWeight(db, OTHER, '2026-12-05', 70, NOW);
+    expect(await outboxMark(db, USER)).toBe(one);
+    // Stessa riga riscritta: la voce resta una, ma il segno cambia (queued_at cresce).
+    await setWeight(db, USER, '2026-12-05', 81, NOW);
+    expect(await outboxMark(db, USER)).not.toBe(one);
   });
 });
 
