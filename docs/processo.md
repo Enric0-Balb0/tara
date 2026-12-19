@@ -90,7 +90,7 @@ Una modifica è finita quando:
 - **Lockfile sempre committati**: `apps/mobile/package-lock.json`, `services/api/uv.lock`, `pipelines/catalog/uv.lock`. La CI installa con `npm ci` e `uv sync --locked`, che falliscono se il lockfile non corrisponde al manifest.
 - **Aggiungere una dipendenza**: nell'app `npx expo install <pacchetto>` (sceglie la versione compatibile con l'SDK; per gli strumenti di sviluppo `npx expo install <pacchetto> -- --save-dev`); in Python `uv add <pacchetto>` o `uv add --dev <pacchetto>`. Mai `pip install` dentro i progetti.
 - **Aggiornamenti**: Dependabot apre ogni lunedì una PR raggruppata per ecosistema (npm, uv, Docker, GitHub Actions). Per l'app propone solo patch: le versioni dell'SDK Expo, di React e di React Native si cambiano con `npx expo install --fix` o con l'upgrade di SDK.
-- **Vulnerabilità note accettate**: `npm audit` segnala vulnerabilità *high* in dipendenze transitive degli strumenti di Expo (`node-forge` in `@expo/code-signing-certificates`, `braces` nel tooling di build). L'unica correzione proposta è un downgrade a Expo 44, quindi non applicabile; per questo `npm audit` non è un gate. Da ricontrollare a ogni SDK.
+- **Vulnerabilità note accettate** (al 19/12/2026, dopo la #122): `npm audit` segnala solo vulnerabilità *moderate* in dipendenze transitive, `css-what` (tramite `react-native-svg`) e `minimatch` (tramite `@expo/fingerprint`). Le uniche correzioni proposte sono versioni vecchie e incompatibili di `react-native-svg` ed Expo, quindi non applicabili; per questo `npm audit` non è un gate. Da ricontrollare a ogni SDK.
 
 ## Versioni
 
@@ -195,7 +195,7 @@ npx expo start --dev-client                                 # dev server; "a" ap
 - **Build per il telefono:** `gradlew assembleRelease "-PreactNativeArchitectures=arm64-v8a,x86_64"`, APK in `C:\tb\android\app\build\outputs\apk\release\app-release.apk`.
   - Contiene il bundle JavaScript, quindi funziona senza PC e senza Metro. Gli indirizzi vengono da `C:\tb\.env.local`, con gli stessi valori del profilo `preview` di `eas.json`.
   - Con le due architetture lo stesso APK si prova sull'emulatore (`npm run e2e`) prima di metterlo sul telefono.
-  - È firmato con la chiave di debug del modello di React Native, diversa da quella di EAS: va bene solo per le prove. Sopra un'app firmata da EAS non si installa, e disinstallarla cancella i dati sul telefono: prima va controllato che siano sincronizzati.
+  - È firmato con la chiave di debug del modello di React Native, diversa da quella di EAS: va bene solo per le prove. Sopra un'app firmata da EAS non si installa, e disinstallarla cancella i dati sul telefono. Prima va controllato che siano sincronizzati (Profilo > Sincronizzazione). I codici a barre degli alimenti personali si perdono comunque, perché restano solo sul telefono: vanno reinseriti nell'alimento.
 - **Metro:** gira sulla porta 8083 da `C:\tb` (`npx expo start --port 8083 --dev-client`), con `adb reverse tcp:8083 tcp:8083`. Per gli e2e servono `TARA_DEV_PORT=8083` e `TARA_API_URL` (Render, oppure il backend locale).
 
 **Emulatore dopo una sospensione del PC.** Dopo una sospensione l'emulatore resta offline o fermo al boot: qemu è bloccato e crashpad gira in loop su un allegato mancante. Per farlo ripartire:

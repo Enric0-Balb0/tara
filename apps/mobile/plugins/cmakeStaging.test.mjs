@@ -22,6 +22,14 @@ describe('addCmakeStaging', () => {
     expect(addCmakeStaging(once, 'C:/tbx')).toBe(once);
   });
 
+  it('follows the variable on a prebuild without --clean', () => {
+    const once = addCmakeStaging(GRADLE, 'C:/tbx');
+    expect(addCmakeStaging(once, 'D:/other')).toBe(addCmakeStaging(GRADLE, 'D:/other'));
+    expect(addCmakeStaging(once, undefined)).toBe(GRADLE);
+    expect(addCmakeStaging(once.replaceAll('\n', '\r\n'), 'D:/other')).not.toContain('C:/tbx');
+    expect(() => addCmakeStaging(once, "x'y")).toThrow('TARA_CMAKE_STAGING_DIR');
+  });
+
   it('rejects relative paths and characters that would break the Groovy string', () => {
     for (const dir of ['tbx', "C:/a'b", 'C:/a$b', 'C:/a\nb']) {
       expect(() => addCmakeStaging(GRADLE, dir)).toThrow('TARA_CMAKE_STAGING_DIR');
