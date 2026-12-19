@@ -1,6 +1,6 @@
 # Testo del consenso
 
-Versione dell'informativa: 2026-11-28 (`CURRENT_POLICY_VERSION` in `apps/mobile/src/domain/consent.ts`).
+Versione dell'informativa: 2026-12-19 (`CURRENT_POLICY_VERSION` in `apps/mobile/src/domain/consent.ts`).
 
 ## Quando compare
 
