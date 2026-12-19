@@ -189,12 +189,13 @@ npx expo start --dev-client                                 # dev server; "a" ap
 **Build nativa in locale.** La development build si compila in locale, gratis; una build EAS si lancia solo dopo averlo chiesto.
 - **Dove si compila.** Su Windows si compila da una copia con il percorso corto, `C:\tb`, che non va cancellata:
   - la copia si aggiorna con robocopy, senza `node_modules`, `android`, `.expo` e `.env.local`;
-  - dentro `C:\tb` si lanciano `npm ci`, `npx expo prebuild --clean`, poi `gradlew assembleDebug -PreactNativeArchitectures=x86_64` (con `JAVA_HOME` sul JBR di Android Studio).
-- **Il limite di 260 caratteri** fa fallire comunque `:app:buildCMakeDebug`: ninja non crea la cartella del codegen di react-native-gesture-handler.
-  - Workaround solo locale: in fondo a `C:\tb\android\app\build.gradle` si aggiunge `android.externalNativeBuild.cmake.buildStagingDirectory = file('C:/tbx')`.
-  - `prebuild --clean` cancella quella riga, che va quindi riaggiunta ogni volta.
-  - Per il telefono vero (arm64) serve lo stesso workaround. Conviene trasformarlo in un config plugin prima della build per il telefono.
-- **APK:** `C:\tb\android\app\build\outputs\apk\debug\app-debug.apk`. Si installa con `adb install -r`: con la stessa firma non serve disinstallare.
+  - dentro `C:\tb` si lanciano `npm ci`, `npx expo prebuild --clean -p android` con `TARA_CMAKE_STAGING_DIR=C:/tbx`, poi Gradle (con `JAVA_HOME` sul JBR di Android Studio).
+- **Il limite di 260 caratteri** farebbe fallire `:app:buildCMakeDebug`: ninja non crea la cartella del codegen di react-native-gesture-handler. Il config plugin `plugins/withShortCmakeStaging.js` sposta la cartella intermedia di CMake nel percorso di `TARA_CMAKE_STAGING_DIR`. Senza la variabile (CI, EAS) non cambia nulla.
+- **Development build:** `gradlew assembleDebug -PreactNativeArchitectures=x86_64`, APK in `C:\tb\android\app\build\outputs\apk\debug\app-debug.apk`. Si installa con `adb install -r`: con la stessa firma non serve disinstallare.
+- **Build per il telefono:** `gradlew assembleRelease "-PreactNativeArchitectures=arm64-v8a,x86_64"`, APK in `C:\tb\android\app\build\outputs\apk\release\app-release.apk`.
+  - Contiene il bundle JavaScript, quindi funziona senza PC e senza Metro. Gli indirizzi vengono da `C:\tb\.env.local`, con gli stessi valori del profilo `preview` di `eas.json`.
+  - Con le due architetture lo stesso APK si prova sull'emulatore (`npm run e2e`) prima di metterlo sul telefono.
+  - È firmato con la chiave di debug del modello di React Native, diversa da quella di EAS: va bene solo per le prove. Sopra un'app firmata da EAS non si installa, e disinstallarla cancella i dati sul telefono: prima va controllato che siano sincronizzati.
 - **Metro:** gira sulla porta 8083 da `C:\tb` (`npx expo start --port 8083 --dev-client`), con `adb reverse tcp:8083 tcp:8083`. Per gli e2e servono `TARA_DEV_PORT=8083` e `TARA_API_URL` (Render, oppure il backend locale).
 
 **Emulatore dopo una sospensione del PC.** Dopo una sospensione l'emulatore resta offline o fermo al boot: qemu è bloccato e crashpad gira in loop su un allegato mancante. Per farlo ripartire:
