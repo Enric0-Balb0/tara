@@ -33,6 +33,21 @@ const SPECIAL_KEYS: Readonly<Record<string, readonly string[]>> = {
   user_setting: ['key'],
 };
 
+/**
+ * Colonne che restano sul telefono e non viaggiano sul filo. `search_text` si ricava dal nome;
+ * il barcode di un alimento personale per ora resta locale, perché il server lo tiene come
+ * colonna del solo catalogo e lo rifiuterebbe.
+ */
+const LOCAL_ONLY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  food: ['search_text', 'barcode'],
+};
+
+/** Le colonne solo locali di una tabella sincronizzata (vuoto se non ne ha). */
+export function localOnlyColumns(table: string): readonly string[] {
+  syncKey(table);
+  return LOCAL_ONLY_COLUMNS[table] ?? [];
+}
+
 /** Le colonne che identificano una riga: `["id"]`, tranne `recipe` e `user_setting`. */
 export function syncKey(table: string): readonly string[] {
   if (!SYNC_TABLES.includes(table)) {

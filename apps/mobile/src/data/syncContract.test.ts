@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { initDatabase, PERSONAL_TABLES } from './schema';
 import type { SqlDatabase } from './sql';
-import { CONTRACT_VERSION, SYNC_TABLES, syncKey } from './syncContract';
+import { CONTRACT_VERSION, localOnlyColumns, SYNC_TABLES, syncKey } from './syncContract';
 import { openTestDatabase } from './testing/nodeDatabase';
 
 interface ContractTable {
@@ -79,6 +79,7 @@ describe('sync contract', () => {
     expect([...SYNC_TABLES]).toEqual(contract.order);
     for (const table of contract.order) {
       expect([...syncKey(table)], table).toEqual(contract.tables[table]!.key);
+      expect([...localOnlyColumns(table)], table).toEqual(contract.tables[table]!.local_only);
     }
   });
 
