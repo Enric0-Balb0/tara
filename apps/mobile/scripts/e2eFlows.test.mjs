@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  adminError,
   checkSecretKey,
   flowName,
   flowTags,
@@ -8,6 +9,7 @@ import {
   pickE2eUser,
   resetE2eAccount,
   selectFlows,
+  withRetry,
 } from './e2eFlows.mjs';
 
 const FLOW = (tags) => `appId: x\nname: Flusso\ntags:\n${tags.map((t) => `  - ${t}`).join('\n')}\n---\n- launchApp\n`;
@@ -192,5 +194,87 @@ describe('resetE2eAccount', () => {
     await expect(resetE2eAccount(EMAIL, deps)).rejects.toThrow('HTTP 403');
     expect(deps.deleteMe).not.toHaveBeenCalled();
     expect(deps.createUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('adminError', () => {
+  it('marca come ritentabili rete, timeout, 429 e 5xx', () => {
+    expect(adminError('generate_link').retryable).toBe(true);
+    for (const status of [429, 500, 502, 503, 504]) {
+      expect(adminError('generate_link', status).retryable).toBe(true);
+    }
+  });
+
+  it('non marca come ritentabili gli altri 4xx', () => {
+    for (const status of [400, 401, 403, 404, 422]) {
+      expect(adminError('generate_link', status).retryable).toBe(false);
+    }
+  });
+
+  it('ha un messaggio fisso, che non contiene mai la chiave', () => {
+    const key = ['sb', 'secret', 'ABC123'].join('_');
+    for (const status of [undefined, 429, 503, 401]) {
+      const { message } = adminError('generate_link', status);
+      expect(message).not.toContain(key);
+    }
+    expect(adminError('generate_link', 503).message).toBe('Supabase Auth generate_link: HTTP 503');
+    expect(adminError('generate_link').message).toBe(
+      'Supabase Auth generate_link: richiesta non riuscita (rete?)',
+    );
+  });
+});
+
+describe('withRetry', () => {
+  const failure = (status) => adminError('generate_link', status);
+
+  it('al primo successo non aspetta e non ritenta', async () => {
+    const sleep = vi.fn(async () => {});
+    const task = vi.fn(async () => 'otp');
+    expect(await withRetry(task, { sleep })).toBe('otp');
+    expect(task).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('ritenta con attese crescenti e poi riesce', async () => {
+    const sleep = vi.fn(async () => {});
+    const task = vi
+      .fn()
+      .mockRejectedValueOnce(failure(503))
+      .mockRejectedValueOnce(failure(429))
+      .mockResolvedValueOnce('otp');
+    expect(await withRetry(task, { sleep })).toBe('otp');
+    expect(task).toHaveBeenCalledTimes(3);
+    const waits = sleep.mock.calls.map(([ms]) => ms);
+    expect(waits).toHaveLength(2);
+    expect(waits[1]).toBeGreaterThan(waits[0]);
+  });
+
+  it('ritenta anche dopo un errore di rete o un timeout', async () => {
+    const sleep = vi.fn(async () => {});
+    const task = vi.fn().mockRejectedValueOnce(failure()).mockResolvedValueOnce('otp');
+    expect(await withRetry(task, { sleep })).toBe('otp');
+    expect(task).toHaveBeenCalledTimes(2);
+  });
+
+  it('si ferma a 3 tentativi e dice l\'ultimo errore', async () => {
+    const sleep = vi.fn(async () => {});
+    const task = vi.fn(async () => {
+      throw failure(502);
+    });
+    await expect(withRetry(task, { sleep })).rejects.toThrow('HTTP 502');
+    expect(task).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it('non ritenta gli altri 4xx né gli errori non marcati', async () => {
+    for (const error of [failure(401), failure(404), new Error('Supabase Auth: nessun codice')]) {
+      const sleep = vi.fn(async () => {});
+      const task = vi.fn(async () => {
+        throw error;
+      });
+      await expect(withRetry(task, { sleep })).rejects.toBe(error);
+      expect(task).toHaveBeenCalledTimes(1);
+      expect(sleep).not.toHaveBeenCalled();
+    }
   });
 });

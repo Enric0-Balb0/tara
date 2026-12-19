@@ -288,6 +288,86 @@ describe('restoreThenDefaults', () => {
   });
 });
 
+describe('reload after a late round', () => {
+  const ok: SyncOutcome = { kind: 'ok', at: NOW.toISOString(), pending: 0, rejected: 0 };
+
+  /** Un giro che finisce quando si chiama `finish`, dopo l'attesa di 10 ms. */
+  function lateRound() {
+    let finish!: (outcome: SyncOutcome | Error) => void;
+    const run = () =>
+      new Promise<SyncOutcome>((resolve, reject) => {
+        finish = (outcome) => (outcome instanceof Error ? reject(outcome) : resolve(outcome));
+      });
+    return { run, finish: (outcome: SyncOutcome | Error) => finish(outcome) };
+  }
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('reloads once when the round succeeds after the wait gave up', async () => {
+    const { run, finish } = lateRound();
+    const reload = vi.fn();
+    expect(await restoreThenDefaults(db, USER, run, 10, { isCurrent: () => true, reload })).toBe(
+      'offline',
+    );
+    expect(reload).not.toHaveBeenCalled();
+
+    finish(ok);
+    await settle();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload when the late round fails or throws', async () => {
+    for (const outcome of [failedOffline, new Error('database is locked')]) {
+      const { run, finish } = lateRound();
+      const reload = vi.fn();
+      await restoreThenDefaults(db, USER, run, 10, { isCurrent: () => true, reload });
+      finish(outcome);
+      await settle();
+      expect(reload).not.toHaveBeenCalled();
+    }
+  });
+
+  it('does not reload when the screen is gone or the user changed', async () => {
+    const { run, finish } = lateRound();
+    const reload = vi.fn();
+    let current = true;
+    await restoreThenDefaults(db, USER, run, 10, { isCurrent: () => current, reload });
+    current = false;
+    finish(ok);
+    await settle();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('does not reload when the round ends within the wait', async () => {
+    const reload = vi.fn();
+    await restoreThenDefaults(db, USER, async () => ok, 1000, { isCurrent: () => true, reload });
+    await settle();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('swallows a reload that throws or rejects', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      for (const reload of [
+        () => {
+          throw new Error('boom');
+        },
+        () => Promise.reject(new Error('boom')),
+      ]) {
+        const { run, finish } = lateRound();
+        await restoreThenDefaults(db, USER, run, 10, { isCurrent: () => true, reload });
+        finish(ok);
+        await settle();
+      }
+      await settle();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+});
+
 describe('first round (R14)', () => {
   it('pushes consent, pulls and merges, then pushes the rest', async () => {
     const server = fakeServer();

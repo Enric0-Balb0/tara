@@ -282,6 +282,7 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
   // il server toglie l'eco solo per il device_id della richiesta.
   const device = restored ? await deviceId(db) : NIL_DEVICE;
   const storedEpoch = (await readState(db, epochKey(userId))) ?? '';
+  // Finché il primo pull non è fatto (R14) si riparte da zero anche con un cursore salvato.
   const cursor = Number(await readState(db, cursorKey(userId)));
   // Una modifica rifiutata e scartata (`discardRejected`): pull completo, come dopo un reset
   // per tombstone purgati, così la riga torna com'è sul server o se ne va.
@@ -291,7 +292,7 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
     api,
     resync === null
       ? {
-          since: Number.isInteger(cursor) && cursor > 0 ? cursor : 0,
+          since: restored && Number.isInteger(cursor) && cursor > 0 ? cursor : 0,
           deviceId: device,
           epoch: storedEpoch,
         }

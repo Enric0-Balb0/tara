@@ -143,6 +143,53 @@ describe('pushOutbox', () => {
     expect(await pendingCount(db, USER)).toBe(0);
   });
 
+  it('does not count a stale row skipped for a natural key clash', async () => {
+    // Una riga cancellata qui (la sua versione è la più vecchia) e una viva con la stessa data.
+    await db.runAsync(
+      `INSERT INTO weight_entry (id, user_id, date, kg, created_at, updated_at, deleted_at)
+       VALUES ('old', ?, '2026-12-05', 80, ?, '2026-12-05T09:00:00.000Z', '2026-12-05T09:00:00.000Z')`,
+      USER,
+      NOW.toISOString(),
+    );
+    await db.runAsync(
+      `INSERT INTO weight_entry (id, user_id, date, kg, created_at, updated_at)
+       VALUES ('rival', ?, '2026-12-05', 82, ?, ?)`,
+      USER,
+      NOW.toISOString(),
+      LATER,
+    );
+    const { opts } = server((body) =>
+      respond(
+        body.changes.map((change) =>
+          change.row.id === 'old'
+            ? result('stale', null, {
+                ...change.row,
+                kg: 90,
+                deleted_at: null,
+                updated_at: NOW.toISOString(),
+              })(change)
+            : result('applied')(change),
+        ),
+      ),
+    );
+    // Solo `rival` è stata applicata dal server: `old` esce dalla coda ma non conta.
+    expect(await pushOutbox(db, USER, 'tok', opts)).toEqual({
+      kind: 'ok',
+      pushed: 1,
+      rejected: 0,
+      recipesTouched: false,
+    });
+    expect(await pendingCount(db, USER)).toBe(0);
+    expect(
+      await db.getAllAsync(
+        'SELECT id, kg, deleted_at IS NULL AS live FROM weight_entry ORDER BY id',
+      ),
+    ).toEqual([
+      { id: 'old', kg: 80, live: 0 },
+      { id: 'rival', kg: 82, live: 1 },
+    ]);
+  });
+
   it('keeps the local edit of a stale row that changed during the push', async () => {
     await setWeight(db, USER, '2026-12-05', 80, NOW);
     const { opts } = server(async (body) => {

@@ -145,8 +145,128 @@ describe('triggers', () => {
     await grantConsent(db, USER, NOW, '1.0.0');
     expect(await keys('consent_record')).toHaveLength(1);
 
-    expect(await pendingCount(db, USER)).toBeGreaterThan(15);
+    // Una voce per riga, contate per tabella: il numero dei pasti predefiniti non è fisso.
+    const perTable = await db.getAllAsync<{ table_name: string; n: number }>(
+      'SELECT table_name, count(*) AS n FROM sync_outbox WHERE user_id = ? GROUP BY table_name ORDER BY table_name',
+      USER,
+    );
+    expect(Object.fromEntries(perTable.map((row) => [row.table_name, row.n]))).toEqual({
+      consent_record: 1,
+      diary_entry: 1,
+      food: 2,
+      meal_slot: slots.length,
+      recipe: 1,
+      recipe_item: 1,
+      saved_meal: 1,
+      saved_meal_item: 1,
+      user_setting: 1,
+      water_entry: 1,
+      weight_entry: 1,
+    });
+    expect(await pendingCount(db, USER)).toBe(slots.length + 11);
     expect(await pendingCount(db, OTHER)).toBe(0);
+  });
+
+  describe('planning tables', () => {
+    const AT = '2026-12-05T10:00:00.000Z';
+    const DAY_TYPE = 'dt1';
+    const SLOT = 'ms1';
+
+    async function seedParents() {
+      await db.runAsync(
+        'INSERT INTO day_type (id, user_id, name, position, updated_at) VALUES (?, ?, ?, 0, ?)',
+        DAY_TYPE,
+        USER,
+        'Allenamento',
+        AT,
+      );
+      await db.runAsync(
+        'INSERT INTO meal_slot (id, user_id, name, position, updated_at) VALUES (?, ?, ?, 0, ?)',
+        SLOT,
+        USER,
+        'Colazione',
+        AT,
+      );
+      await clearQueue();
+    }
+
+    const cases: {
+      table: string;
+      id: string;
+      insert: string;
+      params: (string | number)[];
+    }[] = [
+      {
+        table: 'day_type_target',
+        id: 'r1',
+        insert:
+          'INSERT INTO day_type_target (id, user_id, day_type_id, valid_from, kcal, updated_at) VALUES (?, ?, ?, ?, 2000, ?)',
+        params: ['r1', USER, DAY_TYPE, '2026-12-01', AT],
+      },
+      {
+        table: 'day_plan',
+        id: 'r1',
+        insert:
+          'INSERT INTO day_plan (id, user_id, date, day_type_id, updated_at) VALUES (?, ?, ?, ?, ?)',
+        params: ['r1', USER, '2026-12-05', DAY_TYPE, AT],
+      },
+      {
+        table: 'day_type_water',
+        id: 'r1',
+        insert:
+          'INSERT INTO day_type_water (id, user_id, day_type_id, ml, updated_at) VALUES (?, ?, ?, 2500, ?)',
+        params: ['r1', USER, DAY_TYPE, AT],
+      },
+      {
+        table: 'plan_item',
+        id: 'r1',
+        insert: `INSERT INTO plan_item (id, user_id, day_type_id, meal_slot_id, food_id, food_name,
+           food_state, quantity, unit, nutrients_snapshot, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'f1', 'Avena', 'raw', 50, 'g', '[]', ?, ?)`,
+        params: ['r1', USER, DAY_TYPE, SLOT, AT, AT],
+      },
+      {
+        table: 'favorite_food',
+        id: 'r1',
+        insert: `INSERT INTO favorite_food (id, user_id, food_id, food_name, food_state, created_at, updated_at)
+           VALUES (?, ?, 'f1', 'Avena', 'raw', ?, ?)`,
+        params: ['r1', USER, AT, AT],
+      },
+    ];
+
+    it.each(cases)('$table is queued on insert, update and tombstone', async (c) => {
+      await seedParents();
+      await db.runAsync(c.insert, ...c.params);
+      expect(await keys(c.table)).toEqual([keyOf(c.id)]);
+      expect(await keys(c.table, OTHER)).toEqual([]);
+
+      await clearQueue();
+      await db.runAsync(`UPDATE ${c.table} SET updated_at = ? WHERE id = ?`, '2026-12-06', c.id);
+      expect(await keys(c.table)).toEqual([keyOf(c.id)]);
+
+      await clearQueue();
+      await db.runAsync(`UPDATE ${c.table} SET deleted_at = ? WHERE id = ?`, AT, c.id);
+      expect(await keys(c.table)).toEqual([keyOf(c.id)]);
+      expect(await pendingCount(db, USER)).toBe(1);
+    });
+
+    it('day_type is queued on insert, update and tombstone', async () => {
+      await seedParents();
+      await db.runAsync(
+        'INSERT INTO day_type (id, user_id, name, position, updated_at) VALUES (?, ?, ?, 1, ?)',
+        'dt2',
+        USER,
+        'Riposo',
+        AT,
+      );
+      expect(await keys('day_type')).toEqual([keyOf('dt2')]);
+      await clearQueue();
+      await db.runAsync("UPDATE day_type SET name = 'Off' WHERE id = 'dt2'");
+      expect(await keys('day_type')).toEqual([keyOf('dt2')]);
+      await clearQueue();
+      await db.runAsync("UPDATE day_type SET deleted_at = ? WHERE id = 'dt2'", AT);
+      expect(await keys('day_type')).toEqual([keyOf('dt2')]);
+    });
   });
 
   it('editing nutrients queues the personal food, not recipes', async () => {
