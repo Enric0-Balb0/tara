@@ -233,16 +233,52 @@ export async function refreshRecipeValues(
   recipeIds?: readonly string[],
 ): Promise<void> {
   await db.withTransactionAsync(async () => {
-    const ids =
-      recipeIds ??
-      (
-        await db.getAllAsync<{ food_id: string }>(
-          `SELECT r.food_id FROM recipe AS r JOIN food AS f ON f.id = r.food_id
-           WHERE f.deleted_at IS NULL`,
-        )
-      ).map((row) => row.food_id);
-    await refreshAll(db, ids);
+    await refreshAll(db, recipeIds ?? (await liveRecipeIds(db)));
   });
+}
+
+async function liveRecipeIds(db: SqlDatabase): Promise<string[]> {
+  const rows = await db.getAllAsync<{ food_id: string }>(
+    `SELECT r.food_id FROM recipe AS r JOIN food AS f ON f.id = r.food_id
+     WHERE f.deleted_at IS NULL`,
+  );
+  return rows.map((row) => row.food_id);
+}
+
+const RECIPES_STALE = 'recipes_stale';
+
+/**
+ * Segna le ricette da ricalcolare (spec 6.12): un catalogo nuovo o righe arrivate dalla
+ * sincronizzazione. Il segno resta finché un ricalcolo non riesce.
+ */
+export async function markRecipesStale(db: SqlDatabase): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO sync_state (key, value) VALUES (?, '1')
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    RECIPES_STALE,
+  );
+}
+
+/**
+ * Se le ricette sono segnate, le ricalcola tutte e toglie il segno nella stessa transazione:
+ * un segno messo durante il ricalcolo non va perso. Se il ricalcolo fallisce il segno resta e
+ * il prossimo avvio (o giro di sincronizzazione) riprova; l'errore non risale.
+ */
+export async function refreshStaleRecipes(db: SqlDatabase): Promise<void> {
+  try {
+    await db.withTransactionAsync(async () => {
+      const flag = await db.getFirstAsync<{ value: string }>(
+        'SELECT value FROM sync_state WHERE key = ?',
+        RECIPES_STALE,
+      );
+      if (flag?.value !== '1') return;
+      await refreshAll(db, await liveRecipeIds(db));
+      await db.runAsync("UPDATE sync_state SET value = '0' WHERE key = ?", RECIPES_STALE);
+    });
+  } catch (error) {
+    // Il segno resta: si riprova al prossimo giro.
+    console.error('Ricalcolo delle ricette non riuscito', error);
+  }
 }
 
 /**

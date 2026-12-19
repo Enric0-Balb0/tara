@@ -45,6 +45,15 @@ export async function pendingCount(db: SqlDatabase, userId: string): Promise<num
   return row?.count ?? 0;
 }
 
+/** Le voci rifiutate dal server (con `last_error`): restano finché la riga non cambia. */
+export async function rejectedCount(db: SqlDatabase, userId: string): Promise<number> {
+  const row = await db.getFirstAsync<{ count: number }>(
+    'SELECT count(*) AS count FROM sync_outbox WHERE user_id = ? AND last_error IS NOT NULL',
+    userId,
+  );
+  return row?.count ?? 0;
+}
+
 /** Le voci da inviare di una tabella, dalla più vecchia. */
 export async function queuedKeys(
   db: SqlDatabase,
