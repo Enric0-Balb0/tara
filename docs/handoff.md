@@ -27,7 +27,7 @@ Questa sezione è lo stato vivo. La sezione successiva ("Dettaglio della F1 fino
 3. **Nei tempi morti, senza emulatore:**
    - fatti il 19/12: Dependabot #107–#110, patch di Expo (#119), minori della sync (#120);
    - `npm audit`: `cross-spawn` (critica), `ws` e `zod` (alte) arrivano solo dagli strumenti di sviluppo, non dall'app; corrette con la #122;
-   - restano: le altre schermate vuote durante il primo ripristino; "Elimina l'account" non è raggiungibile dopo la revoca del consenso, mentre RNF-09a lo chiede.
+   - restano: le altre schermate vuote durante il primo ripristino.
 4. **K1 e K2, backup:** K1 è di Enrico (Backblaze B2 EU Central, bucket con ciclo di vita, chiave di sola scrittura, segreti `BACKUP_S3_*`, chiave pubblica `age`); poi K2, il workflow del backup.
 
 ### Cose aperte da ricordare

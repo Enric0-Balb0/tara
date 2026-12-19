@@ -4,7 +4,7 @@ Versione dell'informativa: 2026-12-19 (`CURRENT_POLICY_VERSION` in `apps/mobile/
 
 ## Quando compare
 
-Dopo l'accesso, prima di qualsiasi altra schermata, se l'utente non ha un consenso valido: nessun consenso, consenso revocato o dato a una versione diversa dell'informativa (`needsConsent`). Finché manca, nessuna tab è raggiungibile.
+Dopo l'accesso, prima di qualsiasi altra schermata, se l'utente non ha un consenso valido: nessun consenso, consenso revocato o dato a una versione diversa dell'informativa (`needsConsent`). Finché manca, nessuna tab è raggiungibile: dalla schermata del consenso si può solo acconsentire, uscire o aprire "Scarica o elimina i dati".
 
 ## Schermata "I tuoi dati"
 
@@ -24,6 +24,23 @@ Due caselle, entrambe obbligatorie e mai già selezionate:
 2. "Ho almeno 18 anni"
 
 "Continua" è attivo solo con entrambe le caselle. "Rifiuto" chiede conferma ("Senza consenso non puoi usare Tara") con tre pulsanti: "Annulla"; "Esci", che esce dall'account e lascia i dati sul telefono; "Esci e cancella i dati", che esce e cancella dal telefono tutti i dati dell'utente, consensi compresi. Senza consenso il Profilo non è raggiungibile: la pulizia del telefono si offre qui.
+
+"Scarica o elimina i tuoi dati", sotto "Rifiuto", apre la schermata descritta qui sotto. C'è sempre, anche prima del primo consenso: l'account esiste già dal primo accesso.
+
+## Schermata "Scarica o elimina i dati"
+
+Si raggiunge solo senza un consenso valido (`i-tuoi-dati.tsx`); con il consenso le stesse azioni sono in Profilo → Privacy e consensi. Non mostra il diario né altri dati di salute.
+
+Testo:
+
+> Per scaricare i tuoi dati o eliminare l'account non serve dare il consenso.
+>
+> I dati che hai inserito restano su questo telefono e, se sono stati sincronizzati, sul server finché non elimini l'account.
+
+Due azioni, le stesse di Privacy e consensi:
+
+- "Scarica i miei dati" (RNF-09c): il file JSON con i dati che stanno su questo telefono, anche senza connessione. Non scarica niente dal server: su un telefono nuovo, senza consenso, la sincronizzazione non ha ancora portato i dati e il file può essere quasi vuoto.
+- "Elimina l'account" (RNF-09b): due conferme, poi cancella i dati sul server e sul telefono. Serve la connessione. Il server non chiede un consenso attivo per l'eliminazione.
 
 ## Cosa si registra
 
@@ -45,7 +62,10 @@ Le righe sono append-only: la revoca valorizza `revoked_at`, un nuovo consenso c
 
 ## Revoca
 
-Profilo → Privacy e consensi → "Revoca il consenso", con una conferma. Dopo la revoca l'app torna alla schermata del consenso e la sincronizzazione si ferma; i dati restano sul telefono e sul server. Per il telefono, da lì "Rifiuto" → "Esci e cancella i dati" li cancella. Nella stessa schermata c'è "Elimina l'account", che cancella i dati sul server e sul telefono, e "Scarica i miei dati" (RNF-09c).
+Profilo → Privacy e consensi → "Revoca il consenso", con una conferma che dice dove restano i dati e che cosa si può fare dopo. Dopo la revoca l'app torna alla schermata del consenso e la sincronizzazione si ferma (parte solo la revoca); i dati restano sul telefono e sul server. Da lì, senza dare di nuovo il consenso:
+
+- "Scarica o elimina i tuoi dati" apre "Scarica i miei dati" ed "Elimina l'account", che cancella i dati sul server e sul telefono;
+- "Rifiuto" → "Esci e cancella i dati" li cancella solo dal telefono.
 
 ## Finalità future
 
