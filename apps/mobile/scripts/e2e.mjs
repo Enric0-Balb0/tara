@@ -13,13 +13,22 @@
 // either way it must already exist and be confirmed (generate_link signs up unknown users).
 // A flow that signs in twice (ripristino.yaml) gets the second code from OTP_URL, a server on
 // 127.0.0.1 run by this script for the duration of the flows (otpResponse in e2eFlows.mjs).
-import { spawnSync } from 'node:child_process';
+// With the backend up, the e2e account is reset before each flow (resetE2eAccount): with sync
+// a fresh install would otherwise restore what the earlier flows wrote.
+import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 
-import { checkSecretKey, flowTags, otpResponse, pickE2eUser, selectFlows } from './e2eFlows.mjs';
+import {
+  checkSecretKey,
+  flowTags,
+  otpResponse,
+  pickE2eUser,
+  resetE2eAccount,
+  selectFlows,
+} from './e2eFlows.mjs';
 
 const devMode = process.argv.includes('--dev');
 const onlyFlows = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
@@ -83,6 +92,53 @@ async function e2eEmail(supabaseUrl, key) {
   return pickE2eUser(users, process.env.TARA_E2E_EMAIL);
 }
 
+// The steps of resetE2eAccount (e2eFlows.mjs). Errors carry fixed messages, as in authAdmin.
+function accountSteps(supabaseUrl, key, apiUrl) {
+  return {
+    async userExists(email) {
+      const { users } = await authAdmin(supabaseUrl, key, 'users?per_page=1000');
+      return users.some((user) => user.email?.toLowerCase() === email.toLowerCase());
+    },
+    async createUser(email) {
+      await authAdmin(supabaseUrl, key, 'users', {
+        method: 'POST',
+        body: JSON.stringify({ email, email_confirm: true }),
+      });
+    },
+    generateOtp: (email) => freshOtp(supabaseUrl, key, email),
+    async verifyOtp(email, token) {
+      let response;
+      try {
+        response = await fetch(`${supabaseUrl}/auth/v1/verify`, {
+          method: 'POST',
+          headers: { apikey: key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'email', email, token }),
+          signal: AbortSignal.timeout(15000),
+        });
+      } catch {
+        throw new Error('Supabase Auth verify: richiesta non riuscita (rete?)');
+      }
+      if (!response.ok) throw new Error(`Supabase Auth verify: HTTP ${response.status}`);
+      const { access_token: accessToken } = await response.json();
+      if (!accessToken) throw new Error('Supabase Auth verify: nessun token');
+      return accessToken;
+    },
+    async deleteMe(accessToken) {
+      let response;
+      try {
+        response = await fetch(`${apiUrl}/v1/me`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          signal: AbortSignal.timeout(30000),
+        });
+      } catch {
+        throw new Error('DELETE /v1/me: richiesta non riuscita (rete?)');
+      }
+      if (response.status !== 204) throw new Error(`DELETE /v1/me: HTTP ${response.status}`);
+    },
+  };
+}
+
 // One-time code of an existing user, created by the admin API without sending email.
 async function freshOtp(supabaseUrl, key, email) {
   const link = await authAdmin(supabaseUrl, key, 'generate_link', {
@@ -110,6 +166,16 @@ function run(command, args, env = process.env) {
   return result.status ?? 1;
 }
 
+// Like run, without blocking the event loop: the one-time-code server below must answer while
+// Maestro runs.
+function runAsync(command, args, env = process.env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: 'inherit', env, shell: process.platform === 'win32' });
+    child.on('error', reject);
+    child.on('exit', (code) => resolve(code ?? 1));
+  });
+}
+
 const env = { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1', MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true' };
 const jdk = androidStudioJdk();
 if (jdk) env.JAVA_HOME = jdk;
@@ -117,6 +183,8 @@ if (jdk) env.JAVA_HOME = jdk;
 const baseArgs = [];
 const excludedTags = [];
 const preview = previewEnv();
+// The backend of the flows: the account reset below calls its DELETE /v1/me.
+let apiUrl;
 if (devMode) {
   if (run('adb', ['reverse', `tcp:${port}`, `tcp:${port}`]) !== 0) {
     console.error('adb reverse non riuscito: emulatore o telefono collegato?');
@@ -124,7 +192,7 @@ if (devMode) {
   }
   baseArgs.push('-e', `DEV_SERVER_URL=http://localhost:${port}`);
   // Flows tagged api need the backend on this PC (the emulator reaches it at 10.0.2.2).
-  const apiUrl = process.env.TARA_API_URL ?? 'http://localhost:8000';
+  apiUrl = process.env.TARA_API_URL ?? 'http://localhost:8000';
   if (!(await apiReachable(apiUrl))) {
     console.warn(`Backend non raggiungibile su ${apiUrl}: salto i flussi con il tag api.`);
     excludedTags.push('api');
@@ -132,7 +200,7 @@ if (devMode) {
 } else {
   excludedTags.push('design', 'dev');
   // Render Free sleeps when idle and takes up to a minute to wake up: wait for it.
-  const apiUrl = preview.EXPO_PUBLIC_API_URL;
+  apiUrl = preview.EXPO_PUBLIC_API_URL;
   if (!apiUrl) {
     console.warn('Manca EXPO_PUBLIC_API_URL nel profilo preview di eas.json: salto i flussi con il tag api.');
     excludedTags.push('api');
@@ -187,24 +255,33 @@ const otpServer = createServer((request, response) => {
 await new Promise((resolve) => otpServer.listen(0, '127.0.0.1', resolve));
 const otpUrl = `http://127.0.0.1:${otpServer.address().port}${otpPath}`;
 
-// One Maestro run per flow: each flow starts from a clean app and signs in again, and a
-// code works once, so every flow gets its own.
+// Without a backend nothing syncs, and deleting only the auth user would orphan its server
+// data: the reset runs only when the api flows run.
+const steps = excludedTags.includes('api') ? null : accountSteps(supabaseUrl, key, apiUrl);
+if (steps === null) console.log("Backend non raggiungibile: niente azzeramento dell'account e2e.");
+
+// One Maestro run per flow: each flow starts from a clean app and an empty account and signs
+// in again, and a code works once, so every flow gets its own.
 const failed = [];
-for (const flow of flows) {
-  const name = flow.replace(/\.yaml$/, '');
-  let otp;
-  try {
-    otp = await freshOtp(supabaseUrl, key, email);
-  } catch (error) {
-    console.error(`${name}: ${error instanceof Error ? error.message : 'codice non ottenuto'}`);
-    failed.push(name);
-    continue;
+try {
+  for (const flow of flows) {
+    const name = flow.replace(/\.yaml$/, '');
+    let otp;
+    try {
+      if (steps !== null) await resetE2eAccount(email, steps);
+      otp = await freshOtp(supabaseUrl, key, email);
+    } catch (error) {
+      console.error(`${name}: ${error instanceof Error ? error.message : 'account non pronto'}`);
+      failed.push(name);
+      continue;
+    }
+    const args = ['test', join('.maestro', flow), '--test-output-dir', join('e2e-results', name)];
+    args.push(...baseArgs, '-e', `EMAIL=${email}`, '-e', `OTP=${otp}`, '-e', `OTP_URL=${otpUrl}`);
+    if ((await runAsync('maestro', args, env)) !== 0) failed.push(name);
   }
-  const args = ['test', join('.maestro', flow), '--test-output-dir', join('e2e-results', name)];
-  args.push(...baseArgs, '-e', `EMAIL=${email}`, '-e', `OTP=${otp}`, '-e', `OTP_URL=${otpUrl}`);
-  if (run('maestro', args, env) !== 0) failed.push(name);
+} finally {
+  otpServer.close();
 }
-otpServer.close();
 const failedList = failed.length > 0 ? ` (${failed.join(', ')})` : '';
 console.log(`\nFlussi: ${flows.length}, falliti: ${failed.length}${failedList}.`);
 process.exit(failed.length === 0 ? 0 : 1);

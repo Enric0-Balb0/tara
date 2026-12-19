@@ -3,8 +3,8 @@
 # il primo pull ("Recupero i tuoi dati…") e mostra la stessa voce e cinque pasti, non dieci:
 # un doppione per nome si chiamerebbe "Pranzo (2)".
 # Il secondo accesso vuole un codice nuovo (un codice vale una volta): lo dà scripts/e2e.mjs su
-# OTP_URL, letto da scripts/nuovo-codice.js. Alla fine la voce si elimina e si aspetta di nuovo
-# "Tutto salvato", così sul server dell'utente e2e non resta per i flussi dopo.
+# OTP_URL, letto da scripts/nuovo-codice.js. Niente pulizia alla fine: scripts/e2e.mjs azzera
+# l'account e2e prima di ogni flusso.
 appId: com.enricobalbo.tara
 name: Ripristino dopo la pulizia del telefono
 tags:
@@ -17,14 +17,10 @@ tags:
       id: diario
     timeout: 30000
 # Primo avvio: si aspetta il ripristino, fino a 90 s (il risveglio di Render) più il giro.
+# Si aspetta che compaia il pasto, non che sparisca l'attesa: l'attesa compare un attimo dopo.
 - extendedWaitUntil:
-    notVisible:
-      id: recupero-dati
+    visible: Aggiungi a Pranzo
     timeout: 120000
-- runFlow:
-    file: subflows/vedi.yaml
-    env:
-      ELEMENTO: Aggiungi a Pranzo
 
 # Una voce a Pranzo, con un peso che nessun altro flusso usa.
 - runFlow:
@@ -105,8 +101,7 @@ tags:
       id: diario
     timeout: 30000
 - extendedWaitUntil:
-    notVisible:
-      id: recupero-dati
+    visible: Aggiungi a Pranzo
     timeout: 120000
 - takeScreenshot: screenshots/ripristino-oggi
 
@@ -140,26 +135,3 @@ tags:
     env:
       ELEMENTO: Aggiungi a Cena
 - assertNotVisible: 'Aggiungi a Cena \(2\)'
-
-# Pulizia: la voce si elimina anche dal server.
-- runFlow:
-    file: subflows/tocca.yaml
-    env:
-      ELEMENTO: "Albume d'uovo, 137 grammi, .*"
-- tapOn: Elimina dal diario
-- extendedWaitUntil:
-    notVisible: "Albume d'uovo, 137 grammi, .*"
-    timeout: 10000
-- tapOn: Profilo
-- scrollUntilVisible:
-    element:
-      id: sincronizzazione
-    centerElement: true
-- tapOn:
-    id: sincronizzazione
-- tapOn:
-    id: sincronizza-ora
-- back
-- extendedWaitUntil:
-    visible: "Sincronizzazione: Tutto salvato.*"
-    timeout: 60000

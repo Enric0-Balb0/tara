@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   checkSecretKey,
@@ -6,6 +6,7 @@ import {
   flowTags,
   otpResponse,
   pickE2eUser,
+  resetE2eAccount,
   selectFlows,
 } from './e2eFlows.mjs';
 
@@ -135,5 +136,61 @@ describe('otpResponse', () => {
       status: 503,
       body: 'Codice monouso non ottenuto',
     });
+  });
+});
+
+describe('resetE2eAccount', () => {
+  const EMAIL = 'tara+e2e@example.com';
+
+  function fakeDeps(overrides = {}) {
+    const calls = [];
+    const deps = {
+      userExists: vi.fn(async (email) => (calls.push(['exists', email]), true)),
+      createUser: vi.fn(async (email) => void calls.push(['create', email])),
+      generateOtp: vi.fn(async (email) => (calls.push(['otp', email]), '123456')),
+      verifyOtp: vi.fn(async (email, otp) => (calls.push(['verify', email, otp]), 'token')),
+      deleteMe: vi.fn(async (token) => void calls.push(['delete', token])),
+      ...overrides,
+    };
+    return { deps, calls };
+  }
+
+  it("cancella l'account dal server e ricrea lo stesso indirizzo", async () => {
+    const { deps, calls } = fakeDeps();
+    await resetE2eAccount(EMAIL, deps);
+    expect(calls).toEqual([
+      ['exists', EMAIL],
+      ['otp', EMAIL],
+      ['verify', EMAIL, '123456'],
+      ['delete', 'token'],
+      ['create', EMAIL],
+    ]);
+  });
+
+  it("ricrea prima l'indirizzo se un reset precedente si è fermato a metà", async () => {
+    const { deps, calls } = fakeDeps({ userExists: vi.fn(async () => false) });
+    await resetE2eAccount(EMAIL, deps);
+    expect(calls.map(([step]) => step)).toEqual(['create', 'otp', 'verify', 'delete', 'create']);
+  });
+
+  it("se il server non cancella, non ricrea niente", async () => {
+    const { deps } = fakeDeps({
+      deleteMe: vi.fn(async () => {
+        throw new Error('DELETE /v1/me: HTTP 503');
+      }),
+    });
+    await expect(resetE2eAccount(EMAIL, deps)).rejects.toThrow('HTTP 503');
+    expect(deps.createUser).not.toHaveBeenCalled();
+  });
+
+  it("senza token non cancella niente", async () => {
+    const { deps } = fakeDeps({
+      verifyOtp: vi.fn(async () => {
+        throw new Error('verify: HTTP 403');
+      }),
+    });
+    await expect(resetE2eAccount(EMAIL, deps)).rejects.toThrow('HTTP 403');
+    expect(deps.deleteMe).not.toHaveBeenCalled();
+    expect(deps.createUser).not.toHaveBeenCalled();
   });
 });

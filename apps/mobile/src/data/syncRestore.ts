@@ -10,9 +10,9 @@
 
 import type { SqlDatabase } from './sql';
 import type { Change } from './syncApi';
-import { queueRow } from './syncApply';
-import { SYNC_TABLES } from './syncContract';
+import { NATURAL_KEYS, queueRow, stampAbove } from './syncApply';
 import type { SyncOutcome } from './syncEngine';
+import { childLinks } from './syncLinks';
 import { rowKeyOf } from './syncRows';
 
 /** Il primo pull riuscito per l'utente su questo telefono: '1'. */
@@ -84,27 +84,54 @@ export async function restoreThenDefaults(
 
 const normalName = (name: unknown) => String(name).trim().toLowerCase();
 
-/** Le righe figlie che puntano a `parent` con una chiave esterna: tabella e colonna. */
-async function childColumns(
+type Row = Record<string, string | number | null>;
+
+/**
+ * Un figlio che passa al pasto o tipo del server può trovare lì una riga viva con la stessa
+ * chiave naturale (due tipi locali con lo stesso nome, ognuno con il suo target d'acqua): resta
+ * la più recente, l'altra diventa un tombstone. Si accodano entrambe.
+ */
+async function settleMovedChild(
   txn: SqlDatabase,
-  parent: string,
-): Promise<{ table: string; column: string }[]> {
-  const found: { table: string; column: string }[] = [];
-  for (const child of SYNC_TABLES) {
-    const keys = await txn.getAllAsync<{ parent: string; column: string }>(
-      'SELECT "table" AS parent, "from" AS "column" FROM pragma_foreign_key_list(?)',
-      child,
-    );
-    for (const key of keys) if (key.parent === parent) found.push({ table: child, column: key.column });
-  }
-  return found;
+  userId: string,
+  table: string,
+  column: string,
+  row: Row,
+  serverId: string,
+  stamp: string,
+): Promise<void> {
+  const natural = NATURAL_KEYS[table];
+  if (!natural?.includes(column) || row.deleted_at !== null) return;
+  // Le altre colonne della chiave (valid_from dei target) non sono mai nulle.
+  const others = natural.filter((key) => key !== column);
+  const rival = await txn.getFirstAsync<Row>(
+    `SELECT * FROM ${table}
+     WHERE user_id = ? AND deleted_at IS NULL AND id <> ? AND ${column} = ?
+       ${others.map((key) => `AND ${key} = ?`).join(' ')}`,
+    userId,
+    String(row.id),
+    serverId,
+    ...others.map((key) => row[key]!),
+  );
+  if (rival === null) return;
+  // A parità vince quella già al suo posto.
+  const loser = String(row.updated_at) > String(rival.updated_at) ? rival : row;
+  const tombstone = stampAbove(stamp, row.updated_at, rival.updated_at);
+  await txn.runAsync(
+    `UPDATE ${table} SET deleted_at = ?, updated_at = ? WHERE id = ?`,
+    tombstone,
+    tombstone,
+    String(loser.id),
+  );
+  await queueRow(txn, userId, table, rowKeyOf(table, rival));
 }
 
 /**
  * Unione per nome al primo pull (spec 6.8 punto 2), dentro la transazione di `withApplying`
  * e prima di applicare `incoming`, le righe del pull. Per ogni pasto attivo o tipo di giornata
  * del telefono con il nome (senza maiuscole né spazi ai bordi) di uno attivo del server:
- * - i figli (voci, piano, target, tipi assegnati, acqua) passano all'id del server;
+ * - i figli (voci, piano, target, tipi assegnati, acqua) passano all'id del server; se due
+ *   figli finiscono sulla stessa chiave naturale resta il più recente (`settleMovedChild`);
  * - quello del telefono diventa un tombstone;
  * - tutto si accoda a mano, perché dentro `withApplying` i trigger tacciono.
  * Quelli senza corrispettivo restano e partono come nuovi. Va prima dell'applicazione perché
@@ -118,6 +145,7 @@ export async function mergeByName(
   now: Date,
 ): Promise<{ slots: number; dayTypes: number }> {
   const stamp = now.toISOString();
+  const links = await childLinks(txn);
   const counts: number[] = [];
   for (const { table, active } of MERGED) {
     // L'ultima versione di ogni riga del server: una riga può arrivare più volte.
@@ -136,7 +164,8 @@ export async function mergeByName(
     }
     let merged = 0;
     if (serverByName.size > 0) {
-      const children = await childColumns(txn, table);
+      // Pasti e tipi hanno sempre figli: voci, piano, target, acqua.
+      const children = links.get(table)!;
       const locals = await txn.getAllAsync<{ id: string; name: string }>(
         `SELECT id, name FROM ${table} WHERE user_id = ? AND ${active}`,
         userId,
@@ -145,18 +174,16 @@ export async function mergeByName(
         const serverId = serverByName.get(normalName(local.name));
         if (serverId === undefined || serverId === local.id) continue;
         for (const { table: child, column } of children) {
-          const rows = await txn.getAllAsync<Record<string, string>>(
+          const rows = await txn.getAllAsync<Row>(
             `SELECT * FROM ${child} WHERE user_id = ? AND ${column} = ?`,
             userId,
             local.id,
           );
-          await txn.runAsync(
-            `UPDATE ${child} SET ${column} = ? WHERE user_id = ? AND ${column} = ?`,
-            serverId,
-            userId,
-            local.id,
-          );
-          for (const row of rows) await queueRow(txn, userId, child, rowKeyOf(child, row));
+          for (const row of rows) {
+            await settleMovedChild(txn, userId, child, column, row, serverId, stamp);
+            await txn.runAsync(`UPDATE ${child} SET ${column} = ? WHERE id = ?`, serverId, String(row.id));
+            await queueRow(txn, userId, child, rowKeyOf(child, row));
+          }
         }
         // Il tombstone è più recente della riga: vince anche se il server l'avesse già.
         await txn.runAsync(

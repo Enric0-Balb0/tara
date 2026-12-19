@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '../sql';
+import { initialPullKey } from '../syncRestore';
 
 /**
  * Segna come già fatto il primo pull (il ripristino) degli utenti dati: gli store creano i
@@ -10,7 +11,7 @@ export async function markRestored(db: SqlDatabase, ...userIds: string[]): Promi
     await db.runAsync(
       `INSERT INTO sync_state (key, value) VALUES (?, '1')
        ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-      `initial_pull_done:${userId}`,
+      initialPullKey(userId),
     );
   }
 }

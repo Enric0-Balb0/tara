@@ -73,3 +73,18 @@ export async function otpResponse(path, secretPath, freshOtp) {
     return { status: 503, body: 'Codice monouso non ottenuto' };
   }
 }
+
+// Every flow starts from an empty e2e account: with sync, a fresh install restores what the
+// earlier flows wrote. Only existing endpoints, no database access:
+// 1. if the address is missing (an earlier reset stopped halfway), recreate it first;
+// 2. a one-time code, verified for an access token of that user;
+// 3. DELETE /v1/me: the server data, then the Supabase Auth user (RNF-09b);
+// 4. the same address again, confirmed (admin API, works with sign-ups closed).
+// `email` is the address found at the start, so a typo can never create a new account. A
+// failure stops the sequence: nothing is recreated over an account that was not deleted.
+export async function resetE2eAccount(email, deps) {
+  if (!(await deps.userExists(email))) await deps.createUser(email);
+  const token = await deps.verifyOtp(email, await deps.generateOtp(email));
+  await deps.deleteMe(token);
+  await deps.createUser(email);
+}

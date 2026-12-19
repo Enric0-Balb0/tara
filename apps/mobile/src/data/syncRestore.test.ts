@@ -12,7 +12,7 @@ import { withApplying } from './syncApply';
 import { runSync, type SyncContext, type SyncOutcome } from './syncEngine';
 import { pendingCount, rejectedCount } from './syncOutbox';
 import { initialPullDone, mergeByName, restoreThenDefaults } from './syncRestore';
-import { ensureDayTypes, setDayType, setTarget } from './targetsStore';
+import { addDayType, ensureDayTypes, setDayType, setTarget } from './targetsStore';
 import { type FakeServer, fakeServer } from './testing/fakeSyncServer';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { setWaterTarget } from './waterStore';
@@ -525,6 +525,47 @@ describe('mergeByName', () => {
       'srv-type-r',
     ]);
     expect(await rejectedCount(db, USER)).toBe(0);
+  });
+
+  it('keeps the newer water and target when two local types merge into one', async () => {
+    const server = fakeServer();
+    server.put('day_type', serverType('srv-type-a', 'Allenamento', 0));
+    const { types } = await offlineDefaults();
+    const training = types[0]!;
+    // Un secondo tipo con lo stesso nome, scritto prima della sync: il nome non è unico.
+    const LATER = new Date(NOW.getTime() + 60_000);
+    const twin = await addDayType(db, USER, 'allenamento ', NOW);
+    await setWaterTarget(db, USER, training.id, 3000, NOW);
+    await setWaterTarget(db, USER, twin.id, 3500, LATER);
+    const macros = { kcal: 2800, protein_g: 200, carbs_g: 320, fat_g: 70 };
+    await setTarget(db, USER, training.id, '2026-12-01', { ...macros, kcal: 2900 }, LATER);
+    await setTarget(db, USER, twin.id, '2026-12-01', macros, NOW);
+    await clearQueue();
+
+    let merged: { slots: number; dayTypes: number } | undefined;
+    await withApplying(db, async (txn) => {
+      merged = await mergeByName(txn, USER, incoming(server), NOW);
+    });
+
+    expect(merged).toEqual({ slots: 0, dayTypes: 2 });
+    // Per ogni chiave naturale resta viva la riga più recente, sul tipo del server.
+    const water = await db.getAllAsync<{ day_type_id: string; ml: number }>(
+      'SELECT day_type_id, ml FROM day_type_water WHERE user_id = ? AND deleted_at IS NULL',
+      USER,
+    );
+    expect(water).toEqual([{ day_type_id: 'srv-type-a', ml: 3500 }]);
+    const targets = await db.getAllAsync<{ day_type_id: string; kcal: number }>(
+      'SELECT day_type_id, kcal FROM day_type_target WHERE user_id = ? AND deleted_at IS NULL',
+      USER,
+    );
+    expect(targets).toEqual([{ day_type_id: 'srv-type-a', kcal: 2900 }]);
+    // L'altra diventa un tombstone, e partono entrambe.
+    expect(await queued('day_type_water')).toHaveLength(2);
+    expect(await queued('day_type_target')).toHaveLength(2);
+
+    // Il giro intero riesce e il primo pull è fatto.
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', rejected: 0 });
+    expect(await initialPullDone(db, USER)).toBe(true);
   });
 
   it('keeps local slots without a server match and queues them', async () => {

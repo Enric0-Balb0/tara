@@ -2,7 +2,6 @@ import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   Alert,
   AppState,
   KeyboardAvoidingView,
@@ -21,6 +20,7 @@ import { GramSheet } from '@/components/GramSheet';
 import { Icon } from '@/components/Icon';
 import { MealSection } from '@/components/MealSection';
 import { PressableScale } from '@/components/PressableScale';
+import { ProgressTrack } from '@/components/ProgressTrack';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Segmented } from '@/components/Segmented';
 import { shareDayImage } from '@/components/shareDayImage';
@@ -486,8 +486,11 @@ export default function TodayScreen() {
       >
         {waitingRestore ? (
           <View style={styles.restoring} accessibilityLiveRegion="polite" testID="recupero-dati">
-            <ActivityIndicator color={colors.text} />
-            <TaraText variant="bodyStrong">Recupero i tuoi dati…</TaraText>
+            {/* Attesa di durata ignota: tratteggio che scorre e la fase in parole (design.md). */}
+            <ProgressTrack fraction={null} accessibilityLabel="Recupero i tuoi dati…" />
+            <TaraText variant="caption" color="textSecondary">
+              Recupero i tuoi dati…
+            </TaraText>
           </View>
         ) : (
           <DayGoals
@@ -750,13 +753,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  restoring: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.m,
-    paddingVertical: space.xxxl,
-  },
+  restoring: { gap: space.s, paddingVertical: space.xxl },
   copyDay: {
     minHeight: touch.min,
     borderRadius: radius.button,

@@ -47,3 +47,9 @@ appId: com.enricobalbo.tara
           id: consenso-eta
       - tapOn:
           id: consenso-continua
+# Primo avvio: Oggi aspetta il ripristino dal server (fino a 90 s, il risveglio di Render, più
+# il giro) prima dei pasti. Ogni flusso parte quando ci sono: con l'account azzerato da
+# scripts/e2e.mjs sono i cinque predefiniti.
+- extendedWaitUntil:
+    visible: Aggiungi a Colazione
+    timeout: 120000
