@@ -2,100 +2,53 @@
 
 Questo file riassume la conversazione di progettazione del 22 ottobre 2026 (claude.ai) da cui nasce il repository, così che una nuova sessione di Claude Code possa ripartire senza perdere contesto.
 
-## Riprendere il lavoro (aggiornato al 16/12/2026)
+## Riprendere il lavoro (aggiornato al 19/12/2026)
 
 Questa sezione è lo stato vivo. La sezione successiva ("Dettaglio della F1 fino al 2/12") resta come storia dei passi fatti e come raccolta di note pratiche, ancora valide salvo dove questa le corregge.
 
 ### Dove siamo
 
-- **Fase:** F1 (MVP «disinstallo FatSecret»).
-  - Le funzioni d'interfaccia del piano F1 sono tutte su `main`: diario, tipi di giornata, piano, velocità, prodotti, barcode, ricette, pasti salvati, acqua, peso, pasti configurabili, colori dei macro, immagine della giornata.
-  - Manca la **sincronizzazione lato app** (RNF-03). Dopo vengono la build per il telefono vero e il gate: due settimane senza FatSecret.
-- **Su `main` dal 2/12 al 16/12:**
-  - **Privacy P1–P6** (RNF-09a/b/c, RNF-15, RNF-16): consenso, cancellazione, export, cifratura del database e della sessione, log senza dati personali.
-  - **Sync lato server**, in produzione su Render dal 12/12 (`8f48e37`), con questi endpoint:
-    - push e pull con last-write-wins per riga e tombstone;
-    - purge dei tombstone vecchi;
-    - export dal server.
-    - Design in `docs/superpowers/specs/2026-12-05-sync-design.md`, piano in `docs/superpowers/plans/2026-12-05-sync.md` (task C0, B1–B6, A1–A6, K1–K2).
-  - **Ruoli del database in produzione (8/12):**
-    - `tara` è il proprietario dello schema e fa solo le migrazioni. Il suo URL sta solo nel segreto GitHub `TARA_MIGRATIONS_DATABASE_URL`.
-    - `tara_api` serve l'API sotto la sicurezza per riga. Il suo URL sta solo in `TARA_DATABASE_URL` su Render.
-    - Entrambi gli URL usano `sslmode=verify-full`.
-    - Bootstrap di un progetto nuovo: `infra/supabase/bootstrap.sql`. Rotazione delle password: `docs/processo.md`, "Segreti".
-  - **Build nativa (#103, `abfd03b`):**
-    - integra il barcode con `expo-camera`, l'immagine della giornata con `react-native-view-shot` ed `expo-sharing`, e SQLCipher;
-    - è verificata sull'emulatore: 20 flussi Maestro su 20 verdi almeno una volta; `tara.db` estratto con `adb` risulta illeggibile senza chiave; la migrazione dal database in chiaro è riuscita; la ricerca con cifratura resta sotto 10 ms.
-- **Sync lato app (catena A1–A6 del piano della sync):** tre PR in bozza impilate, ciascuna rivista e con CI verde:
-  - **A1, coda delle modifiche personali (outbox):** #105, base `main`;
-  - **A2, client HTTP della sync:** #106, base A1;
-  - **A3, push e applicazione delle modifiche in arrivo:** #111, base A2, head `6108318`.
+- **Fase:** F1 (MVP «disinstallo FatSecret»). Le funzioni d'interfaccia e la sincronizzazione (RNF-03) sono tutte su `main`. Mancano la build per il telefono vero e il gate: due settimane senza FatSecret.
+- **Sync lato app, su `main` dal 19/12** (piano `docs/superpowers/plans/2026-12-05-sync.md`, task A1–A6):
+  - **coda delle modifiche** con trigger (migrazione 18; la 17 è il barcode) (#105);
+  - **client HTTP** della sync (#106);
+  - **push e applicazione** delle righe scaricate; `food.barcode` resta solo sul telefono (#111);
+  - **giro di sync:** pull tutto o niente in una transazione, reset ed epoch nuovo, token ricontrollato prima di ogni richiesta, pulizia dei tombstone che risparmia gli alimenti ancora usati, ricalcolo delle ricette con nuovo tentativo (#113);
+  - **quando sincronizzare:** avvio, primo piano, 10 s dopo una modifica, con attese crescenti dopo un errore. Riga "Sincronizzazione" nel Profilo e schermata `/sincronizzazione` con le modifiche rifiutate. Senza consenso valido sul telefono, il giro invia solo le righe del consenso. Uscita con cancellazione protetta (#115);
+  - **ripristino al primo avvio:** i predefiniti si creano dopo il primo pull (o dopo 90 s offline); unione per nome di pasti e tipi di giornata (#116).
+- **E2e:** prima di ogni flusso `scripts/e2e.mjs` azzera l'account `+e2e@` (`DELETE /v1/me` e ricreazione dello stesso indirizzo confermato). Il 19/12 il giro completo è stato verde contro la produzione: 21 flussi su 21, compreso `ripristino`.
+- **Produzione:** la chiave `TARA_SUPABASE_SECRET_KEY` su Render era rifiutata da Supabase Auth (401), quindi la cancellazione dell'account si fermava a metà (503). Il 19/12 Enrico l'ha sostituita con la chiave `render_account_deletion`; ora funziona.
+- **Regole di lavoro con agenti e chat:** fisse dal 19/12, in `docs/processo.md`, sezione "Lavoro con agenti e chat" (#117).
 
 ### Prossimi passi, in ordine
 
-1. **A4, giro di sync**, mai iniziato.
-   - Il branch locale `feat/RNF-03-sync-a4` è vuoto su `6108318`.
-   - Il brief, le decisioni (ruling R5, R11–R13, R19, R21) e il prompt di ripresa sono nel ledger SDD del worktree `C:\Users\enric\tara-wt\sync-app`. Il file è `.superpowers/sdd/2026-12-05-sync/progress.md`, sezione "RESUME HERE", ed è ignorato da git: esiste solo su questa macchina.
-   - Decisioni già prese per A4:
-     - le pagine del pull si applicano in una transazione;
-     - dopo un reset si fa un pull completo con `device_id` nullo;
-     - il token si ricontrolla prima di ogni richiesta;
-     - timeout di 90 s alla prima richiesta e di 30 s alle successive (Render Free si sveglia lento);
-     - `recipes_stale` si ricava da `recipesTouched` di push e pull;
-     - il purge gira dentro `withApplying` e salta i genitori ancora referenziati.
-2. **Prima di A4: ribasare la catena A1–A3 su `main`.** La #103 ha messo `food.barcode` tra le colonne `local_only` del contratto (`contract.json`), perché la sync del server tratta il barcode come colonna del solo catalogo e rifiuta quello che arriva dal telefono. Quindi il barcode degli alimenti personali resta sul telefono. È una decisione provvisoria: Enrico non ha ancora detto se il barcode deve viaggiare con la sync.
-3. **A5, poi A6.**
-   - A6 contiene R14: all'avvio prima il consenso, poi il pull, poi l'unione per nome di pasti e tipi di giornata, poi il resto della coda.
-   - L'e2e di A6 gira sull'emulatore contro la produzione.
-   - R17: tenere al minimo le modifiche a `profilo.tsx`.
-   - Le PR della catena si uniscono in ordine, ognuna solo con l'ok di Enrico.
-4. **K1 e K2, backup:**
-   - Enrico deve creare l'account Backblaze B2 (EU Central), il bucket con la regola di ciclo di vita e una chiave di sola scrittura, e salvare i cinque segreti `BACKUP_S3_*`;
-   - poi esegue `age-keygen` e passa solo la riga `# public key: age1…`;
-   - K2 è il workflow del backup.
-   - Dettagli in `docs/superpowers/plans/2026-12-05-sync.md`.
-5. **Build per il telefono vero (arm64)**, poi il gate. Servono:
-   - il workaround dei percorsi lunghi descritto in `docs/processo.md`, "Build nativa in locale";
-   - l'SMTP per le email vere (vedi "Bloccato su Enrico").
+1. **Build per il telefono vero (arm64)**, con il workaround dei percorsi lunghi descritto in `docs/processo.md`, "Build nativa in locale". Prima serve l'SMTP per le email vere (vedi "Bloccato su Enrico").
+2. **Gate della F1:** due settimane senza FatSecret.
+3. **Nei tempi morti, senza emulatore:**
+   - Dependabot #107–#110 (ogni merge con l'ok di Enrico);
+   - minori rimandati: test dei trigger di 6 tabelle e asserzione `pendingCount > 15` di A1; `pushed` di A3 che conta anche le righe `stale` saltate; nuovo tentativo di `generate_link` in `scripts/e2e.mjs`;
+   - parcheggiati di A6: cursore già salvato al primo giro (solo per telefoni che hanno sincronizzato con build intermedie); ricarica di Oggi dopo un giro arrivato oltre i 90 s; le altre schermate restano vuote durante il primo ripristino.
+4. **K1 e K2, backup:** K1 è di Enrico (Backblaze B2 EU Central, bucket con ciclo di vita, chiave di sola scrittura, segreti `BACKUP_S3_*`, chiave pubblica `age`); poi K2, il workflow del backup.
 
 ### Cose aperte da ricordare
 
-- **`expo-router` fissato a `~58.0.35`** ed escluso dal controllo di `expo-doctor` (`expo.install.exclude`).
-  - Con 58.1.0, `useFocusEffect` non rigira quando cambia la callback a schermata già a fuoco. Al primo accesso Oggi resta senza pasti finché non si cambia tab.
-  - Il pin va tolto quando Expo corregge il problema. In alternativa si fa ricaricare Oggi anche quando cambia `load`.
-- **Seconda lettura dello stesso barcode a volte lenta.** Sull'emulatore, una volta su due giri, è rimasta oltre 15 s su "Cerco il prodotto…". Ipotesi: il database è occupato dal primo download del catalogo. Da ricontrollare sul telefono.
-- **`generate_link` di Supabase negli e2e lunghi** a volte fallisce per rete. Un nuovo tentativo in `scripts/e2e.mjs` aiuterebbe.
-- **Versione dell'informativa:** non alzata per P5. La proposta è di non farlo, e decide Enrico.
-- **Minori rimandati dalle review della sync app:**
-  - A1: i trigger di 6 tabelle non hanno un test dedicato, e l'asserzione `pendingCount > 15` è debole;
-  - A3: `pushed` conta anche le righe `stale` saltate per conflitto di chiave naturale.
-- **Dependabot:** #107–#110 aperte. Ogni giro di merge richiede l'ok di Enrico.
-- **Ruleset su `main`:** non ancora importato (`gh api repos/Enric0-Balb0/tara/rulesets` restituisce una lista vuota).
+- **`expo-router` fissato a `~58.0.35`** ed escluso dal controllo di `expo-doctor`: con 58.1.0 `useFocusEffect` non rigira quando cambia la callback. Il pin va tolto quando Expo corregge il problema.
+- **Seconda lettura dello stesso barcode a volte lenta** sull'emulatore: da ricontrollare sul telefono.
+- **Testo di "Esci e cancella":** dice ancora che i dati non si recuperano, mentre con la sync quelli già sul server tornano al prossimo accesso. Enrico ha scelto di lasciarlo così per ora.
+- **Versione dell'informativa:** non alzata per P5; decide Enrico.
+- **Ruleset su `main`:** non ancora importato.
 
 ### Bloccato su Enrico
 
 - **Merge:** ok per ogni PR verso `main`.
-- **Barcode:** solo sul telefono o anche nella sync.
-- **K1:** Backblaze B2 e la chiave pubblica `age`.
 - **SMTP:** Brevo, con il template del codice. Serve prima della build per il telefono.
-- **Ruleset su `main`.**
-- **Registro delle violazioni:** in un posto privato fuori dal repository.
-- **Variabili di Render:** confermare a vista i nomi.
+- **K1:** Backblaze B2 e la chiave pubblica `age`.
+- **Barcode:** solo sul telefono (oggi) o anche nella sync.
+- **Ruleset su `main`** e **registro delle violazioni** in un posto privato fuori dal repository.
 
 ### Come lavora Claude su questo progetto
 
-- **Un agente alla volta**, al massimo due, per far durare la quota (richiesta di Enrico del 12/12). Il 16/12 un dispatch ha ricevuto un 403 di fatturazione dell'abbonamento Claude: se si ripete, controllare https://claude.ai/settings/billing.
-- **Coordinamento fuori dal repository:** `C:\Users\enric\tara-wt\coordinamento`.
-  - `STATO.md`, sezione "RIPRENDERE QUI";
-  - i `report-*.md` di ogni filone, in particolare `report-build.md` e `report-sync-app.md`;
-  - gli screenshot in `screens\`.
-  - I worktree stanno in `C:\Users\enric\tara-wt\` (`sync-app`, `build`, `sync-api`, `sync-b2`, `design`, `accesso`). Quelli dei filoni già uniti si possono rimuovere.
-- **Regole che restano:**
-  - commit e PR con Enrico come unico autore;
-  - niente stringhe di connessione o chiavi in chat, nel repository o negli screenshot;
-  - le azioni nei pannelli di Render, Supabase e GitHub che creano, cancellano o pagano le fa Enrico;
-  - build solo in locale, niente EAS senza chiedere;
-  - non cancellare `C:\tb`.
+Regole in `docs/processo.md`, sezione "Lavoro con agenti e chat". Stato vivo e code di lavoro in `C:\Users\enric\tara-wt\coordinamento\STATO.md`, sezione "RIPRENDERE QUI". Restano le regole di sempre: Enrico unico autore di commit e PR; niente stringhe di connessione o chiavi in chat, nel repository o negli screenshot; le azioni nei pannelli di Render, Supabase e GitHub che creano, cancellano o pagano le fa Enrico; build solo in locale, niente EAS senza chiedere; non cancellare `C:\tb`.
 
 ## Dettaglio della F1 fino al 2/12 (storico)
 
