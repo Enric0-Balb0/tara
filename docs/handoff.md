@@ -22,26 +22,25 @@ Questa sezione è lo stato vivo. La sezione successiva ("Dettaglio della F1 fino
 
 ### Prossimi passi, in ordine
 
-1. **Build per il telefono vero (arm64)**, con il workaround dei percorsi lunghi descritto in `docs/processo.md`, "Build nativa in locale". Prima serve l'SMTP per le email vere (vedi "Bloccato su Enrico").
+1. **Build per il telefono vero (arm64)**, con il workaround dei percorsi lunghi descritto in `docs/processo.md`, "Build nativa in locale". L'SMTP per le email vere c'è dal 19/12. Con la build si provano anche `react-native-worklets` 0.13.3 (nativo, #119) e le correzioni della sync (#120), con un giro e2e completo.
 2. **Gate della F1:** due settimane senza FatSecret.
 3. **Nei tempi morti, senza emulatore:**
-   - Dependabot #107–#110 (ogni merge con l'ok di Enrico);
-   - minori rimandati: test dei trigger di 6 tabelle e asserzione `pendingCount > 15` di A1; `pushed` di A3 che conta anche le righe `stale` saltate; nuovo tentativo di `generate_link` in `scripts/e2e.mjs`;
-   - parcheggiati di A6: cursore già salvato al primo giro (solo per telefoni che hanno sincronizzato con build intermedie); ricarica di Oggi dopo un giro arrivato oltre i 90 s; le altre schermate restano vuote durante il primo ripristino.
+   - fatti il 19/12: Dependabot #107–#110, patch di Expo (#119), minori della sync (#120);
+   - restano: le altre schermate vuote durante il primo ripristino; `npm audit` segnala `cross-spawn` (critica), `ws` e `zod` (alte), da controllare se arrivano nell'app.
 4. **K1 e K2, backup:** K1 è di Enrico (Backblaze B2 EU Central, bucket con ciclo di vita, chiave di sola scrittura, segreti `BACKUP_S3_*`, chiave pubblica `age`); poi K2, il workflow del backup.
 
 ### Cose aperte da ricordare
 
+- **Email con il codice:** dal 19/12 partono da Brevo, e la prova è arrivata. Senza un dominio il mittente diventa un indirizzo `brevosend.com`: da valutare un dominio prima di invitare altri. La chiave SMTP scade il 19/12/2027 (`docs/processo.md`, "Segreti"). Il tracciamento è anonimo, non spento (`docs/privacy/fornitori.md`).
 - **`expo-router` fissato a `~58.0.35`** ed escluso dal controllo di `expo-doctor`: con 58.1.0 `useFocusEffect` non rigira quando cambia la callback. Il pin va tolto quando Expo corregge il problema.
 - **Seconda lettura dello stesso barcode a volte lenta** sull'emulatore: da ricontrollare sul telefono.
 - **Testo di "Esci e cancella":** dice ancora che i dati non si recuperano, mentre con la sync quelli già sul server tornano al prossimo accesso. Enrico ha scelto di lasciarlo così per ora.
-- **Versione dell'informativa:** non alzata per P5; decide Enrico.
+- **Versione dell'informativa:** non alzata per P5 né per il passaggio a Brevo (stessi dati e stessa finalità); decide Enrico.
 - **Ruleset su `main`:** non ancora importato.
 
 ### Bloccato su Enrico
 
 - **Merge:** ok per ogni PR verso `main`.
-- **SMTP:** Brevo, con il template del codice. Serve prima della build per il telefono.
 - **K1:** Backblaze B2 e la chiave pubblica `age`.
 - **Barcode:** solo sul telefono (oggi) o anche nella sync.
 - **Ruleset su `main`** e **registro delle violazioni** in un posto privato fuori dal repository.

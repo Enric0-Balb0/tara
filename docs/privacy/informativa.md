@@ -59,7 +59,7 @@ Senza il consenso ai dati di salute Tara non può funzionare: puoi rifiutarlo, m
 |---|---|---|---|
 | Supabase Inc. | Accesso (Supabase Auth) e, con la sincronizzazione, il database | Email, IP, in futuro i dati sincronizzati | UE (Francoforte); assistenza dagli Stati Uniti con le clausole contrattuali tipo (SCC) |
 | Render Services Inc. | Server dell'app | Dati in transito, IP, log tecnici | UE (Francoforte); certificazione EU-US Data Privacy Framework da verificare |
-| Fornitore delle email (oggi quello di Supabase) | Invio del codice di accesso | Email e codice | Secondo il fornitore |
+| Brevo (Francia) | Invio del codice di accesso | Email e codice; aperture dell'email contate in forma anonima | UE secondo Brevo; il contratto ammette trattamenti fuori dall'UE con garanzie (SCC o Data Privacy Framework) |
 
 **Open Food Facts** non riceve dati personali: quando cerchi un codice a barre, il server di Tara chiede il prodotto inviando solo il codice a barre, senza la tua email, il tuo identificativo o il tuo IP.
 
@@ -75,6 +75,7 @@ Le funzioni con intelligenza artificiale non sono ancora attive. Prima di attiva
 | Backup dei server | Al massimo 30 giorni (previsto con la sincronizzazione). |
 | Log tecnici | Secondo i fornitori (durata da verificare). I log del server di Tara non contengono il contenuto dei tuoi dati (codici a barre, ricerche, token, email) né il tuo indirizzo IP. |
 | Registro degli accessi di Supabase Auth | Secondo il piano di Supabase. |
+| Email con il codice di accesso | Brevo tiene per 1 mese il registro degli invii (indirizzo, data, oggetto), non il testo con il codice. |
 | Traccia dell'eliminazione dell'account | Solo l'identificativo pseudonimo dell'account e la data dell'eliminazione, senza email né dati di salute. Senza scadenza, per due motivi: se un giorno si ripristina un backup del server fatto prima dell'eliminazione, l'eliminazione si applica di nuovo e i tuoi dati non tornano; e un token di accesso emesso prima dell'eliminazione, che resta valido fino alla sua scadenza, viene rifiutato dalle funzioni che leggono o scrivono dati personali (oggi la lettura del tuo account). |
 
 ## 8. I tuoi diritti
