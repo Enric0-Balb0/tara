@@ -27,7 +27,7 @@ Due caselle, entrambe obbligatorie e mai già selezionate:
 
 ## Cosa si registra
 
-Una riga di `consent_record` sul telefono (migrazioni 15 e 16), in seguito sincronizzata:
+Una riga di `consent_record` sul telefono (migrazioni 15 e 16), sincronizzata con il server:
 
 | Campo | Valore |
 |---|---|
@@ -41,11 +41,11 @@ Una riga di `consent_record` sul telefono (migrazioni 15 e 16), in seguito sincr
 | `revoked_at` | Data e ora della revoca, NULL finché vale |
 | `created_at`, `updated_at`, `deleted_at` | Come le altre tabelle sincronizzate |
 
-Le righe sono append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova. Così resta la prova di chi ha acconsentito, a quale versione e quando (art. 7.1 GDPR). Oggi la prova sta solo sul telefono, nel database cifrato (il backup automatico di Android è disattivato con `allowBackup: false`), e "Esci e cancella i dati" la cancella con il resto; con la sincronizzazione resterà anche sul server (piano della sincronizzazione, Task H del piano di ripresa).
+Le righe sono append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova. Così resta la prova di chi ha acconsentito, a quale versione e quando (art. 7.1 GDPR). La prova sta sul telefono, nel database cifrato (il backup automatico di Android è disattivato con `allowBackup: false`), e sul server, dove resta finché esiste l'account: "Esci e cancella i dati" toglie solo la copia sul telefono. Senza un consenso attivo il server rifiuta gli altri dati (403) e accetta solo le righe del consenso, compresa la revoca.
 
 ## Revoca
 
-Profilo → Privacy e consensi → "Revoca il consenso", con una conferma. Dopo la revoca l'app torna alla schermata del consenso; i dati restano sul telefono, e da lì "Rifiuto" → "Esci e cancella i dati" li cancella. Nella stessa schermata c'è "Elimina l'account", che cancella i dati sul server e sul telefono; l'export (P5) arriverà lì con un aggiornamento.
+Profilo → Privacy e consensi → "Revoca il consenso", con una conferma. Dopo la revoca l'app torna alla schermata del consenso e la sincronizzazione si ferma; i dati restano sul telefono e sul server. Per il telefono, da lì "Rifiuto" → "Esci e cancella i dati" li cancella. Nella stessa schermata c'è "Elimina l'account", che cancella i dati sul server e sul telefono, e "Scarica i miei dati" (RNF-09c).
 
 ## Finalità future
 

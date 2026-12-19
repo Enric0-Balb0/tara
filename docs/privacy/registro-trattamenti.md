@@ -1,6 +1,6 @@
 # Registro delle attività di trattamento
 
-Ultima revisione: 19/12/2026 (solo T6; il resto è del 02/12/2026)
+Ultima revisione: 19/12/2026 (misure comuni, T2, T3, T5 e T6; il resto è del 02/12/2026)
 
 > Bozza tecnica, non un parere legale. Va riletta da un professionista prima di aprire Tara ad altre persone.
 
@@ -19,10 +19,10 @@ Registro tenuto ai sensi dell'art. 30, paragrafo 1, GDPR. L'esenzione del paragr
 
 Valgono per tutti i trattamenti, salvo dove indicato.
 
-- **In transito:** HTTPS tra app, API e Supabase. Tra API e database `sslmode=require`; la verifica del certificato (`verify-full`) è pronta nel codice, manca il certificato CA di Supabase.
-- **Sul server:** sicurezza per riga attiva su ogni tabella, imposta da un test (senza policy: blocca i ruoli diversi dal proprietario, non separa gli utenti dell'API); Data API di Supabase spenta, quindi l'app parla solo con l'API; token verificati con la chiave pubblica di Supabase (JWKS), senza segreti condivisi.
-- **Isolamento tra utenti:** oggi applicativo (`WHERE user_id = …`). Prima della sincronizzazione: ruolo del database senza proprietà delle tabelle e policy per utente (previsto).
-- **Sul telefono:** dati filtrati per utente; "Esci e cancella i dati da questo telefono" e "Elimina l'account" tolgono davvero le righe dell'utente. Database cifrato con SQLCipher (chiave casuale da 256 bit in SecureStore, Android Keystore o iOS Keychain; migrazione dal database in chiaro con verifica prima dello scambio; se la migrazione non riesce il database resta in chiaro per quell'avvio, si riprova a ogni avvio e lo stato è visibile in Profilo > Privacy e consensi); sessione cifrata con AES-256-GCM (chiave in SecureStore); `allowBackup: false`; i file temporanei con dati personali (export, immagine della giornata) stanno in una sola cartella della cache, svuotata a ogni uscita e, per l'export, anche all'inizio dell'export seguente; la pulizia di "Esci e cancella" toglie anche i database messi da parte dalla cifratura (RNF-15). Implementato; il funzionamento di SQLCipher sul telefono e i tempi sono da verificare sulla development build (Task G).
+- **In transito:** HTTPS tra app, API e Supabase. Tra API e database `sslmode=verify-full`, con il certificato CA di Supabase (dall'08/12/2026).
+- **Sul server:** sicurezza per riga attiva su ogni tabella, imposta da un test, con policy per utente; Data API di Supabase spenta, quindi l'app parla solo con l'API; token verificati con la chiave pubblica di Supabase (JWKS), senza segreti condivisi.
+- **Isolamento tra utenti:** doppio. Nell'applicazione (`WHERE user_id = …`) e nel database: l'API usa il ruolo `tara_api`, che non possiede le tabelle, e le policy gli mostrano solo le righe dell'utente della richiesta. Lo verificano i test tra utenti diversi (`tests/test_rls.py`).
+- **Sul telefono:** dati filtrati per utente; "Esci e cancella i dati da questo telefono" e "Elimina l'account" tolgono davvero le righe dell'utente. Database cifrato con SQLCipher (chiave casuale da 256 bit in SecureStore, Android Keystore o iOS Keychain; migrazione dal database in chiaro con verifica prima dello scambio; se la migrazione non riesce il database resta in chiaro per quell'avvio, si riprova a ogni avvio e lo stato è visibile in Profilo > Privacy e consensi); sessione cifrata con AES-256-GCM (chiave in SecureStore); `allowBackup: false`; i file temporanei con dati personali (export, immagine della giornata) stanno in una sola cartella della cache, svuotata a ogni uscita e, per l'export, anche all'inizio dell'export seguente; la pulizia di "Esci e cancella" toglie anche i database messi da parte dalla cifratura (RNF-15). Verificato sull'emulatore il 13/12/2026 (file illeggibile fuori dall'app, migrazione riuscita); da ripetere sul telefono vero.
 - **Log:** nessun dato personale (RNF-16). Una riga per richiesta con metodo, template della rotta, stato, durata e un id generato dal server; access log di uvicorn spento; parametri SQL nascosti negli errori.
 - **Segreti:** solo nei segreti di GitHub e nelle variabili di Render; gitleaks su ogni commit e sulla storia completa. La chiave segreta di Supabase per la cancellazione sta solo su Render.
 - **Accesso amministrativo:** regole in `docs/processo.md`, sezione "Accesso ai dati personali"; registro in `registro-accessi.md`.
@@ -50,9 +50,9 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 | Base giuridica | Consenso esplicito ai dati di salute (art. 9, paragrafo 2, lettera a) e art. 6, paragrafo 1, lettera b |
 | Interessati | Utenti di Tara, maggiorenni per autodichiarazione |
 | Dati | Dati relativi alla salute (art. 9): diario con alimenti, quantità, date e pasti; peso e proteine per chilo; acqua; tipi di giornata, target e piano; ricette, pasti salvati, alimenti personali, preferiti e impostazioni, trattati con le stesse misure perché possono rivelare salute o convinzioni |
-| Destinatari | Nessuno di Tara: oggi i dati stanno sul telefono, senza backup Android (`allowBackup: false`, RNF-15; una copia fatta da una versione precedente può restare nel backup Google dell'utente). Con la sincronizzazione: Supabase (database) e Render (in transito) |
-| Trasferimenti extra-UE | Nessuno da parte di Tara oggi; per una vecchia copia nel backup Google dell'utente, secondo Google (da verificare). Con la sincronizzazione, come T1 |
-| Conservazione | Fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Le righe eliminate restano come `deleted_at` per la sincronizzazione: scadenza a 30 giorni prevista con la sincronizzazione |
+| Destinatari | Supabase (database, copia sincronizzata dopo il consenso) e Render (in transito). Niente backup Android (`allowBackup: false`, RNF-15; una copia fatta da una versione precedente può restare nel backup Google dell'utente). Il codice a barre degli alimenti personali resta solo sul telefono |
+| Trasferimenti extra-UE | Come T1; per una vecchia copia nel backup Google dell'utente, secondo Google (da verificare) |
+| Conservazione | Sul telefono fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account; sul server fino all'eliminazione dell'account, anche dopo una revoca. Le righe eliminate restano come `deleted_at` e il server le toglie 30 giorni dopo averle ricevute, alla prima sincronizzazione utile (`sync_purge.py`): per un utente inattivo restano finché non c'è una pulizia periodica (prevista con il backup). Le righe di `user_setting` non scadono |
 | Misure specifiche | Nessuna scrittura nel diario senza conferma dell'utente; database cifrato con SQLCipher e sessione con AES-256-GCM, chiavi in SecureStore (RNF-15); backup Android spento; cartella dei file condivisi svuotata a ogni uscita; export in JSON (`tara-export`, versione 1) da Profilo > Privacy e consensi > Scarica i miei dati (RNF-09c), con il file temporaneo nella cache dell'app fino al prossimo export o all'uscita. Limiti noti in `dpia.md` |
 
 ### T3. Prova del consenso
@@ -63,9 +63,9 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 | Base giuridica | Obbligo di dimostrare il consenso (art. 7, paragrafo 1, con l'art. 6, paragrafo 1, lettera c). Da verificare con un professionista |
 | Interessati | Utenti di Tara |
 | Dati | `consent_record`: finalità (`health_data`), versione dell'informativa, dichiarazione di avere almeno 18 anni, data del consenso e della revoca, versione dell'app |
-| Destinatari | Nessuno di Tara: oggi solo sul telefono, nel database cifrato, senza backup Android (RNF-15) |
-| Trasferimenti extra-UE | Nessuno da parte di Tara; per una vecchia copia nel backup Google dell'utente, come T2 |
-| Conservazione | Sul telefono fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Con la sincronizzazione anche sul server, finché esiste l'account |
+| Destinatari | Supabase (database) e Render (in transito), con la sincronizzazione |
+| Trasferimenti extra-UE | Come T1; per una vecchia copia nel backup Google dell'utente, come T2 |
+| Conservazione | Sul telefono fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account; sul server finché esiste l'account |
 | Misure specifiche | Righe append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova |
 
 ### T4. Eliminazione dell'account e traccia delle eliminazioni
@@ -92,7 +92,7 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 | Destinatari | Open Food Facts riceve solo il codice a barre, dal server di Tara, con lo User-Agent del progetto: nessun token, email, `user_id` o IP dell'utente |
 | Trasferimenti extra-UE | Nessuno |
 | Conservazione | Cache in memoria per codice a barre, senza utente: 24 ore se il prodotto esiste, un'ora se non esiste. Non entra nei log di Tara; se i log del bordo di Render registrano il percorso, e per quanto tempo: da verificare |
-| Misure specifiche | Il telefono non chiama mai Open Food Facts direttamente |
+| Misure specifiche | Il telefono non chiama mai Open Food Facts direttamente. Il codice si legge sul telefono con Google ML Kit: immagini e codici non escono, ma la libreria manda a Google metriche tecniche con un identificativo dell'installazione (vedi `fornitori.md`). Il codice si può anche scrivere a mano |
 
 ### T6. Invio del codice di accesso via email
 
@@ -139,8 +139,7 @@ Entrano nel registro con la loro riga quando partono.
 
 | Trattamento | Quando | Note |
 | --- | --- | --- |
-| Sincronizzazione dei dati di salute sul server | Passo 4 della F1 | Supabase (`eu-central-1`); prima, ruolo del database con policy per utente e test tra utenti diversi |
-| Backup del database | Con la sincronizzazione | Cifrati prima di lasciare la macchina, destinazione UE, al massimo 30 giorni, mai come artefatto di GitHub; dopo un ripristino si riapplica `account_deletion` |
+| Backup del database | Dopo K1 e K2 | Cifrati prima di lasciare la macchina, destinazione UE, al massimo 30 giorni, mai come artefatto di GitHub; dopo un ripristino si riapplica `account_deletion` |
 | Funzioni AI (etichette, voce, foto dei pasti) | F3 e F4 | Consenso separato, DPIA definitiva, fornitore a pagamento con DPA e senza addestramento sui dati, foto senza EXIF, nessun identificativo nel payload |
 | Foto delle etichette nel set di valutazione | Con RF-13 | Solo dati dello sviluppatore o consenso separato `eval_dataset` |
 | Crash reporting | Da decidere | Spento per default, consenso `diagnostics`, nessun dato di salute negli eventi |

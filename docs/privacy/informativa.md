@@ -25,6 +25,8 @@ Per qualsiasi domanda sui tuoi dati, o per esercitare i tuoi diritti, scrivi al 
 
 **Dati dell'account.** L'indirizzo email con cui accedi, un identificativo dell'utente (pseudonimo) con la data del primo accesso e i token della sessione, che restano sul telefono finché non esci. Se elimini l'account, sul server restano solo l'identificativo pseudonimo e la data dell'eliminazione (sezione 7).
 
+**Fotocamera.** Serve solo a leggere i codici a barre, se lo permetti. Il riconoscimento avviene sul telefono: le immagini non vengono salvate né inviate.
+
 **Dati tecnici.** I server dei fornitori (sezione 6) registrano l'indirizzo IP e l'ora delle richieste, per sicurezza e per far funzionare il servizio. I log del server di Tara registrano solo il tipo di richiesta (per esempio "ricerca di un prodotto per codice a barre", senza il codice), l'esito, la durata e un identificativo casuale della richiesta: niente codici a barre, ricerche, token, email né indirizzi IP.
 
 **Il consenso.** Quando acconsenti, Tara registra la versione di questa informativa, la data e l'ora, la tua dichiarazione di avere almeno 18 anni e la versione dell'app. Se revochi, registra la data della revoca.
@@ -47,9 +49,9 @@ Senza il consenso ai dati di salute Tara non può funzionare: puoi rifiutarlo, m
 
 ## 5. Dove stanno i dati
 
-- **Sul tuo telefono.** Oggi tutti i dati che inserisci stanno nel database dell'app sul telefono. Il database è cifrato (SQLCipher) con una chiave tenuta nel portachiavi del telefono (Android Keystore, iOS Keychain), e la sessione di accesso è cifrata con AES-256-GCM, con una chiave nello stesso portachiavi. Se hai usato una versione di Tara senza cifratura e il passaggio al database cifrato non riesce, Tara usa per quella volta il database in chiaro e riprova a ogni avvio: in Profilo → Privacy e consensi la riga "Dati sul telefono" ti dice se i dati sono cifrati. Se la chiave va persa, Tara ti avvisa, mette da parte il vecchio file (che senza la chiave non si legge) e riparte da vuoto; "Esci e cancella i dati da questo telefono" cancella anche quel file.
-- **Sul server di Tara oggi** ci sono solo l'identificativo del tuo account con la data del primo accesso e, se elimini l'account, la traccia dell'eliminazione (sezione 7), nel database di Supabase a Francoforte.
-- **Nell'Unione europea, con la sincronizzazione.** Quando arriverà la sincronizzazione tra dispositivi, una copia dei tuoi dati starà nel database di Supabase nella regione `eu-central-1` (Francoforte, Germania), protetta in modo che ogni utente veda solo i propri dati. Il server dell'app (Render, Francoforte) li riceve solo in transito.
+- **Sul tuo telefono.** Tutti i dati che inserisci stanno nel database dell'app sul telefono. Il database è cifrato (SQLCipher) con una chiave tenuta nel portachiavi del telefono (Android Keystore, iOS Keychain), e la sessione di accesso è cifrata con AES-256-GCM, con una chiave nello stesso portachiavi. Se hai usato una versione di Tara senza cifratura e il passaggio al database cifrato non riesce, Tara usa per quella volta il database in chiaro e riprova a ogni avvio: in Profilo → Privacy e consensi la riga "Dati sul telefono" ti dice se i dati sono cifrati. Se la chiave va persa, Tara ti avvisa, mette da parte il vecchio file (che senza la chiave non si legge) e riparte da vuoto; "Esci e cancella i dati da questo telefono" cancella anche quel file.
+- **Sul server di Tara, nell'Unione europea.** Dopo il tuo consenso Tara sincronizza da sola: una copia dei tuoi dati, comprese le registrazioni del consenso, va nel database di Supabase nella regione `eu-central-1` (Francoforte, Germania), protetta in modo che ogni utente veda solo i propri dati. Serve a ritrovarli su un telefono nuovo. Il server dell'app (Render, Francoforte) li riceve solo in transito. Nello stesso database ci sono l'identificativo del tuo account con la data del primo accesso e, se elimini l'account, la traccia dell'eliminazione (sezione 7).
+- **Solo sul telefono** resta il codice a barre che associ a un alimento personale: non viene sincronizzato, quindi su un telefono nuovo va inserito di nuovo.
 - L'email dell'account sta in Supabase Auth, nella stessa regione.
 - **Backup automatico di Android.** Il backup automatico di Android è disattivato per i dati di Tara: il database e la sessione non entrano nel backup Google del tuo account. Se hai installato una versione precedente, una copia fatta allora può essere ancora nel tuo backup Google: "Esci e cancella i dati da questo telefono" non la tocca, la puoi eliminare dalle impostazioni di backup del tuo account Google.
 
@@ -57,9 +59,11 @@ Senza il consenso ai dati di salute Tara non può funzionare: puoi rifiutarlo, m
 
 | Fornitore | Che cosa fa | Dati | Dove |
 |---|---|---|---|
-| Supabase Inc. | Accesso (Supabase Auth) e, con la sincronizzazione, il database | Email, IP, in futuro i dati sincronizzati | UE (Francoforte); assistenza dagli Stati Uniti con le clausole contrattuali tipo (SCC) |
+| Supabase Inc. | Accesso (Supabase Auth) e database dei dati sincronizzati | Email, IP, dati sincronizzati (compresi quelli di salute) | UE (Francoforte); assistenza dagli Stati Uniti con le clausole contrattuali tipo (SCC) |
 | Render Services Inc. | Server dell'app | Dati in transito, IP, log tecnici | UE (Francoforte); certificazione EU-US Data Privacy Framework da verificare |
 | Brevo (Francia) | Invio del codice di accesso | Email e codice; aperture dell'email contate in forma anonima | UE secondo Brevo; il contratto ammette trattamenti fuori dall'UE con garanzie (SCC o Data Privacy Framework) |
+
+**Google (ML Kit).** Il lettore di codici a barre usa una libreria di Google che lavora sul telefono. Secondo Google le immagini e i codici letti non vengono inviati, ma la libreria manda a Google metriche tecniche: modello del telefono e versione di Android, nome e versione dell'app, un identificativo dell'installazione non pensato per identificare te o il telefono, tempi ed errori. Il ruolo di Google e il luogo in cui tiene queste metriche sono da verificare. Se non usi lo scanner puoi scrivere il codice a mano.
 
 **Open Food Facts** non riceve dati personali: quando cerchi un codice a barre, il server di Tara chiede il prodotto inviando solo il codice a barre, senza la tua email, il tuo identificativo o il tuo IP.
 
@@ -69,10 +73,10 @@ Le funzioni con intelligenza artificiale non sono ancora attive. Prima di attiva
 
 | Dato | Conservazione |
 |---|---|
-| Dati di salute e dell'account | Finché tieni l'account. Con "Esci e cancella i dati da questo telefono" spariscono dal telefono; con "Elimina l'account" spariscono subito dal server, email compresa, e poi dal telefono (sezione 8). |
-| Registrazioni del consenso | Oggi solo sul telefono (e in una copia vecchia del backup di Android, se esiste: sezione 5), come prova del consenso dato e revocato, fino a "Esci e cancella i dati da questo telefono" o a "Elimina l'account", che le cancellano insieme agli altri dati. Con la sincronizzazione staranno anche sul server, finché tieni l'account. |
-| Righe eliminate, tenute per la sincronizzazione | Al massimo 30 giorni (previsto con la sincronizzazione). |
-| Backup dei server | Al massimo 30 giorni (previsto con la sincronizzazione). |
+| Dati di salute e dell'account | Finché tieni l'account. Con "Esci e cancella i dati da questo telefono" spariscono dal telefono, ma la copia già sincronizzata resta sul server e torna al prossimo accesso; con "Elimina l'account" spariscono subito dal server, email compresa, e poi dal telefono (sezione 8). |
+| Registrazioni del consenso | Come prova del consenso dato e revocato: sul telefono (e in una copia vecchia del backup di Android, se esiste: sezione 5) fino a "Esci e cancella i dati da questo telefono" o a "Elimina l'account"; sul server finché tieni l'account. |
+| Righe eliminate, tenute per la sincronizzazione | 30 giorni da quando arrivano al server, poi si tolgono alla prima sincronizzazione utile. Se smetti di usare l'app restano fino al tuo prossimo utilizzo o all'eliminazione dell'account. |
+| Backup dei server | Oggi Tara non ne fa. Quando ci saranno, al massimo 30 giorni. |
 | Log tecnici | Secondo i fornitori (durata da verificare). I log del server di Tara non contengono il contenuto dei tuoi dati (codici a barre, ricerche, token, email) né il tuo indirizzo IP. |
 | Registro degli accessi di Supabase Auth | Secondo il piano di Supabase. |
 | Email con il codice di accesso | Brevo tiene per 1 mese il registro degli invii (indirizzo, data, oggetto), non il testo con il codice. |
@@ -101,7 +105,7 @@ Se il secondo passo non riesce, i dati sul server restano cancellati e Tara ti c
 
 ## 9. Revoca del consenso
 
-Puoi revocare il consenso quando vuoi, con la stessa facilità con cui l'hai dato: Profilo → Privacy e consensi → Revoca il consenso. Dopo la revoca Tara si ferma e ti chiede di nuovo il consenso al prossimo uso; i dati già inseriti restano sul telefono finché non li cancelli: dalla schermata del consenso puoi uscire e cancellarli subito ("Rifiuto" → "Esci e cancella i dati"). La revoca non rende illecito quello che è stato fatto prima (art. 7, paragrafo 3, GDPR).
+Puoi revocare il consenso quando vuoi, con la stessa facilità con cui l'hai dato: Profilo → Privacy e consensi → Revoca il consenso. Dopo la revoca Tara si ferma e ti chiede di nuovo il consenso al prossimo uso; la sincronizzazione si ferma e il server riceve solo la revoca. I dati già inseriti restano sul telefono e sul server finché non li cancelli. Per toglierli anche dal server serve "Elimina l'account" (sezione 8), da usare prima della revoca o dopo aver dato di nuovo il consenso. Per il telefono: dalla schermata del consenso puoi uscire e cancellarli subito ("Rifiuto" → "Esci e cancella i dati"). La revoca non rende illecito quello che è stato fatto prima (art. 7, paragrafo 3, GDPR).
 
 ## 10. Reclamo al Garante
 
