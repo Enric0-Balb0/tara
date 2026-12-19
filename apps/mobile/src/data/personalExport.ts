@@ -4,7 +4,7 @@
  * chiude: su Android l'app scelta può leggerlo dopo. Resta nella cache (`tara-share`) fino al
  * prossimo export, che toglie i file precedenti prima di scrivere, o fino all'uscita, che
  * svuota la cartella (RNF-15). Logica pura con file e condivisione come porte; la colla di
- * expo-file-system e expo-sharing è nella schermata Privacy.
+ * expo-file-system e expo-sharing è in `PersonalDataActions`.
  */
 import { toLocalDate } from '@/domain/diary';
 import { exportPersonalData } from './privacyStore';
