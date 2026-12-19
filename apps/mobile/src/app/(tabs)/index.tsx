@@ -224,7 +224,10 @@ export default function TodayScreen() {
       try {
         if (await initialPullDone(db, userId)) return;
         if (active) setRestoring(true);
-        await restoreThenDefaults(db, userId, syncNow);
+        await restoreThenDefaults(db, userId, syncNow, undefined, {
+          isCurrent: () => active,
+          reload: () => loadRef.current(),
+        });
       } catch (error: unknown) {
         console.error('Ripristino non riuscito', error);
       }

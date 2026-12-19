@@ -51,25 +51,41 @@ export async function defaultsAllowed(db: SqlDatabase, userId: string): Promise<
 }
 
 /**
+ * Che cosa fare se il giro finisce bene dopo che l'attesa si è arresa: `reload` rilegge la
+ * schermata (Oggi), ma solo se `isCurrent` dice che c'è ancora (montata, stesso utente).
+ */
+export interface LateRestore {
+  isCurrent: () => boolean;
+  reload: () => void | Promise<void>;
+}
+
+/**
  * Aspetta il primo pull dell'utente, al massimo `timeoutMs`: `run` è un giro di sync (quello
  * in corso, se c'è). `restored` se il primo pull è fatto, anche da prima; `offline` se il giro
  * non riesce o non finisce in tempo, e allora i predefiniti si possono creare. Un giro che
- * finisce dopo l'attesa ripristina comunque, e l'unione per nome sistema i predefiniti.
+ * finisce dopo l'attesa ripristina comunque, e l'unione per nome sistema i predefiniti: se
+ * finisce bene, `late.reload` fa rileggere la schermata (una volta, senza errori non gestiti).
  */
 export async function restoreThenDefaults(
   db: SqlDatabase,
   userId: string,
   run: () => Promise<SyncOutcome>,
   timeoutMs = RESTORE_WAIT_MS,
+  late?: LateRestore,
 ): Promise<'restored' | 'offline'> {
   if (await initialPullDone(db, userId)) return 'restored';
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let gaveUp = false;
   const timeout = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, timeoutMs);
+    timer = setTimeout(() => {
+      gaveUp = true;
+      resolve();
+    }, timeoutMs);
   });
+  // Un giro che fallisce subito (senza rete) non fa aspettare tutto il tempo.
+  const round = run().catch(() => undefined);
   try {
-    // Un giro che fallisce subito (senza rete) non fa aspettare tutto il tempo.
-    await Promise.race([run().catch(() => undefined), timeout]);
+    await Promise.race([round, timeout]);
   } finally {
     clearTimeout(timer);
   }
@@ -79,6 +95,17 @@ export async function restoreThenDefaults(
      ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
     offlineKey(userId),
   );
+  if (late && gaveUp) {
+    // Il giro può ancora finire bene: i dati arrivano dopo che la schermata è stata mostrata.
+    void round.then(async (outcome) => {
+      if (outcome?.kind !== 'ok' || !late.isCurrent()) return;
+      try {
+        await late.reload();
+      } catch {
+        // Niente da fare: la prossima lettura della schermata ricarica comunque.
+      }
+    });
+  }
   return 'offline';
 }
 
