@@ -22,6 +22,7 @@ import {
 } from './syncOutbox';
 import { SYNC_TABLES } from './syncContract';
 import { openTestDatabase } from './testing/nodeDatabase';
+import { markRestored } from './testing/restored';
 import { snapshotText } from './testing/snapshot';
 import { addWater, setWaterIncrements } from './waterStore';
 import { setWeight } from './weightStore';
@@ -43,6 +44,7 @@ let db: SqlDatabase;
 beforeEach(async () => {
   db = openTestDatabase();
   await initDatabase(db);
+  await markRestored(db, USER, OTHER);
 });
 
 const keyOf = (id: string) => JSON.stringify([id]);
@@ -344,6 +346,13 @@ describe('rejected changes', () => {
     const second = await rejectWeight(USER, '2026-12-06', 'invalid');
     await rejectWeight(OTHER, '2026-12-05', 'invalid');
     await addWater(db, USER, '2026-12-05', 250, NOW);
+    // Nello stesso millisecondo l'ordine cadrebbe sugli id, casuali: la seconda viene dopo.
+    for (const [rowKey, at] of [
+      [first, '2026-12-05T10:00:00.000Z'],
+      [second, '2026-12-05T10:00:01.000Z'],
+    ]) {
+      await db.runAsync('UPDATE sync_outbox SET queued_at = ? WHERE row_key = ?', at!, rowKey!);
+    }
 
     const listed = await rejectedEntries(db, USER);
     expect(listed.map(({ table, rowKey, reason }) => ({ table, rowKey, reason }))).toEqual([

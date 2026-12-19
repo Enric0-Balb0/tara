@@ -52,8 +52,8 @@ export async function withApplying(
   });
 }
 
-/** Accoda una riga a mano, con le stesse regole dei trigger. */
-async function queueRow(txn: SqlDatabase, userId: string, table: string, rowKey: string) {
+/** Accoda una riga a mano, come i trigger (che dentro `withApplying` tacciono). */
+export async function queueRow(txn: SqlDatabase, userId: string, table: string, rowKey: string) {
   await txn.runAsync(
     `INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
      VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))

@@ -60,3 +60,16 @@ export function pickE2eUser(users, wanted) {
   }
   return matches[0].email;
 }
+
+// A flow that signs out and back in (ripristino.yaml) needs a second one-time code midway,
+// and a code requested before the flow is replaced by the next one. scripts/e2e.mjs serves
+// fresh codes on 127.0.0.1 at a random path: the secret key stays in the script and only the
+// code reaches Maestro. Answers { status, body } for the requested path.
+export async function otpResponse(path, secretPath, freshOtp) {
+  if (path !== secretPath) return { status: 404, body: 'Non trovato' };
+  try {
+    return { status: 200, body: await freshOtp() };
+  } catch {
+    return { status: 503, body: 'Codice monouso non ottenuto' };
+  }
+}

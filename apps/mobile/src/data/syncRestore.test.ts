@@ -1,0 +1,702 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { grantConsent } from './consentStore';
+import { addEntry, type EntryFood, ensureMealSlots } from './diaryStore';
+import { addMealSlot } from './mealSlotsStore';
+import { addPlanItem } from './planStore';
+import { wipePersonalData } from './privacyStore';
+import { initDatabase } from './schema';
+import type { SqlDatabase } from './sql';
+import type { Change } from './syncApi';
+import { withApplying } from './syncApply';
+import { runSync, type SyncContext, type SyncOutcome } from './syncEngine';
+import { pendingCount, rejectedCount } from './syncOutbox';
+import { initialPullDone, mergeByName, restoreThenDefaults } from './syncRestore';
+import { ensureDayTypes, setDayType, setTarget } from './targetsStore';
+import { type FakeServer, fakeServer } from './testing/fakeSyncServer';
+import { openTestDatabase } from './testing/nodeDatabase';
+import { setWaterTarget } from './waterStore';
+
+const USER = '0195f1a2-0000-7000-8000-000000000001';
+const OTHER = '0195f1a2-0000-7000-8000-000000000002';
+const NIL_DEVICE = '00000000-0000-0000-0000-000000000000';
+const NOW = new Date('2026-12-05T10:00:00.000Z');
+const T1 = '2026-12-01T09:00:00.000Z';
+const DAY = '2026-12-05';
+const SLOT_NAMES = ['Colazione', 'Spuntino', 'Pranzo', 'Merenda', 'Cena'];
+
+const OATS: EntryFood = {
+  id: 'f-oats',
+  name: 'Fiocchi di avena',
+  state: 'raw',
+  baseUnit: 'g',
+  nutrients: [{ code: 'energy_kcal', amountPer100: 372, provenance: 'ciqual', confidence: 1 }],
+};
+
+let db: SqlDatabase;
+
+beforeEach(async () => {
+  db = openTestDatabase();
+  await initDatabase(db);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function context(server: FakeServer, overrides: Partial<SyncContext> = {}): SyncContext {
+  return {
+    userId: USER,
+    getToken: async () => 'tok',
+    apiUrl: 'http://api.test',
+    now: () => NOW,
+    fetch: server.fetch,
+    ...overrides,
+  };
+}
+
+const serverSlot = (id: string, name: string, position: number, user = USER) => ({
+  id,
+  user_id: user,
+  name,
+  position,
+  expected_time: null,
+  updated_at: T1,
+  deleted_at: null,
+  archived_at: null,
+});
+
+const serverType = (id: string, name: string, position: number, user = USER) => ({
+  id,
+  user_id: user,
+  name,
+  position,
+  updated_at: T1,
+  deleted_at: null,
+});
+
+const serverEntry = (id: string, slotId: string, user = USER) => ({
+  id,
+  user_id: user,
+  date: DAY,
+  meal_slot_id: slotId,
+  food_id: 'f-rice',
+  food_name: 'Riso',
+  food_state: 'raw',
+  quantity: 80,
+  unit: 'g',
+  nutrients_snapshot: { energy_kcal: 360 },
+  created_at: T1,
+  updated_at: T1,
+  deleted_at: null,
+  plan_item_id: null,
+});
+
+/** Il server con i cinque pasti e i due tipi di un altro telefono dell'utente. */
+function serverWithDefaults(server: FakeServer, user = USER) {
+  SLOT_NAMES.forEach((name, position) =>
+    server.put('meal_slot', serverSlot(`srv-${user}-slot-${position}`, name, position, user)),
+  );
+  server.put('day_type', serverType(`srv-${user}-type-0`, 'Allenamento', 0, user));
+  server.put('day_type', serverType(`srv-${user}-type-1`, 'Riposo', 1, user));
+}
+
+const slotId = (position: number, user = USER) => `srv-${user}-slot-${position}`;
+
+/** I predefiniti creati senza rete: l'attesa del primo pull è finita in `offline`. */
+async function offlineDefaults(user = USER) {
+  expect(await restoreThenDefaults(db, user, async () => failedOffline)).toBe('offline');
+  return {
+    slots: await ensureMealSlots(db, user, NOW),
+    types: await ensureDayTypes(db, user, NOW),
+  };
+}
+
+const failedOffline: SyncOutcome = { kind: 'failed', reason: 'offline' };
+
+async function activeSlots(user = USER) {
+  return db.getAllAsync<{ id: string; name: string }>(
+    `SELECT id, name FROM meal_slot WHERE user_id = ? AND deleted_at IS NULL
+     ORDER BY position, id`,
+    user,
+  );
+}
+
+async function entrySlots(user = USER) {
+  const rows = await db.getAllAsync<{ id: string; meal_slot_id: string }>(
+    'SELECT id, meal_slot_id FROM diary_entry WHERE user_id = ? AND deleted_at IS NULL ORDER BY id',
+    user,
+  );
+  return Object.fromEntries(rows.map((row) => [row.id, row.meal_slot_id]));
+}
+
+async function queued(table: string, user = USER) {
+  const rows = await db.getAllAsync<{ row_key: string }>(
+    `SELECT row_key FROM sync_outbox WHERE user_id = ? AND table_name = ? AND last_error IS NULL
+     ORDER BY row_key`,
+    user,
+    table,
+  );
+  return rows.map((row) => (JSON.parse(row.row_key) as string[])[0]);
+}
+
+/** Le righe scritte fin qui non devono risultare in coda. */
+async function clearQueue() {
+  await db.runAsync('DELETE FROM sync_outbox');
+}
+
+/** Le righe che il server manderebbe al primo pull, in ordine di arrivo. */
+function incoming(server: FakeServer): Change[] {
+  return [...server.state.rows.values()]
+    .sort((a, b) => a.seq - b.seq)
+    .map((stored) => ({ table: stored.table, row: stored.row }));
+}
+
+const pushedTables = (server: FakeServer) =>
+  server.pushes().map((request) => [...new Set(request.body!.changes.map((c) => c.table))]);
+
+describe('initialPullDone', () => {
+  it('is false on a new phone and true after the first good round, per user', async () => {
+    const server = fakeServer();
+    expect(await initialPullDone(db, USER)).toBe(false);
+
+    expect((await runSync(db, context(server))).kind).toBe('ok');
+
+    expect(await initialPullDone(db, USER)).toBe(true);
+    expect(await initialPullDone(db, OTHER)).toBe(false);
+  });
+
+  it('stays false when the first pull fails', async () => {
+    const server = fakeServer();
+    server.state.intercept = () => new Response('{}', { status: 500 });
+
+    expect(await runSync(db, context(server))).toEqual({ kind: 'failed', reason: 'server' });
+
+    expect(await initialPullDone(db, USER)).toBe(false);
+  });
+});
+
+describe('defaults before the first pull', () => {
+  it('creates no meal or day type while the first pull is pending', async () => {
+    expect(await ensureMealSlots(db, USER, NOW)).toEqual([]);
+    expect(await ensureDayTypes(db, USER, NOW)).toEqual([]);
+    expect(await activeSlots()).toEqual([]);
+  });
+
+  it('creates them once the first pull found nothing on the server', async () => {
+    expect(await restoreThenDefaults(db, USER, () => runSync(db, context(fakeServer())))).toBe(
+      'restored',
+    );
+
+    expect((await ensureMealSlots(db, USER, NOW)).map((slot) => slot.name)).toEqual(SLOT_NAMES);
+    expect((await ensureDayTypes(db, USER, NOW)).map((type) => type.name)).toEqual([
+      'Allenamento',
+      'Riposo',
+    ]);
+  });
+});
+
+describe('restoreThenDefaults', () => {
+  it('waits for the first pull before creating defaults', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    server.put('diary_entry', serverEntry('e-server', slotId(2)));
+    await grantConsent(db, USER, NOW, '1.0.0');
+
+    expect(await restoreThenDefaults(db, USER, () => runSync(db, context(server)))).toBe(
+      'restored',
+    );
+
+    const slots = await ensureMealSlots(db, USER, NOW);
+    expect(slots.map((slot) => [slot.id, slot.name])).toEqual(
+      SLOT_NAMES.map((name, position) => [slotId(position), name]),
+    );
+    expect((await ensureDayTypes(db, USER, NOW)).map((type) => type.id)).toEqual([
+      `srv-${USER}-type-0`,
+      `srv-${USER}-type-1`,
+    ]);
+    expect(await entrySlots()).toEqual({ 'e-server': slotId(2) });
+    // Niente predefiniti del telefono finiti sul server: solo il consenso.
+    expect(server.live('meal_slot')).toHaveLength(5);
+    expect(pushedTables(server)).toEqual([['consent_record']]);
+  });
+
+  it('creates defaults when offline after the timeout', async () => {
+    vi.useFakeTimers();
+    let settled: string | null = null;
+    const waiting = restoreThenDefaults(db, USER, () => new Promise<SyncOutcome>(() => {})).then(
+      (result) => {
+        settled = result;
+        return result;
+      },
+    );
+
+    await vi.advanceTimersByTimeAsync(89_999);
+    expect(settled).toBeNull();
+    expect(await ensureMealSlots(db, USER, NOW)).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await waiting).toBe('offline');
+    expect((await ensureMealSlots(db, USER, NOW)).map((slot) => slot.name)).toEqual(SLOT_NAMES);
+    expect(await ensureDayTypes(db, USER, NOW)).toHaveLength(2);
+    expect(await initialPullDone(db, USER)).toBe(false);
+  });
+
+  it('does not wait the full time when the round fails at once', async () => {
+    vi.useFakeTimers();
+    const server = fakeServer();
+    server.state.intercept = () => {
+      throw new TypeError('Network request failed');
+    };
+
+    expect(await restoreThenDefaults(db, USER, () => runSync(db, context(server)))).toBe(
+      'offline',
+    );
+    expect((await ensureMealSlots(db, USER, NOW)).map((slot) => slot.name)).toEqual(SLOT_NAMES);
+  });
+
+  it('counts a round that throws as offline', async () => {
+    expect(
+      await restoreThenDefaults(db, USER, () => Promise.reject(new Error('database is locked'))),
+    ).toBe('offline');
+  });
+
+  it('runs no round once the first pull is done', async () => {
+    await runSync(db, context(fakeServer()));
+    const run = vi.fn(async () => failedOffline);
+
+    expect(await restoreThenDefaults(db, USER, run)).toBe('restored');
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('is restored when the first pull lands just after the wait gave up', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    let release: (() => Promise<SyncOutcome>) | undefined;
+    const late = () =>
+      new Promise<SyncOutcome>((resolve) => {
+        release = () => runSync(db, context(server)).then((outcome) => (resolve(outcome), outcome));
+      });
+
+    expect(await restoreThenDefaults(db, USER, late, 10)).toBe('offline');
+    expect((await release!()).kind).toBe('ok');
+
+    expect(await initialPullDone(db, USER)).toBe(true);
+    expect((await ensureMealSlots(db, USER, NOW)).map((slot) => slot.id)).toEqual(
+      SLOT_NAMES.map((_, position) => slotId(position)),
+    );
+  });
+});
+
+describe('first round (R14)', () => {
+  it('pushes consent, pulls and merges, then pushes the rest', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    const { slots } = await offlineDefaults();
+    await addEntry(db, {
+      userId: USER,
+      date: DAY,
+      mealSlotId: slots[0]!.id,
+      food: OATS,
+      quantity: 60,
+      now: NOW,
+    });
+    await grantConsent(db, USER, NOW, '1.0.0');
+
+    expect(await runSync(db, context(server))).toEqual({
+      kind: 'ok',
+      at: NOW.toISOString(),
+      pending: 0,
+      rejected: 0,
+    });
+
+    expect(server.state.requests.map((request) => request.path)).toEqual([
+      '/v1/sync/push',
+      '/v1/sync/pull',
+      '/v1/sync/push',
+    ]);
+    expect(pushedTables(server)[0]).toEqual(['consent_record']);
+    // Il primo pull vuole anche le righe che questo telefono aveva già inviato (dopo una
+    // pulizia): il server toglie l'eco solo per il device_id della richiesta.
+    expect(server.pulls()[0]!.query.get('device_id')).toBe(NIL_DEVICE);
+    expect(server.pulls()[0]!.query.get('since')).toBe('0');
+    // Il resto parte dopo l'unione: nessun pasto rifiutato per il nome.
+    const rest = server.pushes()[1]!.body!.changes;
+    expect(rest.find((c) => c.table === 'diary_entry')?.row.meal_slot_id).toBe(slotId(0));
+    expect(await rejectedCount(db, USER)).toBe(0);
+    expect(server.live('meal_slot').map((row) => row.id)).toEqual(
+      SLOT_NAMES.map((_, position) => slotId(position)),
+    );
+    expect(await initialPullDone(db, USER)).toBe(true);
+  });
+
+  it('after the first round pushes first and pulls with this phone as device', async () => {
+    const server = fakeServer();
+    await runSync(db, context(server));
+    await ensureMealSlots(db, USER, NOW);
+    server.state.requests = [];
+
+    await runSync(db, context(server));
+
+    expect(server.state.requests.map((request) => request.path)).toEqual([
+      '/v1/sync/push',
+      '/v1/sync/pull',
+    ]);
+    expect(server.pulls()[0]!.query.get('device_id')).not.toBe(NIL_DEVICE);
+  });
+
+  it('sends only consent when the first pull fails, and keeps the rest queued', async () => {
+    const server = fakeServer();
+    await offlineDefaults();
+    await grantConsent(db, USER, NOW, '1.0.0');
+    server.state.intercept = (request) =>
+      request.path === '/v1/sync/pull' ? new Response('{}', { status: 503 }) : undefined;
+
+    expect(await runSync(db, context(server))).toEqual({ kind: 'failed', reason: 'server' });
+
+    expect(pushedTables(server)).toEqual([['consent_record']]);
+    expect(await queued('meal_slot')).toHaveLength(5);
+    expect(await initialPullDone(db, USER)).toBe(false);
+  });
+
+  it('keeps the order on a new epoch before the first pull', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    await offlineDefaults();
+    // Un epoch salvato senza primo pull fatto: un telefono di prova con una sync più vecchia.
+    await db.runAsync(
+      'INSERT INTO sync_state (key, value) VALUES (?, ?)',
+      `epoch:${USER}`,
+      '0195f1a2-0000-7000-8000-00000000e0ff',
+    );
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', rejected: 0 });
+
+    expect(server.state.requests.map((request) => request.path)).toEqual([
+      '/v1/sync/pull',
+      '/v1/sync/pull',
+      '/v1/sync/push',
+    ]);
+    expect(server.pulls()[1]!.query.get('device_id')).toBe(NIL_DEVICE);
+    expect(server.live('meal_slot').map((row) => row.id)).toEqual(
+      SLOT_NAMES.map((_, position) => slotId(position)),
+    );
+  });
+
+  it('stops before the pull when the consent push fails', async () => {
+    const server = fakeServer();
+    await grantConsent(db, USER, NOW, '1.0.0');
+    server.state.intercept = () => new Response('{}', { status: 503 });
+
+    expect(await runSync(db, context(server))).toEqual({ kind: 'failed', reason: 'server' });
+    expect(server.pulls()).toHaveLength(0);
+  });
+
+  it('returns the failure of the push after the merge, with the restore kept', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    await offlineDefaults();
+    server.state.intercept = (request) =>
+      request.path === '/v1/sync/push' ? new Response('{}', { status: 503 }) : undefined;
+
+    expect(await runSync(db, context(server))).toEqual({ kind: 'failed', reason: 'server' });
+
+    expect(await initialPullDone(db, USER)).toBe(true);
+    expect((await activeSlots()).map((slot) => slot.id)).toEqual(
+      SLOT_NAMES.map((_, position) => slotId(position)),
+    );
+    // Il prossimo giro invia i tombstone dei predefiniti uniti.
+    expect(await queued('meal_slot')).toHaveLength(5);
+  });
+});
+
+describe('mergeByName', () => {
+  it('merges offline defaults by name on the first pull', async () => {
+    const server = fakeServer();
+    server.put('meal_slot', serverSlot(slotId(0), 'Colazione', 0));
+    const { slots } = await offlineDefaults();
+    const local = slots.find((slot) => slot.name === 'Colazione')!;
+    for (const [i, quantity] of [60, 80].entries()) {
+      await addEntry(db, {
+        userId: USER,
+        date: DAY,
+        mealSlotId: local.id,
+        food: { ...OATS, id: `f-${i}` },
+        quantity,
+        now: NOW,
+      });
+    }
+    const entries = Object.keys(await entrySlots());
+    await clearQueue();
+
+    let merged: { slots: number; dayTypes: number } | undefined;
+    await withApplying(db, async (txn) => {
+      merged = await mergeByName(txn, USER, incoming(server), NOW);
+    });
+
+    expect(merged).toEqual({ slots: 1, dayTypes: 0 });
+    // Le due voci puntano al pasto del server e partono con il prossimo invio.
+    expect(await entrySlots()).toEqual(Object.fromEntries(entries.map((id) => [id, slotId(0)])));
+    expect(await queued('diary_entry')).toEqual([...entries].sort());
+    // Il pasto locale è eliminato, e anche questo parte.
+    const gone = await db.getFirstAsync<{ deleted_at: string | null }>(
+      'SELECT deleted_at FROM meal_slot WHERE id = ?',
+      local.id,
+    );
+    expect(gone?.deleted_at).not.toBeNull();
+    expect(await queued('meal_slot')).toEqual([local.id]);
+
+    // Con il giro intero: un solo "Colazione", quello del server, e niente "(2)".
+    await runSync(db, context(server));
+    const names = (await activeSlots()).map((slot) => slot.name);
+    expect(names.filter((name) => name.startsWith('Colazione'))).toEqual(['Colazione']);
+    expect((await activeSlots()).find((slot) => slot.name === 'Colazione')?.id).toBe(slotId(0));
+    expect(await rejectedCount(db, USER)).toBe(0);
+  });
+
+  it('merges day types and rewrites targets, plans, water and plan items', async () => {
+    const server = fakeServer();
+    server.put('day_type', serverType('srv-type-a', 'allenamento ', 0));
+    server.put('day_type', serverType('srv-type-r', 'Riposo', 1));
+    const { slots, types } = await offlineDefaults();
+    const [training, rest] = types;
+    await setTarget(
+      db,
+      USER,
+      training!.id,
+      '2026-12-01',
+      { kcal: 2800, protein_g: 200, carbs_g: 320, fat_g: 70 },
+      NOW,
+    );
+    await setDayType(db, USER, DAY, training!.id, NOW);
+    await setWaterTarget(db, USER, training!.id, 3000, NOW);
+    await setWaterTarget(db, USER, rest!.id, 2500, NOW);
+    await addPlanItem(db, {
+      userId: USER,
+      dayTypeId: training!.id,
+      mealSlotId: slots[2]!.id,
+      food: OATS,
+      quantity: 100,
+      now: NOW,
+    });
+    await clearQueue();
+
+    let merged: { slots: number; dayTypes: number } | undefined;
+    await withApplying(db, async (txn) => {
+      merged = await mergeByName(txn, USER, incoming(server), NOW);
+    });
+
+    expect(merged).toEqual({ slots: 0, dayTypes: 2 });
+    for (const table of ['day_type_target', 'day_plan', 'plan_item']) {
+      const rows = await db.getAllAsync<{ day_type_id: string }>(
+        `SELECT day_type_id FROM ${table} WHERE user_id = ?`,
+        USER,
+      );
+      expect(rows.map((row) => row.day_type_id)).toEqual(['srv-type-a']);
+      expect(await queued(table)).toHaveLength(1);
+    }
+    const water = await db.getAllAsync<{ day_type_id: string; ml: number }>(
+      'SELECT day_type_id, ml FROM day_type_water WHERE user_id = ? ORDER BY ml',
+      USER,
+    );
+    expect(water).toEqual([
+      { day_type_id: 'srv-type-r', ml: 2500 },
+      { day_type_id: 'srv-type-a', ml: 3000 },
+    ]);
+    expect(await queued('day_type_water')).toHaveLength(2);
+    // Il pasto del piano non cambia: il server non ha pasti.
+    const item = await db.getFirstAsync<{ meal_slot_id: string }>(
+      'SELECT meal_slot_id FROM plan_item WHERE user_id = ?',
+      USER,
+    );
+    expect(item?.meal_slot_id).toBe(slots[2]!.id);
+    const localTypes = await db.getAllAsync<{ deleted_at: string | null }>(
+      'SELECT deleted_at FROM day_type WHERE id IN (?, ?)',
+      training!.id,
+      rest!.id,
+    );
+    expect(localTypes.every((type) => type.deleted_at !== null)).toBe(true);
+    expect(await queued('day_type')).toEqual([training!.id, rest!.id].sort());
+
+    // Dopo il giro i tipi sono quelli del server, con i loro figli.
+    await runSync(db, context(server));
+    expect((await ensureDayTypes(db, USER, NOW)).map((type) => type.id)).toEqual([
+      'srv-type-a',
+      'srv-type-r',
+    ]);
+    expect(await rejectedCount(db, USER)).toBe(0);
+  });
+
+  it('keeps local slots without a server match and queues them', async () => {
+    const server = fakeServer();
+    server.put('meal_slot', serverSlot(slotId(0), 'Colazione', 0));
+    const { slots } = await offlineDefaults();
+    const own = await addMealSlot(db, USER, 'Pre-allenamento', '18:00', NOW);
+
+    let merged: { slots: number; dayTypes: number } | undefined;
+    await withApplying(db, async (txn) => {
+      merged = await mergeByName(txn, USER, incoming(server), NOW);
+    });
+    expect(merged).toEqual({ slots: 1, dayTypes: 0 });
+    // Gli altri restano com'erano, in coda dalla loro creazione: partono come nuovi.
+    const names = await db.getAllAsync<{ name: string }>(
+      'SELECT name FROM meal_slot WHERE user_id = ? AND deleted_at IS NULL ORDER BY position',
+      USER,
+    );
+    expect(names.map((row) => row.name)).toEqual([...SLOT_NAMES.slice(1), 'Pre-allenamento']);
+    expect(await queued('meal_slot')).toEqual(
+      [...slots.map((slot) => slot.id), own.id].sort(),
+    );
+
+    await runSync(db, context(server));
+
+    const kept = [...slots.slice(1).map((slot) => slot.id), own.id];
+    const live = server.live('meal_slot').map((row) => String(row.id));
+    expect(live).toEqual(expect.arrayContaining([slotId(0), ...kept]));
+    expect(live).toHaveLength(6);
+    expect(await pendingCount(db, USER)).toBe(0);
+  });
+
+  it('ignores deleted and archived server rows and rows of other users', async () => {
+    const server = fakeServer();
+    server.put('meal_slot', { ...serverSlot('srv-gone', 'Colazione', 0), deleted_at: T1 });
+    server.put('meal_slot', { ...serverSlot('srv-archived', 'Spuntino', 1), archived_at: T1 });
+    server.put('meal_slot', serverSlot('srv-other', 'Pranzo', 2, OTHER));
+    server.put('weight_entry', {
+      id: 'w-1',
+      user_id: USER,
+      date: DAY,
+      kg: 80,
+      source: 'manual',
+      created_at: T1,
+      updated_at: T1,
+      deleted_at: null,
+    });
+    await offlineDefaults();
+
+    let merged: { slots: number; dayTypes: number } | undefined;
+    await withApplying(db, async (txn) => {
+      merged = await mergeByName(txn, USER, incoming(server), NOW);
+    });
+
+    expect(merged).toEqual({ slots: 0, dayTypes: 0 });
+    expect((await activeSlots()).map((slot) => slot.name)).toEqual(SLOT_NAMES);
+  });
+
+  it('uses the latest version of a server row sent twice', async () => {
+    await offlineDefaults();
+    const rows: Change[] = [
+      { table: 'meal_slot', row: serverSlot('srv-1', 'Colazione', 0) },
+      { table: 'meal_slot', row: serverSlot('srv-1', 'Prima colazione', 0) },
+    ];
+
+    let merged: { slots: number; dayTypes: number } | undefined;
+    await withApplying(db, async (txn) => {
+      merged = await mergeByName(txn, USER, rows, NOW);
+    });
+
+    expect(merged).toEqual({ slots: 0, dayTypes: 0 });
+  });
+
+  it('runs the merge only once per user and device', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    serverWithDefaults(server, OTHER);
+    await offlineDefaults();
+    await runSync(db, context(server));
+    expect(await activeSlots()).toHaveLength(5);
+
+    // Dopo il primo pull un nome uguale creato su due telefoni non si unisce più: quello in
+    // arrivo diventa "Brunch (2)" (spec 6.8 punto 3).
+    await addMealSlot(db, USER, 'Brunch', '11:00', NOW);
+    server.put('meal_slot', serverSlot('srv-brunch', 'Brunch', 9));
+    await runSync(db, context(server));
+    expect((await activeSlots()).map((slot) => slot.name)).toEqual(
+      expect.arrayContaining(['Brunch', 'Brunch (2)']),
+    );
+
+    // Un altro utente sullo stesso telefono ha il suo primo pull, e la sua unione.
+    await offlineDefaults(OTHER);
+    await runSync(db, context(server, { userId: OTHER }));
+    expect((await activeSlots(OTHER)).map((slot) => slot.id)).toEqual(
+      SLOT_NAMES.map((_, position) => slotId(position, OTHER)),
+    );
+  });
+});
+
+describe('restore after a wipe', () => {
+  it('brings back the entries and five meals, not ten', async () => {
+    const server = fakeServer();
+    await grantConsent(db, USER, NOW, '1.0.0');
+    expect(await restoreThenDefaults(db, USER, () => runSync(db, context(server)))).toBe(
+      'restored',
+    );
+    const slots = await ensureMealSlots(db, USER, NOW);
+    await ensureDayTypes(db, USER, NOW);
+    const lunch = slots.find((slot) => slot.name === 'Pranzo')!;
+    const entry = await addEntry(db, {
+      userId: USER,
+      date: DAY,
+      mealSlotId: lunch.id,
+      food: OATS,
+      quantity: 70,
+      now: NOW,
+    });
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', pending: 0 });
+
+    // "Esci e cancella i dati da questo telefono", poi di nuovo dentro: consenso, ripristino.
+    await wipePersonalData(db, USER);
+    expect(await ensureMealSlots(db, USER, NOW)).toEqual([]);
+    await grantConsent(db, USER, NOW, '1.0.0');
+    expect(await restoreThenDefaults(db, USER, () => runSync(db, context(server)))).toBe(
+      'restored',
+    );
+
+    const restored = await ensureMealSlots(db, USER, NOW);
+    expect(restored.map((slot) => slot.id)).toEqual(slots.map((slot) => slot.id));
+    expect(await entrySlots()).toEqual({ [entry.id]: lunch.id });
+    expect(server.live('meal_slot')).toHaveLength(5);
+    expect(await rejectedCount(db, USER)).toBe(0);
+  });
+});
+
+describe('offline first start (plan risk 3)', () => {
+  it('creates defaults after the timeout and merges cleanly on the first good pull', async () => {
+    vi.useFakeTimers();
+    const waiting = restoreThenDefaults(db, USER, () => new Promise<SyncOutcome>(() => {}));
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(await waiting).toBe('offline');
+    vi.useRealTimers();
+
+    const slots = await ensureMealSlots(db, USER, NOW);
+    await ensureDayTypes(db, USER, NOW);
+    const local: Record<string, string> = {};
+    for (const position of [0, 2]) {
+      const entry = await addEntry(db, {
+        userId: USER,
+        date: DAY,
+        mealSlotId: slots[position]!.id,
+        food: OATS,
+        quantity: 50 + position,
+        now: NOW,
+      });
+      local[entry.id] = slotId(position);
+    }
+    await grantConsent(db, USER, NOW, '1.0.0');
+    // Intanto l'altro telefono ha i suoi pasti, con una voce a cena.
+    const server = fakeServer();
+    serverWithDefaults(server);
+    server.put('diary_entry', serverEntry('e-dinner', slotId(4)));
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', rejected: 0 });
+
+    expect((await activeSlots()).map((slot) => slot.id)).toEqual(
+      SLOT_NAMES.map((_, position) => slotId(position)),
+    );
+    expect(await entrySlots()).toEqual({ ...local, 'e-dinner': slotId(4) });
+    expect(server.live('meal_slot')).toHaveLength(5);
+    expect(server.live('day_type')).toHaveLength(2);
+    expect(server.live('diary_entry')).toHaveLength(3);
+    expect(await pendingCount(db, USER)).toBe(0);
+  });
+});

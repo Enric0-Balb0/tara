@@ -26,6 +26,7 @@ import {
   resyncKey,
 } from './syncOutbox';
 import { pushConsent, pushOutbox, type RequestAuth } from './syncPush';
+import { initialPullDone, initialPullKey, mergeByName } from './syncRestore';
 import { rowKeyOf } from './syncRows';
 
 export type SyncOutcome =
@@ -276,8 +277,9 @@ async function push(
   auth: RequestAuth,
   api: SyncApiOptions,
   now: Date,
+  consentOnly = false,
 ): Promise<SyncFailure | null> {
-  const outcome = await pushOutbox(db, userId, auth, { ...api, now });
+  const outcome = await (consentOnly ? pushConsent : pushOutbox)(db, userId, auth, { ...api, now });
   if (outcome.kind === 'failed') return outcome.reason;
   if (outcome.recipesTouched) await markRecipesStale(db);
   return null;
@@ -307,10 +309,16 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
   const auth = roundAuth(ctx);
   const api = apiOptions(ctx);
 
-  const pushFailure = await push(db, userId, auth, api, now);
+  // Primo giro per l'utente su questo telefono (R14, spec 6.8): prima del pull parte solo il
+  // consenso, senza il quale il server risponde 403; il resto parte dopo l'unione per nome,
+  // altrimenti i predefiniti del telefono sarebbero rifiutati per il nome.
+  const restored = await initialPullDone(db, userId);
+  const pushFailure = await push(db, userId, auth, api, now, !restored);
   if (pushFailure) return failed(pushFailure);
 
-  const device = await deviceId(db);
+  // Il primo pull vuole anche le righe che questo telefono aveva inviato prima di una pulizia:
+  // il server toglie l'eco solo per il device_id della richiesta.
+  const device = restored ? await deviceId(db) : NIL_DEVICE;
   const storedEpoch = (await readState(db, epochKey(userId))) ?? '';
   const cursor = Number(await readState(db, cursorKey(userId)));
   // Una modifica rifiutata e scartata (`discardRejected`): pull completo, come dopo un reset
@@ -334,7 +342,8 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
       // Ripristino da backup: il server può non avere le ultime modifiche, che questo
       // telefono invece ha. Si reinvia tutto e non si cancella niente.
       await requeueAll(db, userId);
-      const again = await push(db, userId, auth, api, now);
+      // Prima del primo pull il resto aspetta comunque l'unione per nome.
+      const again = await push(db, userId, auth, api, now, !restored);
       if (again) return failed(again);
       pulled = await pullAll(auth, api, { since: 0, deviceId: device, epoch: pulled.epoch });
     } else {
@@ -350,11 +359,15 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
   const { changes, next, epoch } = pulled;
   try {
     await withApplying(db, async (txn) => {
+      // Prima di applicare: un pasto del server con il nome di uno locale va unito, non
+      // rinominato.
+      if (!restored) await mergeByName(txn, userId, changes, now);
       const applied = await applyRows(txn, userId, changes, { now });
       if (removeMissing) await removeUnsent(txn, userId, changes);
       if (applied.recipesTouched) await markRecipesStale(txn);
       await writeState(txn, cursorKey(userId), String(next));
       await writeState(txn, epochKey(userId), epoch);
+      if (!restored) await writeState(txn, initialPullKey(userId), '1');
       // Solo il segno letto: uno scarto fatto durante il giro chiede un altro pull completo.
       if (removeMissing && resync !== null) {
         await txn.runAsync(
@@ -367,6 +380,11 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
   } catch {
     // Una riga che il telefono non sa salvare: tutto torna com'era, cursore compreso.
     return failed('invalid');
+  }
+  if (!restored) {
+    // Dopo l'unione: i dati del telefono, consenso escluso, partono adesso.
+    const rest = await push(db, userId, auth, api, now);
+    if (rest) return failed(rest);
   }
 
   try {
@@ -389,6 +407,10 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
  * Un giro completo per `ctx.userId`: invio, pull con eventuale reset, applicazione, pulizia
  * dei tombstone. Alla fine, riuscito o no, riprova il ricalcolo delle ricette se segnato. Un
  * `gone` non cancella niente qui: la pulizia spetta a chi chiama.
+ *
+ * Il primo giro dell'utente su questo telefono (il ripristino, `syncRestore`) va in un altro
+ * ordine: solo il consenso, poi il pull da zero con l'eco compresa, l'unione per nome e il
+ * segno `initial_pull_done` nella stessa transazione, e solo dopo l'invio del resto.
  */
 export async function runSync(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
   try {

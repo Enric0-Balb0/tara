@@ -11,11 +11,15 @@
 // one-time code of the e2e user and passes EMAIL and OTP to Maestro: no email is sent.
 // The user is TARA_E2E_EMAIL, or else the only Supabase user whose address has "+e2e@";
 // either way it must already exist and be confirmed (generate_link signs up unknown users).
+// A flow that signs in twice (ripristino.yaml) gets the second code from OTP_URL, a server on
+// 127.0.0.1 run by this script for the duration of the flows (otpResponse in e2eFlows.mjs).
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 
-import { checkSecretKey, flowTags, pickE2eUser, selectFlows } from './e2eFlows.mjs';
+import { checkSecretKey, flowTags, otpResponse, pickE2eUser, selectFlows } from './e2eFlows.mjs';
 
 const devMode = process.argv.includes('--dev');
 const onlyFlows = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
@@ -169,6 +173,20 @@ try {
   process.exit(1);
 }
 
+// Second code inside a flow: a random path on 127.0.0.1, so no other program guesses it. The
+// Maestro scripts run on this PC (not on the emulator), so they reach it.
+const otpPath = `/${randomUUID()}`;
+const otpServer = createServer((request, response) => {
+  void otpResponse(request.url, otpPath, () => freshOtp(supabaseUrl, key, email)).then(
+    ({ status, body }) => {
+      response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end(body);
+    },
+  );
+});
+await new Promise((resolve) => otpServer.listen(0, '127.0.0.1', resolve));
+const otpUrl = `http://127.0.0.1:${otpServer.address().port}${otpPath}`;
+
 // One Maestro run per flow: each flow starts from a clean app and signs in again, and a
 // code works once, so every flow gets its own.
 const failed = [];
@@ -183,9 +201,10 @@ for (const flow of flows) {
     continue;
   }
   const args = ['test', join('.maestro', flow), '--test-output-dir', join('e2e-results', name)];
-  args.push(...baseArgs, '-e', `EMAIL=${email}`, '-e', `OTP=${otp}`);
+  args.push(...baseArgs, '-e', `EMAIL=${email}`, '-e', `OTP=${otp}`, '-e', `OTP_URL=${otpUrl}`);
   if (run('maestro', args, env) !== 0) failed.push(name);
 }
+otpServer.close();
 const failedList = failed.length > 0 ? ` (${failed.join(', ')})` : '';
 console.log(`\nFlussi: ${flows.length}, falliti: ${failed.length}${failedList}.`);
 process.exit(failed.length === 0 ? 0 : 1);

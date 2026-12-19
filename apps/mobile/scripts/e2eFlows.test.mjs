@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkSecretKey, flowName, flowTags, pickE2eUser, selectFlows } from './e2eFlows.mjs';
+import {
+  checkSecretKey,
+  flowName,
+  flowTags,
+  otpResponse,
+  pickE2eUser,
+  selectFlows,
+} from './e2eFlows.mjs';
 
 const FLOW = (tags) => `appId: x\nname: Flusso\ntags:\n${tags.map((t) => `  - ${t}`).join('\n')}\n---\n- launchApp\n`;
 
@@ -110,5 +117,23 @@ describe('pickE2eUser', () => {
     expect(() => pickE2eUser([users[0]])).toThrow('Utenti confermati con "+e2e@" in Supabase: 0');
     const two = [...users, { email: 'altro+e2e@example.com', email_confirmed_at: '2026-11-19T19:00:00Z' }];
     expect(() => pickE2eUser(two)).toThrow('Utenti confermati con "+e2e@" in Supabase: 2');
+  });
+});
+
+describe('otpResponse', () => {
+  it('dà un codice nuovo solo sul percorso segreto', async () => {
+    const fresh = async () => '123456';
+    expect(await otpResponse('/segreto', '/segreto', fresh)).toEqual({ status: 200, body: '123456' });
+    expect(await otpResponse('/', '/segreto', fresh)).toEqual({ status: 404, body: 'Non trovato' });
+  });
+
+  it("senza codice risponde 503, senza ripetere l'errore", async () => {
+    const failing = async () => {
+      throw new Error('Supabase Auth generate_link: HTTP 500');
+    };
+    expect(await otpResponse('/segreto', '/segreto', failing)).toEqual({
+      status: 503,
+      body: 'Codice monouso non ottenuto',
+    });
   });
 });

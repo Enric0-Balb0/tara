@@ -20,6 +20,7 @@ import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import { snapshotText } from './testing/snapshot';
 import { openTestDatabase } from './testing/nodeDatabase';
+import { markRestored } from './testing/restored';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';
 const OTHER = '0195f1a2-0000-7000-8000-000000000002';
@@ -58,6 +59,7 @@ async function entryFood(id: string): Promise<EntryFood> {
 beforeEach(async () => {
   db = openTestDatabase();
   await initDatabase(db);
+  await markRestored(db, USER, OTHER);
   await replaceCatalog(db, snapshotText(), { etag: null, syncedAt: NOW.toISOString() });
   oats = await createFood(db, USER, OATS, NOW);
   const slots = await ensureMealSlots(db, USER, NOW);

@@ -2,6 +2,7 @@ import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  ActivityIndicator,
   Alert,
   AppState,
   KeyboardAvoidingView,
@@ -40,6 +41,8 @@ import { confirmPlanItem, pendingPlan, type PlanItem, planFor } from '@/data/pla
 import { copyEntries } from '@/data/quickStore';
 import { saveMealFromDiary } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
+import { useSync } from '@/data/SyncProvider';
+import { initialPullDone, restoreThenDefaults } from '@/data/syncRestore';
 import {
   type DayTarget,
   type DayType,
@@ -83,6 +86,7 @@ export default function TodayScreen() {
   const db = useDatabase();
   const { session } = useSession();
   const userId = session?.user.id;
+  const { syncNow } = useSync();
   const router = useRouter();
   const { colors } = useTheme();
   const [today, setToday] = useState(() => toLocalDate(new Date()));
@@ -118,6 +122,8 @@ export default function TodayScreen() {
   const [confirming, setConfirming] = useState<PlanItem | null>(null);
   // "Salva come pasto": il pasto da salvare e il nome che si sta scrivendo (RF-30).
   const [savingMeal, setSavingMeal] = useState<{ slot: MealSlot; name: string } | null>(null);
+  // Primo avvio per l'utente su questo telefono: si aspetta il ripristino dal server.
+  const [restoring, setRestoring] = useState(false);
   const savingNow = useRef(false);
   // La vista nascosta con l'immagine della giornata, catturata da "Condividi la giornata".
   const imageRef = useRef<DayImageHandle>(null);
@@ -203,6 +209,33 @@ export default function TodayScreen() {
       console.error('Diario non letto', error);
     }
   }, [db, userId, date]);
+
+  const loadRef = useRef(load);
+  useEffect(() => {
+    loadRef.current = load;
+  }, [load]);
+
+  // Prima il ripristino, poi i pasti e i tipi predefiniti (spec 6.8): finché il primo pull non
+  // arriva, o non finisce l'attesa, al posto della giornata c'è "Recupero i tuoi dati…".
+  useEffect(() => {
+    if (userId === undefined) return;
+    let active = true;
+    void (async () => {
+      try {
+        if (await initialPullDone(db, userId)) return;
+        if (active) setRestoring(true);
+        await restoreThenDefaults(db, userId, syncNow);
+      } catch (error: unknown) {
+        console.error('Ripristino non riuscito', error);
+      }
+      if (!active) return;
+      setRestoring(false);
+      await loadRef.current();
+    })();
+    return () => {
+      active = false;
+    };
+  }, [db, userId, syncNow]);
 
   // Si ricarica ogni volta che si torna qui, per esempio dopo aver aggiunto una voce.
   useFocusEffect(
@@ -377,6 +410,7 @@ export default function TodayScreen() {
     }
   }
   const hidden = editing !== null || confirming !== null;
+  const waitingRestore = restoring && slots.length === 0;
 
   return (
     <View style={styles.screen}>
@@ -450,25 +484,32 @@ export default function TodayScreen() {
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={hidden}
       >
-        <DayGoals
-          totals={totals(entries)}
-          planned={totals(pending)}
-          target={target}
-          dayTypeName={dayTypeName}
-          averageKg={averageKg}
-          day={loadedDate}
-          onSetTargets={() => router.navigate('/piano')}
-        >
-          <WaterRow
-            ml={water.ml}
-            target={water.target}
-            increments={water.increments}
-            lastAdded={water.last}
+        {waitingRestore ? (
+          <View style={styles.restoring} accessibilityLiveRegion="polite" testID="recupero-dati">
+            <ActivityIndicator color={colors.text} />
+            <TaraText variant="bodyStrong">Recupero i tuoi dati…</TaraText>
+          </View>
+        ) : (
+          <DayGoals
+            totals={totals(entries)}
+            planned={totals(pending)}
+            target={target}
+            dayTypeName={dayTypeName}
+            averageKg={averageKg}
             day={loadedDate}
-            onAdd={(ml) => void drink((owner) => addWater(db, owner, date, ml, new Date()))}
-            onUndo={() => void drink((owner) => undoLastWater(db, owner, date, new Date()))}
-          />
-        </DayGoals>
+            onSetTargets={() => router.navigate('/piano')}
+          >
+            <WaterRow
+              ml={water.ml}
+              target={water.target}
+              increments={water.increments}
+              lastAdded={water.last}
+              day={loadedDate}
+              onAdd={(ml) => void drink((owner) => addWater(db, owner, date, ml, new Date()))}
+              onUndo={() => void drink((owner) => undoLastWater(db, owner, date, new Date()))}
+            />
+          </DayGoals>
+        )}
 
         {/* Con voci previste dal piano la copia registrerebbe il pasto due volte. */}
         {entries.length === 0 && previous.length > 0 && pending.length === 0 ? (
@@ -708,6 +749,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xs,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  restoring: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.m,
+    paddingVertical: space.xxxl,
   },
   copyDay: {
     minHeight: touch.min,

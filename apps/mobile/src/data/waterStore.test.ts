@@ -4,6 +4,7 @@ import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import { ensureDayTypes } from './targetsStore';
 import { openTestDatabase } from './testing/nodeDatabase';
+import { markRestored } from './testing/restored';
 import {
   addWater,
   lastWater,
@@ -26,6 +27,7 @@ let db: SqlDatabase;
 beforeEach(async () => {
   db = openTestDatabase();
   await initDatabase(db);
+  await markRestored(db, USER, OTHER);
 });
 
 async function firstType(user = USER) {
