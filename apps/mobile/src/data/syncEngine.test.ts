@@ -543,6 +543,30 @@ describe('runSync', () => {
   });
 });
 
+describe('cursor of the first round', () => {
+  const sinceOfFirstPull = (server: Server) => server.pulls()[0]?.query.get('since');
+
+  it('starts from zero while the first pull is not done, even with a saved cursor', async () => {
+    const server = fakeServer();
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    await db.runAsync('DELETE FROM sync_state WHERE key = ?', `initial_pull_done:${USER}`);
+    await db.runAsync("INSERT INTO sync_state (key, value) VALUES (?, '5')", `cursor:${USER}`);
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok' });
+    expect(sinceOfFirstPull(server)).toBe('0');
+    expect(await weights()).toEqual(['w-1']);
+    expect(await state(`initial_pull_done:${USER}`)).toBe('1');
+  });
+
+  it('uses the saved cursor once the first pull is done', async () => {
+    const server = fakeServer();
+    await db.runAsync("INSERT INTO sync_state (key, value) VALUES (?, '5')", `cursor:${USER}`);
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok' });
+    expect(sinceOfFirstPull(server)).toBe('5');
+  });
+});
+
 describe('syncWithConsent', () => {
   const tables = (server: Server) =>
     server.pushes().map((push) => push.body!.changes.map((change) => change.table));
