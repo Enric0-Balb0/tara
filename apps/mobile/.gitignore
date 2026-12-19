@@ -13,6 +13,8 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+# Password del keystore scritte da eas-cli.
+credentials.json
 *.p8
 *.p12
 *.key
