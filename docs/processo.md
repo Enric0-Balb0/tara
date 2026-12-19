@@ -291,6 +291,50 @@ Sono dati personali di produzione: le tabelle con `user_id` o legate a un utente
 
 Una violazione di queste regole che espone dati di altri è un data breach: si segue `docs/privacy/data-breach.md`.
 
+## Lavoro con agenti e chat
+
+Lo sviluppo con Claude Code segue queste regole fisse (decise il 19/12/2026). Servono a far avanzare il lavoro senza blocchi, a contenere il consumo di token e a non lavorare su un contesto stantio.
+
+### Ruoli
+
+- **Una sola chat coordinatrice alla volta**, sul checkout principale. Fa merge (solo con l'ok di Enrico), rebase, attesa della CI, e2e sull'emulatore, aggiornamento dello stato e domande a Enrico. Non scrive codice di funzione.
+- **Agenti in background**, lanciati dalla coordinatrice, uno per task, ciascuno in un worktree in `C:\Users\enric\tara-wt\`:
+  - *implementer*: brief, decisioni già prese, test prima del codice, gate, commit; report in un file;
+  - *reviewer*: sola lettura; review in un file e verdetto breve (Approved o Needs fixes, con Critical, Important e Minor).
+- **Nessuna chat parallela aperta a mano**, salvo un filone davvero separato (per esempio una fase nuova), con worktree e brief propri.
+
+### Quanti agenti e con quale costo
+
+- **Al massimo due agenti attivi**, mai due sullo stesso worktree o sugli stessi file. Di solito uno implementa e l'altro rivede il task precedente; il secondo parte solo se il primo aspetta.
+- **Review con un agente solo dove c'è rischio:** dati, sync, privacy, migrazioni, sicurezza. Per le correzioni piccole la coordinatrice legge il diff e rifà il gate.
+- **I giri di correzione vanno allo stesso implementer** con `SendMessage`: ha già il contesto e costa meno di un agente nuovo.
+- **Modello:** opus per implementer e reviewer dei task rischiosi; sonnet per i lavori meccanici (Dependabot, correzioni minori, documentazione).
+- **Report nei file, messaggi finali di poche righe.** La coordinatrice non legge le trascrizioni degli agenti.
+- **Senza agenti:** rebase, attesa della CI, push e merge li fa la coordinatrice con la shell.
+
+### Durata delle chat
+
+- **Una chat coordinatrice dura un traguardo:** una catena di PR unita, una build, un gate. Poi si chiude.
+- **Si chiude prima** se il contesto è stato compattato più di due volte, se ripete letture già fatte o se cambia fase o filone.
+- **Passaggio di consegne prima di chiudere:**
+  1. `STATO.md` nella cartella di coordinamento (`C:\Users\enric\tara-wt\coordinamento`), sezione "RIPRENDERE QUI": stato, PR aperte, prossimo passo, blocchi;
+  2. il ledger del filone, con la riga "RESUME HERE";
+  3. `docs/handoff.md` solo ai traguardi, con una PR `docs:`.
+- **Prompt di apertura di una chat nuova:** "Riprendi Tara: leggi `C:\Users\enric\tara-wt\coordinamento\STATO.md` (RIPRENDERE QUI) e `docs/processo.md` (Lavoro con agenti e chat), poi continua dal prossimo passo."
+- **Un agente non sopravvive al suo task** (giri di correzione compresi): un task nuovo prende un agente nuovo con un brief nuovo.
+
+### Niente punti bloccanti
+
+- **Due code in `STATO.md`:** "Lavorabile ora" e "Bloccato su Enrico". Quando il lavoro in corso si blocca, la coordinatrice passa al primo lavorabile.
+- **Domande a Enrico raggruppate** in un solo messaggio, ognuna con un default proposto. Per le scelte reversibili, senza risposta vale il default.
+- **Sorveglianza:** se un agente non cambia file per più di 30 minuti, la coordinatrice guarda il worktree. Fermo per limite d'uso o errore: si riprende con `SendMessage`; se non riparte, un agente nuovo riparte dall'ultimo commit.
+
+### Risorse condivise
+
+- **Emulatore e Metro:** una sola istanza, usata da chi ha il lock scritto in `STATO.md`. Si accendono per un giro di e2e e si spengono subito dopo; l'emulatore parte con `-memory 2048`, perché con poca RAM Claude Code chiude i processi in background.
+- **Copia corta per la build:** `C:\tb`, da non cancellare (vedi "Build nativa in locale" in "Test dell'interfaccia").
+- **Worktree:** uno per filone; quelli dei filoni chiusi si rimuovono a fine traguardo.
+
 ## Preparare una nuova macchina
 
 Prerequisiti: Git, Node 22 (vedi `.nvmrc`), [uv](https://docs.astral.sh/uv/), Docker.
