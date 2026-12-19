@@ -1,6 +1,6 @@
 # Fornitori
 
-Ultima revisione: 02/12/2026
+Ultima revisione: 19/12/2026 (solo il servizio email; il resto è del 02/12/2026)
 
 > Bozza tecnica, non un parere legale. I fatti sui fornitori vengono dall'audit del 28/11/2026, che cita le fonti in fondo al documento. Non sono stati ricontrollati alla fonte in questa revisione: tutto quello che l'audit non ha confermato è segnato **da verificare**, e prima della F5 va ricontrollato tutto, con la data.
 
@@ -12,8 +12,8 @@ Per ogni fornitore: che ruolo ha rispetto ai dati degli utenti di Tara (responsa
 | --- | --- | --- | --- | --- |
 | Supabase | Responsabile | Email, IP; con la sincronizzazione tutti i dati di salute | UE, `eu-central-1` (Francoforte) | Attivo |
 | Render | Responsabile | Dati in transito, IP, log tecnici | UE (Francoforte) | Attivo |
-| Servizio email di Supabase | Sub-responsabile di Supabase | Email e codice di accesso | Da verificare | Attivo |
-| Brevo | Responsabile | Email e codice di accesso | Da verificare | Previsto |
+| Brevo | Responsabile | Email e codice di accesso | UE secondo Brevo | Attivo dal 19/12/2026 |
+| Servizio email di Supabase | Sub-responsabile di Supabase | Nessuno dal 19/12/2026 | Da verificare | Sostituito da Brevo |
 | GitHub | Nessuno, per regola | Nessuno | Stati Uniti | Attivo (codice, CI, immagini) |
 | Expo (EAS) | Nessuno oggi | Nessuno oggi | Stati Uniti | Attivo solo per le build |
 | Open Food Facts | Nessuno | Nessuno | Francia | Attivo |
@@ -45,21 +45,23 @@ Per ogni fornitore: che ruolo ha rispetto ai dati degli utenti di Tara (responsa
 - **Conservazione presso il fornitore:** durata dei log sul piano Free **da verificare**.
 - **Note:** il DPF è stato confermato dal Tribunale dell'UE (T-553/23, 03/09/2025), ma l'appello è pendente (C-703/25 P). Se cadesse, servirebbero le SCC.
 
-### Servizio email di Supabase (oggi)
+### Brevo (Francia)
 
-- **Che cosa fa:** manda il codice di accesso con il server SMTP predefinito di Supabase.
+- **Che cosa fa:** SMTP per il codice di accesso, configurato nel pannello di Supabase dal 19/12/2026. Piano gratuito.
 - **Dati:** email e codice.
-- **Sub-responsabile:** secondo l'audit passa da Postmark, nell'elenco dei sub-responsabili di Supabase. **Da verificare**, con la regione.
-- **Note:** il servizio predefinito ha limiti bassi e non permette di cambiare il testo dell'email. Sarà sostituito da Brevo prima della build per il telefono.
+- **Regione:** Brevo dichiara server nell'UE (OVH in Francia e Germania, Google Cloud in Belgio: brevo.com/facts, al 19/12/2026; **da verificare** nel DPA).
+- **DPA:** nei termini d'uso. **Da verificare** la versione in vigore e l'elenco completo dei sub-responsabili.
+- **Trasferimenti:** il DPA ammette trattamenti fuori dal SEE, con SCC o DPF. **Da verificare** se riguardano le email transazionali.
+- **Tracciamento:** impostato come **anonimo**. Aperture e clic si contano ancora, senza legarli al destinatario. Spegnerlo del tutto non è possibile con questo account, quindi il pixel di apertura può restare nell'email. L'audit (L23) chiedeva il tracciamento spento: lo scostamento è accettato finché l'unico utente è lo sviluppatore e va risolto prima della F5, con un altro piano o un altro fornitore. Il testo dell'email non contiene link.
+- **Conservazione:** log di invio per 1 mese; anteprime delle email non salvate, perché contengono il codice. L'email di prova del 19/12 è partita prima di questa impostazione.
+- **Contatti:** nessuno creato da Tara.
+- **Mittente:** una casella gratuita senza dominio proprio, che Brevo sostituisce con un indirizzo `brevosend.com`. Un dominio va valutato prima di invitare altre persone.
 
-### Brevo (Francia, previsto)
+### Servizio email di Supabase (fino al 19/12/2026)
 
-- **Che cosa farà:** SMTP per il codice di accesso, configurato nel pannello di Supabase.
+- **Che cosa faceva:** mandava il codice di accesso con il server SMTP predefinito di Supabase.
 - **Dati:** email e codice.
-- **Regione:** **da verificare**.
-- **DPA:** secondo l'audit è l'Appendice 3 dei termini d'uso. **Da verificare** la versione e i sub-responsabili.
-- **Trasferimenti:** **da verificare** nell'informativa di Brevo.
-- **Configurazione richiesta:** tracciamento di aperture e clic spento sulle email transazionali (pixel e link riscritti sono strumenti di tracciamento, art. 122 del Codice privacy); nessun contatto salvato. **Da verificare** nelle impostazioni dell'account quando lo si crea.
+- **Sub-responsabile:** secondo l'audit passava da Postmark, nell'elenco dei sub-responsabili di Supabase. **Da verificare**, con la regione.
 
 ### GitHub (Microsoft, Stati Uniti)
 
@@ -112,8 +114,8 @@ Cosa non esce mai verso questi fornitori: email, `user_id`, token, metadati EXIF
 
 1. Supabase: versione del DPA in vigore, sub-responsabili, durata del registro di Supabase Auth sul piano Free.
 2. Render: certificazione DPF attiva sulla lista ufficiale; SCC nel DPA; durata dei log sul piano Free.
-3. Servizio email di Supabase: sub-responsabile e regione.
-4. Brevo: regione dei dati, DPA, trasferimenti, tracciamento spento.
+3. Servizio email di Supabase, per il periodo fino al 19/12/2026: sub-responsabile e regione.
+4. Brevo: versione del DPA, sub-responsabili, trasferimenti; tracciamento ancora anonimo e non spento.
 5. Expo: DPA per il piano Free, se si attiva EAS Update o Observe.
 6. GitHub: visibilità degli artefatti nei repository pubblici.
 7. Gemini e altri fornitori AI: termini al momento della scelta.

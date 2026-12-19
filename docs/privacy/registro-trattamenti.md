@@ -1,6 +1,6 @@
 # Registro delle attività di trattamento
 
-Ultima revisione: 02/12/2026
+Ultima revisione: 19/12/2026 (solo T6; il resto è del 02/12/2026)
 
 > Bozza tecnica, non un parere legale. Va riletta da un professionista prima di aprire Tara ad altre persone.
 
@@ -102,9 +102,9 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 | Base giuridica | Art. 6, paragrafo 1, lettera b |
 | Interessati | Utenti di Tara |
 | Dati | Email e codice |
-| Destinatari | Oggi il servizio email predefinito di Supabase; previsto Brevo, con tracciamento di aperture e clic spento e nessun contatto salvato |
-| Trasferimenti extra-UE | Da verificare per il fornitore in uso (vedi `fornitori.md`) |
-| Conservazione | Secondo il fornitore (da verificare) |
+| Destinatari | Brevo dal 19/12/2026 (prima il servizio email predefinito di Supabase), con tracciamento anonimo di aperture e clic e nessun contatto salvato |
+| Trasferimenti extra-UE | Server nell'UE secondo Brevo; il DPA ammette eccezioni, da verificare (vedi `fornitori.md`) |
+| Conservazione | Log di invio per 1 mese; anteprime delle email non salvate |
 | Misure specifiche | Nessuna email di marketing |
 
 ### T7. Sicurezza e log tecnici
