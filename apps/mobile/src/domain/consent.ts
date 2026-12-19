@@ -5,7 +5,7 @@
  */
 
 /** Uguale alla prima riga `Versione:` di docs/privacy/informativa.md (lo verifica un test). */
-export const CURRENT_POLICY_VERSION = '2026-11-28';
+export const CURRENT_POLICY_VERSION = '2026-12-19';
 
 export type ConsentPurpose = 'health_data';
 

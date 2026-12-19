@@ -36,7 +36,7 @@ Questa sezione è lo stato vivo. La sezione successiva ("Dettaglio della F1 fino
 - **`expo-router` fissato a `~58.0.35`** ed escluso dal controllo di `expo-doctor`: con 58.1.0 `useFocusEffect` non rigira quando cambia la callback. Il pin va tolto quando Expo corregge il problema.
 - **Seconda lettura dello stesso barcode:** lenta una volta il 12/12 sull'emulatore, immediata il 19/12 con l'APK release. Da ricontrollare sul telefono.
 - **Testo di "Esci e cancella":** dice ancora che i dati non si recuperano, mentre con la sync quelli già sul server tornano al prossimo accesso. Enrico ha scelto di lasciarlo così per ora.
-- **Versione dell'informativa:** non alzata per P5 né per il passaggio a Brevo (stessi dati e stessa finalità); decide Enrico.
+- **Versione dell'informativa:** 2026-12-19, alzata con l'ok di Enrico per la copia sul server e Google ML Kit (#124). L'app chiede di nuovo il consenso a chi aveva accettato la precedente; finché manca, la sync invia solo le righe del consenso.
 - **Ruleset su `main`:** non ancora importato.
 
 ### Bloccato su Enrico
