@@ -1,12 +1,12 @@
 # Violazioni dei dati personali (data breach)
 
-Ultima revisione: 02/12/2026
+Ultima revisione: 19/12/2026 (sincronizzazione attiva)
 
 > Bozza tecnica, non un parere legale. Riferimenti: artt. 33 e 34 GDPR; Linee guida EDPB 9/2022 sulla notifica; pagina del Garante sui data breach (www.garanteprivacy.it/regolamentoue/databreach).
 
 Una violazione è qualsiasi evento che porta, per errore o per un attacco, alla distruzione, alla perdita, alla modifica, alla divulgazione o all'accesso non autorizzato a dati personali (art. 4, punto 12). Non serve che qualcuno li abbia davvero letti: basta che abbia potuto.
 
-**Oggi.** I dati di salute stanno sui telefoni (e nel backup Google dell'utente, se il backup automatico di Android è attivo) e l'unico utente è lo sviluppatore: probabilmente vale l'esenzione domestica e non c'è nessuno da notificare. La procedura si segue comunque e ogni evento finisce nel registro, così è collaudata quando arrivano gli amici.
+**Oggi.** I dati di salute stanno sui telefoni e, con la sincronizzazione, in copia nel database di Supabase. L'unico utente è lo sviluppatore: probabilmente vale l'esenzione domestica e non c'è nessuno da notificare. La procedura si segue comunque e ogni evento finisce nel registro, così è collaudata quando arrivano gli amici.
 
 ## Chi fa cosa
 
@@ -31,15 +31,21 @@ Prima si ferma la perdita, poi si indaga. Le azioni nei pannelli le fa Enrico.
 
 | Che cosa è trapelato | Azione |
 | --- | --- |
-| Password del ruolo `tara` del database | `uv run python -m tara_api.db_role` da `services/api` (sezione "Segreti" di `docs/processo.md`), poi il nuovo valore su Render |
+| Password del ruolo `tara_api` (quello dell'API) | `uv run python -m tara_api.db_role --role tara_api --verify-full` da `services/api` (sezione "Segreti" di `docs/processo.md`), poi il nuovo valore su Render |
+| Password del ruolo `tara` (migrazioni, proprietario delle tabelle) | `uv run python -m tara_api.db_role`, che aggiorna il segreto di GitHub |
 | Chiave segreta Supabase per la cancellazione (`TARA_SUPABASE_SECRET_KEY`) o quella e2e | Nuova chiave nel pannello di Supabase, cancellare la vecchia, aggiornare Render o la variabile del PC |
 | Token di un utente | Revocare le sessioni dell'utente in Supabase Auth. **Da verificare** il modo più rapido dal pannello (logout globale o blocco dell'utente) |
 | Chiave di firma dei token di Supabase | Ruotare la chiave di firma nel pannello e revocare quella vecchia. **Da verificare** l'effetto sulle sessioni già aperte |
 | Deploy hook di Render o token di GHCR | Rigenerare su Render o su GitHub e aggiornare il segreto |
 | Immagine o codice vulnerabile | Correggere, nuovo deploy; se serve, spegnere il servizio su Render finché non è corretto |
-| Telefono perso dallo sviluppatore | Revocare le sessioni del suo account; con la sincronizzazione, valutare l'eliminazione dei dati dal telefono da remoto |
+| Telefono perso dallo sviluppatore | Revocare le sessioni del suo account. I dati sincronizzati si ritrovano su un telefono nuovo; quelli sul telefono perso restano cifrati e Tara non li può cancellare da remoto |
 
 Poi si conservano le prove: log, orari, commit, screenshot. Mai incollare segreti o dati personali nel registro.
+
+**Con i dati sincronizzati, due scenari in più:**
+
+- **Fuga dal database di Supabase:** ruotare le password dei due ruoli e la chiave segreta, controllare log e advisor nel pannello. Ci sono dati di salute leggibili: rischio elevato.
+- **Un utente vede i dati di un altro:** spegnere il servizio su Render finché non è corretto (l'app continua a funzionare offline), poi un test che riproduca il caso in `tests/test_rls.py`. Rischio elevato anche per una sola riga.
 
 ### 2. Valutare il rischio (entro 24 ore)
 
@@ -118,6 +124,5 @@ Il registro **non sta nel repository**, che è pubblico: descriverebbe falle for
 
 ## Scenari da aggiungere
 
-- **Con la sincronizzazione:** fuga dal database di Supabase; bug di isolamento tra utenti nell'API.
 - **Con i backup:** backup cifrato esposto (rischio improbabile se la chiave privata è al sicuro) o chiave privata persa.
 - **Con le funzioni AI:** incidente presso il fornitore AI.

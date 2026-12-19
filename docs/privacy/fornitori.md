@@ -1,6 +1,6 @@
 # Fornitori
 
-Ultima revisione: 19/12/2026 (solo il servizio email; il resto è del 02/12/2026)
+Ultima revisione: 19/12/2026 (servizio email, sincronizzazione e ML Kit; il resto è del 02/12/2026)
 
 > Bozza tecnica, non un parere legale. I fatti sui fornitori vengono dall'audit del 28/11/2026, che cita le fonti in fondo al documento. Non sono stati ricontrollati alla fonte in questa revisione: tutto quello che l'audit non ha confermato è segnato **da verificare**, e prima della F5 va ricontrollato tutto, con la data.
 
@@ -10,24 +10,25 @@ Per ogni fornitore: che ruolo ha rispetto ai dati degli utenti di Tara (responsa
 
 | Fornitore | Ruolo | Dati degli utenti | Regione | Stato |
 | --- | --- | --- | --- | --- |
-| Supabase | Responsabile | Email, IP; con la sincronizzazione tutti i dati di salute | UE, `eu-central-1` (Francoforte) | Attivo |
+| Supabase | Responsabile | Email, IP, tutti i dati di salute sincronizzati | UE, `eu-central-1` (Francoforte) | Attivo |
 | Render | Responsabile | Dati in transito, IP, log tecnici | UE (Francoforte) | Attivo |
 | Brevo | Responsabile | Email e codice di accesso | UE secondo Brevo | Attivo dal 19/12/2026 |
 | Servizio email di Supabase | Sub-responsabile di Supabase | Nessuno dal 19/12/2026 | Da verificare | Sostituito da Brevo |
 | GitHub | Nessuno, per regola | Nessuno | Stati Uniti | Attivo (codice, CI, immagini) |
 | Expo (EAS) | Nessuno oggi | Nessuno oggi | Stati Uniti | Attivo solo per le build |
 | Open Food Facts | Nessuno | Nessuno | Francia | Attivo |
+| Google (ML Kit) | Da verificare | Metriche tecniche con un identificativo dell'installazione | Da verificare | Attivo con lo scanner |
 | Google (Gemini API) | Nessuno oggi | Nessuno | — | Solo per tradurre il catalogo |
 | Fornitori AI per gli utenti | Responsabile | Foto e testo dei pasti | Da scegliere | Previsto (F3, F4) |
 | Assistenti AI di sviluppo | Nessuno, per regola | Nessuno | — | Attivo |
-| Google (backup di Android) | Titolare autonomo per il servizio scelto dall'utente (da verificare) | Dati dell'app nel backup Google dell'utente | — | Attivo finché non si spegne il backup (RNF-15) |
+| Google (backup di Android) | Titolare autonomo per il servizio scelto dall'utente (da verificare) | Dati dell'app nel backup Google dell'utente | — | Spento (`allowBackup: false`); può restare una copia vecchia |
 
 ## Schede
 
 ### Supabase (Supabase Inc., Stati Uniti)
 
-- **Che cosa fa:** accesso (Supabase Auth) e database Postgres. Con la sincronizzazione conterrà tutti i dati di salute.
-- **Dati oggi:** email e registro degli accessi con IP in Supabase Auth; nel database `app_user` (id e data del primo accesso) e `account_deletion` (id e data dell'eliminazione).
+- **Che cosa fa:** accesso (Supabase Auth) e database Postgres, che dal 19/12/2026 contiene anche i dati di salute sincronizzati.
+- **Dati oggi:** email e registro degli accessi con IP in Supabase Auth; nel database le tabelle sincronizzate (elenco in `docs/processo.md`, "Accesso ai dati personali"), `app_user` (id e data del primo accesso) e `account_deletion` (id e data dell'eliminazione).
 - **Regione:** `eu-central-1` (AWS, Francoforte).
 - **DPA:** pubblico, accettato con i termini del servizio, con le clausole contrattuali tipo (SCC), secondo l'audit; elenco dei sub-responsabili dell'01/06/2026 (audit). Versione del DPA non verificata: **da verificare** la versione in vigore e l'elenco aggiornato dei sub-responsabili.
 - **Trasferimenti:** assistenza e alcuni sub-responsabili dagli Stati Uniti, con le SCC. Supabase pubblica una valutazione d'impatto del trasferimento (TIA), secondo l'audit.
@@ -38,7 +39,7 @@ Per ogni fornitore: che ruolo ha rispetto ai dati degli utenti di Tara (responsa
 ### Render (Render Services Inc., Stati Uniti)
 
 - **Che cosa fa:** esegue l'API di Tara (piano Free).
-- **Dati:** richieste in transito (con la sincronizzazione anche i dati di salute), IP nei log del proprio bordo, log dell'applicazione senza dati personali.
+- **Dati:** richieste in transito, compresi i dati di salute sincronizzati, IP nei log del proprio bordo, log dell'applicazione senza dati personali.
 - **Regione:** Francoforte.
 - **DPA:** sì (render.com/dpa), secondo l'audit.
 - **Trasferimenti:** il changelog di Render annuncia la certificazione EU-US Data Privacy Framework dal 06/01/2025. **Da verificare** sulla lista ufficiale (dataprivacyframework.gov) e se il DPA contiene anche le SCC.
@@ -83,6 +84,13 @@ Per ogni fornitore: che ruolo ha rispetto ai dati degli utenti di Tara (responsa
 - **Che cosa riceve:** solo il codice a barre, dal server di Tara su Render, con lo User-Agent `Tara/0.1 (progetto personale)`. Vede l'IP di Render, non quello dell'utente.
 - **Note:** le condizioni d'uso dell'API chiedono uno User-Agent con un contatto. Va aggiunto un indirizzo del progetto, mai quello di un utente (lacuna L24 dell'audit). Licenza ODbL: attribuzione (RNF-10).
 
+### Google (ML Kit)
+
+- **Che cosa fa:** riconosce i codici a barre nello scanner (`expo-camera`). Il modello è dentro l'app e lavora sul telefono.
+- **Che cosa riceve:** secondo la pagina di Google (developers.google.com/ml-kit/android-data-disclosure, aggiornata al 14/05/2025, letta il 19/12/2026) metriche di diagnostica e d'uso: modello del telefono e versione di Android, nome e versione dell'app, identificativi dell'installazione non pensati per identificare l'utente, tempi, configurazione, errori. Viaggiano su HTTPS. Secondo i termini di ML Kit immagini e risultati non vengono inviati. Il traffico reale di Tara non è stato osservato.
+- **Obblighi:** i termini chiedono a chi sviluppa di informare gli utenti.
+- **Da verificare prima della F5:** ruolo di Google, luogo e durata di conservazione, e se serve un consenso separato, come chiede l'audit per la telemetria con un identificativo. Le pagine di Google non dicono come spegnere l'invio: le alternative sono togliere i servizi di invio dal manifest, da provare con la fotocamera vera, o un'altra libreria.
+
 ### Google (Gemini API)
 
 - **Uso oggi:** solo la pipeline del catalogo, che traduce i nomi dei generici. Nessun dato personale.
@@ -107,8 +115,8 @@ Cosa non esce mai verso questi fornitori: email, `user_id`, token, metadati EXIF
 
 ### Google (backup automatico di Android)
 
-- **Situazione:** finché `allowBackup` non è spento, il backup automatico di Android può copiare il database e la sessione dell'app nel Google Drive dell'utente, se l'utente lo ha attivo. È un servizio che l'utente ha scelto con Google, non un fornitore di Tara: il ruolo di Google come titolare autonomo è **da verificare**.
-- **Previsto:** backup disattivato per i dati di Tara (RNF-15), con la prossima development build. Fino ad allora l'informativa lo dichiara.
+- **Situazione:** `allowBackup` è spento (RNF-15). Una copia fatta da una versione precedente può restare nel Google Drive dell'utente, se aveva il backup attivo. È un servizio che l'utente ha scelto con Google, non un fornitore di Tara: il ruolo di Google come titolare autonomo è **da verificare**.
+- **L'informativa** lo dichiara e spiega come eliminarla.
 
 ## Da verificare prima della F5
 
@@ -120,3 +128,4 @@ Cosa non esce mai verso questi fornitori: email, `user_id`, token, metadati EXIF
 6. GitHub: visibilità degli artefatti nei repository pubblici.
 7. Gemini e altri fornitori AI: termini al momento della scelta.
 8. Google, backup automatico di Android: ruolo (titolare autonomo) e luogo dei dati.
+9. Google ML Kit: ruolo, luogo e durata delle metriche, base giuridica.
