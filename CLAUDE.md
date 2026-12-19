@@ -95,3 +95,11 @@ In produzione l'API gira su Render Free e il database su Supabase Free (`eu-cent
 ## Come lavorare
 
 Muoviti come un software engineer: chiarisci il requisito (ID in `docs/requisiti.md`), proponi un piano breve, scrivi i test insieme al codice, fai commit piccoli e spiega i compromessi. Non aggiungere funzioni di fasi successive prima che la fase corrente superi il suo gate.
+
+### Agenti e chat
+
+Regole fisse, complete in `docs/processo.md`, sezione "Lavoro con agenti e chat":
+- **Una chat coordinatrice alla volta.** Fa merge (solo con l'ok di Enrico), rebase, CI, emulatore e domande a Enrico; il codice di funzione lo scrivono agenti in background, uno per task, ciascuno nel suo worktree.
+- **Al massimo due agenti attivi**, mai sugli stessi file. Review con un agente solo per dati, sync, privacy, migrazioni e sicurezza; le correzioni piccole le verifica la coordinatrice (diff e gate). I giri di correzione vanno allo stesso agente con `SendMessage`.
+- **Una chat dura un traguardo** (una catena di PR unita, una build, un gate), o meno se il contesto è stato compattato più di due volte. Prima di chiuderla si aggiorna `STATO.md`, sezione "RIPRENDERE QUI", nella cartella di coordinamento `C:\Users\enric\tara-wt\coordinamento`.
+- **Niente attese ferme:** due code in `STATO.md`, "Lavorabile ora" e "Bloccato su Enrico"; le domande a Enrico si raggruppano, ognuna con un default.
