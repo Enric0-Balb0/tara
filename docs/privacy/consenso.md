@@ -35,11 +35,13 @@ Testo:
 
 > Per scaricare i tuoi dati o eliminare l'account non serve dare il consenso.
 >
-> I dati che hai inserito restano su questo telefono e, se sono stati sincronizzati, sul server finché non elimini l'account.
+> I dati che stanno su questo telefono restano qui; quelli sincronizzati restano sul server finché non elimini l'account.
+>
+> Il file che scarichi contiene solo i dati di questo telefono. Se hai appena fatto l'accesso, possono mancare quelli che stanno sul server: se elimini l'account, li perdi.
 
 Due azioni, le stesse di Privacy e consensi:
 
-- "Scarica i miei dati" (RNF-09c): il file JSON con i dati che stanno su questo telefono, anche senza connessione. Non scarica niente dal server: su un telefono nuovo, senza consenso, la sincronizzazione non ha ancora portato i dati e il file può essere quasi vuoto.
+- "Scarica i miei dati" (RNF-09c): il file JSON con i dati che stanno su questo telefono, anche senza connessione. Non scarica niente dal server: su un telefono nuovo, senza consenso, la sincronizzazione non ha ancora portato i dati e il file può essere quasi vuoto. La schermata lo dice prima delle due azioni.
 - "Elimina l'account" (RNF-09b): due conferme, poi cancella i dati sul server e sul telefono. Serve la connessione. Il server non chiede un consenso attivo per l'eliminazione.
 
 ## Cosa si registra

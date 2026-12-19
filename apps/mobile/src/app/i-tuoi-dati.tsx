@@ -33,8 +33,14 @@ export default function YourDataScreen() {
           Per scaricare i tuoi dati o eliminare l’account non serve dare il consenso.
         </TaraText>
         <TaraText color="textSecondary">
-          I dati che hai inserito restano su questo telefono e, se sono stati sincronizzati, sul
-          server finché non elimini l’account.
+          I dati che stanno su questo telefono restano qui; quelli sincronizzati restano sul server
+          finché non elimini l’account.
+        </TaraText>
+        {/* Senza consenso la sincronizzazione non scarica niente: su un telefono nuovo il file è
+            quasi vuoto, e l'eliminazione toglierebbe l'unica copia completa. */}
+        <TaraText>
+          Il file che scarichi contiene solo i dati di questo telefono. Se hai appena fatto
+          l’accesso, possono mancare quelli che stanno sul server: se elimini l’account, li perdi.
         </TaraText>
       </View>
       <PersonalDataActions />
