@@ -22,12 +22,14 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 
 import {
+  adminError,
   checkSecretKey,
   flowTags,
   otpResponse,
   pickE2eUser,
   resetE2eAccount,
   selectFlows,
+  withRetry,
 } from './e2eFlows.mjs';
 
 const devMode = process.argv.includes('--dev');
@@ -80,9 +82,9 @@ async function authAdmin(supabaseUrl, key, path, init = {}) {
       signal: AbortSignal.timeout(15000),
     });
   } catch {
-    throw new Error(`Supabase Auth ${endpoint}: richiesta non riuscita (rete?)`);
+    throw adminError(endpoint);
   }
-  if (!response.ok) throw new Error(`Supabase Auth ${endpoint}: HTTP ${response.status}`);
+  if (!response.ok) throw adminError(endpoint, response.status);
   return response.json();
 }
 
@@ -139,12 +141,16 @@ function accountSteps(supabaseUrl, key, apiUrl) {
   };
 }
 
-// One-time code of an existing user, created by the admin API without sending email.
+// One-time code of an existing user, created by the admin API without sending email. Only this
+// call is retried (up to 3 attempts, network errors, timeouts, 429 and 5xx): it creates nothing
+// and a new code replaces the old one. User creation, verify and DELETE /v1/me are not retried.
 async function freshOtp(supabaseUrl, key, email) {
-  const link = await authAdmin(supabaseUrl, key, 'generate_link', {
-    method: 'POST',
-    body: JSON.stringify({ type: 'magiclink', email }),
-  });
+  const link = await withRetry(() =>
+    authAdmin(supabaseUrl, key, 'generate_link', {
+      method: 'POST',
+      body: JSON.stringify({ type: 'magiclink', email }),
+    }),
+  );
   const otp = link.email_otp ?? link.properties?.email_otp;
   if (!otp) throw new Error('Supabase Auth non ha restituito il codice monouso');
   return otp;

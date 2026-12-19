@@ -88,3 +88,34 @@ export async function resetE2eAccount(email, deps) {
   await deps.deleteMe(token);
   await deps.createUser(email);
 }
+
+// An error of a Supabase Auth admin call. `status` is undefined when there was no answer
+// (network error or timeout). The message is fixed: it never repeats request details, so the
+// secret key cannot end up in it. `retryable` is true for what may pass by itself: no answer,
+// 429 and 5xx; every other 4xx is a mistake that repeating will not fix.
+export function adminError(endpoint, status) {
+  const error = new Error(
+    status === undefined
+      ? `Supabase Auth ${endpoint}: richiesta non riuscita (rete?)`
+      : `Supabase Auth ${endpoint}: HTTP ${status}`,
+  );
+  error.retryable = status === undefined || status === 429 || status >= 500;
+  return error;
+}
+
+// Runs `task`, at most `attempts` times, waiting `delaysMs[n]` after the n-th failure. Only an
+// error marked `retryable` is retried; any other, and the last one, is thrown as it is.
+// `sleep` is injected so the tests do not wait.
+export async function withRetry(
+  task,
+  { attempts = 3, delaysMs = [1000, 2500], sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {},
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await task();
+    } catch (error) {
+      if (attempt >= attempts || error?.retryable !== true) throw error;
+      await sleep(delaysMs[Math.min(attempt - 1, delaysMs.length - 1)]);
+    }
+  }
+}
