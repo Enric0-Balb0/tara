@@ -139,7 +139,8 @@ async function sendBatch(
           unconditional: true,
         });
         if (applied.recipesTouched) totals.recipesTouched = true;
-        totals.pushed += 1;
+        // La riga saltata (chiave naturale persa contro una locale) esce dalla coda ma non conta.
+        totals.pushed += applied.applied;
         await txn.runAsync(
           `DELETE FROM sync_outbox
            WHERE user_id = ? AND table_name = ? AND row_key = ? AND queued_at = ?`,
