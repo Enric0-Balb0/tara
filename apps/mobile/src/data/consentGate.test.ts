@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
+
+import type { RouteNode } from 'expo-router/build/Route';
+import { sortRoutes } from 'expo-router/build/sortRoutes.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
 
-import { consentGate, syncConsent } from './consentGate';
+import { consentGate, type GateScreen, syncConsent } from './consentGate';
 import { grantConsent, latestConsent } from './consentStore';
 import { wipePersonalData } from './privacyStore';
 import { initDatabase } from './schema';
@@ -30,6 +34,33 @@ describe('consentGate', () => {
     expect(consentGate(false, false)).toBe('accesso');
     expect(consentGate(true, true)).toBe('consenso');
     expect(consentGate(true, false)).toBe('app');
+  });
+});
+
+// Quando la guardia cambia, expo-router apre la prima route libera secondo il suo ordinamento
+// (`GuardContext`: i gruppi, poi il nome più corto), non secondo l'ordine di `_layout.tsx`.
+// Una route nuova con un nome più corto di "consenso" prenderebbe il suo posto.
+describe('prima schermata di ogni gruppo di _layout.tsx', () => {
+  const layout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
+  const screensOf = (gate: GateScreen): string[] => {
+    const block = layout.split(`<Stack.Protected guard={gate === '${gate}'}>`)[1] ?? '';
+    const screens = block.split('</Stack.Protected>')[0] ?? '';
+    return [...screens.matchAll(/<Stack\.Screen\s+name="([^"]+)"/g)].map((match) => match[1]!);
+  };
+
+  it.each([
+    ['app', '(tabs)'],
+    ['consenso', 'consenso'],
+    ['accesso', 'accesso'],
+  ] as const)('con la guardia su %s si apre %s', (gate, first) => {
+    const routes = screensOf(gate).map((route) => ({ route }) as RouteNode);
+    expect(routes.sort(sortRoutes)[0]?.route).toBe(first);
+  });
+
+  it('senza consenso si raggiungono solo il consenso e "I tuoi dati"', () => {
+    expect(screensOf('consenso')).toEqual(['consenso', 'i-tuoi-dati']);
+    expect(screensOf('app')).not.toContain('i-tuoi-dati');
+    expect(screensOf('accesso')).toEqual(['accesso']);
   });
 });
 

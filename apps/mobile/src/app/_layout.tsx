@@ -46,9 +46,13 @@ export default function RootLayout() {
 
 /**
  * Tutta l'app è chiusa finché non si accede (RNF-04); da fuori si vede solo l'accesso. Dopo
- * l'accesso, senza un consenso valido ai dati di salute (RNF-09a) si vede solo il consenso:
- * nessuna tab è raggiungibile. Sessione e consenso si leggono in modo sincrono, quindi la
- * prima schermata è già quella giusta.
+ * l'accesso, senza un consenso valido ai dati di salute (RNF-09a) si vede solo il consenso,
+ * e da lì "Scarica o elimina i dati": nessuna tab è raggiungibile. Sessione e consenso si
+ * leggono in modo sincrono, quindi la prima schermata è già quella giusta.
+ *
+ * Quando la guardia cambia, la prima schermata di un gruppo la sceglie expo-router: i gruppi
+ * tra parentesi, poi il nome di route più corto, non l'ordine qui sotto. Lo controlla
+ * `consentGate.test.ts`.
  */
 function Screens() {
   const { colors } = useTheme();
@@ -82,6 +86,7 @@ function Screens() {
       </Stack.Protected>
       <Stack.Protected guard={gate === 'consenso'}>
         <Stack.Screen name="consenso" options={{ headerShown: false }} />
+        <Stack.Screen name="i-tuoi-dati" options={{ title: 'Scarica o elimina i dati' }} />
       </Stack.Protected>
       <Stack.Protected guard={gate === 'accesso'}>
         <Stack.Screen name="accesso" options={{ headerShown: false }} />

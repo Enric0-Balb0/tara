@@ -28,8 +28,10 @@ describe('Esci e cancella dal Profilo', () => {
 });
 
 describe('revoca del consenso', () => {
-  it('dice dove cancellare i dati dopo la revoca', () => {
-    expect(REVOKE_PROMPT.message).toMatch(/cancellarli/);
+  it('dice dove restano i dati e che dopo si possono scaricare o si può eliminare l’account', () => {
+    expect(REVOKE_PROMPT.message).toBe(
+      'Senza consenso Tara si ferma finché non lo dai di nuovo. I tuoi dati restano su questo telefono e sul server: dalla schermata successiva puoi scaricarli o eliminare l’account.',
+    );
     expect(REVOKE_PROMPT.buttons.map(({ text, action }) => [text, action])).toEqual([
       ['Annulla', 'cancel'],
       ['Revoca', 'revoke'],

@@ -101,12 +101,16 @@ export async function runAccountDeletion(steps: {
   return { kind: 'deleted' };
 }
 
-/** Testo dell'avviso per un'eliminazione che non è andata fino in fondo. */
+/**
+ * Testo dell'avviso per un'eliminazione che non è andata fino in fondo. Vale anche senza
+ * consenso, dove il Profilo non è raggiungibile: dopo il 204 riprovare ripete la pulizia del
+ * telefono (il server risponde di nuovo 204), e "Esci e cancella i dati" c'è nei due posti.
+ */
 export function deleteAccountFailure(
   outcome: Exclude<DeletionOutcome, { kind: 'deleted' }>,
 ): string {
   if (outcome.kind === 'deleted_local_failed') {
-    return 'L’account è stato eliminato, ma non sono riuscito a cancellare i dati da questo telefono: esci e cancella i dati dal Profilo.';
+    return 'L’account è stato eliminato, ma non sono riuscito a cancellare i dati da questo telefono: riprova, oppure esci con «Esci e cancella i dati».';
   }
   if (outcome.reason === 'unauthorized') return 'Sessione scaduta: esci, rientra e riprova.';
   if (outcome.reason === 'not_configured') {

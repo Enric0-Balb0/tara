@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,11 +23,13 @@ const BOX = 24;
  * Consenso esplicito ai dati di salute con la dichiarazione dei 18 anni (RNF-09a): dopo
  * l'accesso, finché manca, l'app mostra solo questa schermata. Testi in
  * docs/privacy/consenso.md. Quando il consenso è salvato, la guardia di `_layout.tsx` apre
- * l'app da sola.
+ * l'app da sola. "Scarica o elimina i tuoi dati" c'è sempre: l'account esiste anche prima del
+ * primo consenso, e dopo la revoca i dati sono ancora sul telefono e sul server.
  */
 export default function ConsentScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const router = useRouter();
   const { grant } = useConsent();
   const { signOut } = useSession();
   const [health, setHealth] = useState(false);
@@ -128,6 +131,13 @@ export default function ConsentScreen() {
           loading={busy}
         />
         <Button kind="quiet" label="Rifiuto" onPress={refuse} disabled={busy} />
+        <Button
+          kind="quiet"
+          label="Scarica o elimina i tuoi dati"
+          testID="consenso-i-tuoi-dati"
+          onPress={() => router.push('/i-tuoi-dati')}
+          disabled={busy}
+        />
       </View>
     </ScrollView>
   );

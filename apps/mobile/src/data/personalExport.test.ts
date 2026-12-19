@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { grantConsent, revokeConsent } from './consentStore';
 import {
   exportFileName,
   SharingUnavailableError,
   sharePersonalExport,
   type ShareablePorts,
 } from './personalExport';
-import { exportPersonalData } from './privacyStore';
+import { exportPersonalData, type PersonalExport } from './privacyStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import { openTestDatabase } from './testing/nodeDatabase';
+import { setWeight } from './weightStore';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';
 const NOW = new Date(2026, 10, 28, 23, 45); // ora locale: il nome usa il giorno locale
@@ -64,6 +66,23 @@ describe('sharePersonalExport', () => {
     const expected = JSON.stringify(await exportPersonalData(db, USER, NOW), null, 2);
     expect(log.written).toEqual([{ name: 'tara-export-2026-11-28.json', text: expected }]);
     expect(log.shared).toEqual(['file:///cache/tara-share/tara-export-2026-11-28.json']);
+  });
+
+  it('dopo la revoca del consenso esporta tutto, revoca compresa, senza usare la rete', async () => {
+    await grantConsent(db, USER, NOW, null);
+    await setWeight(db, USER, '2026-11-28', 80, NOW);
+    await revokeConsent(db, USER, NOW);
+    const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    const { ports, log } = fakePorts();
+    await sharePersonalExport({ db, userId: USER, now: NOW, ...ports });
+    expect(fetch).not.toHaveBeenCalled();
+    fetch.mockRestore();
+    const { tables } = JSON.parse(log.written[0]!.text) as PersonalExport;
+    expect(tables.consent_record).toEqual([
+      expect.objectContaining({ user_id: USER, revoked_at: NOW.toISOString() }),
+    ]);
+    expect(tables.weight_entry).toHaveLength(1);
+    expect(log.shared).toHaveLength(1);
   });
 
   it('toglie i file dell’export precedente prima di scrivere il nuovo, e lascia il nuovo dopo la condivisione', async () => {
