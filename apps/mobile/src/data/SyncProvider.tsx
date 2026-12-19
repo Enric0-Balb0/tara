@@ -88,6 +88,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const startup = useRef<Promise<void> | null>(null);
   // signOut cambia a ogni sessione: lo scheduler legge sempre l'ultimo.
   const signOutRef = useRef(signOut);
+  // Chi chiede un giro prima che lo scheduler esista aspetta che nasca: Oggi monta insieme al
+  // provider e i suoi effetti girano prima di questi, ma il ripristino vuole il primo giro.
+  const hasUser = useRef(userId !== null);
+  const waiting = useRef<((created: SyncScheduler | null) => void)[]>([]);
 
   useEffect(() => {
     signOutRef.current = signOut;
@@ -99,7 +103,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [db]);
 
   useEffect(() => {
-    if (userId === null) return;
+    hasUser.current = userId !== null;
+    if (userId === null) {
+      for (const resolve of waiting.current.splice(0)) resolve(null);
+      return;
+    }
     const getToken = async () => {
       try {
         const { data } = await supabase.auth.getSession();
@@ -131,6 +139,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       onChange: setState,
     });
     scheduler.current = created;
+    for (const resolve of waiting.current.splice(0)) resolve(created);
     setWipeGuard((task) => created.exclusive(task));
     created.start();
     if (AppState.currentState !== 'active') created.setForeground(false);
@@ -157,12 +166,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     if (accessToken !== null) scheduler.current?.sessionRefreshed();
   }, [accessToken]);
 
-  const syncNow = useCallback(
-    () =>
-      scheduler.current?.syncNow() ??
-      Promise.resolve<SyncOutcome>({ kind: 'failed', reason: 'unauthorized' }),
-    [],
-  );
+  const syncNow = useCallback(async (): Promise<SyncOutcome> => {
+    const current =
+      scheduler.current ??
+      (hasUser.current
+        ? await new Promise<SyncScheduler | null>((resolve) => waiting.current.push(resolve))
+        : null);
+    return current?.syncNow() ?? { kind: 'failed', reason: 'unauthorized' };
+  }, []);
   const notifyWrite = useCallback(() => scheduler.current?.notifyWrite(), []);
   const signOutAndWipe = useCallback(
     (leave: () => Promise<void>) =>

@@ -14,6 +14,7 @@ import {
 import { newId } from '@/domain/ids';
 
 import type { SqlDatabase } from './sql';
+import { defaultsAllowed } from './syncRestore';
 
 export type MealSlot = SlotRef;
 
@@ -72,7 +73,8 @@ export async function archivedSlotsWithEntries(
 
 /**
  * I pasti attivi dell'utente (non archiviati); la prima volta crea quelli predefiniti. Un
- * pasto archiviato conta come esistente, così i predefiniti non tornano.
+ * pasto archiviato conta come esistente, così i predefiniti non tornano. Finché il primo pull
+ * (il ripristino, `syncRestore`) non è fatto e la sua attesa non è finita restituisce [].
  */
 export async function ensureMealSlots(
   db: SqlDatabase,
@@ -81,6 +83,7 @@ export async function ensureMealSlots(
 ): Promise<MealSlot[]> {
   const existing = await activeSlots(db, userId);
   if (existing.length > 0) return existing;
+  if (!(await defaultsAllowed(db, userId))) return [];
   // Una sola istruzione, atomica da sola: se due schermate li chiedono insieme, la seconda
   // trova già i pasti e non ne aggiunge altri. Niente transazione esclusiva, che durante il
   // download del catalogo troverebbe il database occupato.

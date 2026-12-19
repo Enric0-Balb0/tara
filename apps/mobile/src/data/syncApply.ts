@@ -20,7 +20,7 @@ export interface ApplyOptions {
 }
 
 /** Tabelle senza figli con una chiave naturale tra le righe vive (spec 6.2), oltre a user_id. */
-const NATURAL_KEYS: Readonly<Record<string, readonly string[]>> = {
+export const NATURAL_KEYS: Readonly<Record<string, readonly string[]>> = {
   day_type_target: ['day_type_id', 'valid_from'],
   day_plan: ['date'],
   day_type_water: ['day_type_id'],
@@ -52,8 +52,8 @@ export async function withApplying(
   });
 }
 
-/** Accoda una riga a mano, con le stesse regole dei trigger. */
-async function queueRow(txn: SqlDatabase, userId: string, table: string, rowKey: string) {
+/** Accoda una riga a mano, come i trigger (che dentro `withApplying` tacciono). */
+export async function queueRow(txn: SqlDatabase, userId: string, table: string, rowKey: string) {
   await txn.runAsync(
     `INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
      VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -107,7 +107,7 @@ async function localVersion(
  * rinomina o un tombstone datati `now` perderebbero sul server, tornerebbero `stale` e si
  * rifarebbero a ogni giro.
  */
-function stampAbove(now: string, ...versions: unknown[]): string {
+export function stampAbove(now: string, ...versions: unknown[]): string {
   let stamp = Date.parse(now);
   for (const version of versions) {
     const at = typeof version === 'string' ? Date.parse(version) : NaN;

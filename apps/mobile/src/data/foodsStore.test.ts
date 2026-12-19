@@ -16,6 +16,7 @@ import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import { snapshotText } from './testing/snapshot';
 import { openTestDatabase } from './testing/nodeDatabase';
+import { markRestored } from './testing/restored';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';
 const OTHER = '0195f1a2-0000-7000-8000-000000000002';
@@ -36,6 +37,7 @@ let db: SqlDatabase;
 beforeEach(async () => {
   db = openTestDatabase();
   await initDatabase(db);
+  await markRestored(db, USER, OTHER);
 });
 
 describe('createFood (RF-18)', () => {

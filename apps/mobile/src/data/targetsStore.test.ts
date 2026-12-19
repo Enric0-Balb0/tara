@@ -14,6 +14,7 @@ import {
   targetOn,
 } from './targetsStore';
 import { openTestDatabase } from './testing/nodeDatabase';
+import { markRestored } from './testing/restored';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';
 const OTHER = '0195f1a2-0000-7000-8000-000000000002';
@@ -26,6 +27,7 @@ let db: SqlDatabase;
 beforeEach(async () => {
   db = openTestDatabase();
   await initDatabase(db);
+  await markRestored(db, USER, OTHER);
 });
 
 async function typeNamed(name: string, user = USER) {

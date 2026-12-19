@@ -60,3 +60,31 @@ export function pickE2eUser(users, wanted) {
   }
   return matches[0].email;
 }
+
+// A flow that signs out and back in (ripristino.yaml) needs a second one-time code midway,
+// and a code requested before the flow is replaced by the next one. scripts/e2e.mjs serves
+// fresh codes on 127.0.0.1 at a random path: the secret key stays in the script and only the
+// code reaches Maestro. Answers { status, body } for the requested path.
+export async function otpResponse(path, secretPath, freshOtp) {
+  if (path !== secretPath) return { status: 404, body: 'Non trovato' };
+  try {
+    return { status: 200, body: await freshOtp() };
+  } catch {
+    return { status: 503, body: 'Codice monouso non ottenuto' };
+  }
+}
+
+// Every flow starts from an empty e2e account: with sync, a fresh install restores what the
+// earlier flows wrote. Only existing endpoints, no database access:
+// 1. if the address is missing (an earlier reset stopped halfway), recreate it first;
+// 2. a one-time code, verified for an access token of that user;
+// 3. DELETE /v1/me: the server data, then the Supabase Auth user (RNF-09b);
+// 4. the same address again, confirmed (admin API, works with sign-ups closed).
+// `email` is the address found at the start, so a typo can never create a new account. A
+// failure stops the sequence: nothing is recreated over an account that was not deleted.
+export async function resetE2eAccount(email, deps) {
+  if (!(await deps.userExists(email))) await deps.createUser(email);
+  const token = await deps.verifyOtp(email, await deps.generateOtp(email));
+  await deps.deleteMe(token);
+  await deps.createUser(email);
+}

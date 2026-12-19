@@ -1,0 +1,137 @@
+# Ripristino (RNF-03, spec 6.8 e 6.13; serve il backend): una voce a Pranzo, il Profilo fino a
+# "Tutto salvato", "Esci e cancella i dati da questo telefono" e di nuovo dentro. Oggi aspetta
+# il primo pull ("Recupero i tuoi dati…") e mostra la stessa voce e cinque pasti, non dieci:
+# un doppione per nome si chiamerebbe "Pranzo (2)".
+# Il secondo accesso vuole un codice nuovo (un codice vale una volta): lo dà scripts/e2e.mjs su
+# OTP_URL, letto da scripts/nuovo-codice.js. Niente pulizia alla fine: scripts/e2e.mjs azzera
+# l'account e2e prima di ogni flusso.
+appId: com.enricobalbo.tara
+name: Ripristino dopo la pulizia del telefono
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+# Primo avvio: si aspetta il ripristino, fino a 90 s (il risveglio di Render) più il giro.
+# Si aspetta che compaia il pasto, non che sparisca l'attesa: l'attesa compare un attimo dopo.
+- extendedWaitUntil:
+    visible: Aggiungi a Pranzo
+    timeout: 120000
+
+# Una voce a Pranzo, con un peso che nessun altro flusso usa.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+# Il primo download del catalogo comprende circa 3500 alimenti.
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 90000
+- tapOn:
+    text: "Albume d'uovo"
+    index: 0
+- extendedWaitUntil:
+    visible: Aggiungi a Pranzo
+    timeout: 10000
+- tapOn: Aggiungi a Pranzo
+- tapOn:
+    id: tasto-1
+- tapOn:
+    id: tasto-3
+- tapOn:
+    id: tasto-7
+- tapOn: Aggiungi 137 grammi
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 137 grammi, .*"
+
+# Profilo: "Sincronizza ora", poi la riga fino a "Tutto salvato".
+- tapOn: Profilo
+- scrollUntilVisible:
+    element:
+      id: sincronizzazione
+    centerElement: true
+- tapOn:
+    id: sincronizzazione
+- extendedWaitUntil:
+    visible:
+      id: stato-sincronizzazione
+    timeout: 10000
+- tapOn:
+    id: sincronizza-ora
+- takeScreenshot: screenshots/ripristino-sincronizzazione
+- back
+- extendedWaitUntil:
+    visible: "Sincronizzazione: Tutto salvato.*"
+    timeout: 60000
+- takeScreenshot: screenshots/ripristino-profilo
+
+# Esci e cancella: niente in coda, quindi nessun avviso di modifiche non inviate.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Esci e cancella i dati da questo telefono
+- extendedWaitUntil:
+    visible: Tutti i tuoi dati di Tara su questo telefono verranno cancellati per sempre.*
+    timeout: 10000
+- tapOn: Esci e cancella
+- extendedWaitUntil:
+    visible: Accedi a Tara
+    timeout: 60000
+
+# Di nuovo dentro, con un codice nuovo: il consenso si chiede di nuovo (accedi.yaml lo dà).
+- runScript:
+    file: scripts/nuovo-codice.js
+- runFlow:
+    file: subflows/accedi.yaml
+    env:
+      OTP: ${output.otp}
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+- extendedWaitUntil:
+    visible: Aggiungi a Pranzo
+    timeout: 120000
+- takeScreenshot: screenshots/ripristino-oggi
+
+# La voce è tornata, e i pasti sono cinque: nessun "(2)" accanto a nessuno.
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 137 grammi, .*"
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Aggiungi a Colazione
+- assertNotVisible: 'Aggiungi a Colazione \(2\)'
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Aggiungi a Spuntino
+- assertNotVisible: 'Aggiungi a Spuntino \(2\)'
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- assertNotVisible: 'Aggiungi a Pranzo \(2\)'
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Aggiungi a Merenda
+- assertNotVisible: 'Aggiungi a Merenda \(2\)'
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Aggiungi a Cena
+- assertNotVisible: 'Aggiungi a Cena \(2\)'

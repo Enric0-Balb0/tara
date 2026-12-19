@@ -12,7 +12,6 @@ import {
 } from './recipesStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
-import type { PushBody, PushResult } from './syncApi';
 import {
   purgeLocalTombstones,
   runSync,
@@ -30,14 +29,14 @@ import {
   rejectedEntries,
   resyncKey,
 } from './syncOutbox';
+import { EPOCH, fakeServer, type FakeServer as Server, json } from './testing/fakeSyncServer';
 import { openTestDatabase } from './testing/nodeDatabase';
+import { markRestored } from './testing/restored';
 import { setWeight } from './weightStore';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';
 const OTHER = '0195f1a2-0000-7000-8000-000000000002';
-const OTHER_PHONE = '0195f1a2-0000-7000-8000-0000000000ff';
 const NIL_DEVICE = '00000000-0000-0000-0000-000000000000';
-const EPOCH = '0195f1a2-0000-7000-8000-00000000e001';
 const RESTORED = '0195f1a2-0000-7000-8000-00000000e002';
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 const T1 = '2026-12-05T09:00:00.000Z';
@@ -48,118 +47,13 @@ let db: SqlDatabase;
 beforeEach(async () => {
   db = openTestDatabase();
   await initDatabase(db);
+  // I giri qui sono quelli normali: il primo pull (syncRestore.test.ts) è già fatto.
+  await markRestored(db, USER, OTHER);
 });
 
 afterEach(() => {
   vi.useRealTimers();
 });
-
-interface Stored {
-  seq: number;
-  table: string;
-  row: Record<string, unknown>;
-  origin: string;
-}
-
-interface Request {
-  path: string;
-  query: URLSearchParams;
-  token: string | null;
-  body: PushBody | null;
-}
-
-type Intercept = (request: Request) => Response | undefined;
-
-const keyColumn = (table: string) =>
-  table === 'recipe' ? 'food_id' : table === 'user_setting' ? 'key' : 'id';
-
-const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
-
-/**
- * Il server finto, in memoria: il push salva ogni riga con un `server_seq` nuovo, il pull le
- * restituisce in ordine di `server_seq` e toglie l'eco dopo il taglio della pagina, come il
- * backend. `intercept` può rispondere al posto suo a una richiesta.
- */
-function fakeServer(options: { pageSize?: number; reject?: Set<string> } = {}) {
-  const state = {
-    epoch: EPOCH,
-    purgedSeq: 0,
-    seq: 0,
-    rows: new Map<string, Stored>(),
-    requests: [] as Request[],
-    intercept: undefined as Intercept | undefined,
-  };
-
-  const put = (table: string, row: Record<string, unknown>, origin = OTHER_PHONE) => {
-    state.seq += 1;
-    state.rows.set(`${table}|${String(row[keyColumn(table)])}`, {
-      seq: state.seq,
-      table,
-      row,
-      origin,
-    });
-  };
-
-  const push = (body: PushBody) => {
-    const results: PushResult[] = body.changes.map((change) => {
-      const column = keyColumn(change.table);
-      const key = String(change.row[column]);
-      const rejected = options.reject?.has(key) ?? false;
-      if (!rejected) put(change.table, change.row, body.device_id);
-      return {
-        table: change.table,
-        key: { [column]: key },
-        status: rejected ? 'rejected' : 'applied',
-        reason: rejected ? 'check:test' : null,
-        row: null,
-      };
-    });
-    return json({ results });
-  };
-
-  const pull = (query: URLSearchParams) => {
-    const since = Number(query.get('since'));
-    const limit = Math.min(Number(query.get('limit')), options.pageSize ?? 500);
-    const epoch = query.get('epoch') ?? '';
-    if ((since > 0 && since < state.purgedSeq) || (epoch !== '' && epoch !== state.epoch)) {
-      return json({ epoch: state.epoch, changes: [], next: 0, has_more: false, reset: true });
-    }
-    const after = [...state.rows.values()]
-      .filter((stored) => stored.seq > since)
-      .sort((a, b) => a.seq - b.seq);
-    const page = after.slice(0, limit);
-    return json({
-      epoch: state.epoch,
-      changes: page
-        .filter((stored) => stored.origin !== query.get('device_id'))
-        .map((stored) => ({ table: stored.table, row: stored.row })),
-      next: page.length > 0 ? page[page.length - 1]!.seq : since,
-      has_more: after.length > limit,
-      reset: false,
-    });
-  };
-
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(String(input));
-    const authorization = new Headers(init?.headers).get('Authorization');
-    const request: Request = {
-      path: url.pathname,
-      query: url.searchParams,
-      token: authorization?.replace('Bearer ', '') ?? null,
-      body: init?.body ? (JSON.parse(String(init.body)) as PushBody) : null,
-    };
-    state.requests.push(request);
-    const replaced = state.intercept?.(request);
-    if (replaced) return replaced;
-    return request.path === '/v1/sync/push' ? push(request.body!) : pull(request.query);
-  }) as typeof globalThis.fetch;
-
-  const pulls = () => state.requests.filter((request) => request.path === '/v1/sync/pull');
-  const pushes = () => state.requests.filter((request) => request.path === '/v1/sync/push');
-  return { state, put, fetch, pulls, pushes };
-}
-
-type Server = ReturnType<typeof fakeServer>;
 
 function context(server: Server, overrides: Partial<SyncContext> = {}): SyncContext {
   return {

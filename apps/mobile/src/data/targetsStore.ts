@@ -7,6 +7,7 @@ import { newId } from '@/domain/ids';
 import { DEFAULT_DAY_TYPES, type MacroTargets, targetFor } from '@/domain/targets';
 
 import type { SqlDatabase } from './sql';
+import { defaultsAllowed } from './syncRestore';
 
 export interface DayType {
   id: string;
@@ -28,7 +29,10 @@ async function activeTypes(db: SqlDatabase, userId: string): Promise<DayType[]> 
   );
 }
 
-/** I tipi di giornata dell'utente; la prima volta crea Allenamento e Riposo. */
+/**
+ * I tipi di giornata dell'utente; la prima volta crea Allenamento e Riposo, ma non prima del
+ * ripristino (come `ensureMealSlots`): fino ad allora restituisce [].
+ */
 export async function ensureDayTypes(
   db: SqlDatabase,
   userId: string,
@@ -36,6 +40,7 @@ export async function ensureDayTypes(
 ): Promise<DayType[]> {
   const existing = await activeTypes(db, userId);
   if (existing.length > 0) return existing;
+  if (!(await defaultsAllowed(db, userId))) return [];
   // Una sola istruzione atomica, come per i pasti (diaryStore): niente doppioni, niente
   // transazione esclusiva durante il download del catalogo.
   const rows = DEFAULT_DAY_TYPES.map((name, position) => [
