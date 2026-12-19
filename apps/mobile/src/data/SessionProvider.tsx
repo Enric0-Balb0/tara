@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -16,7 +17,7 @@ import { clearAsideDatabases } from './dbEncryption';
 import { asideDatabasesPorts } from './dbEncryptionPorts';
 import { registerMe } from './me';
 import { wipePersonalData } from './privacyStore';
-import { nextSession, readStoredSession, runSignOut } from './session';
+import { type Exclusive, nextSession, readStoredSession, runSignOut } from './session';
 import { clearSharedFiles } from './sharedFiles';
 import { sharedFilesPorts } from './sharedFilesPorts';
 import { AUTH_STORAGE_KEY, authStorage, supabase } from './supabase';
@@ -30,6 +31,11 @@ interface SessionState {
    * da mostrare con `signOutFailure`.
    */
   signOut: (options: { wipe: boolean }) => Promise<void>;
+  /**
+   * La sincronizzazione (`SyncProvider`) si registra qui: una pulizia aspetta il giro in corso
+   * e non ne lascia partire altri finché non è uscita. null toglie la guardia.
+   */
+  setWipeGuard: (guard: Exclusive | null) => void;
 }
 
 /**
@@ -67,11 +73,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const userId = session?.user.id ?? null;
+  const wipeGuard = useRef<Exclusive | null>(null);
+  const setWipeGuard = useCallback((guard: Exclusive | null) => {
+    wipeGuard.current = guard;
+  }, []);
   const signOut = useCallback(
     ({ wipe }: { wipe: boolean }) =>
       runSignOut({
         wipe,
         userId,
+        exclusive: wipeGuard.current ?? undefined,
         wipeData: async (id) => {
           await wipePersonalData(db, id);
           // Anche i database messi da parte dalla cifratura (RNF-15): possono avere dati.
@@ -89,7 +100,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [db, userId],
   );
 
-  const value = useMemo(() => ({ session, signOut }), [session, signOut]);
+  const value = useMemo(
+    () => ({ session, signOut, setWipeGuard }),
+    [session, signOut, setWipeGuard],
+  );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

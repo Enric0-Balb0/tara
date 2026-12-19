@@ -8,14 +8,24 @@
  * c'è più (uscito, o un altro utente sul telefono) si ferma senza scrivere niente.
  */
 
+import { CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
+
+import { latestConsent } from './consentStore';
 import { markRecipesStale, refreshStaleRecipes } from './recipesStore';
 import { PERSONAL_TABLES } from './schema';
 import type { SqlDatabase, SqlValue } from './sql';
 import { type Change, pullChanges, type SyncApiOptions, type SyncFailure } from './syncApi';
 import { applyRows, withApplying } from './syncApply';
 import { SYNC_TABLES, syncKey } from './syncContract';
-import { deviceId, pendingCount, rejectedCount, requeueAll } from './syncOutbox';
-import { pushOutbox, type RequestAuth } from './syncPush';
+import {
+  deviceId,
+  outboxMark,
+  pendingCount,
+  rejectedCount,
+  requeueAll,
+  resyncKey,
+} from './syncOutbox';
+import { pushConsent, pushOutbox, type RequestAuth } from './syncPush';
 import { rowKeyOf } from './syncRows';
 
 export type SyncOutcome =
@@ -273,18 +283,29 @@ async function push(
   return null;
 }
 
-async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
-  const { userId } = ctx;
-  const now = ctx.now();
+/** Token fresco prima di ogni richiesta del giro: 90 s per la prima, 30 s per le altre. */
+function roundAuth(ctx: SyncContext): RequestAuth {
   let first = true;
-  const auth: RequestAuth = async () => {
+  return async () => {
     const token = await ctx.getToken();
     if (token === null) return null;
     const timeoutMs = first ? FIRST_TIMEOUT_MS : TIMEOUT_MS;
     first = false;
     return { token, timeoutMs };
   };
-  const api: SyncApiOptions = { apiUrl: ctx.apiUrl, fetch: ctx.fetch, timeoutMs: TIMEOUT_MS };
+}
+
+const apiOptions = (ctx: SyncContext): SyncApiOptions => ({
+  apiUrl: ctx.apiUrl,
+  fetch: ctx.fetch,
+  timeoutMs: TIMEOUT_MS,
+});
+
+async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
+  const { userId } = ctx;
+  const now = ctx.now();
+  const auth = roundAuth(ctx);
+  const api = apiOptions(ctx);
 
   const pushFailure = await push(db, userId, auth, api, now);
   if (pushFailure) return failed(pushFailure);
@@ -292,13 +313,23 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
   const device = await deviceId(db);
   const storedEpoch = (await readState(db, epochKey(userId))) ?? '';
   const cursor = Number(await readState(db, cursorKey(userId)));
-  let pulled = await pullAll(auth, api, {
-    since: Number.isInteger(cursor) && cursor > 0 ? cursor : 0,
-    deviceId: device,
-    epoch: storedEpoch,
-  });
-  let removeMissing = false;
+  // Una modifica rifiutata e scartata (`discardRejected`): pull completo, come dopo un reset
+  // per tombstone purgati, così la riga torna com'è sul server o se ne va.
+  const resync = await readState(db, resyncKey(userId));
+  let pulled = await pullAll(
+    auth,
+    api,
+    resync === null
+      ? {
+          since: Number.isInteger(cursor) && cursor > 0 ? cursor : 0,
+          deviceId: device,
+          epoch: storedEpoch,
+        }
+      : { since: 0, deviceId: NIL_DEVICE, epoch: storedEpoch },
+  );
+  let removeMissing = resync !== null;
   if (pulled.kind === 'reset') {
+    removeMissing = !pulled.newEpoch;
     if (pulled.newEpoch) {
       // Ripristino da backup: il server può non avere le ultime modifiche, che questo
       // telefono invece ha. Si reinvia tutto e non si cancella niente.
@@ -308,7 +339,6 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
       pulled = await pullAll(auth, api, { since: 0, deviceId: device, epoch: pulled.epoch });
     } else {
       // Cursore sotto i tombstone purgati: si riscarica tutto, anche l'eco di questo telefono.
-      removeMissing = true;
       pulled = await pullAll(auth, api, { since: 0, deviceId: NIL_DEVICE, epoch: pulled.epoch });
     }
     // Un altro reset dopo un pull da zero: il server non è coerente, meglio fermarsi.
@@ -325,6 +355,14 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
       if (applied.recipesTouched) await markRecipesStale(txn);
       await writeState(txn, cursorKey(userId), String(next));
       await writeState(txn, epochKey(userId), epoch);
+      // Solo il segno letto: uno scarto fatto durante il giro chiede un altro pull completo.
+      if (removeMissing && resync !== null) {
+        await txn.runAsync(
+          'DELETE FROM sync_state WHERE key = ? AND value = ?',
+          resyncKey(userId),
+          resync,
+        );
+      }
     });
   } catch {
     // Una riga che il telefono non sa salvare: tutto torna com'era, cursore compreso.
@@ -358,4 +396,36 @@ export async function runSync(db: SqlDatabase, ctx: SyncContext): Promise<SyncOu
   } finally {
     await refreshStaleRecipes(db);
   }
+}
+
+/**
+ * Il giro dell'app (RNF-09a, spec 6.9): senza un consenso valido su questo telefono (mai dato,
+ * revocato, o per un'informativa vecchia) non scarica e non invia dati di salute, anche se il
+ * server ha il consenso di un altro telefono. Invia solo le righe di consenso, così una revoca
+ * arriva comunque al server, e si ferma con `consent`. Altrimenti è `runSync`.
+ */
+export async function syncWithConsent(
+  db: SqlDatabase,
+  ctx: SyncContext,
+  policyVersion: string = CURRENT_POLICY_VERSION,
+): Promise<SyncOutcome> {
+  if (!needsConsent(latestConsent(db, ctx.userId), policyVersion)) return runSync(db, ctx);
+  const pushed = await pushConsent(db, ctx.userId, roundAuth(ctx), {
+    ...apiOptions(ctx),
+    now: ctx.now(),
+  });
+  return failed(pushed.kind === 'failed' ? pushed.reason : 'consent');
+}
+
+/** Lo stato della sincronizzazione dell'utente, per il Profilo e per lo scheduler. */
+export async function syncStatus(
+  db: SqlDatabase,
+  userId: string,
+): Promise<{ pending: number; rejected: number; lastSuccessAt: string | null; mark: string }> {
+  return {
+    pending: await pendingCount(db, userId),
+    rejected: await rejectedCount(db, userId),
+    lastSuccessAt: await readState(db, lastSuccessKey(userId)),
+    mark: await outboxMark(db, userId),
+  };
 }

@@ -374,6 +374,53 @@ describe('wipePersonalData', () => {
     expect(await db.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
   });
 
+  it('wipe empties the outbox of the user', async () => {
+    await seed(USER, 'a');
+    await seed(OTHER, 'b');
+    await db.runAsync(
+      `INSERT INTO sync_row_origin (user_id, table_name, row_key, origin_device)
+       VALUES (?, 'weight_entry', '["w-a"]', 'device'), (?, 'weight_entry', '["w-b"]', 'device')`,
+      USER,
+      OTHER,
+    );
+    for (const key of ['cursor', 'epoch', 'last_success_at', 'initial_pull_done']) {
+      await db.runAsync(
+        "INSERT INTO sync_state (key, value) VALUES (? || ':' || ?, '1'), (? || ':' || ?, '1')",
+        key,
+        USER,
+        key,
+        OTHER,
+      );
+    }
+    await db.runAsync("INSERT INTO sync_state (key, value) VALUES ('device_id', 'device')");
+    const queued = (user: string) =>
+      db.getFirstAsync<{ n: number }>(
+        'SELECT count(*) AS n FROM sync_outbox WHERE user_id = ?',
+        user,
+      );
+    expect((await queued(USER))?.n).toBeGreaterThan(0);
+    const otherQueued = (await queued(OTHER))?.n;
+
+    await wipePersonalData(db, USER);
+
+    // Anche il food rimesso in coda dal trigger di nutrient_value durante la pulizia.
+    expect((await queued(USER))?.n).toBe(0);
+    expect((await queued(OTHER))?.n).toBe(otherQueued);
+    const origins = await db.getAllAsync<{ user_id: string }>(
+      'SELECT user_id FROM sync_row_origin',
+    );
+    expect(origins).toEqual([{ user_id: OTHER }]);
+    // Cursore ed epoch se ne vanno: al prossimo accesso il pull riparte da zero.
+    const state = await db.getAllAsync<{ key: string }>('SELECT key FROM sync_state ORDER BY key');
+    expect(state.map((row) => row.key)).toEqual([
+      `cursor:${OTHER}`,
+      'device_id',
+      `epoch:${OTHER}`,
+      `initial_pull_done:${OTHER}`,
+      `last_success_at:${OTHER}`,
+    ]);
+  });
+
   it("se una cancellazione fallisce non lascia l'utente a metà", async () => {
     await seed(USER, 'a');
     await db.execAsync(

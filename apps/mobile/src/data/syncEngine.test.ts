@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { grantConsent, revokeConsent } from './consentStore';
 import { createFood, deleteFood } from './foodsStore';
 import {
   createRecipe,
@@ -12,8 +13,23 @@ import {
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import type { PushBody, PushResult } from './syncApi';
-import { purgeLocalTombstones, runSync, type SyncContext } from './syncEngine';
-import { deviceId, markRejected, pendingCount, rejectedCount } from './syncOutbox';
+import {
+  purgeLocalTombstones,
+  runSync,
+  type SyncContext,
+  syncStatus,
+  syncWithConsent,
+} from './syncEngine';
+import {
+  deviceId,
+  discardRejected,
+  markRejected,
+  outboxMark,
+  pendingCount,
+  rejectedCount,
+  rejectedEntries,
+  resyncKey,
+} from './syncOutbox';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { setWeight } from './weightStore';
 
@@ -630,6 +646,148 @@ describe('runSync', () => {
     expect(await state(`last_success_at:${USER}`)).toBe(NOW.toISOString());
     expect(error).toHaveBeenCalledWith('Pulizia dei tombstone non riuscita', expect.any(Error));
     error.mockRestore();
+  });
+});
+
+describe('syncWithConsent', () => {
+  const tables = (server: Server) =>
+    server.pushes().map((push) => push.body!.changes.map((change) => change.table));
+
+  it('makes no pull and pushes no health data while consent is needed', async () => {
+    const server = fakeServer();
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+
+    expect(await syncWithConsent(db, context(server))).toEqual({
+      kind: 'failed',
+      reason: 'consent',
+    });
+    expect(server.state.requests).toEqual([]);
+    expect(await weights()).toHaveLength(1);
+    expect(await pendingCount(db, USER)).toBe(1);
+  });
+
+  it('still sends a local revocation, and nothing else', async () => {
+    const server = fakeServer();
+    await grantConsent(db, USER, NOW, '1.0.0');
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+    await revokeConsent(db, USER, NOW);
+
+    expect(await syncWithConsent(db, context(server))).toEqual({
+      kind: 'failed',
+      reason: 'consent',
+    });
+    expect(server.pulls()).toEqual([]);
+    expect(tables(server)).toEqual([['consent_record']]);
+    expect(server.pushes()[0]!.body!.changes[0]!.row.revoked_at).toBe(NOW.toISOString());
+    expect(await pendingCount(db, USER)).toBe(1);
+  });
+
+  it('stops for consent after a policy change, even if the server still has the old one', async () => {
+    const server = fakeServer();
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    await grantConsent(db, USER, NOW, '1.0.0');
+
+    expect(await syncWithConsent(db, context(server), 'informativa-nuova')).toEqual({
+      kind: 'failed',
+      reason: 'consent',
+    });
+    expect(server.pulls()).toEqual([]);
+    expect(await weights()).toEqual([]);
+  });
+
+  it('returns the failure of the consent push', async () => {
+    const server = fakeServer();
+    await grantConsent(db, USER, NOW, '1.0.0');
+    await revokeConsent(db, USER, NOW);
+    server.state.intercept = () => new Response('boom', { status: 500 });
+    expect(await syncWithConsent(db, context(server))).toEqual({
+      kind: 'failed',
+      reason: 'server',
+    });
+  });
+
+  it('runs a full round once consent is active', async () => {
+    const server = fakeServer();
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    await grantConsent(db, USER, NOW, '1.0.0');
+    expect(await syncWithConsent(db, context(server))).toMatchObject({ kind: 'ok' });
+    expect(await weights()).toEqual(['w-1']);
+  });
+});
+
+describe('discarded changes', () => {
+  it('a discarded rejection brings back the server row on the next round', async () => {
+    const server = fakeServer({ reject: new Set(['w-1', 'w-new']) });
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    await runSync(db, context(server));
+    await db.runAsync(
+      "UPDATE weight_entry SET kg = 90, updated_at = ? WHERE id = 'w-1'",
+      NOW.toISOString(),
+    );
+    await insertWeight(weight('w-new', '2026-12-02', 82));
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', rejected: 2 });
+
+    for (const entry of await rejectedEntries(db, USER)) {
+      expect(await discardRejected(db, USER, entry.table, entry.rowKey)).toBe(true);
+    }
+    const before = server.pulls().length;
+    expect(await runSync(db, context(server))).toMatchObject({
+      kind: 'ok',
+      pending: 0,
+      rejected: 0,
+    });
+
+    const pulls = server.pulls().slice(before);
+    expect(pulls.map((pull) => [pull.query.get('since'), pull.query.get('device_id')])).toEqual([
+      ['0', NIL_DEVICE],
+    ]);
+    expect(await weights()).toEqual(['w-1']);
+    const kept = await db.getFirstAsync<{ kg: number }>(
+      "SELECT kg FROM weight_entry WHERE id = 'w-1'",
+    );
+    expect(kept?.kg).toBe(81);
+    expect(await state(resyncKey(USER))).toBeNull();
+
+    // Il giro dopo torna al pull normale.
+    await runSync(db, context(server));
+    expect(server.pulls().at(-1)!.query.get('device_id')).toBe(await deviceId(db));
+  });
+
+  it('keeps the full-pull request when the round fails', async () => {
+    const server = fakeServer({ reject: new Set(['w-new']) });
+    await insertWeight(weight('w-new', '2026-12-02', 82));
+    await runSync(db, context(server));
+    await discardRejected(db, USER, 'weight_entry', JSON.stringify(['w-new']));
+    server.state.intercept = (request) =>
+      request.path === '/v1/sync/pull' ? new Response('boom', { status: 500 }) : undefined;
+
+    expect(await runSync(db, context(server))).toEqual({ kind: 'failed', reason: 'server' });
+    expect(await state(resyncKey(USER))).not.toBeNull();
+    expect(await weights()).toEqual(['w-new']);
+  });
+});
+
+describe('syncStatus', () => {
+  it('reads pending, rejected, the last success and the outbox mark of the user', async () => {
+    expect(await syncStatus(db, USER)).toEqual({
+      pending: 0,
+      rejected: 0,
+      lastSuccessAt: null,
+      mark: await outboxMark(db, USER),
+    });
+    const server = fakeServer({ reject: new Set(['w-new']) });
+    await insertWeight(weight('w-new', '2026-12-02', 82));
+    await runSync(db, context(server));
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+
+    expect(await syncStatus(db, USER)).toEqual({
+      pending: 1,
+      rejected: 1,
+      lastSuccessAt: NOW.toISOString(),
+      mark: await outboxMark(db, USER),
+    });
+    expect((await syncStatus(db, OTHER)).lastSuccessAt).toBeNull();
   });
 });
 

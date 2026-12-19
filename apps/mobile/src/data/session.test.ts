@@ -114,6 +114,24 @@ describe('runSignOut', () => {
     expect(s.calls).toEqual(['wipe u-1', 'clearFiles', 'signOut']);
   });
 
+  it('con wipe pulisce ed esce dentro la guardia della sincronizzazione', async () => {
+    const guard =
+      (calls: string[]) =>
+      async <T,>(task: () => Promise<T>) => {
+        calls.push('guard start');
+        const result = await task();
+        calls.push('guard end');
+        return result;
+      };
+    const s = steps();
+    await runSignOut({ wipe: true, userId: 'u-1', exclusive: guard(s.calls), ...s });
+    expect(s.calls).toEqual(['guard start', 'wipe u-1', 'clearFiles', 'signOut', 'guard end']);
+    // Senza pulizia non si aspetta nessun giro.
+    const plain = steps();
+    await runSignOut({ wipe: false, userId: 'u-1', exclusive: guard(plain.calls), ...plain });
+    expect(plain.calls).toEqual(['clearFiles', 'signOut']);
+  });
+
   it('senza wipe, o senza utente, toglie i file condivisi ed esce', async () => {
     const a = steps();
     await runSignOut({ wipe: false, userId: 'u-1', ...a });
