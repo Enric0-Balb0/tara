@@ -8,7 +8,7 @@ Questa sezione è lo stato vivo. La sezione successiva ("Dettaglio della F1 fino
 
 ### Dove siamo
 
-- **Fase:** F1 (MVP «disinstallo FatSecret»). Le funzioni d'interfaccia e la sincronizzazione (RNF-03) sono tutte su `main`. Mancano la build per il telefono vero e il gate: due settimane senza FatSecret.
+- **Fase:** F1 (MVP «disinstallo FatSecret»). Le funzioni d'interfaccia e la sincronizzazione (RNF-03) sono tutte su `main`. L'APK per il telefono vero è compilato e provato sull'emulatore. Mancano la prova sul telefono e il gate: due settimane senza FatSecret.
 - **Sync lato app, su `main` dal 19/12** (piano `docs/superpowers/plans/2026-12-05-sync.md`, task A1–A6):
   - **coda delle modifiche** con trigger (migrazione 18; la 17 è il barcode) (#105);
   - **client HTTP** della sync (#106);
@@ -22,18 +22,19 @@ Questa sezione è lo stato vivo. La sezione successiva ("Dettaglio della F1 fino
 
 ### Prossimi passi, in ordine
 
-1. **Build per il telefono vero (arm64)**, con il workaround dei percorsi lunghi descritto in `docs/processo.md`, "Build nativa in locale". L'SMTP per le email vere c'è dal 19/12. Con la build si provano anche `react-native-worklets` 0.13.3 (nativo, #119) e le correzioni della sync (#120), con un giro e2e completo.
+1. **Prova sul telefono vero (arm64).** L'APK si compila come descritto in `docs/processo.md`, "Build nativa in locale"; i percorsi lunghi li risolve il config plugin `plugins/withShortCmakeStaging.js`. Il 19/12 un APK release da `main`, con `react-native-worklets` 0.13.3 (#119) e le correzioni della sync (#120), ha passato tutti i flussi e2e sull'emulatore. Prima di metterci dati veri va scelta la chiave di firma. Sul telefono restano da provare l'accesso con il codice via email, la fotocamera, l'architettura arm64 e i tempi.
 2. **Gate della F1:** due settimane senza FatSecret.
 3. **Nei tempi morti, senza emulatore:**
    - fatti il 19/12: Dependabot #107–#110, patch di Expo (#119), minori della sync (#120);
-   - restano: le altre schermate vuote durante il primo ripristino; `npm audit` segnala `cross-spawn` (critica), `ws` e `zod` (alte), da controllare se arrivano nell'app.
+   - `npm audit`: `cross-spawn` (critica), `ws` e `zod` (alte) arrivano solo dagli strumenti di sviluppo, non dall'app; corrette con la #122;
+   - restano: le altre schermate vuote durante il primo ripristino; "Elimina l'account" non è raggiungibile dopo la revoca del consenso, mentre RNF-09a lo chiede.
 4. **K1 e K2, backup:** K1 è di Enrico (Backblaze B2 EU Central, bucket con ciclo di vita, chiave di sola scrittura, segreti `BACKUP_S3_*`, chiave pubblica `age`); poi K2, il workflow del backup.
 
 ### Cose aperte da ricordare
 
 - **Email con il codice:** dal 19/12 partono da Brevo, e la prova è arrivata. Senza un dominio il mittente diventa un indirizzo `brevosend.com`: da valutare un dominio prima di invitare altri. La chiave SMTP scade il 19/12/2027 (`docs/processo.md`, "Segreti"). Il tracciamento è anonimo, non spento (`docs/privacy/fornitori.md`).
 - **`expo-router` fissato a `~58.0.35`** ed escluso dal controllo di `expo-doctor`: con 58.1.0 `useFocusEffect` non rigira quando cambia la callback. Il pin va tolto quando Expo corregge il problema.
-- **Seconda lettura dello stesso barcode a volte lenta** sull'emulatore: da ricontrollare sul telefono.
+- **Seconda lettura dello stesso barcode:** lenta una volta il 12/12 sull'emulatore, immediata il 19/12 con l'APK release. Da ricontrollare sul telefono.
 - **Testo di "Esci e cancella":** dice ancora che i dati non si recuperano, mentre con la sync quelli già sul server tornano al prossimo accesso. Enrico ha scelto di lasciarlo così per ora.
 - **Versione dell'informativa:** non alzata per P5 né per il passaggio a Brevo (stessi dati e stessa finalità); decide Enrico.
 - **Ruleset su `main`:** non ancora importato.
@@ -79,7 +80,7 @@ Stato al 23/11, con aggiornamenti fino al 2/12. Per lo stato attuale vale la sez
   - Email vere: Supabase permette di modificare il template solo con un SMTP proprio. Scelta consigliata: Brevo gratuito (300 email al giorno, basta confermare l'indirizzo mittente, senza dominio). Poi il template Magic Link con oggetto "Il tuo codice per Tara" e `{{ .Token }}`. Serve prima della build per il telefono, non per gli e2e.
 - **Note pratiche su questa macchina:**
   - Dopo un riavvio Docker Desktop è spento: `Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"`, poi `docker compose -f infra/docker-compose.yml up -d`. Senza, i test del backend falliscono alla connessione.
-  - Development build locale (gratis, al posto di EAS): Gradle vuole JDK 17+, ma `JAVA_HOME` di sistema è Zulu 8, quindi `$env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'`. Con il limite di 260 caratteri di Windows si compila da una copia corta, `C:\tb` (robocopy senza `node_modules`, `android`, `.expo`, poi `npm ci` e `npx expo prebuild --clean`); `subst` non funziona con Gradle. Per installarla sopra l'APK preview serve prima `adb uninstall com.enricobalbo.tara` (firma diversa).
+  - Development build locale (gratis, al posto di EAS): Gradle vuole JDK 17+, ma `JAVA_HOME` di sistema è Zulu 8, quindi `$env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'`. Con il limite di 260 caratteri di Windows si compila da una copia corta, `C:\tb`, con i passi di `docs/processo.md`, "Build nativa in locale"; `subst` non funziona con Gradle. Per installarla sopra l'APK preview serve prima `adb uninstall com.enricobalbo.tara` (firma diversa).
   - Su Android con l'edge-to-edge (SDK 58) la finestra non si ridimensiona per la tastiera: una schermata con campi in basso usa `KeyboardAvoidingView` con `behavior="padding"` e un'intestazione propria (così il calcolo parte da 0), come "Nuovo alimento".
   - Emulatore: la scrittura con la penna è spenta (`adb shell settings put secure stylus_handwriting_enabled 0`, `docs/processo.md`). Con un AVD nuovo o azzerato va rifatto, altrimenti `hideKeyboard` dei flussi esce dall'app.
   - Screenshot dell'emulatore da Bash (`adb exec-out screencap -p > file.png`): la redirezione di PowerShell corrompe i PNG. `uiautomator dump` fallisce mentre una barra animata si muove e lascia il file vecchio: meglio lo screenshot.

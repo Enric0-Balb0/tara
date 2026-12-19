@@ -10,8 +10,8 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   test: {
-    // scripts/: la logica pura dello script E2E (scripts/e2eFlows.mjs).
-    include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
+    // scripts/ e plugins/: la logica pura dello script E2E e dei config plugin.
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs', 'plugins/**/*.test.mjs'],
     environment: 'node',
     coverage: {
       provider: 'v8',
