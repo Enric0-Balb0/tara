@@ -3,6 +3,7 @@ import {
   DIARY_NUTRIENTS,
   type DiaryNutrient,
   formatTotal,
+  isRecipeSnapshot,
   type NutrientSnapshot,
   totals,
 } from './diary';
@@ -114,8 +115,16 @@ export function buildDayImage(input: DayImageInput): DayImage {
       };
     });
 
+  // "Calcolato da ricette" solo per una ricetta: il sodio ricavato dal sale di un alimento
+  // inserito a mano è `estimated` anche lui, ma la fonte di quell'alimento è l'etichetta.
   const present = new Set(
-    input.entries.flatMap((entry) => Object.values(entry.snapshot).map((v) => v.provenance)),
+    input.entries.flatMap((entry) =>
+      isRecipeSnapshot(entry.snapshot)
+        ? ['estimated']
+        : Object.values(entry.snapshot)
+            .map((value) => value.provenance)
+            .filter((provenance) => provenance !== 'estimated'),
+    ),
   );
   const sources = SOURCES.filter((source) =>
     source.provenances.some((provenance) => present.has(provenance)),

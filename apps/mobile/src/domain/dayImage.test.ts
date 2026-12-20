@@ -131,6 +131,15 @@ describe('buildDayImage', () => {
     expect(manualOnly.sources).toEqual(['Inserito a mano']);
   });
 
+  it('does not mention recipes for a value derived from another one', () => {
+    const typed = entry('a', 'Skyr', 170, 'manual');
+    const image = buildDayImage({
+      ...base,
+      entries: [{ ...typed, snapshot: { ...typed.snapshot, sodium_mg: value(52, 'estimated') } }],
+    });
+    expect(image.sources).toEqual(['Inserito a mano']);
+  });
+
   it('cannot be shared on an empty day', () => {
     expect(buildDayImage(base).canShare).toBe(true);
     expect(buildDayImage({ ...base, entries: [] }).canShare).toBe(false);
