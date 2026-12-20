@@ -127,6 +127,13 @@ Tutte le tabelle di `PERSONAL_TABLES`, con queste regole. Il formato sul filo us
 
 **[scelta]** Il telefono tiene `serving_g`, il server `serving_size`: la mappatura sta nel livello di sync, non si rinomina nessuna colonna.
 
+**Quantità a pezzi (RF-41, 20/12/2026).** `plan_item`, `diary_entry`, `recipe_item` e `saved_meal_item` hanno due colonne in più, `pieces` (numero > 0) e `piece_name` (testo, solo con `pieces`): come si è inserita la quantità, "2 uova". I grammi restano la verità.
+- Sono le sole colonne facoltative del filo (`optional` in `contract.json`). Un'app prima dello schema 19 non le manda: la riga si accetta e le due colonne valgono `NULL`.
+- Valgono `NULL` anche se sul server erano piene: chi cambia i grammi da un'app vecchia non lascia "2 uova" accanto a 200 g. La voce allora si mostra in grammi.
+- In pull l'app vecchia ignora le colonne che non conosce. `MIN_SCHEMA_VERSION` resta 17.
+- Il peso di un pezzo: per un alimento personale è la sua porzione (`serving_g`, `serving_name`); per un generico è una riga di `user_setting` con chiave `piece:<food_id>` e valore `{"g":60,"name":"uovo"}`.
+- Un server tornato a un'immagine precedente a questa rifiuta le righe dell'app nuova come `invalid`: dopo la build per il telefono si corregge in avanti, non si torna indietro.
+
 ### 6.2 Conflitti: vince l'ultima scrittura per riga
 
 - L'ordine di due versioni della stessa riga è la coppia `(updated_at, origin_device)`, confrontata prima sull'istante e poi sull'id del dispositivo come testo. Telefono e server usano la stessa regola, così anche due scritture nello stesso millisecondo convergono.

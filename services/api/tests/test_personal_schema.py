@@ -292,6 +292,11 @@ PHONE_CHECKS: dict[str, tuple[str, str]] = {
     "diary_entry_quantity_positive": ("diary_entry", "diary_entry_quantity_positive"),
     "diary_entry_unit_valid": ("diary_entry", "diary_entry_unit_valid"),
     "diary_entry_snapshot_json": ("diary_entry", "diary_entry_snapshot_object"),
+    "diary_entry_pieces_positive": ("diary_entry", "diary_entry_pieces_positive"),
+    "diary_entry_piece_name_needs_pieces": (
+        "diary_entry",
+        "diary_entry_piece_name_needs_pieces",
+    ),
     "day_type_name_not_blank": ("day_type", "day_type_name_not_blank"),
     "day_type_target_valid_from_valid": ("day_type_target", TYPE),
     "day_type_target_values_non_negative": (
@@ -303,15 +308,30 @@ PHONE_CHECKS: dict[str, tuple[str, str]] = {
     "plan_item_quantity_positive": ("plan_item", "plan_item_quantity_positive"),
     "plan_item_unit_valid": ("plan_item", "plan_item_unit_valid"),
     "plan_item_snapshot_json": ("plan_item", "plan_item_snapshot_object"),
+    "plan_item_pieces_positive": ("plan_item", "plan_item_pieces_positive"),
+    "plan_item_piece_name_needs_pieces": (
+        "plan_item",
+        "plan_item_piece_name_needs_pieces",
+    ),
     "favorite_food_state_valid": ("favorite_food", "favorite_food_state_valid"),
     "recipe_yield_mode_valid": ("recipe", "recipe_yield_mode_valid"),
     "recipe_yield_complete": ("recipe", "recipe_yield_complete"),
     "recipe_item_grams_positive": ("recipe_item", "recipe_item_grams_positive"),
     "recipe_item_not_itself": ("recipe_item", "recipe_item_not_itself"),
+    "recipe_item_pieces_positive": ("recipe_item", "recipe_item_pieces_positive"),
+    "recipe_item_piece_name_needs_pieces": (
+        "recipe_item",
+        "recipe_item_piece_name_needs_pieces",
+    ),
     "saved_meal_name_not_blank": ("saved_meal", "saved_meal_name_not_blank"),
     "saved_meal_item_state_valid": ("saved_meal_item", "saved_meal_item_state_valid"),
     "saved_meal_item_quantity_positive": ("saved_meal_item", "saved_meal_item_quantity_positive"),
     "saved_meal_item_unit_valid": ("saved_meal_item", "saved_meal_item_unit_valid"),
+    "saved_meal_item_pieces_positive": ("saved_meal_item", "saved_meal_item_pieces_positive"),
+    "saved_meal_item_piece_name_needs_pieces": (
+        "saved_meal_item",
+        "saved_meal_item_piece_name_needs_pieces",
+    ),
     "water_entry_date_valid": ("water_entry", TYPE),
     "water_entry_ml_positive": ("water_entry", "water_entry_ml_positive"),
     "day_type_water_ml_positive": ("day_type_water", "day_type_water_ml_positive"),
@@ -391,6 +411,18 @@ def test_phone_check_constraints_exist(engine: Engine) -> None:
         ("weight_entry_kg_range", "weight_entry", {"kg": 19.9}),
         ("consent_health_needs_age", "consent_record", {"age_confirmed": False}),
         ("food_serving_name_needs_grams", "food", {"serving_g": None}),
+        *(
+            case
+            for table in ("diary_entry", "plan_item", "recipe_item", "saved_meal_item")
+            for case in (
+                (f"{table}_pieces_positive", table, {"pieces": 0}),
+                (
+                    f"{table}_piece_name_needs_pieces",
+                    table,
+                    {"pieces": None, "piece_name": "uovo"},
+                ),
+            )
+        ),
     ],
 )
 def test_phone_checks_reject_like_the_phone(

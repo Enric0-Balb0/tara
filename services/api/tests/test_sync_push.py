@@ -144,17 +144,21 @@ def test_to_wire_instant_matches_to_iso_string() -> None:
 
 
 def test_wire_models_match_the_contract() -> None:
-    """Colonne e nullabilità dal contratto; `food` è più severo (R9) e porta `nutrients`."""
+    """Colonne e nullabilità dal contratto; `food` è più severo (R9) e porta `nutrients`.
+    Può mancare sul filo solo ciò che il contratto dice `optional`, e allora vale NULL."""
     stricter = {"food": {"user_id", "source", "created_at", "updated_at"}}
     assert set(WIRE_MODELS) == set(TABLES)
     for table in TABLES:
         columns: dict[str, str] = CONTRACT["tables"][table]["columns"]
         fields = WIRE_MODELS[table].model_fields
         embedded = set(CONTRACT["tables"][table].get("embedded", {}))
+        optional = set(CONTRACT["tables"][table].get("optional", []))
         assert set(fields) == set(columns) | embedded, table
         for column, type_ in columns.items():
             nullable = type_.endswith("?") and column not in stricter.get(table, set())
-            assert fields[column].is_required(), (table, column)
+            assert fields[column].is_required() == (column not in optional), (table, column)
+            if column in optional:
+                assert fields[column].default is None, (table, column)
             accepts_none = WIRE_MODELS[table].model_fields[column].annotation
             assert (type(None) in getattr(accepts_none, "__args__", ())) == nullable, (
                 table,
@@ -288,6 +292,72 @@ def test_consent_rows_are_append_only(
         result = push(api, [("consent_record", revoked | change | {"updated_at": T2})])[0]
         assert (result["status"], result["reason"]) == ("rejected", "consent_append_only")
     assert stored(session, "consent_record", **key)["revoked_at"] == instant(T2)
+
+
+# --- Quantità a pezzi (RF-41) ---------------------------------------------------------------
+
+PIECE_PARENTS = {
+    "plan_item": ("meal_slot", "day_type"),
+    "diary_entry": ("meal_slot",),
+    "recipe_item": ("recipe_food", "recipe"),
+    "saved_meal_item": ("saved_meal",),
+}
+
+
+@pytest.fixture(params=sorted(PIECE_PARENTS))
+def piece_row(
+    request: pytest.FixtureRequest, api: TestClient, consented: dict[str, dict[str, Any]]
+) -> tuple[str, dict[str, Any]]:
+    """Una riga con i pezzi di ogni tabella che li ha, con i suoi genitori già sul server."""
+    table: str = request.param
+    parents: Changes = [
+        ("food" if parent == "recipe_food" else parent, consented[parent])
+        for parent in PIECE_PARENTS[table]
+    ]
+    assert all(r["status"] == "applied" for r in push(api, parents))
+    return table, consented[table] | {"pieces": 1.5, "piece_name": "uovo"}
+
+
+def test_pieces_are_stored_and_pulled(
+    api: TestClient, session: Session, piece_row: tuple[str, dict[str, Any]]
+) -> None:
+    table, row = piece_row
+    assert push(api, [(table, row)])[0]["status"] == "applied"
+    saved = stored(session, table, id=row["id"])
+    assert (saved["pieces"], saved["piece_name"]) == (Decimal("1.5"), "uovo")
+    query: dict[str, str | int] = {"since": 0, "device_id": str(DEVICE_B)}
+    pulled = api.get("/v1/sync/pull", params=query).json()["changes"]
+    assert {"table": table, "row": row} in pulled
+
+
+def test_row_without_pieces_from_an_old_app_is_applied_as_grams(
+    api: TestClient, session: Session, piece_row: tuple[str, dict[str, Any]]
+) -> None:
+    """Un'app prima dello schema 19 non conosce le colonne: la riga vale solo in grammi."""
+    table, row = piece_row
+    old = {c: v for c, v in row.items() if c not in ("pieces", "piece_name")}
+    assert push(api, [(table, old)])[0]["status"] == "applied"
+    saved = stored(session, table, id=row["id"])
+    assert (saved["pieces"], saved["piece_name"]) == (None, None)
+
+
+def test_old_app_changing_the_grams_clears_the_pieces(
+    api: TestClient, session: Session, piece_row: tuple[str, dict[str, Any]]
+) -> None:
+    """Mai "2 uova" accanto a 200 g cambiati da chi non vede i pezzi."""
+    table, row = piece_row
+    push(api, [(table, row)])
+    grams = "grams_raw" if table == "recipe_item" else "quantity"
+    old = {c: v for c, v in row.items() if c not in ("pieces", "piece_name")}
+    changed = old | {grams: 200.0, "updated_at": T2}
+    assert push(api, [(table, changed)], device=DEVICE_B)[0]["status"] == "applied"
+    saved = stored(session, table, id=row["id"])
+    assert (saved[grams], saved["pieces"], saved["piece_name"]) == (200, None, None)
+
+    # An older version from the same app loses, and the server row comes back with the fields.
+    stale = push(api, [(table, old)])[0]
+    assert stale["status"] == "stale"
+    assert stale["row"] == changed | {"pieces": None, "piece_name": None}
 
 
 # --- Precedenza ---------------------------------------------------------------------------
@@ -524,6 +594,9 @@ def test_unique_violation_names_the_constraint(
         ("water_entry", {"ml": True}),
         ("water_entry", {"date": "05/12/2026"}),
         ("diary_entry", {"nutrients_snapshot": "{}"}),
+        ("diary_entry", {"pieces": 0}),
+        ("diary_entry", {"pieces": "2"}),
+        ("diary_entry", {"pieces": None, "piece_name": "uovo"}),
         ("recipe", {"portions": None}),
         ("recipe", {"cooked_weight_g": 500.0}),
         ("food", {"source": None}),

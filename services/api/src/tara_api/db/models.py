@@ -305,6 +305,14 @@ def phone_check(sql: str, name: str) -> CheckConstraint:
     return CheckConstraint(sql, name=conv(name))
 
 
+def piece_checks(table: str) -> tuple[CheckConstraint, CheckConstraint]:
+    """I vincoli di `PieceColumns`, gli stessi del telefono."""
+    return (
+        phone_check("pieces > 0", f"{table}_pieces_positive"),
+        phone_check("piece_name IS NULL OR pieces IS NOT NULL", f"{table}_piece_name_needs_pieces"),
+    )
+
+
 def owned_by_same_user(column: str, parent: str, parent_key: str = "id") -> ForeignKeyConstraint:
     """Figlio e genitore dello stesso utente; al commit, così un lotto può arrivare in
     qualunque ordine."""
@@ -333,6 +341,15 @@ class SyncColumns:
         DateTime(timezone=True), server_default=func.now()
     )
     """Arrivo sul server: da qui contano i 30 giorni dei tombstone."""
+
+
+class PieceColumns:
+    """Quantità inserita a pezzi (RF-41): "2 uova", o 1,5. I grammi (`quantity`, `grams_raw`)
+    restano la verità; questi campi sono la fotografia di come si è inserita la quantità.
+    `piece_name` al singolare; NULL con `pieces` valorizzato vuol dire "pezzo"."""
+
+    pieces: Mapped[Decimal | None] = mapped_column(Numeric)
+    piece_name: Mapped[str | None] = mapped_column(Text)
 
 
 def instant() -> Any:
@@ -450,7 +467,7 @@ class DayTypeWater(SyncColumns, Base):
     deleted_at: Mapped[datetime | None] = instant()
 
 
-class PlanItem(SyncColumns, Base):
+class PlanItem(PieceColumns, SyncColumns, Base):
     """Alimento del piano di un tipo di giornata (RF-130), con la copia dei suoi valori.
     `food_id` senza controllo, come sul telefono: la voce porta la sua copia (principio 7)."""
 
@@ -462,6 +479,7 @@ class PlanItem(SyncColumns, Base):
         phone_check("jsonb_typeof(nutrients_snapshot) = 'object'", "plan_item_snapshot_object"),
         owned_by_same_user("day_type_id", "day_type"),
         owned_by_same_user("meal_slot_id", "meal_slot"),
+        *piece_checks("plan_item"),
         sync_index("plan_item"),
     )
 
@@ -479,7 +497,7 @@ class PlanItem(SyncColumns, Base):
     deleted_at: Mapped[datetime | None] = instant()
 
 
-class DiaryEntry(SyncColumns, Base):
+class DiaryEntry(PieceColumns, SyncColumns, Base):
     """Voce del diario (RF-40, RF-43): valori del momento, non riscritti dopo (principio 7)."""
 
     __tablename__ = "diary_entry"
@@ -497,6 +515,7 @@ class DiaryEntry(SyncColumns, Base):
             unique=True,
             postgresql_where=text("plan_item_id IS NOT NULL AND deleted_at IS NULL"),
         ),
+        *piece_checks("diary_entry"),
         sync_index("diary_entry"),
     )
 
@@ -559,7 +578,7 @@ class Recipe(SyncColumns, Base):
     updated_at: Mapped[datetime] = instant()
 
 
-class RecipeItem(SyncColumns, Base):
+class RecipeItem(PieceColumns, SyncColumns, Base):
     """Ingrediente di una ricetta (RF-21), in grammi a crudo: generico o dell'utente."""
 
     __tablename__ = "recipe_item"
@@ -567,6 +586,7 @@ class RecipeItem(SyncColumns, Base):
         phone_check("grams_raw > 0", "recipe_item_grams_positive"),
         phone_check("ingredient_food_id <> recipe_id", "recipe_item_not_itself"),
         owned_by_same_user("recipe_id", "recipe", "food_id"),
+        *piece_checks("recipe_item"),
         sync_index("recipe_item"),
     )
 
@@ -597,7 +617,7 @@ class SavedMeal(SyncColumns, Base):
     deleted_at: Mapped[datetime | None] = instant()
 
 
-class SavedMealItem(SyncColumns, Base):
+class SavedMealItem(PieceColumns, SyncColumns, Base):
     """Voce di un pasto salvato (RF-31): stesso utente del pasto, alimento generico o suo."""
 
     __tablename__ = "saved_meal_item"
@@ -606,6 +626,7 @@ class SavedMealItem(SyncColumns, Base):
         phone_check("quantity > 0", "saved_meal_item_quantity_positive"),
         phone_check(f"unit IN {UNITS}", "saved_meal_item_unit_valid"),
         owned_by_same_user("saved_meal_id", "saved_meal"),
+        *piece_checks("saved_meal_item"),
         sync_index("saved_meal_item"),
     )
 

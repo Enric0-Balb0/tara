@@ -164,10 +164,16 @@
         "nutrients_snapshot": "json",
         "created_at": "timestamp",
         "updated_at": "timestamp",
-        "deleted_at": "timestamp?"
+        "deleted_at": "timestamp?",
+        "pieces": "number?",
+        "piece_name": "text?"
       },
       "server_columns": {},
       "local_only": [],
+      "optional": [
+        "pieces",
+        "piece_name"
+      ],
       "example": {
         "id": "0190a3c4-0000-7000-8000-000000000024",
         "user_id": "0190a3c4-0000-7000-8000-000000000001",
@@ -184,7 +190,9 @@
         },
         "created_at": "2026-12-05T10:42:00.123Z",
         "updated_at": "2026-12-05T10:42:00.123Z",
-        "deleted_at": null
+        "deleted_at": null,
+        "pieces": 1.5,
+        "piece_name": "mela"
       }
     },
     "diary_entry": {
@@ -205,10 +213,16 @@
         "created_at": "timestamp",
         "updated_at": "timestamp",
         "deleted_at": "timestamp?",
-        "plan_item_id": "uuid?"
+        "plan_item_id": "uuid?",
+        "pieces": "number?",
+        "piece_name": "text?"
       },
       "server_columns": {},
       "local_only": [],
+      "optional": [
+        "pieces",
+        "piece_name"
+      ],
       "example": {
         "id": "0190a3c4-0000-7000-8000-000000000025",
         "user_id": "0190a3c4-0000-7000-8000-000000000001",
@@ -226,7 +240,9 @@
         "created_at": "2026-12-05T10:42:00.123Z",
         "updated_at": "2026-12-05T10:42:00.123Z",
         "deleted_at": null,
-        "plan_item_id": "0190a3c4-0000-7000-8000-000000000024"
+        "plan_item_id": "0190a3c4-0000-7000-8000-000000000024",
+        "pieces": 1.5,
+        "piece_name": "mela"
       }
     },
     "favorite_food": {
@@ -347,10 +363,16 @@
         "position": "integer",
         "created_at": "timestamp",
         "updated_at": "timestamp",
-        "deleted_at": "timestamp?"
+        "deleted_at": "timestamp?",
+        "pieces": "number?",
+        "piece_name": "text?"
       },
       "server_columns": {},
       "local_only": [],
+      "optional": [
+        "pieces",
+        "piece_name"
+      ],
       "example": {
         "id": "0190a3c4-0000-7000-8000-000000000027",
         "user_id": "0190a3c4-0000-7000-8000-000000000001",
@@ -360,7 +382,9 @@
         "position": 0,
         "created_at": "2026-12-05T10:42:00.123Z",
         "updated_at": "2026-12-05T10:42:00.123Z",
-        "deleted_at": null
+        "deleted_at": null,
+        "pieces": 2.0,
+        "piece_name": null
       }
     },
     "saved_meal": {
@@ -402,10 +426,16 @@
         "position": "integer",
         "created_at": "timestamp",
         "updated_at": "timestamp",
-        "deleted_at": "timestamp?"
+        "deleted_at": "timestamp?",
+        "pieces": "number?",
+        "piece_name": "text?"
       },
       "server_columns": {},
       "local_only": [],
+      "optional": [
+        "pieces",
+        "piece_name"
+      ],
       "example": {
         "id": "0190a3c4-0000-7000-8000-000000000028",
         "user_id": "0190a3c4-0000-7000-8000-000000000001",
@@ -418,7 +448,9 @@
         "position": 0,
         "created_at": "2026-12-05T10:42:00.123Z",
         "updated_at": "2026-12-05T10:42:00.123Z",
-        "deleted_at": null
+        "deleted_at": null,
+        "pieces": 1.5,
+        "piece_name": "mela"
       }
     },
     "water_entry": {

@@ -6,7 +6,7 @@ import { addEntry, ensureMealSlots } from './diaryStore';
 import { createFood, type PersonalFoodInput, updateFood } from './foodsStore';
 import { createRecipe, refreshRecipeValues } from './recipesStore';
 import { createSavedMeal } from './savedMealsStore';
-import { initDatabase, MIGRATIONS, SCHEMA_VERSION } from './schema';
+import { initDatabase, MIGRATIONS } from './schema';
 import type { SqlDatabase } from './sql';
 import {
   ackQueued,
@@ -348,8 +348,9 @@ describe('triggers', () => {
 describe('migration', () => {
   it('migration backfills existing personal rows', async () => {
     const old = openTestDatabase();
-    for (const migration of MIGRATIONS.slice(0, SCHEMA_VERSION - 1)) await old.execAsync(migration);
-    await old.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION - 1}`);
+    // La coda nasce con la versione 18.
+    for (const migration of MIGRATIONS.slice(0, 17)) await old.execAsync(migration);
+    await old.execAsync('PRAGMA user_version = 17');
     await old.runAsync(
       `INSERT INTO weight_entry (id, user_id, date, kg, created_at, updated_at)
        VALUES ('w1', ?, '2026-11-28', 82.4, '2026-11-28T08:00:00.000Z', '2026-11-28T08:00:00.000Z')`,
