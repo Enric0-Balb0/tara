@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+
+import { type KeypadKey, pressKey } from './gramEntry';
+import type { Amount, PieceWeight } from './pieces';
+import {
+  amountOf,
+  canConfirm,
+  countText,
+  pickShortcut,
+  pressCountKey,
+  pressGramKey,
+  type QuantityEntry,
+  startQuantity,
+  switchUnit,
+} from './quantityEntry';
+import type { WeightKey } from './weight';
+
+const EGG: PieceWeight = { grams: 60, name: 'uovo' };
+const eggs = (count: number, quantity = count * 60): Amount => ({
+  quantity,
+  pieces: { count, name: 'uovo' },
+});
+const grams = (quantity: number): Amount => ({ quantity, pieces: null });
+
+const count = (entry: QuantityEntry, ...keys: WeightKey[]) => keys.reduce(pressCountKey, entry);
+const weigh = (entry: QuantityEntry, ...keys: KeypadKey[]) => keys.reduce(pressGramKey, entry);
+const empty = (unit: 'grams' | 'pieces') => startQuantity(undefined, unit, EGG);
+
+describe('startQuantity', () => {
+  it('vuoto, nell’unità chiesta', () => {
+    expect(amountOf(empty('grams'), EGG)).toEqual(grams(0));
+    expect(amountOf(empty('pieces'), EGG)).toEqual(grams(0));
+    expect(empty('pieces').unit).toBe('pieces');
+    expect(canConfirm(empty('pieces'), EGG)).toBe(false);
+  });
+
+  it('parte dai pezzi di prima, con il peso del pezzo di adesso', () => {
+    const entry = startQuantity(eggs(2), 'pieces', { grams: 65, name: 'uovo' });
+    expect(countText(entry)).toBe('2');
+    expect(amountOf(entry, { grams: 65, name: 'uovo' })).toEqual(eggs(2, 130));
+  });
+
+  it('converte una quantità in grammi se si apre a pezzi', () => {
+    expect(amountOf(startQuantity(grams(90), 'pieces', EGG), EGG)).toEqual(eggs(1.5, 90));
+  });
+
+  it('senza il peso di un pezzo si apre in grammi', () => {
+    const entry = startQuantity(eggs(2), 'pieces', null);
+    expect(entry.unit).toBe('grams');
+    expect(amountOf(entry, null)).toEqual(grams(120));
+  });
+});
+
+describe('pressCountKey', () => {
+  it('scrive i decimali con la virgola', () => {
+    expect(amountOf(count(empty('pieces'), '1', 'comma', '5'), EGG)).toEqual(eggs(1.5, 90));
+    expect(countText(count(empty('pieces'), 'comma', '5'))).toBe('0,5');
+    expect(countText(count(empty('pieces'), '2', 'comma'))).toBe('2,');
+    expect(amountOf(count(empty('pieces'), '2', 'comma'), EGG)).toEqual(eggs(2));
+  });
+
+  it('una virgola sola, due decimali, tre cifre intere, niente zeri davanti', () => {
+    expect(countText(count(empty('pieces'), '1', 'comma', '2', 'comma', '5', '7'))).toBe('1,25');
+    expect(countText(count(empty('pieces'), '1', '2', '3', '4'))).toBe('123');
+    expect(countText(count(empty('pieces'), '0', '7'))).toBe('7');
+  });
+
+  it('la prima cifra sostituisce il valore proposto, cancella lo toglie', () => {
+    const start = startQuantity(eggs(12), 'pieces', EGG);
+    expect(countText(count(start, '3'))).toBe('3');
+    expect(countText(count(start, 'delete'))).toBe('');
+    expect(countText(count(empty('pieces'), '1', '2', 'delete'))).toBe('1');
+  });
+
+  it('zero pezzi non si conferma', () => {
+    expect(canConfirm(count(empty('pieces'), '0'), EGG)).toBe(false);
+    expect(canConfirm(count(empty('pieces'), '0', 'comma', '0'), EGG)).toBe(false);
+    // Un decimo di un chicco da 1 g non pesa neanche un grammo.
+    expect(canConfirm(count(empty('pieces'), 'comma', '1'), { grams: 1, name: null })).toBe(false);
+    expect(canConfirm(count(empty('pieces'), '1'), EGG)).toBe(true);
+  });
+});
+
+describe('switchUnit', () => {
+  it('da grammi a pezzi e ritorno il valore è lo stesso, senza residui', () => {
+    const typed = weigh(empty('grams'), '1', '2', '0');
+    const pieces = switchUnit(typed, 'pieces', EGG);
+    expect(countText(pieces)).toBe('2');
+    expect(amountOf(pieces, EGG)).toEqual(eggs(2));
+    expect(amountOf(switchUnit(pieces, 'grams', EGG), EGG)).toEqual(grams(120));
+  });
+
+  it.each([
+    [100, 60, '1,67'],
+    [100, 900, '0,11'],
+    [85, 33, '2,58'],
+    [1, 60, '0,02'],
+  ])('%s g con pezzi da %s g: %s pezzi, e i grammi restano quelli', (g, piece, text) => {
+    const weight = { grams: piece, name: null };
+    const pieces = switchUnit(startQuantity(grams(g), 'grams', weight), 'pieces', weight);
+    expect(countText(pieces)).toBe(text);
+    expect(amountOf(pieces, weight).quantity).toBe(g);
+    expect(amountOf(switchUnit(pieces, 'grams', weight), weight)).toEqual(grams(g));
+  });
+
+  it('meno di un centesimo di pezzo non si scrive: si riparte da vuoto', () => {
+    const weight = { grams: 900, name: null };
+    const pieces = switchUnit(startQuantity(grams(1), 'grams', weight), 'pieces', weight);
+    expect(countText(pieces)).toBe('');
+    expect(canConfirm(pieces, weight)).toBe(false);
+  });
+
+  it('porta il netto, e nei grammi la tara riparte da zero', () => {
+    const tared = weigh(empty('grams'), '1', '5', '8', 'tare', '3', '8');
+    const pieces = switchUnit(tared, 'pieces', EGG);
+    expect(amountOf(pieces, EGG)).toEqual(eggs(2));
+    expect(switchUnit(pieces, 'grams', EGG).grams).toMatchObject({ gross: '120', tare: '' });
+  });
+
+  it('un campo vuoto resta vuoto', () => {
+    expect(countText(switchUnit(empty('grams'), 'pieces', EGG))).toBe('');
+    expect(switchUnit(empty('pieces'), 'grams', EGG).grams.gross).toBe('');
+  });
+
+  it('senza il peso di un pezzo, o verso la stessa unità, non cambia niente', () => {
+    const typed = weigh(empty('grams'), '5');
+    expect(switchUnit(typed, 'pieces', null)).toBe(typed);
+    expect(switchUnit(typed, 'grams', EGG)).toBe(typed);
+  });
+});
+
+describe('cambiare il peso di un pezzo', () => {
+  it('tiene i pezzi e rifà i grammi', () => {
+    const entry = count(empty('pieces'), '2');
+    expect(amountOf(entry, { grams: 65, name: 'uovo' })).toEqual(eggs(2, 130));
+  });
+});
+
+describe('pickShortcut', () => {
+  it('una scorciatoia a pezzi passa a pezzi', () => {
+    const picked = pickShortcut(empty('grams'), { grams: 120, count: 2 }, EGG);
+    expect(picked.unit).toBe('pieces');
+    expect(amountOf(picked, EGG)).toEqual(eggs(2));
+  });
+
+  it('"Tutta" resta nell’unità in uso', () => {
+    const portion = { grams: 60, name: 'porzione' };
+    const whole = { grams: 240 };
+    expect(amountOf(pickShortcut(empty('grams'), whole, portion), portion)).toEqual(grams(240));
+    expect(amountOf(pickShortcut(empty('pieces'), whole, portion), portion)).toEqual({
+      quantity: 240,
+      pieces: { count: 4, name: 'porzione' },
+    });
+  });
+
+  it("l'ultima volta torna com'era stata inserita", () => {
+    const last = { grams: 120, count: 2 };
+    expect(amountOf(pickShortcut(empty('grams'), last, EGG), EGG)).toEqual(eggs(2));
+    expect(amountOf(pickShortcut(empty('grams'), last, null), null)).toEqual(grams(120));
+  });
+});
+
+it('in grammi il tastierino è quello di sempre', () => {
+  const entry = weigh(empty('grams'), '5', '0', '0');
+  expect(entry.grams).toEqual(['5', '0', '0'].reduce((e, k) => pressKey(e, k as KeypadKey), empty('grams').grams));
+  expect(amountOf(entry, EGG)).toEqual(grams(500));
+});

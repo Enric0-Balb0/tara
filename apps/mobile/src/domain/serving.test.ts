@@ -32,8 +32,8 @@ describe('pluralizeServing', () => {
 describe('servingShortcuts', () => {
   it('usa il nome, al plurale per due', () => {
     expect(servingShortcuts(150, 'vasetto')).toEqual([
-      { label: '1 vasetto · 150 g', grams: 150 },
-      { label: '2 vasetti · 300 g', grams: 300 },
+      { label: '1 vasetto · 150 g', grams: 150, count: 1 },
+      { label: '2 vasetti · 300 g', grams: 300, count: 2 },
     ]);
   });
 

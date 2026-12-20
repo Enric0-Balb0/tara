@@ -1,0 +1,158 @@
+/**
+ * Quantità a pezzi (RF-41): "2 uova" invece di 120 g. I grammi (o millilitri) restano la verità
+ * e tutti i calcoli usano solo quelli; i pezzi dicono come si è inserita la quantità e si
+ * salvano accanto, come il nome dell'alimento: cambiare poi il peso di un uovo non li tocca.
+ */
+
+import type { BaseUnit } from './food';
+import { parseLabelValue } from './foodForm';
+import { formatAmount, formatNumber } from './format';
+import { pluralizeServing } from './serving';
+
+export interface Pieces {
+  count: number;
+  /** Nome al singolare ("uovo"); null vale "pezzo". */
+  name: string | null;
+}
+
+/** La quantità di una voce: i grammi (o ml) e, se si è inserita così, i pezzi. */
+export interface Amount {
+  quantity: number;
+  pieces: Pieces | null;
+}
+
+/** Quanto pesa un pezzo, in grammi o ml. */
+export interface PieceWeight {
+  grams: number;
+  name: string | null;
+}
+
+/**
+ * Come si conta a pezzi un alimento:
+ * - `free`: il peso lo dice l'utente; null finché non l'ha detto;
+ * - `fixed`: la porzione di una ricetta, calcolata dalla resa;
+ * - `none`: una ricetta con la resa a peso, che si registra solo in grammi.
+ */
+export type PieceRule =
+  | { kind: 'free'; weight: PieceWeight | null }
+  | { kind: 'fixed'; weight: PieceWeight }
+  | { kind: 'none'; weight: null };
+
+const NO_PIECES: PieceRule = { kind: 'none', weight: null };
+
+/** I pezzi dalle due colonne `pieces` e `piece_name`. */
+export function piecesOf(count: number | null, name: string | null): Pieces | null {
+  return count === null ? null : { count, name };
+}
+
+/** La quantità di un ingrediente, che si chiama `gramsRaw`: si pesa a crudo. */
+export function ingredientAmount(item: { gramsRaw: number; pieces: Pieces | null }): Amount {
+  return { quantity: item.gramsRaw, pieces: item.pieces };
+}
+
+const nameOr = (name: string | null, missing: string) => name?.trim() || missing;
+const spokenUnit = (unit: BaseUnit) => (unit === 'ml' ? 'millilitri' : 'grammi');
+
+/** Il numero dei pezzi: due decimali al massimo, senza zeri in coda ("2", "1,5", "0,25"). */
+export function formatCount(count: number): string {
+  return formatNumber(count, 2).replace(/,?0+$/, '');
+}
+
+/** "uovo" o "uova": singolare fino a 1, sul numero che si legge. */
+export function pieceWord(count: number, name: string | null): string {
+  const single = nameOr(name, 'pezzo');
+  return Math.round(count * 100) / 100 <= 1 ? single : pluralizeServing(single);
+}
+
+/** "2 uova", "0,5 uovo", "3 pezzi". */
+export function formatPieces({ count, name }: Pieces): string {
+  return `${formatCount(count)} ${pieceWord(count, name)}`;
+}
+
+const gramsText = (quantity: number, unit: BaseUnit) =>
+  `${formatAmount(quantity, 'grams')} ${unit}`;
+
+/** Come si scrive una quantità nel piano e nell'immagine della giornata: "2 uova" o "120 g". */
+export function amountText({ quantity, pieces }: Amount, unit: BaseUnit): string {
+  return pieces ? formatPieces(pieces) : gramsText(quantity, unit);
+}
+
+/** Con i grammi accanto ai pezzi: "2 uova · 120 g". */
+export function fullAmountText(amount: Amount, unit: BaseUnit): string {
+  return amount.pieces
+    ? `${formatPieces(amount.pieces)} · ${gramsText(amount.quantity, unit)}`
+    : gramsText(amount.quantity, unit);
+}
+
+/** Per il lettore dello schermo: "2 uova, 120 grammi". */
+export function spokenAmount({ quantity, pieces }: Amount, unit: BaseUnit): string {
+  const grams = `${formatAmount(quantity, 'grams')} ${spokenUnit(unit)}`;
+  return pieces ? `${formatPieces(pieces)}, ${grams}` : grams;
+}
+
+/** "1 uovo = 60 g"; un decimale solo se il peso ne ha uno esatto, come 12,5. */
+export function pieceWeightText(weight: PieceWeight, unit: BaseUnit): string {
+  return `1 ${nameOr(weight.name, 'pezzo')} = ${weightDigits(weight.grams)} ${unit}`;
+}
+
+/** Il peso di un pezzo come si scrive nel campo: intero, o con i decimali scritti dall'utente. */
+export function weightDigits(grams: number): string {
+  const exact = [0, 1, 2].find((digits) => Math.abs(grams - Number(grams.toFixed(digits))) < 1e-9);
+  return formatNumber(grams, exact ?? 0);
+}
+
+/** I grammi di tanti pezzi, interi come quelli del tastierino: mai 119,99 g. */
+export function quantityFor(count: number, weight: PieceWeight): number {
+  // toPrecision toglie l'errore binario prima di arrotondare, come formatNumber.
+  return Math.round(Number((count * weight.grams).toPrecision(12)));
+}
+
+/** Il nome proposto per il pezzo: "uovo" se l'alimento lo nomina, altrimenti niente. */
+export function suggestedPieceName(foodName: string): string | null {
+  return /(^|[^a-zàèéìòù])uovo(?![a-zàèéìòù])/i.test(foodName) ? 'uovo' : null;
+}
+
+/** Il peso di un pezzo salvato nelle impostazioni; un valore illeggibile vale come assente. */
+export function parsePieceWeight(value: string | null): PieceWeight | null {
+  if (value === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== 'object' || parsed === null) return null;
+  const { g, name } = parsed as { g?: unknown; name?: unknown };
+  if (typeof g !== 'number' || !Number.isFinite(g) || g <= 0) return null;
+  return { grams: g, name: typeof name === 'string' && name.trim() !== '' ? name.trim() : null };
+}
+
+/** Il mini modulo "peso di un pezzo": null se il peso non è un numero maggiore di zero. */
+export function readPieceForm(weightText: string, nameText: string): PieceWeight | null {
+  const grams = parseLabelValue(weightText);
+  if (grams === null || grams === undefined || grams <= 0) return null;
+  return { grams, name: nameText.trim() || null };
+}
+
+/**
+ * Come si conta a pezzi una voce già registrata: se è a pezzi, con il peso che il pezzo aveva
+ * allora (grammi / pezzi), altrimenti come il suo alimento adesso. `recipe`: la voce è di una
+ * ricetta, la cui porzione non si pesa a mano.
+ */
+export function entryPieceRule(
+  rule: PieceRule | undefined,
+  { quantity, pieces }: Amount,
+  recipe = false,
+): PieceRule {
+  const fixed = recipe || (rule !== undefined && rule.kind !== 'free');
+  if (pieces) {
+    return {
+      kind: fixed ? 'fixed' : 'free',
+      weight: { grams: quantity / pieces.count, name: pieces.name },
+    };
+  }
+  if (rule === undefined || (recipe && rule.kind === 'free')) {
+    return recipe ? NO_PIECES : { kind: 'free', weight: null };
+  }
+  return rule;
+}
