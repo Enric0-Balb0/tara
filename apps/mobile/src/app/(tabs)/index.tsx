@@ -40,6 +40,7 @@ import {
   type MealSlot,
   updateEntryQuantity,
 } from '@/data/diaryStore';
+import { useFirstAccess } from '@/data/FirstAccessProvider';
 import { planFoods } from '@/data/planFoodsStore';
 import { confirmPlanItem, pendingPlan, type PlanItem, planFor } from '@/data/planStore';
 import { copyEntries } from '@/data/quickStore';
@@ -93,6 +94,7 @@ export default function TodayScreen() {
   const { session } = useSession();
   const userId = session?.user.id;
   const { syncNow } = useSync();
+  const { check: checkFirstAccess } = useFirstAccess();
   const router = useRouter();
   const { colors } = useTheme();
   const [today, setToday] = useState(() => toLocalDate(new Date()));
@@ -131,6 +133,10 @@ export default function TodayScreen() {
   const [savingMeal, setSavingMeal] = useState<{ slot: MealSlot; name: string } | null>(null);
   // Primo avvio per l'utente su questo telefono: si aspetta il ripristino dal server.
   const [restoring, setRestoring] = useState(false);
+  // Il primo accesso guidato (RF-160) si controlla a ripristino finito, e solo con Oggi in vista:
+  // a chi nell'attesa è andato altrove non si toglie la schermata da sotto le dita.
+  const firstAccessDue = useRef(false);
+  const focused = useRef(false);
   const savingNow = useRef(false);
   // La vista nascosta con l'immagine della giornata, catturata da "Condividi la giornata".
   const imageRef = useRef<DayImageHandle>(null);
@@ -225,6 +231,16 @@ export default function TodayScreen() {
     loadRef.current = load;
   }, [load]);
 
+  const settleFirstAccess = useCallback(() => {
+    if (!firstAccessDue.current || !focused.current) return;
+    firstAccessDue.current = false;
+    try {
+      checkFirstAccess();
+    } catch (error: unknown) {
+      console.error('Primo accesso non controllato', error);
+    }
+  }, [checkFirstAccess]);
+
   // Prima il ripristino, poi i pasti e i tipi predefiniti (spec 6.8): finché il primo pull non
   // arriva, o non finisce l'attesa, al posto della giornata c'è "Recupero i tuoi dati…".
   useEffect(() => {
@@ -232,7 +248,13 @@ export default function TodayScreen() {
     let active = true;
     void (async () => {
       try {
-        if (await initialPullDone(db, userId)) return;
+        if (await initialPullDone(db, userId)) {
+          if (!active) return;
+          // Il primo pull può essere finito tra l'accesso e qui.
+          firstAccessDue.current = true;
+          settleFirstAccess();
+          return;
+        }
         if (active) setRestoring(true);
         await restoreThenDefaults(db, userId, syncNow, undefined, {
           isCurrent: () => active,
@@ -242,13 +264,15 @@ export default function TodayScreen() {
         console.error('Ripristino non riuscito', error);
       }
       if (!active) return;
+      firstAccessDue.current = true;
+      settleFirstAccess();
       setRestoring(false);
       await loadRef.current();
     })();
     return () => {
       active = false;
     };
-  }, [db, userId, syncNow]);
+  }, [db, userId, syncNow, settleFirstAccess]);
 
   // Si ricarica ogni volta che si torna qui, per esempio dopo aver aggiunto una voce.
   useFocusEffect(
@@ -256,6 +280,15 @@ export default function TodayScreen() {
       refreshToday();
       void load();
     }, [load, refreshToday]),
+  );
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      settleFirstAccess();
+      return () => {
+        focused.current = false;
+      };
+    }, [settleFirstAccess]),
   );
 
   const loadMonth = useCallback(

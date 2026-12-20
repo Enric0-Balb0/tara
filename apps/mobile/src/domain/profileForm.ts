@@ -3,7 +3,7 @@
  * campo vuoto non ha un valore predefinito: niente sesso o allenamenti scelti al posto dell'utente.
  */
 
-import { DEFAULT_MEAL_SLOTS } from './diary';
+import { dayLabel, DEFAULT_MEAL_SLOTS } from './diary';
 import { formatNumber } from './format';
 import {
   type Activity,
@@ -15,6 +15,7 @@ import {
   type Sex,
 } from './profile';
 import type { Measures } from './startingTargets';
+import type { WeightPoint } from './weight';
 
 export type MealCount = 3 | 4 | 5 | 6;
 
@@ -125,6 +126,22 @@ export function readMeasures(
 /** Il peso da segnare come pesata di oggi; null se è ancora quello della pesata recente. */
 export function weightToSave(form: ProfileForm, recentKg: number | null): number | null {
   return sameWeight(form, recentKg) ? null : parseWeight(form.weight);
+}
+
+/** Sotto le misure: da quale pesata viene il peso, o che cosa diventa. */
+export function weightNote(form: ProfileForm, recent: WeightPoint | null): string {
+  return recent !== null && sameWeight(form, recent.kg)
+    ? `Il peso viene dalla pesata di ${dayLabel(recent.date)}.`
+    : 'Il peso diventa la pesata di oggi.';
+}
+
+/** Arriva un'altra pesata: il campo la segue solo se non è stato toccato. */
+export function refreshWeight(
+  form: ProfileForm,
+  shownKg: number | null,
+  recentKg: number | null,
+): ProfileForm {
+  return form.weight === weightText(shownKg) ? { ...form, weight: weightText(recentKg) } : form;
 }
 
 /** Il profilo da salvare: l'anno di nascita al posto dell'età, il peso resta fuori. */

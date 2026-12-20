@@ -7,7 +7,9 @@ import {
   type ProfileForm,
   profileFromForm,
   readMeasures,
+  refreshWeight,
   startProfileForm,
+  weightNote,
   weightText,
   weightToSave,
 } from './profileForm';
@@ -154,5 +156,25 @@ describe('mealsFor', () => {
     expect(names(4)).toEqual(['Colazione', 'Pranzo', 'Merenda', 'Cena']);
     expect(mealsFor(5)).toEqual(DEFAULT_MEAL_SLOTS);
     expect(mealsFor(6)).toEqual([...DEFAULT_MEAL_SLOTS, { name: 'Spuntino serale', time: '22:00' }]);
+  });
+});
+
+describe('weightNote', () => {
+  const recent = { date: '2026-12-18', kg: 80 };
+
+  it('dice da dove viene il peso, o che diventa la pesata di oggi', () => {
+    expect(weightNote(FORM, recent)).toBe('Il peso viene dalla pesata di venerdì 18 dicembre.');
+    expect(weightNote({ ...FORM, weight: '81' }, recent)).toBe(
+      'Il peso diventa la pesata di oggi.',
+    );
+    expect(weightNote({ ...FORM, weight: '' }, null)).toBe('Il peso diventa la pesata di oggi.');
+  });
+});
+
+describe('refreshWeight', () => {
+  it('un peso non toccato segue la pesata arrivata, uno scritto resta', () => {
+    expect(refreshWeight(FORM, 80, 81.2).weight).toBe('81,2');
+    expect(refreshWeight({ ...FORM, weight: '' }, null, 81.2).weight).toBe('81,2');
+    expect(refreshWeight({ ...FORM, weight: '79' }, 80, 81.2).weight).toBe('79');
   });
 });

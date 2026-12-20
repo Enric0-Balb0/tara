@@ -35,6 +35,12 @@ describe('consentGate', () => {
     expect(consentGate(true, true)).toBe('consenso');
     expect(consentGate(true, false)).toBe('app');
   });
+
+  it('il primo accesso guidato viene dopo il consenso, e solo se serve (RF-160)', () => {
+    expect(consentGate(true, false, true)).toBe('primo-accesso');
+    expect(consentGate(true, true, true)).toBe('consenso');
+    expect(consentGate(false, false, true)).toBe('accesso');
+  });
 });
 
 // Quando la guardia cambia, expo-router apre la prima route libera secondo il suo ordinamento
@@ -43,13 +49,14 @@ describe('consentGate', () => {
 describe('prima schermata di ogni gruppo di _layout.tsx', () => {
   const layout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
   const screensOf = (gate: GateScreen): string[] => {
-    const block = layout.split(`<Stack.Protected guard={gate === '${gate}'}>`)[1] ?? '';
+    const block = layout.split(`guard={gate === '${gate}'}`)[1] ?? '';
     const screens = block.split('</Stack.Protected>')[0] ?? '';
     return [...screens.matchAll(/<Stack\.Screen\s+name="([^"]+)"/g)].map((match) => match[1]!);
   };
 
   it.each([
     ['app', '(tabs)'],
+    ['primo-accesso', 'primo-accesso'],
     ['consenso', 'consenso'],
     ['accesso', 'accesso'],
   ] as const)('con la guardia su %s si apre %s', (gate, first) => {
@@ -60,6 +67,7 @@ describe('prima schermata di ogni gruppo di _layout.tsx', () => {
   it('senza consenso si raggiungono solo il consenso e "I tuoi dati"', () => {
     expect(screensOf('consenso')).toEqual(['consenso', 'i-tuoi-dati']);
     expect(screensOf('app')).not.toContain('i-tuoi-dati');
+    expect(screensOf('primo-accesso')).toEqual(['primo-accesso']);
     expect(screensOf('accesso')).toEqual(['accesso']);
   });
 });

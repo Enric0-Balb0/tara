@@ -4,6 +4,7 @@ import { expectedKcal } from './nutrition';
 import type { Activity, Goal, Sex } from './profile';
 import {
   basalKcal,
+  currentTargetText,
   explainStartingTargets,
   type Measures,
   startingTargets,
@@ -229,5 +230,22 @@ describe('explainStartingTargets', () => {
     const [formula] = explain('cut', older);
     expect(formula).toContain('Grassi: 0,85 g per chilo.');
     expect(formula).not.toContain('carboidrati');
+  });
+});
+
+describe('currentTargetText', () => {
+  it('dice il target che la proposta sostituisce', () => {
+    expect(currentTargetText({ kcal: 2800, protein_g: 240, carbs_g: 300, fat_g: 70 })).toBe(
+      'Adesso: 2800 kcal, 240 g di proteine, 300 g di carboidrati, 70 g di grassi.',
+    );
+  });
+
+  it('salta i valori non impostati, e senza target non c’è', () => {
+    expect(currentTargetText({ kcal: null, protein_g: 162.5, carbs_g: null, fat_g: null })).toBe(
+      'Adesso: 162,5 g di proteine.',
+    );
+    expect(
+      currentTargetText({ kcal: null, protein_g: null, carbs_g: null, fat_g: null }),
+    ).toBeNull();
   });
 });

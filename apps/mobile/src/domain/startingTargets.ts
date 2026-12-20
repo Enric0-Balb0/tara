@@ -7,6 +7,7 @@
 import { formatNumber } from './format';
 import { KCAL_PER_GRAM } from './nutrition';
 import { type Activity, GOALS, type Goal, type Sex } from './profile';
+import { formatTargetInput, type MacroTargets } from './targets';
 
 export interface Measures {
   sex: Sex;
@@ -140,4 +141,18 @@ export function explainStartingTargets(
     );
   }
   return lines;
+}
+
+/** Il target in vigore, quello che la proposta sostituirebbe; null se non ce n'è uno. */
+export function currentTargetText(target: MacroTargets): string | null {
+  const parts = [
+    [target.kcal, 'kcal'],
+    [target.protein_g, 'g di proteine'],
+    [target.carbs_g, 'g di carboidrati'],
+    [target.fat_g, 'g di grassi'],
+  ] as const;
+  const written = parts
+    .filter(([value]) => value !== null)
+    .map(([value, unit]) => `${formatTargetInput(value)} ${unit}`);
+  return written.length === 0 ? null : `Adesso: ${written.join(', ')}.`;
 }
