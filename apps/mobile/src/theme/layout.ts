@@ -66,6 +66,14 @@ export function targetFieldWidth(fontScale: number): number {
   return grown(targetField, fontScale);
 }
 
+/**
+ * Il margine ai lati della griglia del calendario: 12 se c'è posto, meno sugli schermi stretti
+ * perché i sette giorni restino larghi almeno 44 (a 320 dp è 6).
+ */
+export function calendarInset(width: number): number {
+  return Math.max(0, Math.min(space.m, Math.floor((width - 7 * touch.min) / 2)));
+}
+
 /** Una larghezza cresciuta con il testo, tra il 100% e il 130%, arrotondata alla griglia da 4. */
 function grown(width: number, fontScale: number): number {
   const scale = Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE);

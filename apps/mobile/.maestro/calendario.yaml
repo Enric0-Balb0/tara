@@ -1,0 +1,115 @@
+# Calendario di Oggi (RF-48; serve il backend per il primo download): registro 200 g di albume
+# oggi, tocco la data e vedo il mese con il segno di oggi e il riepilogo; scelgo il 15 del mese
+# prima, Oggi lo mostra, e "Oggi" del calendario riporta qui. Il tasto indietro chiude solo il
+# calendario. Le date cambiano ogni giorno: i giorni si cercano per id, con un'espressione.
+appId: com.enricobalbo.tara
+name: Calendario di Oggi
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+
+# Una voce a Pranzo, senza target: nel calendario oggi avrà il punto.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+# Il primo download comprende circa 3500 alimenti: la ricerca riparte quando arrivano.
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 90000
+- tapOn:
+    text: "Albume d'uovo"
+    index: 0
+- extendedWaitUntil:
+    visible: Aggiungi a Pranzo
+    timeout: 10000
+- tapOn: Aggiungi a Pranzo
+- tapOn:
+    id: tasto-2
+- tapOn:
+    id: tasto-0
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 200 grammi
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'
+
+# Il calendario si apre dalla data, sul mese di oggi.
+- tapOn:
+    id: apri-calendario
+- extendedWaitUntil:
+    visible:
+      id: calendario-mese
+    timeout: 10000
+- assertVisible: '.*, oggi, voci registrate, nessun target'
+- assertVisible: '.*: 96 kcal, 1 pasto'
+- takeScreenshot: screenshots/calendario
+
+# Il tasto indietro chiude il foglio e lascia Oggi com'era.
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: calendario-mese
+    timeout: 10000
+- assertVisible:
+    id: diario
+- assertVisible:
+    id: apri-calendario
+    text: 'Oggi, .*'
+
+# Il mese prima, il giorno 15: un tocco lo sceglie e chiude il calendario.
+- tapOn:
+    id: apri-calendario
+- extendedWaitUntil:
+    visible:
+      id: calendario-mese
+    timeout: 10000
+- tapOn:
+    id: mese-precedente
+- extendedWaitUntil:
+    notVisible: '.*, oggi, voci registrate, nessun target'
+    timeout: 10000
+- assertVisible: '.* 15 .*, niente di registrato'
+- tapOn:
+    id: 'giorno-.*-15'
+- extendedWaitUntil:
+    visible:
+      id: apri-calendario
+      text: '.*, 15 .*'
+    timeout: 10000
+- assertNotVisible:
+    id: calendario-mese
+- takeScreenshot: screenshots/oggi-giorno-dal-calendario
+
+# Riaperto, il calendario parte da lì; "Oggi" riporta a oggi, con la sua voce.
+- tapOn:
+    id: apri-calendario
+- extendedWaitUntil:
+    visible:
+      id: 'giorno-.*-15'
+      selected: true
+    timeout: 10000
+- tapOn:
+    id: calendario-oggi
+- extendedWaitUntil:
+    visible:
+      id: apri-calendario
+      text: 'Oggi, .*'
+    timeout: 10000
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'

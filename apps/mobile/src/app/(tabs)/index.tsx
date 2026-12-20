@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { CalendarSheet } from '@/components/CalendarSheet';
 import { DayGoals } from '@/components/DayGoals';
 import { DayImage, type DayImageHandle } from '@/components/DayImage';
 import { DiaryRow } from '@/components/DiaryRow';
@@ -27,6 +28,7 @@ import { shareDayImage } from '@/components/shareDayImage';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { WaterRow } from '@/components/WaterRow';
+import { monthSummary } from '@/data/calendarStore';
 import { useDatabase } from '@/data/DatabaseProvider';
 import {
   type DiaryEntry,
@@ -79,10 +81,10 @@ import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 /**
- * Oggi (RF-40, RF-45, RF-50, RF-51, RF-60, RF-130), come in docs/design.md: intestazione
- * con il giorno, le frecce, il profilo e il tipo di giornata; la scheda degli obiettivi con
- * l'acqua in fondo; i pasti con le voci registrate e quelle previste dal piano. Un tocco su
- * una voce la modifica o la elimina.
+ * Oggi (RF-40, RF-45, RF-48, RF-50, RF-51, RF-60, RF-130), come in docs/design.md:
+ * intestazione con il giorno, che apre il calendario, le frecce, il profilo e il tipo di
+ * giornata; la scheda degli obiettivi con l'acqua in fondo; i pasti con le voci registrate e
+ * quelle previste dal piano. Un tocco su una voce la modifica o la elimina.
  */
 export default function TodayScreen() {
   const db = useDatabase();
@@ -122,6 +124,7 @@ export default function TodayScreen() {
   // Pasti completi riaperti a mano; gli altri completi restano chiusi in una riga.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState<PlanItem | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   // "Salva come pasto": il pasto da salvare e il nome che si sta scrivendo (RF-30).
   const [savingMeal, setSavingMeal] = useState<{ slot: MealSlot; name: string } | null>(null);
   // Primo avvio per l'utente su questo telefono: si aspetta il ripristino dal server.
@@ -252,6 +255,19 @@ export default function TodayScreen() {
       void load();
     }, [load, refreshToday]),
   );
+
+  const loadMonth = useCallback(
+    async (month: string) =>
+      userId === undefined ? [] : await monthSummary(db, userId, month),
+    [db, userId],
+  );
+
+  // Aprire il calendario non rilegge la giornata; scegliere un giorno è come usare le frecce.
+  function openCalendar() {
+    // "Oggi" dev'essere quello di adesso, se è passata la mezzanotte con l'app aperta.
+    refreshToday();
+    setCalendarOpen(true);
+  }
 
   // Il foglio si chiude solo a scrittura riuscita; se non riesce lo dice e resta aperto.
   async function write(change: (owner: string) => Promise<void>) {
@@ -419,7 +435,7 @@ export default function TodayScreen() {
       setIsSharing(false);
     }
   }
-  const hidden = editing !== null || confirming !== null;
+  const hidden = editing !== null || confirming !== null || calendarOpen;
   const waitingRestore = restoring && slots.length === 0;
 
   return (
@@ -432,6 +448,12 @@ export default function TodayScreen() {
           title={heading.title}
           subtitle={heading.subtitle}
           scrolled={scrolled}
+          onPressTitle={{
+            hint: 'Apre il calendario',
+            expanded: calendarOpen,
+            onPress: openCalendar,
+            testID: 'apri-calendario',
+          }}
           actions={
             <>
               <PressableScale
@@ -627,6 +649,28 @@ export default function TodayScreen() {
       </View>
 
       {/* Nel Modal il foglio copre anche ricerca e tab, che stanno fuori dalla schermata. */}
+      <Modal
+        visible={calendarOpen}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setCalendarOpen(false)}
+      >
+        {calendarOpen ? (
+          <CalendarSheet
+            selected={date}
+            today={today}
+            loadMonth={loadMonth}
+            onSelect={(chosen) => {
+              setCalendarOpen(false);
+              setDate(chosen);
+            }}
+            onClose={() => setCalendarOpen(false)}
+          />
+        ) : null}
+      </Modal>
+
       <Modal
         visible={editing !== null}
         transparent

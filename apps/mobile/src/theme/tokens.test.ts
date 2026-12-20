@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  calendarInset,
   columns,
   entryColumns,
   fitColumn,
@@ -67,6 +68,17 @@ describe('targetFieldWidth', () => {
   it('tre campi stanno in riga su un telefono da 360 dp', () => {
     const inner = 360 - 4 * space.l - 2;
     expect(3 * targetField + 2 * space.m).toBeLessThanOrEqual(inner);
+  });
+});
+
+describe('calendarInset', () => {
+  it('lascia ai sette giorni almeno 44 dp anche a 320', () => {
+    for (const width of [320, 360, 390, 412, 800]) {
+      expect((width - 2 * calendarInset(width)) / 7).toBeGreaterThanOrEqual(touch.min);
+    }
+    expect(calendarInset(320)).toBe(6);
+    expect(calendarInset(390)).toBe(space.m);
+    expect(calendarInset(300)).toBe(0);
   });
 });
 

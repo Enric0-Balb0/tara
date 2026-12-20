@@ -105,5 +105,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.m,
   },
   // Senza i margini che Android mette da sé: il numero parte allineato all'etichetta.
-  input: { flex: 1, minWidth: 0, minHeight: touch.min, paddingHorizontal: 0, paddingVertical: space.s },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: touch.min,
+    paddingHorizontal: 0,
+    paddingVertical: space.s,
+  },
 });

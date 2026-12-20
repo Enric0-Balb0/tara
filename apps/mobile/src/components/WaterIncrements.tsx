@@ -104,7 +104,10 @@ export function WaterIncrements({ testID, increments, onSave }: Props) {
 }
 
 const styles = StyleSheet.create({
-  section: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  section: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   header: {
     minHeight: touch.primary,
     flexDirection: 'row',
