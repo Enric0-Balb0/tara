@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { NutritionLabel } from '@/components/NutritionLabel';
 import { PressableScale } from '@/components/PressableScale';
+import { RecipeSummary } from '@/components/RecipeSummary';
 import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
@@ -28,15 +29,15 @@ import { useSession } from '@/data/SessionProvider';
 import { minutesOfDay, slotForTime, toLocalDate } from '@/domain/diary';
 import { parseLabelValue } from '@/domain/foodForm';
 import { formatAmount, formatTime } from '@/domain/format';
-import { MISSING_INGREDIENT_TEXT, portionShortcuts } from '@/domain/recipe';
+import { MISSING_INGREDIENT_TEXT, recipeShortcuts } from '@/domain/recipe';
 import { servingShortcuts } from '@/domain/serving';
 import { sourceLabel } from '@/domain/sources';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 /**
- * Scheda alimento: etichetta per 100 g con la fonte, il pasto a cui va e il foglio dei
- * grammi (RF-41). Pasto e giorno arrivano da "Aggiungi" in Oggi; dalla barra di ricerca il
+ * Scheda alimento: etichetta per 100 g con la fonte, o il riepilogo di tutta la ricetta
+ * (RF-26), il pasto a cui va e il foglio dei grammi (RF-41). Pasto e giorno arrivano da "Aggiungi" in Oggi; dalla barra di ricerca il
  * giorno è oggi e il pasto quello con l'orario più vicino, sempre modificabile.
  * L'intestazione nativa è nascosta perché il foglio copra tutta la schermata.
  */
@@ -353,6 +354,11 @@ export default function FoodScreen() {
             ) : null}
           </View>
           {recipe ? (
+            <RecipeSummary per100={per100} size={recipe} />
+          ) : (
+            <NutritionLabel per100={per100} unit={food.baseUnit} />
+          )}
+          {recipe ? (
             <View style={styles.ingredients} testID="ingredienti-ricetta">
               <TaraText variant="bodyStrong" accessibilityRole="header">
                 Ingredienti
@@ -377,15 +383,6 @@ export default function FoodScreen() {
               ) : null}
             </View>
           ) : null}
-          {recipe?.servingG ? (
-            <NutritionLabel title="Per porzione" per100={per100} grams={recipe.servingG} />
-          ) : null}
-          <NutritionLabel
-            title={recipe ? 'Per 100 g' : undefined}
-            per100={per100}
-            grams={100}
-            unit={food.baseUnit}
-          />
           {recipe?.yield.mode === 'weight' && !params.ricetta ? (
             <View style={styles.cooked}>
               <TextField
@@ -460,8 +457,8 @@ export default function FoodScreen() {
         confirmVerb="Aggiungi"
         unit={food.baseUnit}
         shortcuts={
-          recipe?.servingG
-            ? portionShortcuts(recipe.servingG)
+          recipe
+            ? recipeShortcuts(recipe)
             : food.serving
               ? servingShortcuts(food.serving.grams, food.serving.name, food.baseUnit)
               : undefined

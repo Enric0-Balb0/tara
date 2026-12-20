@@ -1,6 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 
-import { formatAmount } from '@/domain/format';
 import { labelRows } from '@/domain/label';
 import { labelColors } from '@/theme/colors';
 import { radius, space } from '@/theme/layout';
@@ -8,30 +7,25 @@ import { radius, space } from '@/theme/layout';
 import { TaraText } from './TaraText';
 
 interface Props {
-  title?: string;
   per100: Readonly<Record<string, number | null | undefined>>;
-  /** Quantità a cui riportare i valori; senza, i valori sono per 100 g. */
-  grams?: number;
   /** Unità dei valori: i prodotti liquidi sono per 100 ml. */
   unit?: 'g' | 'ml';
 }
 
-/** Etichetta nutrizionale: sempre carta bianca e inchiostro nero, come un foglio vero. */
-export function NutritionLabel({
-  title = 'Valori nutrizionali',
-  per100,
-  grams = 100,
-  unit = 'g',
-}: Props) {
-  const rows = labelRows(per100, grams);
+/**
+ * Etichetta nutrizionale di un singolo alimento, per 100 g o 100 ml: sempre carta bianca e
+ * inchiostro nero, come un foglio vero. Le ricette hanno RecipeSummary.
+ */
+export function NutritionLabel({ per100, unit = 'g' }: Props) {
+  const rows = labelRows(per100);
   return (
     <View style={styles.label}>
       <View style={styles.header}>
         <TaraText variant="section" color="ink">
-          {title}
+          Valori nutrizionali
         </TaraText>
         <TaraText variant="caption" color="secondary">
-          per {formatAmount(grams, 'grams')} {unit}
+          per 100 {unit}
         </TaraText>
       </View>
       <View style={styles.thick} />

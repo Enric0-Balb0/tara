@@ -96,7 +96,7 @@ Una ricetta è un alimento composto e si registra come qualsiasi altro alimento;
 | RF-23 | Aggiornamento del peso da cotto prima di registrare, perché ogni preparazione cala in modo diverso. | S | F1 |
 | RF-24 | Duplica e modifica: pancake2 nasce da pancake1 cambiando un ingrediente. | M | F1 |
 | RF-25 | Sostituzione di un ingrediente con un altro prodotto collegato allo stesso alimento generico. | S | F1 |
-| RF-26 | Scheda ricetta con valori per porzione e per 100 g. | M | F1 |
+| RF-26 | Scheda ricetta con i valori di tutta la ricetta e di una porzione: peso, kcal, macro, da dove vengono le calorie e, con un tocco, fibre, zuccheri, saturi e sale. Niente valori per 100 g né etichetta nutrizionale, che resta ai singoli alimenti: di una ricetta interessa il totale (deciso da Enrico il 19/12/2026 dopo la prova sul telefono). Un valore che manca a un ingrediente si mostra come mancante, mai come zero. | M | F1 |
 
 Un ingrediente liquido si inserisce in ml e la ricetta lo somma come se 1 ml pesasse 1 g: peso totale, porzioni e valori per 100 g della ricetta usano questa approssimazione, che per acqua, latte e albume liquido sbaglia di pochi punti percentuali. Gli ingredienti sono generici del catalogo condiviso o alimenti dell'utente, mai di un altro utente. Se un catalogo nuovo non ha più un generico usato da una ricetta, la ricetta conserva i valori di prima e lo segnala: resa e copia aspettano che l'ingrediente sia sostituito.
 
@@ -119,7 +119,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
 | RF-40 | Voci organizzate per data e slot pasto; numero e nomi degli slot configurabili. Un pasto con voci non si elimina: si archivia (sparisce dai pasti futuri e Oggi lo mostra solo nei giorni in cui ha voci) e si ripristina. I nomi dei pasti attivi sono unici. | M | F1 |
-| RF-41 | Quantità in grammi o ml con tastierino numerico in primo piano; porzioni come scorciatoia per alimenti a pezzo (porzione dichiarata dell'alimento, con plurale italiano) e ricette a porzioni. | M | F1 |
+| RF-41 | Quantità in grammi o ml con tastierino numerico in primo piano; porzioni come scorciatoia per alimenti a pezzo (porzione dichiarata dell'alimento, con plurale italiano) e ricette a porzioni; per ogni ricetta anche la scorciatoia «Tutta» con il peso intero. | M | F1 |
 | RF-42 | Quantità proposta = ultima usata per quell'alimento nello stesso slot. | M | F1 |
 | RF-43 | Snapshot dei valori nutrizionali al momento della registrazione: modifiche successive ad alimenti o ricette non alterano il passato. | M | F1 |
 | RF-44 | Preferiti, recenti, copia di un pasto da un altro giorno, copia di una giornata intera. | M | F1 |

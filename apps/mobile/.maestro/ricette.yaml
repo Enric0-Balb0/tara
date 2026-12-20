@@ -1,7 +1,7 @@
 # Ricette (RF-20, RF-21, RF-24, RF-26; serve il backend per l'accesso e il primo download):
 # dalla Dispensa creo "Pancake" con albume (200 g) e fiocchi d'avena (40 g) in 4 porzioni da
-# 60 g; la scheda mostra ingredienti e "Per porzione"; la registro a pranzo con la
-# scorciatoia "1 porzione"; la modifico aggiungendo un ingrediente (l'editor resta in
+# 60 g; la scheda mostra i valori di tutta la ricetta e di una porzione, mai per 100 g, e gli
+# ingredienti; la registro a pranzo con la scorciatoia "1 porzione"; la modifico aggiungendo un ingrediente (l'editor resta in
 # "Modifica ricetta" al ritorno dalla ricerca) e la duplico; scegliendo un ingrediente per la
 # copia, la scheda dell'originale non offre "Modifica" né "Duplica"; dall'editor torno alla
 # scheda della copia e la elimino.
@@ -110,7 +110,7 @@ tags:
     element:
       id: porzione-ricetta
     direction: DOWN
-- assertVisible: 1 porzione = 60 g
+- assertVisible: '1 porzione di 4, 60 grammi: .*'
 - takeScreenshot: screenshots/ricetta-editor
 - tapOn:
     id: salva-ricetta
@@ -122,22 +122,28 @@ tags:
 - assertVisible: 'Pancake, ricetta, .* per 100 grammi, porzione di 60 grammi'
 - takeScreenshot: screenshots/dispensa-ricette
 
-# La scheda: ingredienti e valori per porzione.
+# La scheda: tutta la ricetta, una porzione, il resto con un tocco; poi gli ingredienti.
 - tapOn: 'Pancake, ricetta, .*'
 - extendedWaitUntil:
-    visible: Ingredienti
+    visible: Tutta la ricetta
     timeout: 10000
+- assertVisible: 'Da dove vengono le calorie: proteine .*%, carboidrati .*%, grassi .*%'
+- assertVisible: '1 porzione di 4, 60 grammi: .* kcal, proteine .*, carboidrati .*, grassi .*'
+- assertNotVisible: 'Sale .*'
+- tapOn:
+    id: altri-valori
+- assertVisible: 'Sale .*'
+# L'etichetta per 100 g è solo dei singoli alimenti.
+- assertNotVisible: per 100 g
+- takeScreenshot: screenshots/scheda-ricetta
+- scrollUntilVisible:
+    element: Grammi a crudo
+    direction: DOWN
 - assertVisible: "Albume d'uovo"
 - assertVisible: 200 g
 - assertVisible: 40 g
-- scrollUntilVisible:
-    element: Per porzione
-    direction: DOWN
-- assertVisible: per 60 g
-- assertVisible: Per 100 g
-- takeScreenshot: screenshots/scheda-ricetta
 
-# Da Oggi: cerco la ricetta e la registro a pranzo con "1 porzione".
+# Da Oggi: cerco la ricetta e la registro a pranzo con "1 porzione"; c'è anche "Tutta".
 - tapOn: Indietro
 - tapOn:
     id: tab-oggi
@@ -163,6 +169,7 @@ tags:
 - tapOn: Aggiungi a Pranzo
 - assertVisible: '1 porzione · 60 grammi'
 - assertVisible: '2 porzioni · 120 grammi'
+- assertVisible: 'Tutta · 240 grammi'
 - takeScreenshot: screenshots/foglio-porzioni
 - tapOn: '1 porzione · 60 grammi'
 - tapOn: Aggiungi 60 grammi
@@ -219,10 +226,15 @@ tags:
 - assertVisible: Modifica ricetta
 - tapOn:
     id: salva-ricetta
-# Si torna alla scheda, che si rilegge: ora ci sono tre ingredienti.
+# Si torna alla scheda, che si rilegge: una porzione ora pesa 340 / 4 = 85 g e ci sono tre
+# ingredienti.
 - extendedWaitUntil:
-    visible: 100 g
+    visible: '1 porzione di 4, 85 grammi: .*'
     timeout: 10000
+- scrollUntilVisible:
+    element: Grammi a crudo
+    direction: DOWN
+- assertVisible: 100 g
 - assertVisible: 200 g
 - assertVisible: 40 g
 

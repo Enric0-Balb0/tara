@@ -6,8 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { GramSheet } from '@/components/GramSheet';
 import { Icon } from '@/components/Icon';
-import { NutritionLabel } from '@/components/NutritionLabel';
 import { PressableScale } from '@/components/PressableScale';
+import { RecipeSummary } from '@/components/RecipeSummary';
 import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
@@ -351,15 +351,11 @@ export default function RecipeScreen() {
               />
             </View>
 
-            {result !== null ? (
-              <View style={styles.field}>
-                <NutritionLabel per100={result.per100} grams={100} />
-                {result.servingG !== null ? (
-                  <TaraText color="textSecondary" testID="porzione-ricetta">
-                    1 porzione = {formatAmount(result.servingG, 'grams')} g
-                  </TaraText>
-                ) : null}
-              </View>
+            {result !== null && recipeYield !== null ? (
+              <RecipeSummary
+                per100={result.per100}
+                size={{ totalWeightG: result.totalWeightG, yield: recipeYield }}
+              />
             ) : null}
 
             {draft.recipeId !== null ? (

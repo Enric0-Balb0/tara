@@ -4,6 +4,7 @@
  * vale zero (principio 2).
  */
 
+import { formatAmount } from './format';
 import { servingShortcuts } from './serving';
 
 export interface RecipeItemValues {
@@ -73,7 +74,22 @@ export function recipeValues(
 export const MISSING_INGREDIENT_TEXT =
   'Un ingrediente non è più nel catalogo: sostituiscilo per aggiornare i valori.';
 
-/** Le scorciatoie del foglio dei grammi per una ricetta a porzioni: una e due porzioni. */
-export function portionShortcuts(servingG: number): { label: string; grams: number }[] {
-  return servingShortcuts(servingG);
+/**
+ * Le scorciatoie del foglio dei grammi per una ricetta: una e due porzioni, se sono meno
+ * della ricetta intera, e "Tutta", che c'è sempre (anche con il peso da cotto).
+ */
+export function recipeShortcuts(size: {
+  totalWeightG: number;
+  servingG: number | null;
+}): { label: string; grams: number }[] {
+  const { totalWeightG, servingG } = size;
+  if (!(totalWeightG > 0)) return [];
+  // Un centesimo di grammo di margine: due porzioni su due sono la ricetta, non di meno.
+  const portions = servingShortcuts(servingG ?? 0).filter(
+    (shortcut) => totalWeightG - shortcut.grams > 0.01,
+  );
+  return [
+    ...portions,
+    { label: `Tutta · ${formatAmount(totalWeightG, 'grams')} g`, grams: totalWeightG },
+  ];
 }
