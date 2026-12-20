@@ -80,7 +80,10 @@ export default function ConsentScreen() {
         <TaraText variant="title" accessibilityRole="header">
           I tuoi dati
         </TaraText>
-        <TaraText>Tara tiene il tuo diario, il peso, l’acqua e i tuoi obiettivi.</TaraText>
+        <TaraText>
+          Tara tiene il tuo diario, il peso, l’acqua, i tuoi obiettivi e le misure che scegli di
+          dare: sesso, età, altezza e allenamenti.
+        </TaraText>
         <TaraText>Sono dati sulla tua salute: li usiamo solo per far funzionare l’app.</TaraText>
         <TaraText>
           Stanno sul tuo telefono e, con la sincronizzazione, su server nell’Unione europea.

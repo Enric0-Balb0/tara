@@ -1,4 +1,4 @@
-Versione: 2026-12-19
+Versione: 2026-12-20
 
 > Bozza scritta per un'app personale, non un parere legale: va riletta da un professionista prima di aprire Tara a persone diverse dallo sviluppatore o di pubblicarla sugli store.
 
@@ -19,9 +19,12 @@ Per qualsiasi domanda sui tuoi dati, o per esercitare i tuoi diritti, scrivi al 
 - il diario alimentare, con alimenti, quantità, date e pasti;
 - il peso e il suo andamento, comprese le proteine per chilo;
 - l'acqua bevuta;
+- l'obiettivo (Cut, Mantenimento o Bulk) e le misure che scegli di dare: sesso usato per il calcolo, anno di nascita (ricavato dall'età che scrivi), altezza e allenamenti a settimana;
 - i tipi di giornata (per esempio Allenamento e Riposo), i target di calorie e macronutrienti e il piano alimentare;
 - le ricette, i pasti salvati, gli alimenti personali e i preferiti, che possono rivelare abitudini o scelte alimentari legate alla salute o alle convinzioni;
 - le impostazioni dell'app (per esempio gli incrementi dell'acqua e i pasti della giornata).
+
+**Il nome.** Puoi dire a Tara come ti chiami: è facoltativo, compare solo nel tuo Profilo e si conserva come le altre impostazioni.
 
 **Dati dell'account.** L'indirizzo email con cui accedi, un identificativo dell'utente (pseudonimo) con la data del primo accesso e i token della sessione, che restano sul telefono finché non esci. Se elimini l'account, sul server restano solo l'identificativo pseudonimo e la data dell'eliminazione (sezione 7).
 
@@ -36,6 +39,7 @@ Tara **non** usa i tuoi dati per pubblicità o marketing, non li vende e non pre
 ## 3. Perché li trattiamo (finalità)
 
 - Far funzionare l'app: registrare quello che mangi e bevi, il peso e gli obiettivi, e mostrarti totali, andamenti e progressi.
+- Proporti calorie e macronutrienti da cui partire, a partire dall'obiettivo e dalle misure. Il calcolo usa una formula pubblica (Mifflin-St Jeor) e si fa sul telefono: per farlo non inviamo dati a nessuno. È una stima, non una prescrizione, e vale solo se la confermi. Le domande si possono saltare, e dal Profilo si possono rifare.
 - Gestire l'accesso al tuo account, con un codice via email.
 - Proteggere il servizio e correggere i malfunzionamenti, senza leggere il contenuto dei tuoi dati di salute.
 

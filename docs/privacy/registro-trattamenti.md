@@ -1,6 +1,6 @@
 # Registro delle attività di trattamento
 
-Ultima revisione: 19/12/2026 (misure comuni, T2, T3, T5 e T6; il resto è del 02/12/2026)
+Ultima revisione: 20/12/2026 (T2: obiettivo e misure); 19/12/2026 (misure comuni, T2, T3, T5 e T6); il resto è del 02/12/2026
 
 > Bozza tecnica, non un parere legale. Va riletta da un professionista prima di aprire Tara ad altre persone.
 
@@ -46,14 +46,14 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 
 | Campo | Contenuto |
 | --- | --- |
-| Finalità | Registrare alimenti, quantità, peso, acqua, target, piano, ricette e pasti salvati; mostrare totali, andamenti e progressi |
+| Finalità | Registrare alimenti, quantità, peso, acqua, target, piano, ricette e pasti salvati; mostrare totali, andamenti e progressi; proporre i target di partenza da obiettivo e misure (RF-160) |
 | Base giuridica | Consenso esplicito ai dati di salute (art. 9, paragrafo 2, lettera a) e art. 6, paragrafo 1, lettera b |
 | Interessati | Utenti di Tara, maggiorenni per autodichiarazione |
-| Dati | Dati relativi alla salute (art. 9): diario con alimenti, quantità, date e pasti; peso e proteine per chilo; acqua; tipi di giornata, target e piano; ricette, pasti salvati, alimenti personali, preferiti e impostazioni, trattati con le stesse misure perché possono rivelare salute o convinzioni |
+| Dati | Dati relativi alla salute (art. 9): diario con alimenti, quantità, date e pasti; peso e proteine per chilo; acqua; obiettivo, sesso per il calcolo, anno di nascita, altezza e allenamenti a settimana, con il nome se l'utente lo scrive (RF-160, una riga di `user_setting` con chiave `profile`); tipi di giornata, target e piano; ricette, pasti salvati, alimenti personali, preferiti e impostazioni, trattati con le stesse misure perché possono rivelare salute o convinzioni |
 | Destinatari | Supabase (database, copia sincronizzata dopo il consenso) e Render (in transito). Niente backup Android (`allowBackup: false`, RNF-15; una copia fatta da una versione precedente può restare nel backup Google dell'utente). Il codice a barre degli alimenti personali resta solo sul telefono |
 | Trasferimenti extra-UE | Come T1; per una vecchia copia nel backup Google dell'utente, secondo Google (da verificare) |
 | Conservazione | Sul telefono fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account; sul server fino all'eliminazione dell'account, anche dopo una revoca. Le righe eliminate restano come `deleted_at` e il server le toglie 30 giorni dopo averle ricevute, alla prima sincronizzazione utile (`sync_purge.py`): per un utente inattivo restano finché non c'è una pulizia periodica (prevista con il backup). Le righe di `user_setting` non scadono |
-| Misure specifiche | Nessuna scrittura nel diario senza conferma dell'utente; database cifrato con SQLCipher e sessione con AES-256-GCM, chiavi in SecureStore (RNF-15); backup Android spento; cartella dei file condivisi svuotata a ogni uscita; export in JSON (`tara-export`, versione 1) da Profilo > Privacy e consensi > Scarica i miei dati (RNF-09c), con il file temporaneo nella cache dell'app fino al prossimo export o all'uscita. Limiti noti in `dpia.md` |
+| Misure specifiche | Nessuna scrittura nel diario senza conferma dell'utente; le domande su obiettivo e misure si possono saltare, si tiene l'anno di nascita e non la data, il calcolo dei target si fa sul telefono e vale solo se confermato; il nome non va nei log né nell'immagine condivisa; database cifrato con SQLCipher e sessione con AES-256-GCM, chiavi in SecureStore (RNF-15); backup Android spento; cartella dei file condivisi svuotata a ogni uscita; export in JSON (`tara-export`, versione 1) da Profilo > Privacy e consensi > Scarica i miei dati (RNF-09c), con il file temporaneo nella cache dell'app fino al prossimo export o all'uscita. Limiti noti in `dpia.md` |
 
 ### T3. Prova del consenso
 

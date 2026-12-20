@@ -1,6 +1,6 @@
 # Valutazione d'impatto sulla protezione dei dati (DPIA): bozza
 
-Ultima revisione: 19/12/2026 (sincronizzazione attiva) · Stato: **bozza**
+Ultima revisione: 20/12/2026 (obiettivo e misure, RF-160) · Stato: **bozza**
 
 > Bozza tecnica, non un parere legale. Va completata e riletta da un professionista prima della F5, e rifatta prima delle funzioni AI.
 
@@ -9,7 +9,7 @@ Ultima revisione: 19/12/2026 (sincronizzazione attiva) · Stato: **bozza**
 | Fase | Obbligo | Perché |
 | --- | --- | --- |
 | Oggi, solo lo sviluppatore | No | Probabile esenzione domestica (art. 2, paragrafo 2, lettera c) |
-| F5, cerchia di amici, senza AI | **Fortemente raccomandata** | Due criteri delle linee guida WP248, recepite dal Garante (provvedimento n. 467 dell'11/10/2018): dati di natura molto personale (salute) e valutazione o previsione (TDEE adattivo RF-71, suggerimenti di target RF-56, avvisi sui micronutrienti RF-95). Due criteri indicano di norma un rischio elevato |
+| F5, cerchia di amici, senza AI | **Fortemente raccomandata** | Due criteri delle linee guida WP248, recepite dal Garante (provvedimento n. 467 dell'11/10/2018): dati di natura molto personale (salute) e valutazione o previsione (target proposti dalle misure RF-160, TDEE adattivo RF-71, suggerimenti di target RF-56, avvisi sui micronutrienti RF-95). Due criteri indicano di norma un rischio elevato |
 | F3 e F4 con funzioni AI offerte ad altri | **Obbligatoria** | Elenco del Garante (Allegato 1 al provvedimento n. 467), punto 7: tecnologie innovative, tra cui i sistemi di intelligenza artificiale e gli assistenti vocali, insieme ad almeno un altro criterio WP248 (qui i dati di salute) |
 
 La piccola scala non esenta. Questa bozza copre la F5 senza AI; la sezione 6 elenca cosa aggiungere per l'AI.
@@ -20,16 +20,17 @@ La piccola scala non esenta. Questa bozza copre la F5 senza AI; la sezione 6 ele
 
 **Interessati.** Lo sviluppatore e, dalla F5, una cerchia ristretta di amici maggiorenni, con account creati a mano. Nessuna iscrizione libera.
 
-**Dati.** Vedi `registro-trattamenti.md`. In breve: dati di salute (diario, peso, acqua, target, piano, ricette e pasti), email, identificativo pseudonimo, prova del consenso, traccia degli account eliminati, dati tecnici.
+**Dati.** Vedi `registro-trattamenti.md`. In breve: dati di salute (diario, peso, acqua, obiettivo, sesso per il calcolo, anno di nascita, altezza, allenamenti a settimana, target, piano, ricette e pasti), nome facoltativo, email, identificativo pseudonimo, prova del consenso, traccia degli account eliminati, dati tecnici.
 
 **Flusso oggi.**
 
 1. Accesso con un codice via email (Supabase Auth).
 2. Consenso esplicito ai dati di salute e dichiarazione di avere almeno 18 anni, prima di qualsiasi altra schermata.
-3. Tutti i dati di salute si scrivono nel database SQLite del telefono, cifrato con SQLCipher (chiave in SecureStore; se la cifratura di un database in chiaro non riesce, resta in chiaro per quell'avvio e si riprova al successivo, con lo stato visibile in Privacy e consensi); la sessione è cifrata con AES-256-GCM. `allowBackup` è `false`: il backup automatico di Android non li copia (RNF-15).
-4. Con un consenso valido una copia dei dati di salute va nel database di Supabase a Francoforte, attraverso l'API su Render (sincronizzazione, su `main` dal 19/12/2026). Senza consenso il server accetta solo le righe del consenso. Il codice a barre degli alimenti personali resta sul telefono.
-5. Il server vede anche l'identificativo dell'account, le ricerche per codice a barre (inoltrate a Open Food Facts senza dati dell'utente) e la richiesta di eliminazione.
-6. Lo scanner usa Google ML Kit sul telefono: le immagini non escono, ma la libreria manda a Google metriche tecniche con un identificativo dell'installazione (`fornitori.md`).
+3. Al primo accesso tre schermate, che si possono saltare, chiedono obiettivo e misure e propongono calorie e macronutrienti (RF-160). Il calcolo si fa sul telefono con una formula pubblica; senza la conferma dell'utente non cambia niente.
+4. Tutti i dati di salute si scrivono nel database SQLite del telefono, cifrato con SQLCipher (chiave in SecureStore; se la cifratura di un database in chiaro non riesce, resta in chiaro per quell'avvio e si riprova al successivo, con lo stato visibile in Privacy e consensi); la sessione è cifrata con AES-256-GCM. `allowBackup` è `false`: il backup automatico di Android non li copia (RNF-15).
+5. Con un consenso valido una copia dei dati di salute va nel database di Supabase a Francoforte, attraverso l'API su Render (sincronizzazione, su `main` dal 19/12/2026). Senza consenso il server accetta solo le righe del consenso. Il codice a barre degli alimenti personali resta sul telefono.
+6. Il server vede anche l'identificativo dell'account, le ricerche per codice a barre (inoltrate a Open Food Facts senza dati dell'utente) e la richiesta di eliminazione.
+7. Lo scanner usa Google ML Kit sul telefono: le immagini non escono, ma la libreria manda a Google metriche tecniche con un identificativo dell'installazione (`fornitori.md`).
 
 Questa revisione arriva dopo il rilascio della sincronizzazione, non prima come previsto. Finora l'unico utente è lo sviluppatore.
 
@@ -44,7 +45,7 @@ Questa revisione arriva dopo il rilascio della sincronizzazione, non prima come 
   - `app_user` contiene solo id e data del primo accesso; l'email sta solo in Supabase Auth;
   - Open Food Facts riceve solo il codice a barre;
   - log senza dati personali né IP (RNF-16);
-  - dati per i LARN (RF-94, F3): anno di nascita, non la data, chiesto solo quando serve.
+  - obiettivo e misure (RF-160): solo ciò che entra nella formula, chiesto una volta e saltabile; anno di nascita, non la data; il nome è facoltativo e compare solo nel Profilo. Sesso e anno di nascita serviranno anche ai LARN (RF-94, F3).
 - **Conservazione:** fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Sul server fino all'eliminazione dell'account, anche dopo una revoca. Righe eliminate: 30 giorni dall'arrivo sul server, tolte alla prima sincronizzazione utile; la pulizia periodica per gli utenti inattivi arriva con il backup. Backup: non ancora attivi, al massimo 30 giorni (previsto). Traccia delle eliminazioni senza scadenza, solo id e data.
 - **Diritti:** revoca del consenso e eliminazione dell'account dall'app; rettifica direttamente nell'app; export in JSON con "Scarica i miei dati" in Profilo > Privacy e consensi (RNF-09c). Le altre richieste via email al titolare.
 - **Fornitori:** responsabili con DPA e regione UE; nessun fornitore AI per i dati degli utenti.
@@ -64,7 +65,7 @@ Probabilità e gravità: bassa, media, alta. "Residuo" è il rischio dopo le mis
 | R6 | Dati di terzi inviati al fornitore di un assistente AI | Query su produzione dal server MCP di Supabase | Media senza regole | Alta | Regola in `docs/processo.md` e registro degli accessi | MCP in sola lettura o su un progetto di sviluppo | Basso |
 | R7 | Cancellazione incompleta o account che rinasce | Errore a metà cancellazione; ripristino di un backup | Bassa | Media | Transazione con cascata; Admin API idempotente; `account_deletion` fa rifiutare i token vecchi (410) dagli endpoint che leggono o scrivono dati personali; scadenza delle righe eliminate a 30 giorni | Riapplicare `account_deletion` dopo ogni ripristino; pulizia periodica per gli utenti inattivi | Basso |
 | R8 | Consenso non valido o non dimostrabile | Caselle preselezionate, prova persa | Bassa | Media | Caselle obbligatorie e vuote; `consent_record` con versione dell'informativa e dell'app, anche sul server finché esiste l'account; a ogni versione nuova dell'informativa l'app chiede di nuovo il consenso (dal 19/12/2026 vale quella con la sincronizzazione) | — | Basso |
-| R9 | Uso dell'app da parte di minori o di persone con disturbi alimentari | Contenuti su dieta, peso, peak week | Bassa (cerchia ristretta) | Alta | Autodichiarazione 18+ | Avvisi e rimando a un professionista per RF-141 e RF-95, testi neutri (`qualificazione-mdr.md`) | Medio, da rivalutare per gli store |
+| R9 | Uso dell'app da parte di minori o di persone con disturbi alimentari | Contenuti su dieta, peso, peak week | Bassa (cerchia ristretta) | Alta | Autodichiarazione 18+. Target proposti (RF-160): età dai 18 anni, mai sotto il metabolismo basale, nessun deficit con un BMI sotto 18,5, detto con una frase neutra; "Una stima, non una prescrizione" e rimando a un medico in gravidanza, in allattamento o con una malattia | Avvisi e rimando a un professionista per RF-141 e RF-95, testi neutri (`qualificazione-mdr.md`) | Medio, da rivalutare per gli store |
 | R10 | Indisponibilità o perdita dei dati | Telefono perso con modifiche non inviate; nessun backup del server | Media | Media | Sincronizzazione con ripristino su un telefono nuovo; export | Backup cifrati | Medio |
 | R11 | Dati dello sviluppatore o log pubblici | Repository pubblico | Bassa | Bassa | Mai dati di altri nel repository o nei log | Valutare il repository privato dalla F5 | Basso |
 | R12 | Metriche tecniche inviate a Google dallo scanner (ML Kit) | Libreria dello scanner, con identificativo dell'installazione | Alta | Bassa | Immagini e codici elaborati sul telefono; codice scrivibile a mano; dichiarato nell'informativa | Prima della F5: verificare base giuridica e trasferimento, o spegnere l'invio o cambiare libreria | Basso |
