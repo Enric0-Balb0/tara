@@ -159,6 +159,26 @@ describe('peso di un pezzo', () => {
     expect(await queuedKeys(db, USER, 'user_setting')).toEqual([]);
   });
 
+  it('riscrivere lo stesso peso non tocca niente: né la riga né la coda', async () => {
+    const biscuit = { ...YOGURT, name: 'Biscotto', serving: { grams: 12.5, name: 'biscotto' } };
+    const id = await createFood(db, USER, biscuit, NOW);
+    await savePieceWeight(db, USER, EGG, { grams: 60, name: 'uovo' }, NOW);
+    await db.runAsync('DELETE FROM sync_outbox');
+
+    await savePieceWeight(db, USER, id, { grams: 12.5, name: 'biscotto' }, later(1));
+    await savePieceWeight(db, USER, EGG, { grams: 60, name: 'uovo' }, later(1));
+
+    expect(await db.getAllAsync('SELECT * FROM sync_outbox')).toEqual([]);
+    expect(
+      await db.getAllAsync(
+        `SELECT updated_at FROM food WHERE id = ?
+         UNION ALL SELECT updated_at FROM user_setting WHERE key = ?`,
+        id,
+        `piece:${EGG}`,
+      ),
+    ).toEqual([{ updated_at: NOW.toISOString() }, { updated_at: NOW.toISOString() }]);
+  });
+
   it('una ricetta con la resa a peso non si conta a pezzi', async () => {
     const id = await createRecipe(
       db,

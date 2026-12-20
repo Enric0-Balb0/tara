@@ -6,6 +6,8 @@ import {
   amountOf,
   canConfirm,
   countText,
+  openQuantity,
+  pickLast,
   pickShortcut,
   pressCountKey,
   pressGramKey,
@@ -117,11 +119,24 @@ describe('switchUnit', () => {
     expect(countText(switchUnit(other, 'pieces', weight))).toBe('2');
   });
 
-  it('meno di un centesimo di pezzo non si scrive: si riparte da vuoto', () => {
-    const weight = { grams: 900, name: null };
+  it('una quantità maggiore di zero non diventa mai zero', () => {
+    const weight = { grams: 500, name: null };
     const pieces = switchUnit(startQuantity(grams(1), 'grams', weight), 'pieces', weight);
-    expect(countText(pieces)).toBe('');
-    expect(canConfirm(pieces, weight)).toBe(false);
+    expect(countText(pieces)).toBe('0,01');
+    expect(amountOf(pieces, weight).quantity).toBe(1);
+    expect(amountOf(switchUnit(pieces, 'grams', weight), weight)).toEqual(grams(1));
+  });
+
+  it('un pezzo che pesa meno di un grammo resta scritto passando dai grammi', () => {
+    const weight = { grams: 0.3, name: null };
+    const one = count(empty('pieces'), '1');
+    const back = switchUnit(switchUnit(one, 'grams', weight), 'pieces', weight);
+    expect(countText(back)).toBe('1');
+  });
+
+  it('se si cancellano i grammi i pezzi di prima non tornano', () => {
+    const typed = switchUnit(count(empty('pieces'), '2'), 'grams', EGG);
+    expect(countText(switchUnit(weigh(typed, 'delete'), 'pieces', EGG))).toBe('');
   });
 
   it('porta il netto, e nei grammi la tara riparte da zero', () => {
@@ -166,11 +181,43 @@ describe('pickShortcut', () => {
       pieces: { count: 4, name: 'porzione' },
     });
   });
+});
 
-  it("l'ultima volta torna com'era stata inserita", () => {
-    const last = { grams: 120, count: 2 };
-    expect(amountOf(pickShortcut(empty('grams'), last, EGG), EGG)).toEqual(eggs(2));
-    expect(amountOf(pickShortcut(empty('grams'), last, null), null)).toEqual(grams(120));
+describe('openQuantity', () => {
+  const open = (last: Amount | undefined, weight: PieceWeight | null, openInPieces = true) =>
+    amountOf(openQuantity({ last, openInPieces, weight }), weight);
+  const jar: Amount = { quantity: 170, pieces: { count: 1, name: 'vasetto' } };
+
+  it("riparte dall'ultima volta, nell'unità usata per ultima", () => {
+    expect(open(eggs(2), EGG)).toEqual(eggs(2));
+    expect(open(eggs(2), EGG, false)).toEqual(grams(120));
+    // In questo pasto in grammi, altrove a pezzi: stessi grammi, contati.
+    expect(open(grams(90), EGG)).toEqual(eggs(1.5, 90));
+    expect(open(undefined, EGG)).toEqual(grams(0));
+    expect(openQuantity({ last: undefined, openInPieces: true, weight: EGG }).unit).toBe('pieces');
+  });
+
+  it('se il pezzo è cambiato si apre in grammi, con i grammi di allora', () => {
+    expect(open(jar, { grams: 15, name: 'cucchiaio' })).toEqual(grams(170));
+    expect(open(eggs(2), { grams: 55, name: 'uovo' })).toEqual(grams(120));
+    expect(open(eggs(2), null)).toEqual(grams(120));
+  });
+
+  it('una voce da modificare si apre com’è, e vince sull’ultima volta', () => {
+    const options = { last: eggs(2), openInPieces: true, weight: EGG };
+    expect(amountOf(openQuantity({ ...options, start: eggs(3) }), EGG)).toEqual(eggs(3));
+    expect(amountOf(openQuantity({ ...options, start: grams(50) }), EGG)).toEqual(grams(50));
+  });
+});
+
+describe('pickLast', () => {
+  it.each([
+    ['stesso pezzo', eggs(2), EGG, eggs(2)],
+    ['peso cambiato', eggs(2), { grams: 55, name: 'uovo' }, grams(120)],
+    ['nome cambiato', eggs(2), { grams: 60, name: 'cucchiaio' }, grams(120)],
+    ['in grammi', grams(100), EGG, grams(100)],
+  ])('%s: registra i grammi di allora', (_, last, weight, expected) => {
+    expect(amountOf(pickLast(last, weight), weight)).toEqual(expected);
   });
 });
 

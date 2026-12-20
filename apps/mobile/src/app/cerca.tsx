@@ -465,7 +465,7 @@ export default function SearchScreen() {
                 mealName={openMeal.mealName}
                 start={editingAmount}
                 piece={entryPieceRule(pieceRules[editingItem.foodId], editingAmount)}
-                onPieceWeight={(weight) => rememberPiece(editingItem.foodId, weight)}
+                onPieceWeight={(...weights) => rememberPiece(editingItem.foodId, ...weights)}
                 unit={editingItem.unit}
                 confirmVerb="Salva"
                 onConfirm={(amount) => {

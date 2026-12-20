@@ -7,6 +7,7 @@
 import type { BaseUnit } from './food';
 import { parseLabelValue } from './foodForm';
 import { formatAmount, formatNumber } from './format';
+import { MAX_DIGITS } from './gramEntry';
 import { pluralizeServing } from './serving';
 
 export interface Pieces {
@@ -53,9 +54,12 @@ export function ingredientAmount(item: { gramsRaw: number; pieces: Pieces | null
 const nameOr = (name: string | null, missing: string) => name?.trim() || missing;
 const spokenUnit = (unit: BaseUnit) => (unit === 'ml' ? 'millilitri' : 'grammi');
 
-/** Il numero dei pezzi: due decimali al massimo, senza zeri in coda ("2", "1,5", "0,25"). */
+/**
+ * Il numero dei pezzi: due decimali al massimo, senza zeri in coda ("2", "1,5", "0,25"). Un
+ * pezzettino si legge almeno "0,01": mai "0 pezzi" accanto a dei grammi.
+ */
 export function formatCount(count: number): string {
-  return formatNumber(count, 2).replace(/,?0+$/, '');
+  return formatNumber(count > 0 ? Math.max(count, 0.01) : count, 2).replace(/,?0+$/, '');
 }
 
 /** "uovo" o "uova": singolare fino a 1, sul numero che si legge. */
@@ -90,16 +94,13 @@ export function spokenAmount({ quantity, pieces }: Amount, unit: BaseUnit): stri
   return pieces ? `${formatPieces(pieces)}, ${grams}` : grams;
 }
 
-/** "1 uovo = 60 g"; un decimale solo se il peso ne ha uno esatto, come 12,5. */
+/** "1 uovo = 60 g", con i decimali se il peso ne ha: "1 biscotto = 12,5 g". */
 export function pieceWeightText(weight: PieceWeight, unit: BaseUnit): string {
   return `1 ${nameOr(weight.name, 'pezzo')} = ${weightDigits(weight.grams)} ${unit}`;
 }
 
-/** Il peso di un pezzo come si scrive nel campo: intero, o con i decimali scritti dall'utente. */
-export function weightDigits(grams: number): string {
-  const exact = [0, 1, 2].find((digits) => Math.abs(grams - Number(grams.toFixed(digits))) < 1e-9);
-  return formatNumber(grams, exact ?? 0);
-}
+// Due decimali al massimo, senza zeri in coda.
+const weightDigits = (grams: number) => formatNumber(grams, 2).replace(/,?0+$/, '');
 
 /** I grammi di tanti pezzi, interi come quelli del tastierino: mai 119,99 g. */
 export function quantityFor(count: number, weight: PieceWeight): number {
@@ -127,17 +128,69 @@ export function parsePieceWeight(value: string | null): PieceWeight | null {
   return { grams: g, name: typeof name === 'string' && name.trim() !== '' ? name.trim() : null };
 }
 
-/** Il mini modulo "peso di un pezzo": null se il peso non è un numero maggiore di zero. */
-export function readPieceForm(weightText: string, nameText: string): PieceWeight | null {
+/** Il peso massimo di un pezzo: cinque cifre, come i grammi del tastierino. */
+export const MAX_PIECE_GRAMS = 10 ** MAX_DIGITS - 1;
+
+/** Il peso nel campo del mini modulo, senza il separatore delle migliaia; vuoto se non c'è. */
+export function pieceWeightField(weight: PieceWeight | null): string {
+  return weight ? weightDigits(weight.grams).replace(/\s/g, '') : '';
+}
+
+/**
+ * Il mini modulo "peso di un pezzo": null se il peso non è un numero tra zero e il massimo.
+ * Se il campo del peso è ancora quello proposto vale il peso preciso di `previous`, non quello
+ * con due decimali; se non è cambiato niente restituisce proprio `previous`.
+ */
+export function readPieceForm(
+  weightText: string,
+  nameText: string,
+  previous: PieceWeight | null = null,
+): PieceWeight | null {
+  const name = nameText.trim() || null;
+  if (previous && weightText.trim() === pieceWeightField(previous)) {
+    return samePieceName(name, previous.name) ? previous : { grams: previous.grams, name };
+  }
   const grams = parseLabelValue(weightText);
-  if (grams === null || grams === undefined || grams <= 0) return null;
-  return { grams, name: nameText.trim() || null };
+  if (grams === null || grams === undefined || grams <= 0 || grams > MAX_PIECE_GRAMS) return null;
+  return { grams, name };
+}
+
+const samePieceName = (a: string | null, b: string | null) =>
+  nameOr(a, 'pezzo') === nameOr(b, 'pezzo');
+
+/**
+ * Il peso da ricordare dopo il modulo: quello scritto. Se si è corretto solo il nome di un
+ * pezzo che allora pesava altro (`shown`), il peso ricordato adesso resta com'è.
+ */
+export function pieceToRemember(
+  next: PieceWeight,
+  shown: PieceWeight | null,
+  remembered: PieceWeight | null,
+): PieceWeight {
+  return shown && remembered && next.grams === shown.grams
+    ? { grams: remembered.grams, name: next.name }
+    : next;
+}
+
+/**
+ * L'ultima quantità come si può registrare di nuovo: a pezzi solo se il pezzo è ancora quello,
+ * nome e peso; altrimenti i grammi di allora, che sono la verità.
+ */
+export function reusableAmount(last: Amount, weight: PieceWeight | null): Amount {
+  const { quantity, pieces } = last;
+  const same =
+    pieces !== null &&
+    weight !== null &&
+    samePieceName(pieces.name, weight.name) &&
+    quantityFor(pieces.count, weight) === quantity;
+  return same ? last : { quantity, pieces: null };
 }
 
 /**
  * Come si conta a pezzi una voce già registrata: se è a pezzi, con il peso che il pezzo aveva
- * allora (grammi / pezzi), altrimenti come il suo alimento adesso. `recipe`: la voce è di una
- * ricetta, la cui porzione non si pesa a mano.
+ * allora, altrimenti come il suo alimento adesso. Il peso di allora è quello ricordato, se dà
+ * gli stessi grammi; se no si ricava da grammi / pezzi, che è approssimato perché i grammi
+ * salvati sono interi. `recipe`: la voce è di una ricetta, la cui porzione non si pesa a mano.
  */
 export function entryPieceRule(
   rule: PieceRule | undefined,
@@ -146,9 +199,11 @@ export function entryPieceRule(
 ): PieceRule {
   const fixed = recipe || (rule !== undefined && rule.kind !== 'free');
   if (pieces) {
+    const now = rule?.weight ?? null;
+    const unchanged = now !== null && quantityFor(pieces.count, now) === quantity;
     return {
       kind: fixed ? 'fixed' : 'free',
-      weight: { grams: quantity / pieces.count, name: pieces.name },
+      weight: { grams: unchanged ? now.grams : quantity / pieces.count, name: pieces.name },
     };
   }
   if (rule === undefined || (recipe && rule.kind === 'free')) {

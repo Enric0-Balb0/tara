@@ -5,7 +5,7 @@ import { Alert } from 'react-native';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { pieceRules, savePieceWeight } from '@/data/piecesStore';
 import { useSession } from '@/data/SessionProvider';
-import type { PieceRule, PieceWeight } from '@/domain/pieces';
+import { type PieceRule, pieceToRemember, type PieceWeight } from '@/domain/pieces';
 
 /**
  * Come si contano a pezzi gli alimenti in vista (RF-41), per id, e come ricordare il peso di un
@@ -14,7 +14,8 @@ import type { PieceRule, PieceWeight } from '@/domain/pieces';
  */
 export function usePieceRules(foodIds: readonly string[]): {
   rules: Readonly<Record<string, PieceRule>>;
-  remember: (foodId: string, weight: PieceWeight) => void;
+  /** `shown` è il peso che il foglio mostrava prima della modifica. */
+  remember: (foodId: string, weight: PieceWeight, shown: PieceWeight | null) => void;
 } {
   const db = useDatabase();
   const { session } = useSession();
@@ -43,9 +44,10 @@ export function usePieceRules(foodIds: readonly string[]): {
   );
 
   const remember = useCallback(
-    (foodId: string, weight: PieceWeight) => {
+    (foodId: string, weight: PieceWeight, shown: PieceWeight | null) => {
       if (userId === undefined) return;
-      void savePieceWeight(db, userId, foodId, weight, new Date())
+      const next = pieceToRemember(weight, shown, rules[foodId]?.weight ?? null);
+      void savePieceWeight(db, userId, foodId, next, new Date())
         .then(load)
         .then((read) => {
           if (read !== null) setRules(read);
@@ -59,7 +61,7 @@ export function usePieceRules(foodIds: readonly string[]): {
           );
         });
     },
-    [db, userId, load],
+    [db, userId, load, rules],
   );
 
   return { rules, remember };

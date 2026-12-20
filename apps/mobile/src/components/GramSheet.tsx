@@ -21,12 +21,15 @@ import {
   pieceWord,
   type PieceRule,
   type PieceWeight,
+  reusableAmount,
   spokenAmount,
 } from '@/domain/pieces';
 import {
   amountOf,
   canConfirm,
   countText,
+  openQuantity,
+  pickLast,
   pickShortcut,
   pressCountKey,
   pressGramKey,
@@ -75,8 +78,8 @@ interface Props {
   piece?: PieceRule;
   /** Per una voce nuova: l'alimento l'ultima volta si è contato a pezzi. */
   openInPieces?: boolean;
-  /** Il peso di un pezzo appena scritto, da ricordare per le prossime volte. */
-  onPieceWeight?: (weight: PieceWeight) => void;
+  /** Il peso di un pezzo appena scritto, da ricordare, e quello che il foglio mostrava prima. */
+  onPieceWeight?: (weight: PieceWeight, shown: PieceWeight | null) => void;
   /** Verbo del pulsante principale: "Aggiungi" per una voce nuova, "Salva" per modificarla. */
   confirmVerb?: string;
   onConfirm: (amount: Amount) => void;
@@ -143,11 +146,8 @@ function OpenSheet({
   const weight = written ?? piece?.weight ?? null;
   const [askingWeight, setAskingWeight] = useState(false);
   const [entry, setEntry] = useState<QuantityEntry>(() =>
-    startQuantity(
-      start ?? last,
-      (start ? start.pieces !== null : openInPieces) ? 'pieces' : 'grams',
-      weight,
-    ),
+    // Se il pezzo è cambiato dall'ultima volta, in grammi con i grammi di allora.
+    openQuantity({ start, last, openInPieces, weight }),
   );
 
   const fadeIn = FadeIn.duration(durations.quick);
@@ -170,9 +170,8 @@ function OpenSheet({
   const caption = gramSheetCaption(food.per100, unit, food.recipeWeightG);
   const lastLabel = mealName ? `Ultima volta a ${mealName.toLowerCase()}:` : 'Ultima volta:';
 
-  // Senza il peso di un pezzo l'ultima volta si legge in grammi.
-  const lastShown: Amount | undefined =
-    last && (weight === null ? { quantity: last.quantity, pieces: null } : last);
+  // Si legge quello che la scorciatoia registra: se il pezzo è cambiato, i grammi di allora.
+  const lastShown = last && reusableAmount(last, weight);
   // Di una ricetta le sue; degli altri alimenti, in grammi, uno e due pezzi per una voce nuova.
   const shortcuts =
     recipeShortcuts ??
@@ -187,10 +186,11 @@ function OpenSheet({
 
   function saveWeight(next: PieceWeight) {
     setAskingWeight(false);
+    if (next === weight) return;
     setWritten(next);
     // La prima volta si passa a pezzi; con "cambia" i pezzi restano e cambiano i grammi.
     setEntry((current) => switchUnit(current, 'pieces', next));
-    onPieceWeight?.(next);
+    onPieceWeight?.(next, weight);
   }
 
   function confirm(andContinue: boolean) {
@@ -329,11 +329,16 @@ function OpenSheet({
                   accessibilityElementsHidden
                   importantForAccessibility="no"
                 >
-                  {addable ? `pari a ${formatAmount(amount.quantity, 'grams')} ${unit}` : ''}
+                  {addable
+                    ? `pari a ${formatAmount(amount.quantity, 'grams')} ${unit}`
+                    : amount.pieces
+                      ? `meno di 1 ${unit}`
+                      : ''}
                 </TaraText>
                 {piece?.kind === 'fixed' ? (
                   <TaraText variant="caption" color="textSecondary">
-                    {pieceWeightText(weight, unit)}
+                    {/* Grammi interi, come la scorciatoia "1 porzione · 33 g". */}
+                    {pieceWeightText({ ...weight, grams: Math.round(weight.grams) }, unit)}
                   </TaraText>
                 ) : (
                   <PressableScale
@@ -360,12 +365,7 @@ function OpenSheet({
               <View style={styles.chips}>
                 {lastShown !== undefined ? (
                   <PressableScale
-                    // Torna com'era stata inserita, a pezzi o in grammi.
-                    onPress={() =>
-                      setEntry(
-                        startQuantity(lastShown, lastShown.pieces ? 'pieces' : 'grams', weight),
-                      )
-                    }
+                    onPress={() => setEntry(pickLast(lastShown, weight))}
                     accessibilityLabel={`${lastLabel} ${spokenAmount(lastShown, unit)}`}
                     style={[styles.lastUsed, { borderColor: colors.borderStrong }]}
                   >

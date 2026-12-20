@@ -461,7 +461,7 @@ export default function PlanScreen() {
                 editing,
                 isRecipeSnapshot(editing.snapshot),
               )}
-              onPieceWeight={(weight) => rememberPiece(editing.foodId, weight)}
+              onPieceWeight={(...weights) => rememberPiece(editing.foodId, ...weights)}
               unit={editing.unit}
               confirmVerb="Salva"
               onConfirm={(amount) =>

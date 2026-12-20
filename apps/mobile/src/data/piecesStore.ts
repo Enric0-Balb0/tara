@@ -68,7 +68,8 @@ export async function pieceRules(
 
 /**
  * Ricorda quanto pesa un pezzo. Vale da adesso in poi: le voci già registrate tengono grammi e
- * pezzi com'erano. Una ricetta o un alimento eliminato non cambiano.
+ * pezzi com'erano. Una ricetta o un alimento eliminato non cambiano, e riscrivere lo stesso peso
+ * non scrive niente, così non parte nessun invio.
  */
 export async function savePieceWeight(
   db: SqlDatabase,
@@ -80,19 +81,23 @@ export async function savePieceWeight(
   const at = now.toISOString();
   const { changes } = await db.runAsync(
     `UPDATE food SET serving_g = ?, serving_name = ?, updated_at = ?
-     WHERE id = ? AND user_id = ? AND source IS NOT 'recipe' AND deleted_at IS NULL`,
+     WHERE id = ? AND user_id = ? AND source IS NOT 'recipe' AND deleted_at IS NULL
+       AND (serving_g IS NOT ? OR serving_name IS NOT ?)`,
     weight.grams,
     weight.name,
     at,
     foodId,
     userId,
+    weight.grams,
+    weight.name,
   );
   if (changes > 0) return;
   await db.runAsync(
     `INSERT INTO user_setting (user_id, key, value, updated_at)
      SELECT ?, ?, ?, ?
      WHERE NOT EXISTS (SELECT 1 FROM food WHERE id = ? AND user_id IS NOT NULL)
-     ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+     ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+       WHERE value IS NOT excluded.value`,
     userId,
     keyOf(foodId),
     JSON.stringify({ g: weight.grams, name: weight.name }),

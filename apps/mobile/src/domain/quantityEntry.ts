@@ -10,7 +10,13 @@ import {
   pressKey,
   startEntry,
 } from './gramEntry';
-import { type Amount, formatCount, type PieceWeight, quantityFor } from './pieces';
+import {
+  type Amount,
+  formatCount,
+  type PieceWeight,
+  quantityFor,
+  reusableAmount,
+} from './pieces';
 import type { WeightKey } from './weight';
 
 export type QuantityUnit = 'grams' | 'pieces';
@@ -38,8 +44,7 @@ const MAX_INTEGER_DIGITS = 3;
 const MAX_DECIMALS = 2;
 
 function startCount(count: number): CountInput {
-  // Sotto il mezzo centesimo si leggerebbe "0": meglio vuoto.
-  if (!(count >= 0.005)) return NO_COUNT;
+  if (count <= 0) return NO_COUNT;
   return { text: formatCount(count), exact: count, replaceNext: true };
 }
 
@@ -57,6 +62,29 @@ export function startQuantity(
     };
   }
   return { unit: 'grams', grams: startEntry(start?.quantity), count: NO_COUNT };
+}
+
+/**
+ * Il foglio appena aperto su una voce da modificare (`start`), o per una nuova sull'ultima
+ * quantità. Se da allora il pezzo è cambiato si parte dai grammi di allora, in grammi.
+ */
+export function openQuantity(options: {
+  start?: Amount | undefined;
+  last?: Amount | undefined;
+  /** L'alimento l'ultima volta si è contato a pezzi, in qualunque pasto. */
+  openInPieces: boolean;
+  weight: PieceWeight | null;
+}): QuantityEntry {
+  const { start, last, openInPieces, weight } = options;
+  if (start) return startQuantity(start, start.pieces ? 'pieces' : 'grams', weight);
+  if (last?.pieces && !reusableAmount(last, weight).pieces) return pickLast(last, weight);
+  return startQuantity(last, openInPieces ? 'pieces' : 'grams', weight);
+}
+
+/** "Ultima volta": com'era stata inserita, se il pezzo è ancora quello, o i suoi grammi. */
+export function pickLast(last: Amount, weight: PieceWeight | null): QuantityEntry {
+  const amount = reusableAmount(last, weight);
+  return startQuantity(amount, amount.pieces ? 'pieces' : 'grams', weight);
 }
 
 export function pressGramKey(entry: QuantityEntry, key: KeypadKey): QuantityEntry {
@@ -117,15 +145,16 @@ export function switchUnit(
   const start = quantity > 0 ? { quantity, pieces: null } : undefined;
   // I pezzi restano da parte: se i grammi sono ancora i loro, tornando indietro 1,5 è 1,5.
   if (unit === 'grams') return { ...startQuantity(start, unit, weight), count: entry.count };
-  const kept = quantity > 0 && quantityFor(countOf(entry.count), weight) === quantity;
+  const count = countOf(entry.count);
+  const kept = count > 0 && quantityFor(count, weight) === quantity;
   return kept
     ? { ...entry, unit, count: { ...entry.count, replaceNext: true } }
     : startQuantity(start, unit, weight);
 }
 
 /**
- * Una scorciatoia: con `count` la quantità è a pezzi ("2 vasetti", "Ultima volta: 2 uova"),
- * senza ("Tutta") resta nell'unità in uso.
+ * Una scorciatoia: con `count` la quantità è a pezzi ("2 vasetti"), senza ("Tutta") resta
+ * nell'unità in uso.
  */
 export function pickShortcut(
   entry: QuantityEntry,

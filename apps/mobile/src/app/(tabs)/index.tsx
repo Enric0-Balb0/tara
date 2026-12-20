@@ -703,7 +703,7 @@ export default function TodayScreen() {
               editing,
               isRecipeSnapshot(editing.snapshot),
             )}
-            onPieceWeight={(weight) => rememberPiece(editing.foodId, weight)}
+            onPieceWeight={(...weights) => rememberPiece(editing.foodId, ...weights)}
             unit={editing.unit}
             confirmVerb="Salva"
             onConfirm={(amount) => void saveQuantity(editing, amount)}
@@ -739,7 +739,7 @@ export default function TodayScreen() {
               confirming,
               isRecipeSnapshot(confirming.snapshot),
             )}
-            onPieceWeight={(weight) => rememberPiece(confirming.foodId, weight)}
+            onPieceWeight={(...weights) => rememberPiece(confirming.foodId, ...weights)}
             unit={confirming.unit}
             confirmVerb="Conferma"
             onConfirm={(amount) => void confirm([confirming], amount)}

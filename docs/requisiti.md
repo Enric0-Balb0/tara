@@ -130,10 +130,10 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | RF-130 | Piano alimentare per tipo di giornata: pasti con alimenti e grammi; il diario del giorno parte dal piano con voci previste, confermabili una per una o per pasto, modificabili e sostituibili. Gli alimenti nel piano sono facoltativi: il piano di base ha solo target, acqua e pasti, e un interruttore nel Piano aggiunge gli alimenti (spento di base, acceso per chi ne aveva già). Spento, Piano e Oggi non li mostrano, ma restano salvati, sincronizzati e nell'export (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). | M | F1 |
 
 **Quantità a pezzi (RF-41).** I grammi restano la verità: si salvano sempre e tutti i calcoli usano solo quelli. I pezzi e il loro nome si salvano accanto, come una fotografia:
-- Cambiare dopo il peso di un uovo non tocca le voci già registrate. Riaprendo una voce a pezzi il peso di un pezzo è quello di allora (grammi diviso pezzi).
+- Cambiare dopo il peso di un uovo non tocca le voci già registrate. Riaprendo una voce a pezzi il peso di un pezzo è quello ricordato, se dà ancora gli stessi grammi, altrimenti quello di allora (grammi diviso pezzi).
 - Ogni copia (conferma dal piano, pasto salvato, copia da ieri, ricetta duplicata) porta con sé i pezzi. Cambiare la quantità in grammi li toglie.
 - Il peso ricordato di un alimento personale è la sua porzione dichiarata (RF-02); quello di un generico è un'impostazione dell'utente. Una ricetta con la resa a peso si registra solo in grammi.
-- Il foglio si apre nell'unità usata l'ultima volta per l'alimento. Cambiare unità converte il valore; i grammi sono sempre interi.
+- Il foglio si apre nell'unità usata l'ultima volta per l'alimento. «Ultima volta» ripropone i pezzi solo se il pezzo ha ancora lo stesso nome e lo stesso peso; altrimenti i grammi di allora. Cambiare unità converte il valore; i grammi sono sempre interi.
 
 ### Target, tipi di giornata e fasi della dieta
 

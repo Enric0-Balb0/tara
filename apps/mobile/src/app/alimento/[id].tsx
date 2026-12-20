@@ -488,7 +488,7 @@ export default function FoodScreen() {
         last={params.ricetta ? undefined : (lastHere ?? undefined)}
         piece={pieceRules[id]}
         openInPieces={openInPieces}
-        onPieceWeight={(weight) => rememberPiece(id, weight)}
+        onPieceWeight={(...weights) => rememberPiece(id, ...weights)}
         confirmVerb="Aggiungi"
         unit={food.baseUnit}
         shortcuts={recipe ? recipeShortcuts(recipe) : undefined}

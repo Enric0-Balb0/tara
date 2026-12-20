@@ -405,7 +405,7 @@ export default function RecipeScreen() {
               }}
               start={editingAmount}
               piece={entryPieceRule(pieceRules[editing.foodId], editingAmount)}
-              onPieceWeight={(weight) => rememberPiece(editing.foodId, weight)}
+              onPieceWeight={(...weights) => rememberPiece(editing.foodId, ...weights)}
               unit={editing.baseUnit}
               confirmVerb="Salva"
               onConfirm={(amount) => {

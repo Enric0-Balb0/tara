@@ -10,10 +10,11 @@ import {
 
 import type { BaseUnit } from '@/domain/food';
 import {
+  MAX_PIECE_GRAMS,
   type PieceWeight,
+  pieceWeightField,
   readPieceForm,
   suggestedPieceName,
-  weightDigits,
 } from '@/domain/pieces';
 import { radius, space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -27,6 +28,7 @@ interface Props {
   unit: BaseUnit;
   /** Il peso da cambiare; null la prima volta. */
   weight: PieceWeight | null;
+  /** Se non è cambiato niente riceve proprio `weight`. */
   onSave: (weight: PieceWeight) => void;
   onClose: () => void;
 }
@@ -38,15 +40,12 @@ interface Props {
 export function PieceForm({ foodName, unit, weight, onSave, onClose }: Props) {
   const { colors } = useTheme();
   const nameInput = useRef<ComponentRef<typeof TextInput>>(null);
-  // Senza il separatore delle migliaia, che il campo non accetta.
-  const [weightText, setWeightText] = useState(() =>
-    weight ? weightDigits(weight.grams).replace(/\s/g, '') : '',
-  );
+  const [weightText, setWeightText] = useState(() => pieceWeightField(weight));
   const [nameText, setNameText] = useState(
     () => (weight ? weight.name : suggestedPieceName(foodName)) ?? '',
   );
   const [tried, setTried] = useState(false);
-  const read = readPieceForm(weightText, nameText);
+  const read = readPieceForm(weightText, nameText, weight);
   const invalid = tried && read === null;
 
   function save() {
@@ -101,7 +100,7 @@ export function PieceForm({ foodName, unit, weight, onSave, onClose }: Props) {
             />
             {invalid ? (
               <TaraText variant="caption" color="error" accessibilityLiveRegion="polite">
-                Scrivi un numero maggiore di zero.
+                Scrivi un numero maggiore di zero, al massimo {MAX_PIECE_GRAMS}.
               </TaraText>
             ) : null}
           </View>

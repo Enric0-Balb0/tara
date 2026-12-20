@@ -261,7 +261,7 @@ export default function SavedMealScreen() {
               }}
               start={editing}
               piece={entryPieceRule(pieceRules[editing.foodId], editing)}
-              onPieceWeight={(weight) => rememberPiece(editing.foodId, weight)}
+              onPieceWeight={(...weights) => rememberPiece(editing.foodId, ...weights)}
               unit={editing.unit}
               confirmVerb="Salva"
               onConfirm={(amount) => {
