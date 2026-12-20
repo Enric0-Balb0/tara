@@ -13,7 +13,7 @@ import type { MacroTargets } from '@/domain/targets';
 import { BACKFILL_DAYS, type WeightPoint } from '@/domain/weight';
 
 import { archivedMealSlots, ensureMealSlots } from './diaryStore';
-import { addMealSlot, removeMealSlot, slotsInUse } from './mealSlotsStore';
+import { addMealSlot, setAsideMealSlot, slotsInUse } from './mealSlotsStore';
 import { IMPLICIT_AT } from './planFoodsStore';
 import type { SqlDatabase } from './sql';
 import { ensureDayTypes, setTarget, targetOn } from './targetsStore';
@@ -129,20 +129,46 @@ export interface SetupChoice {
   /** Il peso da segnare oggi; null se è ancora quello della pesata recente. */
   weightKg: number | null;
   dayTypeId: string;
-  target: MacroTargets;
+  /** I target da usare; null: si salvano solo le misure e i target restano come sono. */
+  target: MacroTargets | null;
   /** Quanti pasti; null se la domanda non c'era. */
   meals: MealCount | null;
 }
 
-/** Ciò che le schermate mostravano e che un altro telefono può aver cambiato. */
-const fingerprint = ({ stored, weight, dayTypes }: SetupData) =>
-  JSON.stringify([stored, weight, dayTypes]);
+const normalName = (name: string) => name.trim().toLowerCase();
+
+/**
+ * Il tipo di giornata di prima tra quelli di adesso: lo stesso id, o lo stesso nome, perché
+ * l'unione del ripristino dà al tipo predefinito l'id di quello del server.
+ */
+export function sameDayType(
+  dayTypes: readonly SetupDayType[],
+  wanted: Pick<SetupDayType, 'id' | 'name'>,
+): SetupDayType | undefined {
+  return (
+    dayTypes.find(({ id }) => id === wanted.id) ??
+    dayTypes.find(({ name }) => normalName(name) === normalName(wanted.name))
+  );
+}
+
+/** Le misure che le schermate mostravano: profilo, senza la data, e ultima pesata. */
+const measuresOf = ({ profile, weight }: SetupData) =>
+  JSON.stringify([{ ...EMPTY_PROFILE, ...profile, done_at: null }, weight]);
+
+/** I target impostati, senza i tipi che non ne hanno: un tipo nuovo e vuoto non toglie niente. */
+const targetsOf = ({ dayTypes }: SetupData) =>
+  JSON.stringify(
+    dayTypes
+      .filter(({ target }) => !sameTarget(target, NO_TARGET))
+      .map(({ target }) => JSON.stringify(target))
+      .sort(),
+  );
 
 /**
  * Salva profilo, pesata, target (da oggi, RF-53) e pasti, tutto o niente. `changed`, senza
- * scrivere, se i dati non sono più quelli mostrati (`shown`): li ha portati la sincronizzazione, e
- * sostituirli lo decide l'utente, dopo averli visti. I pasti si cambiano solo se sono ancora i
- * predefiniti mai usati.
+ * scrivere, se il contenuto non è più quello mostrato (`shown`): l'ha portato la
+ * sincronizzazione, e sostituirlo lo decide l'utente, dopo averlo visto. I pasti si cambiano solo
+ * se sono ancora i predefiniti mai usati.
  */
 export async function saveSetup(
   db: SqlDatabase,
@@ -154,15 +180,17 @@ export async function saveSetup(
   let result: 'saved' | 'changed' = 'changed';
   await db.withTransactionAsync(async () => {
     const current = await readSetup(db, userId, now);
-    if (fingerprint(current) !== fingerprint(shown)) return;
-    const type = current.dayTypes.find(({ id }) => id === choice.dayTypeId);
-    if (type === undefined) return;
+    if (measuresOf(current) !== measuresOf(shown)) return;
+    if (choice.target !== null && targetsOf(current) !== targetsOf(shown)) return;
+    const wanted = shown.dayTypes.find(({ id }) => id === choice.dayTypeId);
+    const type = wanted && sameDayType(current.dayTypes, wanted);
+    if (choice.target !== null && type === undefined) return;
     const stamp = now.toISOString();
     const today = toLocalDate(now);
     const profile = { ...choice.profile, done_at: stamp };
     await writeProfile(db, userId, mergeProfile(current.stored, profile), stamp);
     if (choice.weightKg !== null) await writeWeight(db, userId, today, choice.weightKg, now);
-    if (!sameTarget(type.target, choice.target)) {
+    if (choice.target !== null && type && !sameTarget(type.target, choice.target)) {
       await setTarget(db, userId, type.id, today, choice.target, now);
     }
     if (choice.meals !== null && current.mealsFree) {
@@ -173,7 +201,10 @@ export async function saveSetup(
   return result;
 }
 
-/** Dai cinque predefiniti a quelli voluti: toglie e aggiunge, senza toccare gli altri. */
+/**
+ * Dai cinque predefiniti a quelli voluti. Quelli in meno si archiviano, non si eliminano: una voce
+ * che arriva dopo da un altro telefono si vede ancora, e il pasto si può ripristinare.
+ */
 async function arrangeMeals(
   db: SqlDatabase,
   userId: string,
@@ -184,7 +215,7 @@ async function arrangeMeals(
   const wanted = mealsFor(count);
   for (const slot of slots) {
     if (!wanted.some(({ name }) => name === slot.name)) {
-      await removeMealSlot(db, userId, slot.id, now);
+      await setAsideMealSlot(db, userId, slot.id, now);
     }
   }
   for (const { name, time } of wanted) {

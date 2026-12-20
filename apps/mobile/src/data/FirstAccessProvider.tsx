@@ -6,7 +6,7 @@ import { useSession } from './SessionProvider';
 
 interface FirstAccessValue extends Pick<FirstAccessState, 'needed' | 'landing'> {
   /**
-   * Ricontrolla se serve: lo chiama Oggi quando ha finito di aspettare il ripristino, e il
+   * Ricontrolla se serve: lo chiama Oggi quando il ripristino che aspettava riesce, e il
    * questionario quando la sincronizzazione porta altri dati.
    */
   check: () => void;
@@ -18,8 +18,9 @@ const FirstAccessContext = createContext<FirstAccessValue | null>(null);
 
 /**
  * Il primo accesso guidato (RF-160) dell'utente che ha fatto l'accesso: se serve lo decide
- * `firstAccess.ts`, letto in modo sincrono come il consenso. Compare solo all'avvio o alla fine
- * del ripristino, mai mentre si usa l'app.
+ * `firstAccess.ts`, letto in modo sincrono come il consenso. Compare solo all'avvio dell'app, o
+ * quando riesce il ripristino che Oggi sta aspettando: se riesce più tardi, o con l'utente già
+ * altrove, al prossimo avvio.
  */
 export function FirstAccessProvider({ children }: { children: ReactNode }) {
   const db = useDatabase();
@@ -37,7 +38,7 @@ export function FirstAccessProvider({ children }: { children: ReactNode }) {
 
   const check = useCallback(() => {
     if (userId === null) return;
-    setState({ userId, needed: firstAccessNeeded(db, userId, true), landing: null });
+    setState({ userId, needed: firstAccessNeeded(db, userId), landing: null });
   }, [db, userId]);
 
   const leave = useCallback(

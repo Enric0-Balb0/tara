@@ -35,19 +35,17 @@ const putProfile = (value: string) =>
   );
 
 describe('firstAccessNeeded (RF-160)', () => {
-  it('non prima che il ripristino finisca', async () => {
+  it('non prima che il ripristino riesca', async () => {
     expect(firstAccessNeeded(db, USER)).toBe(false);
-    expect(firstAccessNeeded(db, USER, true)).toBe(false);
     await markRestored(db, USER);
     expect(firstAccessNeeded(db, USER)).toBe(true);
     expect(firstAccessNeeded(db, OTHER)).toBe(false);
   });
 
-  it('senza rete al primo avvio, solo quando l’attesa è finita, anche al riavvio', async () => {
+  it('senza rete al primo avvio no, anche se i predefiniti ci sono già', async () => {
     const offline = async () => ({ kind: 'failed', reason: 'offline' }) as const;
     expect(await restoreThenDefaults(db, USER, offline)).toBe('offline');
-    expect(firstAccessNeeded(db, USER, true)).toBe(true);
-    // Riavvio: il ripristino si riprova, e fino ad allora niente questionario.
+    expect(await ensureDayTypes(db, USER, NOW)).toHaveLength(1);
     expect(firstAccessNeeded(db, USER)).toBe(false);
   });
 
@@ -122,14 +120,41 @@ describe('con il ripristino vero', () => {
     expect((await savedProfile(db, USER))?.goal).toBe('bulk');
   });
 
-  it('saltato senza rete, il profilo del server torna al primo giro riuscito', async () => {
+  it('partito senza rete, lo vede dopo il primo ripristino riuscito, se non ha target', async () => {
     const offline = async () => ({ kind: 'failed', reason: 'offline' }) as const;
     await restoreThenDefaults(db, USER, offline);
-    await skipSetup(db, USER, NOW);
+    await ensureDayTypes(db, USER, NOW);
+    expect(await restore(fakeServer())).toBe('restored');
+    expect(firstAccessNeeded(db, USER)).toBe(true);
+  });
+
+  it('partito senza rete con i target già sul server, non lo vede mai', async () => {
+    const offline = async () => ({ kind: 'failed', reason: 'offline' }) as const;
+    await restoreThenDefaults(db, USER, offline);
+    await ensureDayTypes(db, USER, NOW);
+    expect(firstAccessNeeded(db, USER)).toBe(false);
     const server = fakeServer();
-    server.put('user_setting', profileRow('2026-12-19T10:00:00.000Z'));
+    const stamp = '2026-12-19T10:00:00.000Z';
+    server.put('day_type', {
+      id: 'srv-type',
+      user_id: USER,
+      name: 'Ogni giorno',
+      position: 0,
+      updated_at: stamp,
+      deleted_at: null,
+    });
+    server.put('day_type_target', {
+      id: 'srv-target',
+      user_id: USER,
+      day_type_id: 'srv-type',
+      valid_from: '2026-12-19',
+      ...NONE,
+      kcal: 2200,
+      updated_at: stamp,
+      deleted_at: null,
+    });
     expect(await restore(server)).toBe('restored');
-    expect((await savedProfile(db, USER))?.goal).toBe('bulk');
+    expect(firstAccessNeeded(db, USER)).toBe(false);
   });
 });
 

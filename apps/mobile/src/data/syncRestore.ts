@@ -56,16 +56,13 @@ export async function defaultsAllowed(db: SqlDatabase, userId: string): Promise<
   return (await initialPullDone(db, userId)) || stateIs(db, offlineKey(userId));
 }
 
-/**
- * Com'è finito il ripristino, letto in modo sincrono per la guardia di `_layout.tsx`: `restored`
- * dopo il primo pull, `offline` se l'attesa è finita senza, null se non è ancora finito.
- */
-export function restoreOutcome(db: SqlSyncReader, userId: string): 'restored' | 'offline' | null {
-  const is = (key: string) =>
-    db.getFirstSync<{ value: string }>('SELECT value FROM sync_state WHERE key = ?', key)
-      ?.value === '1';
-  if (is(initialPullKey(userId))) return 'restored';
-  return is(offlineKey(userId)) ? 'offline' : null;
+/** Come `initialPullDone`, ma sincrona: serve alla guardia di `_layout.tsx`. */
+export function initialPullDoneSync(db: SqlSyncReader, userId: string): boolean {
+  const row = db.getFirstSync<{ value: string }>(
+    'SELECT value FROM sync_state WHERE key = ?',
+    initialPullKey(userId),
+  );
+  return row?.value === '1';
 }
 
 /**

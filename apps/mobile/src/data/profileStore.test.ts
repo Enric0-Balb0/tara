@@ -2,8 +2,20 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { EMPTY_PROFILE } from '@/domain/profile';
 
-import { addEntry, type EntryFood, ensureMealSlots } from './diaryStore';
-import { addMealSlot, archiveMealSlot, deleteMealSlot, setMealSlotTime } from './mealSlotsStore';
+import {
+  addEntry,
+  archivedMealSlots,
+  archivedSlotsWithEntries,
+  type EntryFood,
+  ensureMealSlots,
+} from './diaryStore';
+import {
+  addMealSlot,
+  archiveMealSlot,
+  deleteMealSlot,
+  restoreMealSlot,
+  setMealSlotTime,
+} from './mealSlotsStore';
 import { addPlanItem } from './planStore';
 import { exportPersonalData, wipePersonalData } from './privacyStore';
 import {
@@ -18,7 +30,7 @@ import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import { applyRows, withApplying } from './syncApply';
 import { readWireRow } from './syncRows';
-import { addDayType, ensureDayTypes, setTarget, targetOn } from './targetsStore';
+import { addDayType, ensureDayTypes, renameDayType, setTarget, targetOn } from './targetsStore';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
 import { latestWeights, setWeight } from './weightStore';
@@ -297,6 +309,37 @@ describe('saveSetup', () => {
     expect(await mealNames()).toEqual(names);
   });
 
+  it('i pasti in meno si archiviano: si possono ripristinare', async () => {
+    await save(await loadSetup(db, USER, NOW), { meals: 3 });
+    const archived = await archivedMealSlots(db, USER);
+    expect(archived.map((slot) => slot.name)).toEqual(['Spuntino', 'Merenda']);
+    await restoreMealSlot(db, USER, archived[0]!.id, NOW);
+    expect(await mealNames()).toEqual(['Colazione', 'Pranzo', 'Cena', 'Spuntino']);
+  });
+
+  it('una voce arrivata dopo in un pasto archiviato resta visibile nel suo giorno', async () => {
+    await save(await loadSetup(db, USER, NOW), { meals: 4 });
+    const [snack] = await archivedMealSlots(db, USER);
+    await arrive('diary_entry', {
+      id: 'e-ieri',
+      date: '2026-12-19',
+      meal_slot_id: snack!.id,
+      food_id: 'f-rice',
+      food_name: 'Riso',
+      food_state: 'raw',
+      quantity: 80,
+      unit: 'g',
+      nutrients_snapshot: '{"energy_kcal":{"amount":288,"provenance":"ciqual","confidence":1}}',
+      created_at: NOW.toISOString(),
+      updated_at: NOW.toISOString(),
+      deleted_at: null,
+      plan_item_id: null,
+    });
+    expect(await archivedSlotsWithEntries(db, USER, '2026-12-19')).toMatchObject([
+      { name: 'Spuntino' },
+    ]);
+  });
+
   it('il sesto pasto è alle 22:00', async () => {
     await save(await loadSetup(db, USER, NOW), { meals: 6 });
     expect((await ensureMealSlots(db, USER, NOW)).at(-1)?.expectedTime).toBe('22:00');
@@ -350,6 +393,77 @@ describe('saveSetup', () => {
       expect(await save(shown)).toBe('changed');
       expect(await save(await loadSetup(db, USER, NOW))).toBe('saved');
       expect((await targetOn(db, USER, shown.dayTypes[0]!.id, TODAY))?.kcal).toBe(2770);
+    });
+  });
+
+  describe('conta il contenuto, non gli id', () => {
+    /** Il primo ripristino unisce per nome: lo stesso tipo prende l'id del server. */
+    const swapType = async (id: string, name: string) => {
+      const [type] = await ensureDayTypes(db, USER, NOW);
+      await db.runAsync('UPDATE day_type SET id = ?, name = ? WHERE id = ?', id, name, type!.id);
+    };
+
+    it('un tipo di giornata con un altro id è lo stesso se ha lo stesso nome', async () => {
+      const shown = await loadSetup(db, USER, NOW);
+      await swapType('srv-type', 'ogni giorno ');
+      expect(await save(shown)).toBe('saved');
+      expect(await targetOn(db, USER, 'srv-type', TODAY)).toMatchObject(TARGET);
+    });
+
+    it('un tipo che non c’è più, nemmeno per nome, non si sostituisce di nascosto', async () => {
+      const shown = await loadSetup(db, USER, NOW);
+      await swapType('srv-type', 'Allenamento');
+      expect(await save(shown)).toBe('changed');
+      expect(await stored()).toBeNull();
+    });
+
+    it('un tipo rinominato o aggiunto senza target non ferma niente', async () => {
+      const shown = await loadSetup(db, USER, NOW);
+      const typeId = shown.dayTypes[0]!.id;
+      await renameDayType(db, USER, typeId, 'Allenamento', NOW);
+      await addDayType(db, USER, 'Riposo', NOW);
+      expect(await save(shown)).toBe('saved');
+      expect(await targetOn(db, USER, typeId, TODAY)).toMatchObject(TARGET);
+    });
+
+    it('il target di un altro tipo, arrivato intanto, sì', async () => {
+      const shown = await loadSetup(db, USER, NOW);
+      const rest = await addDayType(db, USER, 'Riposo', NOW);
+      await setTarget(db, USER, rest.id, TODAY, TARGET, NOW);
+      expect(await save(shown)).toBe('changed');
+    });
+
+    it('un questionario saltato altrove non porta niente da difendere', async () => {
+      const shown = await loadSetup(db, USER, NOW);
+      await arrive('user_setting', {
+        key: 'profile',
+        value: '{"done_at":"2026-12-20T08:00:00.000Z"}',
+        updated_at: NOW.toISOString(),
+      });
+      expect(await save(shown)).toBe('saved');
+    });
+  });
+
+  describe('solo le misure, senza toccare i target', () => {
+    it('salva profilo e pesata, non i target né i pasti', async () => {
+      const [type] = await ensureDayTypes(db, USER, NOW);
+      await setTarget(db, USER, type!.id, TODAY, { ...TARGET, kcal: 2500 }, NOW);
+      const shown = await loadSetup(db, USER, NOW);
+      expect(await save(shown, { target: null, weightKg: 79.5, meals: null })).toBe('saved');
+      expect(await savedProfile(db, USER)).toMatchObject({ name: 'Marco', height_cm: 178 });
+      expect(await latestWeights(db, USER, 5)).toEqual([{ date: TODAY, kg: 79.5 }]);
+      expect((await targetOn(db, USER, type!.id, TODAY))?.kcal).toBe(2500);
+      expect(await mealNames()).toHaveLength(5);
+    });
+
+    it('un target cambiato intanto non le ferma, un profilo arrivato sì', async () => {
+      const shown = await loadSetup(db, USER, NOW);
+      await setTarget(db, USER, shown.dayTypes[0]!.id, TODAY, TARGET, NOW);
+      expect(await save(shown, { target: null })).toBe('saved');
+      expect(await save(shown, { target: null, profile: { ...CHOICE, name: 'Anna' } })).toBe(
+        'changed',
+      );
+      expect((await savedProfile(db, USER))?.name).toBe('Marco');
     });
   });
 

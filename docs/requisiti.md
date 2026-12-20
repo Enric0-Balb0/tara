@@ -154,7 +154,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
-| RF-160 | Primo accesso guidato in tre schermate, saltabili: obiettivo (Cut, Mantenimento, Bulk) e nome facoltativo; sesso per il calcolo, età, altezza, peso, allenamenti a settimana e pasti al giorno; target proposti, da usare o da modificare nel Piano. Compare una volta sola, a chi non ha ancora un target; si rifà dal Profilo, «Obiettivo e misure» (approvato da Enrico il 20/12/2026). | M | F1 |
+| RF-160 | Primo accesso guidato in tre schermate, saltabili: obiettivo (Cut, Mantenimento, Bulk) e nome facoltativo; sesso per il calcolo, età, altezza, peso, allenamenti a settimana e pasti al giorno; target proposti, da usare o da modificare nel Piano. Compare una volta sola, a chi non ha ancora un target, e solo dopo che il primo ripristino è riuscito: chi parte senza rete lo vede al primo avvio successivo. Si rifà dal Profilo, «Obiettivo e misure», dove si possono anche salvare solo le misure senza toccare i target (approvato da Enrico il 20/12/2026). | M | F1 |
 
 **Calcolo dei target proposti (RF-160).** È una stima fatta sul telefono, che l'utente conferma o cambia:
 
@@ -164,7 +164,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 - Calorie alla decina e macro interi. Niente proposta per l'acqua.
 - Limiti: età 18–100 anni, altezza 120–230 cm, peso 30–300 kg.
 
-**Dati del profilo (RF-160).** Nome, obiettivo, sesso, anno di nascita (ricavato dall'età), altezza e allenamenti stanno in una sola impostazione (`user_setting`, chiave `profile`); il peso è la pesata di oggi (RF-70). Chi salta ha solo la data. I pasti si cambiano solo al primo accesso, se sono ancora i predefiniti e nessuno è stato usato.
+**Dati del profilo (RF-160).** Nome, obiettivo, sesso, anno di nascita (ricavato dall'età), altezza e allenamenti stanno in una sola impostazione (`user_setting`, chiave `profile`); il peso è la pesata di oggi (RF-70). Chi salta ha solo la data. I pasti si cambiano solo al primo accesso, se sono ancora i predefiniti e nessuno è stato usato; quelli in meno si archiviano (RF-40).
 
 ### Acqua
 

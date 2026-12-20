@@ -7,19 +7,17 @@ import { parseProfile } from '@/domain/profile';
 
 import { PROFILE_KEY } from './profileStore';
 import type { SqlSyncReader } from './sql';
-import { restoreOutcome } from './syncRestore';
+import { initialPullDoneSync } from './syncRestore';
 
 /**
- * Se mostrare il questionario: il ripristino è finito, non c'è un profilo e nessun tipo di
+ * Se mostrare il questionario: il primo ripristino è riuscito, non c'è un profilo e nessun tipo di
  * giornata ha mai avuto un target. Sincrona, come il consenso: la guardia di `_layout.tsx` apre
  * subito la schermata giusta.
  *
- * Senza rete il ripristino finisce quando Oggi smette di aspettarlo: vale solo con `waited`,
- * perché a ogni avvio Oggi lo riprova, e i dati che arrivano possono dire che non serve.
+ * Senza rete al primo avvio no: i target potrebbero essere sul server, e qui non si saprebbe.
  */
-export function firstAccessNeeded(db: SqlSyncReader, userId: string, waited = false): boolean {
-  const restore = restoreOutcome(db, userId);
-  if (restore === null || (restore === 'offline' && !waited)) return false;
+export function firstAccessNeeded(db: SqlSyncReader, userId: string): boolean {
+  if (!initialPullDoneSync(db, userId)) return false;
   const found = db.getFirstSync<{ profile: string | null; targets: number }>(
     `SELECT (SELECT value FROM user_setting WHERE user_id = ? AND key = ?) AS profile,
        EXISTS (SELECT 1 FROM day_type_target AS g

@@ -4,7 +4,13 @@ import { AccessibilityInfo, Alert, BackHandler, ScrollView, StyleSheet, View } f
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/DatabaseProvider';
-import { loadSetup, saveSetup, type SetupData, skipSetup } from '@/data/profileStore';
+import {
+  loadSetup,
+  sameDayType,
+  saveSetup,
+  type SetupData,
+  skipSetup,
+} from '@/data/profileStore';
 import { useSession } from '@/data/SessionProvider';
 import { useSync } from '@/data/SyncProvider';
 import {
@@ -16,6 +22,7 @@ import {
   weightToSave,
 } from '@/domain/profileForm';
 import { startingTargets } from '@/domain/startingTargets';
+import { stepSettled } from '@/domain/stepGuard';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -52,6 +59,9 @@ interface Props {
   onSaved: (edit: boolean) => void;
 }
 
+/** Cosa si salva: i target, i target da ritoccare nel Piano, o solo nome e misure. */
+type Save = 'use' | 'edit' | 'measures';
+
 /**
  * Obiettivo, misure e target proposti (RF-160; docs/design.md, "Primo accesso"): le stesse tre
  * schermate al primo accesso e dal Profilo. Non si scrive niente finché non si conferma la
@@ -73,12 +83,14 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
   const [tried, setTried] = useState<ReadonlySet<number>>(new Set());
   const [chosenTypeId, setChosenTypeId] = useState<string | undefined>(undefined);
   const [failed, setFailed] = useState(false);
-  const [saving, setSaving] = useState<'use' | 'edit' | 'skip' | null>(null);
+  const [saving, setSaving] = useState<Save | 'skip' | null>(null);
   // Una scrittura alla volta: lo stato arriva solo al render successivo.
   const writing = useRef(false);
   // Da quando si scrive qualcosa, i dati in arrivo non cambiano più i campi sotto le dita.
   const touched = useRef(false);
   const latest = useRef(0);
+  // Quando è cambiata la schermata: un doppio tocco su "Continua" non conferma la successiva.
+  const changedAt = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     if (userId === undefined) return;
@@ -111,11 +123,17 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
   }, [lastSuccessAt, load]);
 
   const goTo = useCallback((next: number) => {
+    changedAt.current = Date.now();
     setStep(next);
     AccessibilityInfo.announceForAccessibility(
       `Passo ${next + 1} di ${STEPS.length}, ${STEPS[next]?.title ?? ''}`,
     );
   }, []);
+
+  // Si riparte da quando la schermata nuova è davvero montata: disegnarla può richiedere tempo.
+  useEffect(() => {
+    changedAt.current = Date.now();
+  }, [step]);
 
   // Il tasto indietro di Android torna alla schermata prima; dalla prima fa quello di sempre.
   useFocusEffect(
@@ -145,11 +163,12 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
   const meals = first && data?.mealsFree ? form.meals : null;
 
   function next() {
+    if (!stepSettled(changedAt.current, Date.now())) return;
     if (step === 0 ? form.goal !== null : measures !== null) goTo(step + 1);
     else setTried((current) => new Set(current).add(step));
   }
 
-  async function write(kind: 'use' | 'edit' | 'skip', task: (owner: string) => Promise<void>) {
+  async function write(kind: Save | 'skip', task: (owner: string) => Promise<void>) {
     if (userId === undefined || writing.current) return;
     writing.current = true;
     setSaving(kind);
@@ -176,11 +195,12 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
     });
   }
 
-  function save(edit: boolean) {
+  function save(kind: Save) {
     const { goal } = form;
+    if (!stepSettled(changedAt.current, Date.now())) return;
     if (data === null || dayType === null || goal === null) return;
     if (measures === null || proposal === null) return;
-    void write(edit ? 'edit' : 'use', async (owner) => {
+    void write(kind, async (owner) => {
       const now = new Date();
       const result = await saveSetup(
         db,
@@ -189,27 +209,28 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
           profile: profileFromForm(form, goal, measures, now.getFullYear()),
           weightKg: weightToSave(form, recentKg),
           dayTypeId: dayType.id,
-          target: proposal.target,
+          target: kind === 'measures' ? null : proposal.target,
           meals,
         },
         data,
         now,
       );
       if (result === 'saved') {
-        onSaved(edit);
+        onSaved(kind === 'edit');
         return;
       }
       // Sono cambiati i dati sotto: si mostrano quelli di adesso, e decide l'utente.
       touched.current = true;
       const loaded = await loadSetup(db, owner, now);
       setData(loaded);
+      setChosenTypeId(sameDayType(loaded.dayTypes, dayType)?.id);
       setForm((current) => refreshWeight(current, recentKg, loaded.weight?.kg ?? null));
       Alert.alert(
         'Sono arrivati altri dati',
-        'La sincronizzazione ha portato profilo, peso o target da un altro telefono. Tieni quelli, oppure ricontrolla la proposta: se la confermi, li sostituisce.',
+        'La sincronizzazione ha portato novità da un altro telefono: profilo, peso, target o tipi di giornata. Ricontrolla la proposta: se la confermi, le sostituisce. Se tieni quelle arrivate, ciò che hai scritto qui si perde.',
         [
           { text: 'Ricontrolla', style: 'cancel' },
-          { text: 'Tieni quelli', onPress: close },
+          { text: 'Tieni quelle arrivate', onPress: close },
         ],
       );
     });
@@ -328,18 +349,29 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
           ) : null}
           {ready && step === 2 ? (
             <View style={styles.actions}>
+              {first ? null : (
+                <Button
+                  kind="quiet"
+                  label="Salva solo le misure"
+                  accessibilityLabel="Salva solo le misure, senza cambiare i target"
+                  testID="salva-misure"
+                  onPress={() => save('measures')}
+                  disabled={busy}
+                  loading={saving === 'measures'}
+                />
+              )}
               <Button
                 kind="secondary"
                 label={first ? 'Modifica prima di iniziare' : 'Usa e modifica nel Piano'}
                 testID="modifica-target"
-                onPress={() => save(true)}
+                onPress={() => save('edit')}
                 disabled={busy || proposal === null}
                 loading={saving === 'edit'}
               />
               <Button
                 label="Usa questi target"
                 testID="usa-target"
-                onPress={() => save(false)}
+                onPress={() => save('use')}
                 disabled={busy || proposal === null}
                 loading={saving === 'use'}
               />

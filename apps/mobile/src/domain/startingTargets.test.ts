@@ -281,6 +281,14 @@ describe('explainStartingTargets', () => {
     expect(note).toBe('Proteine e grassi sono contati su 95 kg, in rapporto alla tua altezza.');
   });
 
+  it('tace se, al chilo, è il peso scritto', () => {
+    // BMI 30,1: 30 × 1,65² = 81,7 kg, che si leggerebbe 82.
+    const measures: Measures = { ...WOMAN, weightKg: 82 };
+    expect(explain('maintenance', measures)).toHaveLength(1);
+    expect(explain('maintenance', { ...measures, weightKg: 82.4 })).toHaveLength(1);
+    expect(explain('maintenance', { ...measures, weightKg: 84 })[1]).toContain('contati su 82 kg');
+  });
+
   it('dice quando ha agito il minimo di calorie', () => {
     const [formula, note] = explain('cut', SMALL_WOMAN);
     expect(formula).not.toContain('20%');

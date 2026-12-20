@@ -47,7 +47,7 @@ export interface StartingTargets {
   /** I grammi per chilo usati davvero: meno del solito se non ci stavano nelle calorie. */
   proteinPerKg: number;
   fatPerKg: number;
-  /** Il peso su cui si contano proteine e grassi, se non è quello scritto. */
+  /** Il peso su cui si contano proteine e grassi, se al chilo non è quello scritto. */
   referenceKg: number | null;
   /**
    * Cosa ha frenato il Cut: `basal` si è fermato al metabolismo basale, `minimum` al minimo di
@@ -100,8 +100,7 @@ export function startingTargets(goal: Goal, measures: Measures): StartingTargets
       ? cutKcal(basal, maintenance, sex, bmi < LOW_BMI)
       : { kcal: roundKcal(maintenance * GOAL_FACTOR[goal]), limit: null };
 
-  const heavy = bmi > REFERENCE_BMI;
-  const kg = heavy ? REFERENCE_BMI * squareMetres : weightKg;
+  const kg = bmi > REFERENCE_BMI ? REFERENCE_BMI * squareMetres : weightKg;
   // Per lasciare posto ai carboidrati si riducono prima i grassi, poi le proteine, di quanto basta.
   const room = kcal - MIN_CARBS_G * KCAL_PER_GRAM.carbs;
   const usualProteinKcal = Math.round(PROTEIN_PER_KG.usual * kg) * KCAL_PER_GRAM.protein;
@@ -115,7 +114,7 @@ export function startingTargets(goal: Goal, measures: Measures): StartingTargets
     target: { kcal, protein_g: protein.grams, carbs_g, fat_g: fat.grams },
     proteinPerKg: protein.perKg,
     fatPerKg: fat.perKg,
-    referenceKg: heavy ? kg : null,
+    referenceKg: Math.round(kg) === Math.round(weightKg) ? null : kg,
     limit,
   };
 }
