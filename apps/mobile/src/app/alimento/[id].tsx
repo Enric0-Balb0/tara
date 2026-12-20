@@ -12,7 +12,7 @@ import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
-import { type FoodDetail, getFood, getVariant } from '@/data/catalogStore';
+import { type FoodDetail, getFood } from '@/data/catalogStore';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { addEntry, ensureMealSlots, lastQuantity, type MealSlot } from '@/data/diaryStore';
 import { addItem as addRecipeItem, getDraft } from '@/data/recipeDraft';
@@ -59,7 +59,6 @@ export default function FoodScreen() {
   const userId = session?.user.id;
   // undefined: si sta leggendo; null: l'alimento non c'è.
   const [food, setFood] = useState<FoodDetail | null | undefined>(undefined);
-  const [variantId, setVariantId] = useState<string | null>(null);
   const [slots, setSlots] = useState<MealSlot[]>([]);
   const [slotId, setSlotId] = useState<string | undefined>(params.slot);
   // L'ultima quantità vale solo per l'alimento e il pasto per cui è stata letta: cambiando
@@ -82,19 +81,12 @@ export default function FoodScreen() {
   const load = useCallback(
     async (isCurrent: () => boolean) => {
       const found = await getFood(db, id);
-      const other =
-        // La variante sta nel catalogo condiviso: per un alimento personale porterebbe a
-        // un generico con lo stesso nome, non a un prodotto dell'utente.
-        found && !found.personal && found.state !== 'not_applicable'
-          ? await getVariant(db, found.name, found.state === 'raw' ? 'cooked' : 'raw')
-          : null;
       const detail =
         found?.source === 'recipe' && userId !== undefined
           ? await recipeDetail(db, userId, id)
           : null;
       if (!isCurrent()) return;
       setFood(found);
-      setVariantId(other);
       setRecipe(detail);
       if (detail?.yield.mode === 'weight') {
         setCookedText(String(detail.yield.cookedWeightG).replace('.', ','));
@@ -479,17 +471,6 @@ export default function FoodScreen() {
         }
         onConfirmAndContinue={params.ricetta ? undefined : (quantity) => void add(quantity, true)}
         onClose={() => setSheetOpen(false)}
-        onChangeState={
-          variantId === null
-            ? undefined
-            : (state) => {
-                if (state === food.state) return;
-                // Le coppie sono uniche (getVariant): la variante della variante è l'alimento
-                // di partenza, già noto prima che la nuova scheda finisca di caricarsi.
-                setVariantId(food.id);
-                router.setParams({ id: variantId });
-              }
-        }
       />
     </View>
   );

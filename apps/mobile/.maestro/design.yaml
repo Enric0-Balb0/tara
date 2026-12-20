@@ -23,6 +23,13 @@ tags:
     visible: Componenti
     timeout: 10000
 - assertVisible: "Albume d'uovo"
+# Il foglio di un alimento cotto lo dice accanto al nome, senza offrire il crudo.
+- tapOn: "Albume d'uovo, cotto, .*"
+- assertVisible: Chiudi
+- assertVisible: cotto
+- assertNotVisible: Crudo
+- takeScreenshot: screenshots/design-foglio-cotto
+- tapOn: Chiudi
 - scrollUntilVisible:
     element: di cui zuccheri
 - takeScreenshot: screenshots/design-catalogo

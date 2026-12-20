@@ -377,24 +377,3 @@ export async function getFood(db: SqlDatabase, id: string): Promise<FoodDetail |
     barcode: food.barcode,
   };
 }
-
-/**
- * La variante cruda o cotta di un alimento: nel catalogo hanno lo stesso nome e lo stato è
- * un campo (principio 4). Solo se il nome ha esattamente un crudo e un cotto: con più
- * preparazioni dello stesso nome (es. broccoli al vapore e bolliti) si sceglierebbe a caso,
- * e il ritorno non porterebbe sempre all'alimento di partenza.
- */
-export async function getVariant(
-  db: SqlDatabase,
-  name: string,
-  state: 'raw' | 'cooked',
-): Promise<string | null> {
-  const rows = await db.getAllAsync<{ id: string; state: FoodState }>(
-    "SELECT id, state FROM food WHERE user_id IS NULL AND name = ? AND state IN ('raw', 'cooked')",
-    name,
-  );
-  const raw = rows.filter((row) => row.state === 'raw');
-  const cooked = rows.filter((row) => row.state === 'cooked');
-  if (raw.length !== 1 || cooked.length !== 1) return null;
-  return (state === 'raw' ? raw[0]?.id : cooked[0]?.id) ?? null;
-}
