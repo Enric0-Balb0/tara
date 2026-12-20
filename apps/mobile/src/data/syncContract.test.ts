@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { initDatabase, PERSONAL_TABLES } from './schema';
+import { initDatabase, MIGRATIONS, PERSONAL_TABLES } from './schema';
 import type { SqlDatabase } from './sql';
 import { CONTRACT_VERSION, localOnlyColumns, SYNC_TABLES, syncKey } from './syncContract';
 import { openTestDatabase } from './testing/nodeDatabase';
@@ -14,6 +14,8 @@ interface ContractTable {
   key: string[];
   columns: Record<string, string>;
   local_only: string[];
+  /** Colonne che un'app vecchia non manda: sul server valgono NULL. */
+  optional?: string[];
 }
 
 const contract = JSON.parse(
@@ -55,6 +57,21 @@ describe('sync contract', () => {
       for (const key of declared!.key) {
         expect(declared!.columns[key], `${table}.${key}`).toBeDefined();
       }
+    }
+  });
+
+  it('lets only the pieces be missing from a row, never a column of schema 17', async () => {
+    // Schema 17 è il minimo del server: tutto ciò che c'era allora è obbligatorio.
+    const old = openTestDatabase();
+    for (const migration of MIGRATIONS.slice(0, 17)) await old.execAsync(migration);
+    for (const table of contract.order) {
+      const info = await old.getAllAsync<{ name: string }>(
+        'SELECT name FROM pragma_table_info(?)',
+        table,
+      );
+      const known = new Set(info.map((column) => column.name));
+      const added = Object.keys(contract.tables[table]!.columns).filter((c) => !known.has(c));
+      expect(contract.tables[table]!.optional ?? [], table).toEqual(added);
     }
   });
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import itertools
 import json
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,9 @@ TABLES: list[str] = CONTRACT["order"]
 
 SERVER_ONLY = ("server_seq", "origin_device", "received_at")
 """Colonne che esistono solo sul server, su ogni tabella sincronizzata."""
+
+PIECE_COLUMNS = ("pieces", "piece_name")
+"""Le quantità a pezzi (RF-41), che le app e le immagini di prima non conoscono."""
 
 EXAMPLE_USER = CONTRACT["tables"]["meal_slot"]["example"]["user_id"]
 EXAMPLE_GENERIC = CONTRACT["tables"]["diary_entry"]["example"]["food_id"]
@@ -122,11 +126,15 @@ def example_rows(user_id: uuid.UUID, generic_food: uuid.UUID) -> dict[str, dict[
 
 
 def insert_user_rows(
-    db: Executor, user_id: uuid.UUID, generic_food: uuid.UUID
+    db: Executor, user_id: uuid.UUID, generic_food: uuid.UUID, without: Sequence[str] = ()
 ) -> dict[str, dict[str, Any]]:
     """Una riga d'esempio per tabella per `user_id` (che deve esistere in `app_user`), più
-    l'alimento della ricetta. Restituisce le righe scritte, con i nomi del filo."""
-    rows = example_rows(user_id, generic_food)
+    l'alimento della ricetta. Restituisce le righe scritte, con i nomi del filo. `without`
+    sono colonne da non scrivere, per uno schema che ancora non le ha."""
+    rows = {
+        table: {c: v for c, v in row.items() if c not in without}
+        for table, row in example_rows(user_id, generic_food).items()
+    }
     recipe_food = rows.pop("recipe_food")
     for table in TABLES:
         if table == "food":

@@ -55,7 +55,7 @@ Un nuovo prodotto entra nel catalogo da barcode, foto dell'etichetta o inserimen
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
 | RF-01 | Catalogo di alimenti generici importato da CIQUAL 2025 con nomi in italiano; USDA FoodData Central si aggiunge quando manca un generico usato davvero. | M | F0 |
-| RF-02 | Prodotti di marca con nome, marca, categoria, barcode, unità base (g o ml), porzione dichiarata e alimento generico di riferimento. Fatti: nome, marca, unità, porzione (grammi o ml e nome facoltativo, che nel foglio dei grammi diventa la scorciatoia «1 vasetto · 150 g»); restano da fare la categoria (RF-05) e il generico di riferimento (RF-17). | M | F1 |
+| RF-02 | Prodotti di marca con nome, marca, categoria, barcode, unità base (g o ml), porzione dichiarata e alimento generico di riferimento. Fatti: nome, marca, unità, porzione (grammi o ml e nome facoltativo, che nel foglio della quantità è il peso di un pezzo, RF-41, e la scorciatoia «1 vasetto · 150 g»); restano da fare la categoria (RF-05) e il generico di riferimento (RF-17). | M | F1 |
 | RF-03 | Valori nutrizionali salvati per 100 g o 100 ml, un record per nutriente con provenienza e confidenza. | M | F0 |
 | RF-04 | Varianti crudo e cotto come alimenti distinti, etichettate nella ricerca; il crudo è la variante predefinita. Un alimento personale nuovo, a mano o dal barcode, si pesa così com'è (n.a.) e il form non chiede lo stato: la variante cotta di un prodotto è un altro alimento; uno già salvato come crudo o cotto tiene il suo stato anche dopo una modifica. Si registra l'alimento scelto nella ricerca: aggiungendolo a un pasto non si cambia tra crudo e cotto, che restano due risultati, prima il crudo (deciso da Enrico il 19/12/2026 dopo la prova sul telefono). | M | F1 |
 | RF-05 | Categoria scelta da una tassonomia fissa, non testo libero. | M | F1 |
@@ -108,7 +108,7 @@ Un ingrediente liquido si inserisce in ml e la ricetta lo somma come se 1 ml pes
 | RF-31 | Registrazione con un tap, con quantità modificabili prima di confermare. | M | F1 |
 | RF-32 | Creazione di un pasto salvato a partire da un pasto già registrato nel diario. | S | F1 |
 
-Scelte: le voci del pasto salvato tengono alimento, stato, quantità e unità, non i valori nutrizionali, che si leggono dall'alimento nel momento della registrazione (poi la voce di diario ha il suo snapshot). Un alimento che non c'è più o è stato eliminato si salta: il foglio lo segna "non c'è più" e, a registrazione fatta, si dice quante voci sono state saltate; se non ne resta nessuna non si registra niente. Cambiare i grammi nel foglio vale solo per quella registrazione e non modifica il pasto salvato (si modifica dalla Dispensa). Dalla ricerca vuota i pasti salvati si offrono solo arrivando da un pasto di Oggi, non dal piano né dalla scelta di un ingrediente.
+Scelte: le voci del pasto salvato tengono alimento, stato, quantità (con i pezzi, se si è contato così) e unità, non i valori nutrizionali, che si leggono dall'alimento nel momento della registrazione (poi la voce di diario ha il suo snapshot). Un alimento che non c'è più o è stato eliminato si salta: il foglio lo segna "non c'è più" e, a registrazione fatta, si dice quante voci sono state saltate; se non ne resta nessuna non si registra niente. Cambiare la quantità nel foglio vale solo per quella registrazione e non modifica il pasto salvato (si modifica dalla Dispensa). Dalla ricerca vuota i pasti salvati si offrono solo arrivando da un pasto di Oggi, non dal piano né dalla scelta di un ingrediente.
 
 ## Diario, obiettivi, acqua e integratori
 
@@ -119,15 +119,21 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
 | RF-40 | Voci organizzate per data e slot pasto; numero e nomi degli slot configurabili. Un pasto con voci non si elimina: si archivia (sparisce dai pasti futuri e Oggi lo mostra solo nei giorni in cui ha voci) e si ripristina. I nomi dei pasti attivi sono unici. I pasti si gestiscono dal Piano: aggiunta, nome, orario, ordine, archivio e ripristino; la voce del Profilo che portava alla stessa schermata non c'è più (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). | M | F1 |
-| RF-41 | Quantità in grammi o ml con tastierino numerico in primo piano; porzioni come scorciatoia per alimenti a pezzo (porzione dichiarata dell'alimento, con plurale italiano) e ricette a porzioni; per ogni ricetta anche la scorciatoia «Tutta» con il peso intero. | M | F1 |
+| RF-41 | Quantità in grammi o ml con tastierino numerico in primo piano, o a pezzi: una scelta «Grammi / Pezzi» uguale per ogni alimento, con il nome del pezzo accanto al numero («2 uova», plurale italiano) e i decimali («1,5 uova»), nel diario, nel piano, nei pasti salvati e negli ingredienti delle ricette (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). Il peso di un pezzo si chiede la prima volta e si ricorda. Di una ricetta a porzioni il pezzo è la porzione, calcolata; per ogni ricetta anche la scorciatoia «Tutta» con il peso intero. Regole sotto la tabella. | M | F1 |
 | RF-42 | Quantità proposta = ultima usata per quell'alimento nello stesso slot. | M | F1 |
 | RF-43 | Snapshot dei valori nutrizionali al momento della registrazione: modifiche successive ad alimenti o ricette non alterano il passato. | M | F1 |
 | RF-44 | Preferiti, recenti, copia di un pasto da un altro giorno, copia di una giornata intera. | M | F1 |
 | RF-45 | Riepilogo di kcal e macro consumati, target e residuo, per pasto e per giornata. | M | F1 |
 | RF-46 | Inserimento testuale rapido ("riso 80 pollo 200 olio 10") con parser deterministico sul catalogo personale; voci ambigue risolte con una scelta. | S | F2 |
-| RF-47 | Immagine della giornata da condividere, nello stile dell'app e non più come etichetta (deciso da Enrico il 19/12/2026 dopo la prova sul telefono): data e tipo di giornata, kcal, macro e acqua contro i target con le barre, una scheda per pasto con kcal, proteine, voci e grammi, attribuzione delle fonti per intero. Sempre nel tema chiaro, senza dati personali. Fatto: su main con #103 il 13/12; il PNG passa da `cache/tara-share`, che si cancella all'uscita. | S | F1 |
+| RF-47 | Immagine della giornata da condividere, nello stile dell'app e non più come etichetta (deciso da Enrico il 19/12/2026 dopo la prova sul telefono): data e tipo di giornata, kcal, macro e acqua contro i target con le barre, una scheda per pasto con kcal, proteine e voci con la quantità in grammi o a pezzi (RF-41), attribuzione delle fonti per intero. Sempre nel tema chiaro, senza dati personali. Fatto: su main con #103 il 13/12; il PNG passa da `cache/tara-share`, che si cancella all'uscita. | S | F1 |
 | RF-48 | Calendario in Oggi: toccare la data apre il mese, da lunedì a domenica, con mese precedente e successivo e «Oggi»; ogni giorno con voci mostra quanto del suo target di calorie è registrato (al massimo pieno, senza giudizi), un giorno con voci ma senza target un segno diverso, e sotto c'è il riepilogo del giorno in vista. Scegliere un giorno, anche futuro, lo apre; le frecce di un giorno restano. Chiesto da Enrico il 20/12/2026 dopo la prova sul telefono. | M | F1 |
 | RF-130 | Piano alimentare per tipo di giornata: pasti con alimenti e grammi; il diario del giorno parte dal piano con voci previste, confermabili una per una o per pasto, modificabili e sostituibili. Gli alimenti nel piano sono facoltativi: il piano di base ha solo target, acqua e pasti, e un interruttore nel Piano aggiunge gli alimenti (spento di base, acceso per chi ne aveva già). Spento, Piano e Oggi non li mostrano, ma restano salvati, sincronizzati e nell'export (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). | M | F1 |
+
+**Quantità a pezzi (RF-41).** I grammi restano la verità: si salvano sempre e tutti i calcoli usano solo quelli. I pezzi e il loro nome si salvano accanto, come una fotografia:
+- Cambiare dopo il peso di un uovo non tocca le voci già registrate. Riaprendo una voce a pezzi il peso di un pezzo è quello ricordato, se dà ancora gli stessi grammi, altrimenti quello di allora (grammi diviso pezzi).
+- Ogni copia (conferma dal piano, pasto salvato, copia da ieri, ricetta duplicata) porta con sé i pezzi. Cambiare la quantità in grammi li toglie.
+- Il peso ricordato di un alimento personale è la sua porzione dichiarata (RF-02); quello di un generico è un'impostazione dell'utente. Una ricetta con la resa a peso si registra solo in grammi.
+- Il foglio si apre nell'unità usata l'ultima volta per l'alimento. «Ultima volta» ripropone i pezzi solo se il pezzo ha ancora lo stesso nome e lo stesso peso; altrimenti i grammi di allora, e il foglio si apre a pezzi ma vuoto. Cambiare unità converte il valore; i grammi sono sempre interi.
 
 ### Target, tipi di giornata e fasi della dieta
 
@@ -356,15 +362,16 @@ nutrient             code, name_it, unit, display_order
 nutrient_value       food_id, nutrient_code, amount_per_100, provenance
                      (label|open_food_facts|reference|estimated|manual), confidence (0–1)
 recipe               food_id, yield_mode (portions|weight), portions, cooked_weight_g
-recipe_item          recipe_id, ingredient_food_id, grams_raw
+recipe_item          recipe_id, ingredient_food_id, grams_raw, pieces, piece_name
 saved_meal           id, user_id, name, created_at, updated_at, deleted_at
 saved_meal_item      id, user_id, saved_meal_id, food_id, food_name, food_state, quantity,
-                     unit (g|ml), position, created_at, updated_at, deleted_at
+                     pieces, piece_name, unit (g|ml), position, created_at, updated_at, deleted_at
 label_scan           id, user_id, image_refs, extraction_json, model, prompt_version, cost, created_at
 
 -- Diario e obiettivi
 meal_slot            id, user_id, name, position, expected_time
 diary_entry          id, user_id, date, meal_slot_id, food_id, quantity, unit,
+                     pieces, piece_name (come si è inserita la quantità, RF-41; anche in plan_item),
                      nutrients_snapshot (jsonb), is_estimated, is_planned, created_at
 diet_phase           id, user_id, kind (bulk|cut|maintenance|reverse|minicut|diet_break),
                      start_date, end_date, goal_weight_kg, target_rate_pct_week, cardio_target_json
@@ -374,7 +381,8 @@ day_type_target      id, day_type_id, valid_from, kcal, protein_g, carbs_g, fat_
 day_plan             id, user_id, date, day_type_id
 water_entry          id, user_id, date, ml, created_at, updated_at, deleted_at
 day_type_water       id, user_id, day_type_id, ml, updated_at, deleted_at  (uno attivo per tipo)
-user_setting         user_id, key, value, updated_at  (es. water_increments, macro_colors, plan_foods)
+user_setting         user_id, key, value, updated_at  (es. water_increments, macro_colors, plan_foods,
+                     piece:<food_id> con il peso di un pezzo di un generico)
 consent_record       id, user_id, purpose, policy_version, app_version, age_confirmed,
                      granted_at, revoked_at, created_at, updated_at, deleted_at
 

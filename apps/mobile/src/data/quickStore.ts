@@ -5,6 +5,7 @@
 
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { newId } from '@/domain/ids';
+import { type Amount, piecesOf } from '@/domain/pieces';
 
 import type { SqlDatabase } from './sql';
 
@@ -15,20 +16,28 @@ export interface QuickFood {
 }
 
 export interface RecentFood extends QuickFood {
-  lastQuantity: number;
+  /** L'ultima quantità registrata, in qualunque pasto. */
+  last: Amount;
   unit: BaseUnit;
 }
 
-/** Gli ultimi alimenti registrati, uno per alimento, con l'ultimo peso usato. */
+/** Gli ultimi alimenti registrati, uno per alimento, con l'ultima quantità usata. */
 export async function recentFoods(
   db: SqlDatabase,
   userId: string,
   limit: number,
 ): Promise<RecentFood[]> {
   // Per ogni alimento la voce più recente; poi gli alimenti dal più recente.
-  return db.getAllAsync<RecentFood>(
+  const rows = await db.getAllAsync<
+    QuickFood & {
+      quantity: number;
+      pieces: number | null;
+      piece_name: string | null;
+      unit: BaseUnit;
+    }
+  >(
     `SELECT e.food_id AS foodId, e.food_name AS foodName, e.food_state AS foodState,
-            e.quantity AS lastQuantity, e.unit AS unit
+            e.quantity, e.pieces, e.piece_name, e.unit
      FROM diary_entry AS e
        JOIN meal_slot AS s ON s.id = e.meal_slot_id AND s.user_id = e.user_id AND s.deleted_at IS NULL
      WHERE e.user_id = ? AND e.deleted_at IS NULL
@@ -45,6 +54,10 @@ export async function recentFoods(
     userId,
     limit,
   );
+  return rows.map(({ quantity, pieces, piece_name: name, ...food }) => ({
+    ...food,
+    last: { quantity, pieces: piecesOf(pieces, name) },
+  }));
 }
 
 export async function isFavorite(
@@ -110,7 +123,7 @@ export async function favorites(db: SqlDatabase, userId: string): Promise<QuickF
 
 /**
  * Copia le voci di un giorno (tutte, o di un pasto) in un altro, come voci nuove con gli stessi
- * pesi e valori. Le copie non confermano il piano: sono registrate a mano. Restituisce quante.
+ * pesi, pezzi e valori. Le copie non confermano il piano: sono registrate a mano. Restituisce quante.
  */
 export async function copyEntries(
   db: SqlDatabase,
@@ -138,9 +151,10 @@ export async function copyEntries(
   ]);
   await db.runAsync(
     `INSERT INTO diary_entry (id, user_id, date, meal_slot_id, food_id, food_name, food_state,
-       quantity, unit, nutrients_snapshot, plan_item_id, created_at, updated_at)
+       quantity, pieces, piece_name, unit, nutrients_snapshot, plan_item_id, created_at,
+       updated_at)
      SELECT v.column1, e.user_id, ?, e.meal_slot_id, e.food_id, e.food_name, e.food_state,
-            e.quantity, e.unit, e.nutrients_snapshot, NULL, v.column3, v.column3
+            e.quantity, e.pieces, e.piece_name, e.unit, e.nutrients_snapshot, NULL, v.column3, v.column3
      FROM (VALUES ${rows.map(() => '(?, ?, ?)').join(', ')}) AS v
        JOIN diary_entry AS e ON e.id = v.column2`,
     input.toDate,

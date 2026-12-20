@@ -7,6 +7,7 @@
 
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { newId } from '@/domain/ids';
+import { type Pieces, piecesOf } from '@/domain/pieces';
 import { recipeValues, type RecipeYield } from '@/domain/recipe';
 import { searchKey } from '@/domain/search';
 
@@ -16,7 +17,7 @@ export interface RecipeInput {
   name: string;
   yield: RecipeYield;
   /** Ingredienti in ordine, a crudo. */
-  items: { foodId: string; gramsRaw: number }[];
+  items: { foodId: string; gramsRaw: number; pieces?: Pieces | null }[];
 }
 
 export interface RecipeDetail {
@@ -31,6 +32,8 @@ export interface RecipeDetail {
     /** 'ml' per un liquido: nel totale della ricetta 1 ml vale 1 g. */
     foodBaseUnit: BaseUnit;
     gramsRaw: number;
+    /** Come si è inserita la quantità (RF-41): "2 uova"; null se in grammi. */
+    pieces: Pieces | null;
   }[];
   totalWeightG: number;
   servingG: number | null;
@@ -125,14 +128,16 @@ async function insertRecipeRows(
   }
   for (const [position, item] of input.items.entries()) {
     await db.runAsync(
-      `INSERT INTO recipe_item (id, user_id, recipe_id, ingredient_food_id, grams_raw, position,
-         created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO recipe_item (id, user_id, recipe_id, ingredient_food_id, grams_raw, pieces,
+         piece_name, position, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       newId(now.getTime()),
       userId,
       id,
       item.foodId,
       item.gramsRaw,
+      item.pieces?.count ?? null,
+      item.pieces?.name ?? null,
       position,
       at,
       at,
@@ -477,7 +482,7 @@ export async function duplicateRecipe(
     {
       name: `${detail.name} (copia)`,
       yield: detail.yield,
-      items: detail.items.map((item) => ({ foodId: item.foodId, gramsRaw: item.gramsRaw })),
+      items: detail.items.map(({ foodId, gramsRaw, pieces }) => ({ foodId, gramsRaw, pieces })),
     },
     now,
   );
@@ -533,12 +538,15 @@ export async function recipeDetail(
     food_state: FoodState;
     food_base_unit: BaseUnit;
     grams_raw: number;
+    pieces: number | null;
+    piece_name: string | null;
     missing: number;
   }>(
     `SELECT i.id, i.ingredient_food_id AS food_id,
             coalesce(f.name, 'Alimento non più nel catalogo') AS food_name,
             coalesce(f.state, 'not_applicable') AS food_state,
-            coalesce(f.base_unit, 'g') AS food_base_unit, i.grams_raw, f.id IS NULL AS missing
+            coalesce(f.base_unit, 'g') AS food_base_unit, i.grams_raw, i.pieces, i.piece_name,
+            f.id IS NULL AS missing
      FROM recipe_item AS i LEFT JOIN food AS f ON f.id = i.ingredient_food_id
      WHERE i.recipe_id = ? AND i.user_id = ? AND i.deleted_at IS NULL
      ORDER BY i.position`,
@@ -561,6 +569,7 @@ export async function recipeDetail(
       foodState: row.food_state,
       foodBaseUnit: row.food_base_unit,
       gramsRaw: row.grams_raw,
+      pieces: piecesOf(row.pieces, row.piece_name),
     })),
     totalWeightG,
     servingG,

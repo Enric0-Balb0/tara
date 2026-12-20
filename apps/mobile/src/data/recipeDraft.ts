@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { parseLabelValue } from '@/domain/foodForm';
+import type { Amount, Pieces } from '@/domain/pieces';
 import type { RecipeYield } from '@/domain/recipe';
 
 export interface DraftItem {
@@ -18,6 +19,8 @@ export interface DraftItem {
   /** Un liquido si pesa in ml: nel totale della ricetta 1 ml vale 1 g. */
   baseUnit: BaseUnit;
   gramsRaw: number;
+  /** Come si è inserita la quantità (RF-41): "2 uova"; null se in grammi. */
+  pieces: Pieces | null;
 }
 
 /** La resa come si scrive: il testo resta com'è finché non si salva. */
@@ -83,7 +86,7 @@ export function setYieldText(text: string): void {
 
 export function addItem(
   food: { id: string; name: string; state: FoodState; baseUnit: BaseUnit },
-  grams: number,
+  { quantity, pieces }: Amount,
 ): void {
   const item: DraftItem = {
     key: `item-${++counter}`,
@@ -91,15 +94,18 @@ export function addItem(
     foodName: food.name,
     foodState: food.state,
     baseUnit: food.baseUnit,
-    gramsRaw: grams,
+    gramsRaw: quantity,
+    pieces,
   };
   set({ ...draft, items: [...draft.items, item] });
 }
 
-export function setItemGrams(key: string, grams: number): void {
+export function setItemAmount(key: string, { quantity, pieces }: Amount): void {
   set({
     ...draft,
-    items: draft.items.map((item) => (item.key === key ? { ...item, gramsRaw: grams } : item)),
+    items: draft.items.map((item) =>
+      item.key === key ? { ...item, gramsRaw: quantity, pieces } : item,
+    ),
   });
 }
 

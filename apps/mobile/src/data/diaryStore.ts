@@ -12,6 +12,7 @@ import {
   type SlotRef,
 } from '@/domain/diary';
 import { newId } from '@/domain/ids';
+import { type Amount, type Pieces, piecesOf } from '@/domain/pieces';
 
 import type { SqlDatabase } from './sql';
 import { defaultsAllowed } from './syncRestore';
@@ -116,6 +117,8 @@ export interface DiaryEntry {
   foodName: string;
   foodState: FoodState;
   quantity: number;
+  /** Come si è inserita la quantità (RF-41): "2 uova"; null se in grammi. */
+  pieces: Pieces | null;
   unit: BaseUnit;
   snapshot: NutrientSnapshot;
   /** La voce del piano che questa voce conferma (RF-130); null se registrata a mano. */
@@ -132,6 +135,8 @@ interface EntryRow {
   food_name: string;
   food_state: FoodState;
   quantity: number;
+  pieces: number | null;
+  piece_name: string | null;
   unit: BaseUnit;
   nutrients_snapshot: string;
   plan_item_id: string | null;
@@ -148,6 +153,7 @@ function toEntry(row: EntryRow): DiaryEntry {
     foodName: row.food_name,
     foodState: row.food_state,
     quantity: row.quantity,
+    pieces: piecesOf(row.pieces, row.piece_name),
     unit: row.unit,
     snapshot: JSON.parse(row.nutrients_snapshot) as NutrientSnapshot,
     planItemId: row.plan_item_id,
@@ -178,6 +184,8 @@ export async function addEntry(
     mealSlotId: string;
     food: EntryFood;
     quantity: number;
+    /** I pezzi, se la quantità si è inserita così; i grammi vanno sempre. */
+    pieces?: Pieces | null;
     now: Date;
     /** La voce del piano confermata da questa voce, se c'è. */
     planItemId?: string;
@@ -192,6 +200,8 @@ export async function addEntry(
     food_name: input.food.name,
     food_state: input.food.state,
     quantity: input.quantity,
+    pieces: input.pieces?.count ?? null,
+    piece_name: input.pieces?.name ?? null,
     unit: input.food.baseUnit,
     nutrients_snapshot: JSON.stringify(snapshotFrom(input.food.nutrients)),
     plan_item_id: input.planItemId ?? null,
@@ -200,8 +210,9 @@ export async function addEntry(
   };
   await db.runAsync(
     `INSERT INTO diary_entry (id, user_id, date, meal_slot_id, food_id, food_name, food_state,
-       quantity, unit, nutrients_snapshot, plan_item_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       quantity, pieces, piece_name, unit, nutrients_snapshot, plan_item_id, created_at,
+       updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     row.id,
     input.userId,
     row.date,
@@ -210,6 +221,8 @@ export async function addEntry(
     row.food_name,
     row.food_state,
     row.quantity,
+    row.pieces,
+    row.piece_name,
     row.unit,
     row.nutrients_snapshot,
     row.plan_item_id,
@@ -230,7 +243,7 @@ export async function entriesForDay(
 ): Promise<DiaryEntry[]> {
   const rows = await db.getAllAsync<EntryRow>(
     `SELECT e.id, e.date, e.meal_slot_id, e.food_id, e.food_name, e.food_state, e.quantity,
-            e.unit, e.nutrients_snapshot, e.plan_item_id, e.created_at, e.updated_at
+            e.pieces, e.piece_name, e.unit, e.nutrients_snapshot, e.plan_item_id, e.created_at, e.updated_at
      FROM diary_entry AS e
        JOIN meal_slot AS s
          ON s.id = e.meal_slot_id AND s.user_id = e.user_id AND s.deleted_at IS NULL
@@ -242,17 +255,20 @@ export async function entriesForDay(
   return rows.map(toEntry);
 }
 
+/** Cambia la quantità; senza `pieces` la voce è in grammi, mai con i pezzi di prima. */
 export async function updateEntryQuantity(
   db: SqlDatabase,
   userId: string,
   id: string,
-  quantity: number,
+  { quantity, pieces = null }: { quantity: number; pieces?: Pieces | null },
   now: Date,
 ): Promise<void> {
   await db.runAsync(
-    `UPDATE diary_entry SET quantity = ?, updated_at = ?
+    `UPDATE diary_entry SET quantity = ?, pieces = ?, piece_name = ?, updated_at = ?
      WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
     quantity,
+    pieces?.count ?? null,
+    pieces?.name ?? null,
     now.toISOString(),
     id,
     userId,
@@ -276,20 +292,24 @@ export async function deleteEntry(
   );
 }
 
-/** L'ultimo peso registrato per l'alimento in quel pasto (RF-42); null se non c'è. */
-export async function lastQuantity(
+/** L'ultima quantità registrata per l'alimento in quel pasto (RF-42); null se non c'è. */
+export async function lastAmount(
   db: SqlDatabase,
   userId: string,
   foodId: string,
   mealSlotId: string,
-): Promise<number | null> {
-  const row = await db.getFirstAsync<{ quantity: number }>(
-    `SELECT quantity FROM diary_entry
+): Promise<Amount | null> {
+  const row = await db.getFirstAsync<{
+    quantity: number;
+    pieces: number | null;
+    piece_name: string | null;
+  }>(
+    `SELECT quantity, pieces, piece_name FROM diary_entry
      WHERE user_id = ? AND food_id = ? AND meal_slot_id = ? AND deleted_at IS NULL
      ORDER BY created_at DESC, id DESC LIMIT 1`,
     userId,
     foodId,
     mealSlotId,
   );
-  return row?.quantity ?? null;
+  return row && { quantity: row.quantity, pieces: piecesOf(row.pieces, row.piece_name) };
 }

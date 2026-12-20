@@ -545,6 +545,31 @@ export const MIGRATIONS: readonly string[] = [
   // 18: coda delle modifiche personali per la sincronizzazione (RNF-03): i trigger accodano ogni
   // scrittura, e le righe già presenti si accodano subito.
   migration18(),
+  // 19: quantità a pezzi (RF-41): come si è inserita la quantità, "2 uova", accanto ai grammi
+  // che restano la verità. Una fotografia, come il nome dell'alimento; piece_name al singolare,
+  // NULL per "pezzo". ADD COLUMN non fa scattare i trigger della coda: niente da rimandare.
+  `
+  ALTER TABLE plan_item ADD COLUMN pieces REAL
+    CONSTRAINT plan_item_pieces_positive CHECK (pieces IS NULL OR pieces > 0);
+  ALTER TABLE plan_item ADD COLUMN piece_name TEXT
+    CONSTRAINT plan_item_piece_name_needs_pieces
+    CHECK (piece_name IS NULL OR pieces IS NOT NULL);
+  ALTER TABLE diary_entry ADD COLUMN pieces REAL
+    CONSTRAINT diary_entry_pieces_positive CHECK (pieces IS NULL OR pieces > 0);
+  ALTER TABLE diary_entry ADD COLUMN piece_name TEXT
+    CONSTRAINT diary_entry_piece_name_needs_pieces
+    CHECK (piece_name IS NULL OR pieces IS NOT NULL);
+  ALTER TABLE recipe_item ADD COLUMN pieces REAL
+    CONSTRAINT recipe_item_pieces_positive CHECK (pieces IS NULL OR pieces > 0);
+  ALTER TABLE recipe_item ADD COLUMN piece_name TEXT
+    CONSTRAINT recipe_item_piece_name_needs_pieces
+    CHECK (piece_name IS NULL OR pieces IS NOT NULL);
+  ALTER TABLE saved_meal_item ADD COLUMN pieces REAL
+    CONSTRAINT saved_meal_item_pieces_positive CHECK (pieces IS NULL OR pieces > 0);
+  ALTER TABLE saved_meal_item ADD COLUMN piece_name TEXT
+    CONSTRAINT saved_meal_item_piece_name_needs_pieces
+    CHECK (piece_name IS NULL OR pieces IS NOT NULL);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

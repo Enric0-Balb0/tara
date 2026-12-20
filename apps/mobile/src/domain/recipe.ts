@@ -81,7 +81,7 @@ export const MISSING_INGREDIENT_TEXT =
 export function recipeShortcuts(size: {
   totalWeightG: number;
   servingG: number | null;
-}): { label: string; grams: number }[] {
+}): { label: string; grams: number; count?: number }[] {
   const { totalWeightG, servingG } = size;
   if (!(totalWeightG > 0)) return [];
   // Un centesimo di grammo di margine: due porzioni su due sono la ricetta, non di meno.

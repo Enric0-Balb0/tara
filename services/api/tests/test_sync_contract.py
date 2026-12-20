@@ -67,6 +67,9 @@ def test_contract_is_well_formed(contract: dict[str, Any]) -> None:
         assert set(table["key"]) <= set(columns), name
         assert set(table["server_columns"]) <= set(columns), name
         assert set(table["local_only"]).isdisjoint(columns), name
+        optional = table.get("optional", [])
+        assert set(optional).isdisjoint(table["key"]), name
+        assert all(columns[column].endswith("?") for column in optional), name
         embedded = table.get("embedded", {})
         assert set(table["example"]) == set(columns) | set(embedded), name
         for column, type_ in columns.items():
@@ -80,6 +83,14 @@ def test_contract_special_cases(contract: dict[str, Any]) -> None:
         assert table["key"] == expected, name
     assert {n: t["server_columns"] for n, t in tables.items() if t["server_columns"]} == {
         "food": {"serving_g": "serving_size"}
+    }
+    # Quantities in pieces (RF-41): phones older than schema 19 send rows without them.
+    pieces = ["pieces", "piece_name"]
+    assert {n: t["optional"] for n, t in tables.items() if "optional" in t} == {
+        "plan_item": pieces,
+        "diary_entry": pieces,
+        "recipe_item": pieces,
+        "saved_meal_item": pieces,
     }
     assert tables["food"]["embedded"] == {"nutrients": "nutrient_value"}
     assert tables["food"]["local_only"] == ["search_text", "barcode"]

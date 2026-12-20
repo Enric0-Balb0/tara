@@ -44,18 +44,20 @@ export function pluralizeServing(name: string): string {
 
 /**
  * Le scorciatoie del foglio dei grammi per una porzione: una e due, come "1 vasetto · 150 g"
- * e "2 vasetti · 300 g"; senza nome "1 porzione" e "2 porzioni" (RF-41).
+ * e "2 vasetti · 300 g"; senza nome "1 porzione" e "2 porzioni" (RF-41). `count`: la quantità
+ * si registra a pezzi.
  */
 export function servingShortcuts(
   servingG: number,
   name: string | null = null,
   unit: 'g' | 'ml' = 'g',
-): { label: string; grams: number }[] {
+): { label: string; grams: number; count: number }[] {
   if (!(servingG > 0)) return [];
   const single = name?.trim() ? name.trim() : 'porzione';
   const many = name?.trim() ? pluralizeServing(name) : 'porzioni';
   return [1, 2].map((count) => ({
     label: `${count} ${count === 1 ? single : many} · ${formatAmount(servingG * count, 'grams')} ${unit}`,
     grams: servingG * count,
+    count,
   }));
 }

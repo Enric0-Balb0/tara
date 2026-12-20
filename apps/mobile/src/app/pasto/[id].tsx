@@ -10,6 +10,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { usePieceRules } from '@/components/usePieceRules';
 import { useDatabase } from '@/data/DatabaseProvider';
 import {
   deleteSavedMeal,
@@ -22,7 +23,7 @@ import {
 } from '@/data/savedMealsStore';
 import { ingredientValues } from '@/data/recipesStore';
 import { useSession } from '@/data/SessionProvider';
-import { formatAmount } from '@/domain/format';
+import { entryPieceRule, fullAmountText, spokenAmount } from '@/domain/pieces';
 import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -48,6 +49,9 @@ export default function SavedMealScreen() {
   // Peso intero delle ricette tra gli alimenti: il foglio ne dice il totale.
   const [recipeWeights, setRecipeWeights] = useState<Record<string, number>>({});
   const [editing, setEditing] = useState<SavedMealItem | null>(null);
+  const { rules: pieceRules, remember: rememberPiece } = usePieceRules(
+    items.map((item) => item.foodId),
+  );
   // Una scrittura alla volta: un doppio tocco non la ripete.
   const busy = useRef(false);
 
@@ -210,12 +214,11 @@ export default function SavedMealScreen() {
                 <TaraText color="textSecondary">Il pasto non ha più alimenti.</TaraText>
               ) : null}
               {items.map((item) => {
-                const unitWord = item.unit === 'ml' ? 'millilitri' : 'grammi';
                 return (
                   <View key={item.id} style={[styles.item, { borderBottomColor: colors.border }]}>
                     <PressableScale
                       onPress={() => setEditing(item)}
-                      accessibilityLabel={`${item.foodName}, ${formatAmount(item.quantity, 'grams')} ${unitWord}. Modifica`}
+                      accessibilityLabel={`${item.foodName}, ${spokenAmount(item, item.unit)}. Modifica`}
                       style={styles.itemMain}
                     >
                       <View style={styles.itemName}>
@@ -224,8 +227,8 @@ export default function SavedMealScreen() {
                         </TaraText>
                         <StateTag state={item.foodState} />
                       </View>
-                      <TaraText variant="bodyStrong">
-                        {formatAmount(item.quantity, 'grams')} {item.unit}
+                      <TaraText variant="bodyStrong" style={styles.itemAmount}>
+                        {fullAmountText(item, item.unit)}
                       </TaraText>
                     </PressableScale>
                     <PressableScale
@@ -256,13 +259,15 @@ export default function SavedMealScreen() {
                 per100: values[editing.foodId] ?? {},
                 recipeWeightG: recipeWeights[editing.foodId],
               }}
-              startGrams={editing.quantity}
+              start={editing}
+              piece={entryPieceRule(pieceRules[editing.foodId], editing)}
+              onPieceWeight={(...weights) => rememberPiece(editing.foodId, ...weights)}
               unit={editing.unit}
               confirmVerb="Salva"
-              onConfirm={(grams) => {
+              onConfirm={(amount) => {
                 const item = editing;
                 void write(
-                  (owner) => updateSavedMealItem(db, owner, item.id, grams, new Date()),
+                  (owner) => updateSavedMealItem(db, owner, item.id, amount, new Date()),
                   'Quantità non salvata',
                 ).then((done) => {
                   if (done) setEditing(null);
@@ -304,6 +309,7 @@ const styles = StyleSheet.create({
   },
   itemName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.s },
   itemText: { flexShrink: 1 },
+  itemAmount: { flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
   remove: {
     width: touch.min,
     height: touch.min,

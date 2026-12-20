@@ -12,13 +12,14 @@ import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { usePieceRules } from '@/components/usePieceRules';
 import { useDatabase } from '@/data/DatabaseProvider';
 import {
   clearDraft,
   getDraft,
   readYield,
   removeItem,
-  setItemGrams,
+  setItemAmount,
   setName,
   setYieldMode,
   setYieldText,
@@ -33,7 +34,12 @@ import {
   updateRecipe,
 } from '@/data/recipesStore';
 import { useSession } from '@/data/SessionProvider';
-import { formatAmount } from '@/domain/format';
+import {
+  entryPieceRule,
+  fullAmountText,
+  ingredientAmount,
+  spokenAmount,
+} from '@/domain/pieces';
 import { MISSING_INGREDIENT_TEXT, recipeValues } from '@/domain/recipe';
 import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -110,6 +116,7 @@ export default function RecipeScreen() {
             foodState: item.foodState,
             baseUnit: item.foodBaseUnit,
             gramsRaw: item.gramsRaw,
+            pieces: item.pieces,
           })),
         });
       })
@@ -143,6 +150,9 @@ export default function RecipeScreen() {
     };
   }, [db, wanted]);
 
+  const { rules: pieceRules, remember: rememberPiece } = usePieceRules(
+    draft.items.map((item) => item.foodId),
+  );
   const recipeYield = readYield(draft.yield);
   const nameOk = draft.name.trim() !== '';
   const itemsOk = draft.items.length > 0;
@@ -174,6 +184,7 @@ export default function RecipeScreen() {
       : null;
 
   const editing = draft.items.find((item) => item.key === editingKey);
+  const editingAmount = editing && ingredientAmount(editing);
 
   async function save() {
     setTried(true);
@@ -192,7 +203,7 @@ export default function RecipeScreen() {
     const input = {
       name: draft.name,
       yield: recipeYield,
-      items: draft.items.map((item) => ({ foodId: item.foodId, gramsRaw: item.gramsRaw })),
+      items: draft.items.map(({ foodId, gramsRaw, pieces }) => ({ foodId, gramsRaw, pieces })),
     };
     try {
       if (draft.recipeId !== null) {
@@ -311,12 +322,12 @@ export default function RecipeScreen() {
               </TaraText>
               {draft.items.map((item) => {
                 const itemGone = gone.has(item.foodId);
-                const unitWord = item.baseUnit === 'ml' ? 'millilitri' : 'grammi';
+                const amount = ingredientAmount(item);
                 return (
                   <PressableScale
                     key={item.key}
                     onPress={() => setEditingKey(item.key)}
-                    accessibilityLabel={`${item.foodName}, ${formatAmount(item.gramsRaw, 'grams')} ${unitWord}${itemGone ? ', da sostituire' : ''}. Modifica`}
+                    accessibilityLabel={`${item.foodName}, ${spokenAmount(amount, item.baseUnit)}${itemGone ? ', da sostituire' : ''}. Modifica`}
                     testID={`ingrediente-${item.foodId}`}
                     style={[styles.item, { borderBottomColor: colors.border }]}
                   >
@@ -330,8 +341,8 @@ export default function RecipeScreen() {
                       </TaraText>
                       <StateTag state={item.foodState} />
                     </View>
-                    <TaraText variant="bodyStrong">
-                      {formatAmount(item.gramsRaw, 'grams')} {item.baseUnit}
+                    <TaraText variant="bodyStrong" style={styles.itemAmount}>
+                      {fullAmountText(amount, item.baseUnit)}
                     </TaraText>
                   </PressableScale>
                 );
@@ -383,7 +394,7 @@ export default function RecipeScreen() {
               testID="salva-ricetta"
             />
           </View>
-          {editing ? (
+          {editing && editingAmount ? (
             <GramSheet
               visible
               food={{
@@ -392,11 +403,13 @@ export default function RecipeScreen() {
                 per100: values[editing.foodId] ?? {},
                 recipeWeightG: recipeWeights[editing.foodId],
               }}
-              startGrams={editing.gramsRaw}
+              start={editingAmount}
+              piece={entryPieceRule(pieceRules[editing.foodId], editingAmount)}
+              onPieceWeight={(...weights) => rememberPiece(editing.foodId, ...weights)}
               unit={editing.baseUnit}
               confirmVerb="Salva"
-              onConfirm={(grams) => {
-                setItemGrams(editing.key, grams);
+              onConfirm={(amount) => {
+                setItemAmount(editing.key, amount);
                 setEditingKey(null);
               }}
               onDelete={() => {
@@ -434,6 +447,7 @@ const styles = StyleSheet.create({
   },
   itemName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.s },
   itemText: { flexShrink: 1 },
+  itemAmount: { flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.l },
   actions: {
     paddingHorizontal: space.l,

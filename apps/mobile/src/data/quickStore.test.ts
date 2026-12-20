@@ -65,7 +65,7 @@ describe('recenti', () => {
       now: later(2),
     });
     const recent = await recentFoods(db, USER, 10);
-    expect(recent.map((r) => [r.foodId, r.foodName, r.lastQuantity, r.unit])).toEqual([
+    expect(recent.map((r) => [r.foodId, r.foodName, r.last.quantity, r.unit])).toEqual([
       ['riso', 'Riso', 100, 'g'],
       ['pollo', 'Petto di pollo', 200, 'g'],
     ]);

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
@@ -10,6 +12,7 @@ from sqlalchemy import Engine, create_engine, inspect, text
 
 from tara_api.db.base import Base
 from tests.database import alembic_config, temporary_database
+from tests.sync_rows import PIECE_COLUMNS, insert_generic_food, insert_user_rows
 
 CATALOG_TABLES = {"app_user", "category", "nutrient", "food", "food_name", "nutrient_value"}
 
@@ -139,3 +142,46 @@ def test_personal_tables_migration_numbers_existing_personal_foods() -> None:
 
     assert seqs == [1, 2]
     assert cursor == 2
+
+
+BEFORE_PIECES = "c5b08757a878"
+PIECE_TABLES = ("diary_entry", "plan_item", "recipe_item", "saved_meal_item")
+
+
+def test_pieces_migration_keeps_rows_and_the_previous_image_working() -> None:
+    """Parte prima del deploy: le righe di prima restano, senza pezzi, e l'immagine vecchia,
+    che non conosce le colonne, continua a scrivere. `tara_api` le legge e le scrive."""
+    with temporary_database() as url:
+        cfg = alembic_config(url)
+        command.upgrade(cfg, BEFORE_PIECES)
+        engine = create_engine(url)
+        try:
+            with engine.begin() as conn:
+                user = uuid.uuid4()
+                conn.execute(text("INSERT INTO app_user (id) VALUES (:id)"), {"id": user})
+                insert_user_rows(conn, user, insert_generic_food(conn), without=PIECE_COLUMNS)
+
+            command.upgrade(cfg, "head")
+
+            with engine.begin() as conn:
+                other = uuid.uuid4()
+                conn.execute(text("INSERT INTO app_user (id) VALUES (:id)"), {"id": other})
+                insert_user_rows(conn, other, insert_generic_food(conn), without=PIECE_COLUMNS)
+                for table in PIECE_TABLES:
+                    rows = conn.execute(text(f"SELECT pieces, piece_name FROM {table}")).all()
+                    assert rows == [(None, None), (None, None)], table
+                    for column in PIECE_COLUMNS:
+                        for privilege in ("SELECT", "INSERT", "UPDATE"):
+                            assert conn.scalar(
+                                text("SELECT has_column_privilege('tara_api', :t, :c, :p)"),
+                                {"t": table, "c": column, "p": privilege},
+                            ), (table, column, privilege)
+
+            command.downgrade(cfg, BEFORE_PIECES)
+            with engine.connect() as conn:
+                for table in PIECE_TABLES:
+                    columns = {c["name"] for c in inspect(conn).get_columns(table)}
+                    assert columns.isdisjoint(PIECE_COLUMNS), table
+                    assert conn.scalar(text(f"SELECT count(*) FROM {table}")) == 2, table
+        finally:
+            engine.dispose()

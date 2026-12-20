@@ -84,15 +84,15 @@ describe('recipeValues', () => {
 describe('recipeShortcuts', () => {
   it('propone una e due porzioni e tutta la ricetta', () => {
     expect(recipeShortcuts({ totalWeightG: 240, servingG: 60 })).toEqual([
-      { label: '1 porzione · 60 g', grams: 60 },
-      { label: '2 porzioni · 120 g', grams: 120 },
+      { label: '1 porzione · 60 g', grams: 60, count: 1 },
+      { label: '2 porzioni · 120 g', grams: 120, count: 2 },
       { label: 'Tutta · 240 g', grams: 240 },
     ]);
   });
 
   it('non offre due volte lo stesso peso né più della ricetta', () => {
     expect(recipeShortcuts({ totalWeightG: 225, servingG: 112.5 })).toEqual([
-      { label: '1 porzione · 113 g', grams: 112.5 },
+      { label: '1 porzione · 113 g', grams: 112.5, count: 1 },
       { label: 'Tutta · 225 g', grams: 225 },
     ]);
     expect(recipeShortcuts({ totalWeightG: 240, servingG: 240 })).toEqual([

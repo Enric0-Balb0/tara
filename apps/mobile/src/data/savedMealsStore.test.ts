@@ -135,7 +135,7 @@ describe('elenco e isolamento', () => {
     const [row] = await savedMealItems(db, USER, id);
     await renameSavedMeal(db, OTHER, id, 'Rubato', NOW);
     await deleteSavedMeal(db, OTHER, id, NOW);
-    await updateSavedMealItem(db, OTHER, row!.id, 999, NOW);
+    await updateSavedMealItem(db, OTHER, row!.id, { quantity: 999 }, NOW);
     await removeSavedMealItem(db, OTHER, row!.id, NOW);
     expect(await savedMeals(db, USER)).toEqual([
       expect.objectContaining({ name: 'Mio', itemCount: 1 }),
@@ -146,7 +146,7 @@ describe('elenco e isolamento', () => {
       savedMealId: id,
       date: DAY,
       mealSlotId: breakfast,
-      quantities: {},
+      amounts: {},
       now: NOW,
     });
     expect(logged).toBe(0);
@@ -164,7 +164,7 @@ describe('modifica', () => {
     );
     const [first, second] = await savedMealItems(db, USER, id);
     await renameSavedMeal(db, USER, id, 'Colazione 2', NOW);
-    await updateSavedMealItem(db, USER, first!.id, 75, NOW);
+    await updateSavedMealItem(db, USER, first!.id, { quantity: 75 }, NOW);
     await removeSavedMealItem(db, USER, second!.id, NOW);
     expect(await savedMeals(db, USER)).toEqual([
       expect.objectContaining({ name: 'Colazione 2', itemCount: 1 }),
@@ -208,7 +208,7 @@ describe('logSavedMeal (RF-31)', () => {
       savedMealId: id,
       date: TARGET_DAY,
       mealSlotId: lunch,
-      quantities: { [oatsItem!.id]: 80 },
+      amounts: { [oatsItem!.id]: { quantity: 80, pieces: null } },
       now: ms(200),
     });
     expect(logged).toBe(2);
@@ -241,7 +241,7 @@ describe('logSavedMeal (RF-31)', () => {
       savedMealId: id,
       date: TARGET_DAY,
       mealSlotId: lunch,
-      quantities: {},
+      amounts: {},
       now: ms(200),
     });
     expect(logged).toBe(1);
@@ -264,7 +264,7 @@ describe('logSavedMeal (RF-31)', () => {
       savedMealId: id,
       date: TARGET_DAY,
       mealSlotId: lunch,
-      quantities: {},
+      amounts: {},
       now: ms(200),
     });
     expect(logged).toBe(1);
@@ -279,7 +279,7 @@ describe('logSavedMeal (RF-31)', () => {
         savedMealId: id,
         date: TARGET_DAY,
         mealSlotId,
-        quantities: {},
+        amounts: {},
         now: ms(200),
       });
     await expect(call(foreign)).rejects.toThrow(/Pasto non trovato/);
@@ -297,7 +297,9 @@ describe('logSavedMeal (RF-31)', () => {
         savedMealId: id,
         date: TARGET_DAY,
         mealSlotId: lunch,
-        quantities,
+        amounts: Object.fromEntries(
+          Object.entries(quantities).map(([id, quantity]) => [id, { quantity, pieces: null }]),
+        ),
         now: ms(200),
       });
     await expect(call({ [first!.id]: 0 })).rejects.toThrow(/Quantità non valida/);
@@ -339,7 +341,7 @@ describe('logSavedMeal (RF-31)', () => {
       savedMealId: id,
       date: TARGET_DAY,
       mealSlotId: lunch,
-      quantities: {},
+      amounts: {},
       now: ms(50),
     });
     expect(logged).toBe(1);

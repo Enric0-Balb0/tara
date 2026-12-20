@@ -27,6 +27,7 @@ import { Segmented } from '@/components/Segmented';
 import { shareDayImage } from '@/components/shareDayImage';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { usePieceRules } from '@/components/usePieceRules';
 import { WaterRow } from '@/components/WaterRow';
 import { monthSummary } from '@/data/calendarStore';
 import { useDatabase } from '@/data/DatabaseProvider';
@@ -76,6 +77,7 @@ import {
   totals,
 } from '@/domain/diary';
 import { buildDayImage } from '@/domain/dayImage';
+import { type Amount, entryPieceRule } from '@/domain/pieces';
 import { movingAverage } from '@/domain/weight';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -283,15 +285,15 @@ export default function TodayScreen() {
     await load();
   }
 
-  function saveQuantity(entry: DiaryEntry, quantity: number) {
-    return write((owner) => updateEntryQuantity(db, owner, entry.id, quantity, new Date()));
+  function saveQuantity(entry: DiaryEntry, amount: Amount) {
+    return write((owner) => updateEntryQuantity(db, owner, entry.id, amount, new Date()));
   }
 
   function remove(entry: DiaryEntry) {
     return write((owner) => deleteEntry(db, owner, entry.id, new Date()));
   }
 
-  async function confirm(items: readonly PlanItem[], quantity?: number) {
+  async function confirm(items: readonly PlanItem[], amount?: Amount) {
     if (userId === undefined || confirmingNow.current) return;
     confirmingNow.current = true;
     try {
@@ -300,7 +302,7 @@ export default function TodayScreen() {
           userId,
           date,
           item,
-          quantity: quantity ?? item.quantity,
+          ...(amount ? { amount } : {}),
           now: new Date(),
         });
       }
@@ -404,6 +406,10 @@ export default function TodayScreen() {
   const dayTypeName =
     dayTypes.length > 1 ? dayTypes.find((type) => type.id === dayTypeId)?.name : undefined;
 
+  // Anche delle voci previste: si possono confermare a pezzi.
+  const { rules: pieceRules, remember: rememberPiece } = usePieceRules(
+    [...entries, ...pending].map((item) => item.foodId),
+  );
   const editingSlot = editing ? slots.find((slot) => slot.id === editing.mealSlotId) : undefined;
   const dayImage = buildDayImage({
     date: loadedDate ?? date,
@@ -598,7 +604,7 @@ export default function TodayScreen() {
               planned={ownPending.map((item) => ({
                 key: item.id,
                 name: item.foodName,
-                quantity: item.quantity,
+                amount: item,
                 unit: item.unit,
                 kcal: entryAmount(item.snapshot, 'energy_kcal', item.quantity),
                 protein: entryAmount(item.snapshot, 'protein_g', item.quantity),
@@ -625,7 +631,7 @@ export default function TodayScreen() {
                   <DiaryRow
                     name={entry.foodName}
                     state={entry.foodState}
-                    quantity={entry.quantity}
+                    amount={entry}
                     unit={entry.unit}
                     kcal={entryAmount(entry.snapshot, 'energy_kcal', entry.quantity)}
                     protein={entryAmount(entry.snapshot, 'protein_g', entry.quantity)}
@@ -691,10 +697,16 @@ export default function TodayScreen() {
               recipeWeightG: isRecipeSnapshot(editing.snapshot) ? null : undefined,
             }}
             mealName={editingSlot?.name}
-            startGrams={editing.quantity}
+            start={editing}
+            piece={entryPieceRule(
+              pieceRules[editing.foodId],
+              editing,
+              isRecipeSnapshot(editing.snapshot),
+            )}
+            onPieceWeight={(...weights) => rememberPiece(editing.foodId, ...weights)}
             unit={editing.unit}
             confirmVerb="Salva"
-            onConfirm={(quantity) => void saveQuantity(editing, quantity)}
+            onConfirm={(amount) => void saveQuantity(editing, amount)}
             onDelete={() => void remove(editing)}
             onClose={() => setEditing(null)}
           />
@@ -721,10 +733,16 @@ export default function TodayScreen() {
               recipeWeightG: isRecipeSnapshot(confirming.snapshot) ? null : undefined,
             }}
             mealName={slots.find((slot) => slot.id === confirming.mealSlotId)?.name}
-            startGrams={confirming.quantity}
+            start={confirming}
+            piece={entryPieceRule(
+              pieceRules[confirming.foodId],
+              confirming,
+              isRecipeSnapshot(confirming.snapshot),
+            )}
+            onPieceWeight={(...weights) => rememberPiece(confirming.foodId, ...weights)}
             unit={confirming.unit}
             confirmVerb="Conferma"
-            onConfirm={(quantity) => void confirm([confirming], quantity)}
+            onConfirm={(amount) => void confirm([confirming], amount)}
             onClose={() => setConfirming(null)}
           />
         ) : null}

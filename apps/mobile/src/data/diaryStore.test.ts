@@ -6,7 +6,7 @@ import {
   deleteEntry,
   ensureMealSlots,
   entriesForDay,
-  lastQuantity,
+  lastAmount,
   updateEntryQuantity,
 } from './diaryStore';
 import { initDatabase } from './schema';
@@ -160,7 +160,7 @@ describe('voci del diario', () => {
       quantity: 300,
       now: NOW,
     });
-    await updateEntryQuantity(db, USER, entry.id, 250, later(2));
+    await updateEntryQuantity(db, USER, entry.id, { quantity: 250 }, later(2));
     const [updated] = await entriesForDay(db, USER, '2026-11-21');
     expect(updated?.quantity).toBe(250);
     expect(updated?.updatedAt).toBe(later(2).toISOString());
@@ -187,7 +187,7 @@ describe('voci del diario', () => {
     expect(row?.deleted_at).toBe(later(2).toISOString());
   });
 
-  it("lastQuantity è l'ultimo peso dello stesso alimento nello stesso pasto (RF-42)", async () => {
+  it("lastAmount è l'ultima quantità dello stesso alimento nello stesso pasto (RF-42)", async () => {
     const pranzo = await slotNamed('Pranzo');
     const cena = await slotNamed('Cena');
     const add = (mealSlotId: string, quantity: number, minutes: number) =>
@@ -199,13 +199,13 @@ describe('voci del diario', () => {
         quantity,
         now: later(minutes),
       });
-    expect(await lastQuantity(db, USER, 'albume', pranzo.id)).toBeNull();
+    expect(await lastAmount(db, USER, 'albume', pranzo.id)).toBeNull();
     await add(pranzo.id, 200, 1);
     const removed = await add(pranzo.id, 300, 2);
     await add(cena.id, 500, 3);
     await deleteEntry(db, USER, removed.id, later(4));
-    expect(await lastQuantity(db, USER, 'albume', pranzo.id)).toBe(200);
-    expect(await lastQuantity(db, USER, 'albume', cena.id)).toBe(500);
+    expect(await lastAmount(db, USER, 'albume', pranzo.id)).toEqual({ quantity: 200, pieces: null });
+    expect(await lastAmount(db, USER, 'albume', cena.id)).toEqual({ quantity: 500, pieces: null });
   });
 });
 

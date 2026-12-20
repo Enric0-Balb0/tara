@@ -1,4 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+/// <reference types="node" />
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { keyPragma } from './dbKey';
 import {
@@ -10,6 +15,18 @@ import {
 } from './schema';
 import type { SqlDatabase, SqlValue } from './sql';
 import { openTestDatabase } from './testing/nodeDatabase';
+
+const contract = JSON.parse(
+  readFileSync(
+    fileURLToPath(
+      new URL('../../../../services/api/tests/fixtures/sync/contract.json', import.meta.url),
+    ),
+    'utf8',
+  ),
+) as {
+  order: string[];
+  tables: Record<string, { columns: Record<string, string>; example: Record<string, unknown> }>;
+};
 
 let db: SqlDatabase;
 
@@ -60,7 +77,7 @@ describe('initDatabase', () => {
     ]);
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(18);
+    expect(SCHEMA_VERSION).toBe(19);
   });
 
   it('chi trova il database occupato aspetta invece di fallire subito', async () => {
@@ -416,6 +433,98 @@ describe('migrazione alla versione 17', () => {
     await expect(insert('b', 'u1', '30176204220ab')).rejects.toThrow(/food_barcode_valid/);
     await expect(insert('c', 'u1', '123456789012345')).rejects.toThrow(/food_barcode_valid/);
     await insert('d', 'u1', '96385074');
+  });
+});
+
+describe('migrazione alla versione 19', () => {
+  const PIECE_TABLES = ['plan_item', 'diary_entry', 'recipe_item', 'saved_meal_item'];
+
+  /** Un database pieno della versione 18: una riga per tabella del contratto, coda svuotata. */
+  async function fullVersion18(): Promise<SqlDatabase> {
+    const old = openTestDatabase();
+    for (const migration of MIGRATIONS.slice(0, 18)) await old.execAsync(migration);
+    await old.execAsync('PRAGMA user_version = 18; PRAGMA foreign_keys = OFF;');
+    for (const table of contract.order) {
+      const { columns, example } = contract.tables[table]!;
+      const names = Object.keys(columns).filter((c) => c !== 'pieces' && c !== 'piece_name');
+      const values = names.map((name): SqlValue => {
+        const value = example[name];
+        if (typeof value === 'boolean') return value ? 1 : 0;
+        return typeof value === 'object' && value !== null
+          ? JSON.stringify(value)
+          : (value as SqlValue);
+      });
+      const extra = table === 'food' ? ', search_text' : '';
+      await old.runAsync(
+        `INSERT INTO ${table} (${names.join(', ')}${extra})
+         VALUES (${names.map(() => '?').join(', ')}${extra && ", 'yogurt'"})`,
+        ...values,
+      );
+    }
+    await old.execAsync('DELETE FROM sync_outbox');
+    return old;
+  }
+
+  it('aggiunge i pezzi vuoti senza toccare i dati né rimandare niente al server', async () => {
+    const old = await fullVersion18();
+    const rows = async () => {
+      const found: Record<string, unknown[]> = {};
+      for (const table of contract.order) {
+        found[table] = await old.getAllAsync(`SELECT * FROM ${table}`);
+      }
+      return found;
+    };
+    const before = await rows();
+    expect(Object.values(before).every((list) => list.length === 1)).toBe(true);
+
+    await initDatabase(old);
+
+    const version = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+    expect(version?.user_version).toBe(SCHEMA_VERSION);
+    const after = await rows();
+    for (const table of contract.order) {
+      const added = PIECE_TABLES.includes(table) ? { pieces: null, piece_name: null } : {};
+      expect(after[table], table).toEqual(before[table]!.map((row) => ({ ...(row as object), ...added })));
+    }
+    expect(await old.getAllAsync('SELECT * FROM sync_outbox')).toEqual([]);
+    // I trigger di prima vedono anche le colonne nuove: scriverle accoda la riga.
+    await old.runAsync("UPDATE diary_entry SET pieces = 2, piece_name = 'uovo'");
+    expect(await old.getAllAsync('SELECT table_name FROM sync_outbox')).toEqual([
+      { table_name: 'diary_entry' },
+    ]);
+  });
+
+  it.each(PIECE_TABLES)('%s: pezzi maggiori di zero, e il nome solo con i pezzi', async (table) => {
+    const old = await fullVersion18();
+    await initDatabase(old);
+    await expect(old.runAsync(`UPDATE ${table} SET pieces = 0`)).rejects.toThrow(
+      `${table}_pieces_positive`,
+    );
+    await expect(old.runAsync(`UPDATE ${table} SET piece_name = 'uovo'`)).rejects.toThrow(
+      `${table}_piece_name_needs_pieces`,
+    );
+    await old.runAsync(`UPDATE ${table} SET pieces = 1.5, piece_name = 'uovo'`);
+    await old.runAsync(`UPDATE ${table} SET pieces = 1.5, piece_name = NULL`);
+  });
+
+  it("l'app vecchia ignora i pezzi che arrivano dal server", async () => {
+    // Le colonne si leggono una volta per tabella: un modulo nuovo, come un'app appena aperta.
+    vi.resetModules();
+    const { writeWireRow, readWireRow } = await import('./syncRows');
+    const old = await fullVersion18();
+    const example = contract.tables.diary_entry!.example;
+    await writeWireRow(old, 'diary_entry', { ...example, quantity: 120, pieces: 2, piece_name: 'uovo' });
+    const read = await readWireRow(
+      old,
+      example.user_id as string,
+      'diary_entry',
+      JSON.stringify([example.id]),
+    );
+    expect(read).toMatchObject({ quantity: 120 });
+    // Quello che rimanda non ha i campi: sul server i pezzi si azzerano (contratto, optional).
+    expect(read).not.toHaveProperty('pieces');
+    expect(read).not.toHaveProperty('piece_name');
+    vi.resetModules();
   });
 });
 

@@ -3,7 +3,8 @@
 Le righe viaggiano con i nomi di colonna del telefono: istanti nel formato di
 `Date.prototype.toISOString()`, date `YYYY-MM-DD`, numeri JSON, booleani `true`/`false`,
 `nutrients_snapshot` come oggetto. Ogni tabella ha un modello che rifiuta colonne in più o
-mancanti: una riga che non lo rispetta è `rejected` con `invalid`.
+mancanti (tranne le facoltative di `PieceRow`): una riga che non lo rispetta è `rejected` con
+`invalid`.
 
 Push, pull ed export usano le stesse conversioni: `parse_row` (filo → valori del database) e
 `to_wire` (riga del database → filo).
@@ -150,7 +151,17 @@ class DayTypeWaterRow(WireRow):
     deleted_at: Instant | None
 
 
-class PlanItemRow(WireRow):
+class PieceRow(WireRow):
+    """Riga con una quantità che si può inserire a pezzi (RF-41): "2 uova". I grammi restano
+    la verità. Le uniche colonne facoltative del filo: un'app prima dello schema 19 non le
+    manda, e allora valgono NULL, anche al posto di pezzi già salvati. Così chi cambia i
+    grammi da un'app vecchia non lascia "2 uova" accanto a 200 g."""
+
+    pieces: Number | None = None
+    piece_name: Text | None = None
+
+
+class PlanItemRow(PieceRow):
     id: uuid.UUID
     day_type_id: uuid.UUID
     meal_slot_id: uuid.UUID
@@ -164,7 +175,7 @@ class PlanItemRow(WireRow):
     deleted_at: Instant | None
 
 
-class DiaryEntryRow(WireRow):
+class DiaryEntryRow(PieceRow):
     id: uuid.UUID
     date: Day
     meal_slot_id: uuid.UUID
@@ -250,7 +261,7 @@ class RecipeRow(WireRow):
         return self
 
 
-class RecipeItemRow(WireRow):
+class RecipeItemRow(PieceRow):
     id: uuid.UUID
     recipe_id: uuid.UUID
     ingredient_food_id: uuid.UUID
@@ -267,7 +278,7 @@ class SavedMealRow(WireRow):
     deleted_at: Instant | None
 
 
-class SavedMealItemRow(WireRow):
+class SavedMealItemRow(PieceRow):
     id: uuid.UUID
     saved_meal_id: uuid.UUID
     food_id: uuid.UUID

@@ -6,7 +6,7 @@ import { columns, space } from '@/theme/layout';
 import { TaraText } from './TaraText';
 import { useEntryColumns } from './useEntryColumns';
 
-/** "peso · kcal · prot." sopra le colonne delle voci; le righe si leggono già per intero. */
+/** "quantità · kcal · prot." sopra le colonne delle voci; le righe si leggono già per intero. */
 export function MealLegend() {
   const entry = useEntryColumns();
   return (
@@ -20,7 +20,7 @@ export function MealLegend() {
         color="textSecondary"
         style={[styles.number, { width: entry.weight }]}
       >
-        peso
+        quantità
       </TaraText>
       <TaraText
         variant="minimum"

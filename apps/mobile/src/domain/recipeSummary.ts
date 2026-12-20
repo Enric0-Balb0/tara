@@ -7,9 +7,10 @@
 
 import type { DiaryNutrient } from './diary';
 import type { BaseUnit } from './food';
-import { type AmountKind, formatAmount, formatNumber } from './format';
+import { type AmountKind, formatAmount } from './format';
 import { amountFor } from './label';
 import { calorieShares, type CalorieShares } from './nutrition';
+import { formatCount } from './pieces';
 import type { RecipeYield } from './recipe';
 
 type Per100 = Readonly<Record<string, number | null | undefined>>;
@@ -87,10 +88,8 @@ export function recipeSummary(per100: Per100, size: RecipeSize): RecipeSummary {
   };
 }
 
-/** Le porzioni come si scrivono: "4", "2,5". */
-export function formatPortions(count: number): string {
-  return formatNumber(count, 2).replace(/,?0+$/, '');
-}
+/** Le porzioni come si scrivono: "4", "2,5", come i pezzi. */
+export const formatPortions = formatCount;
 
 /** "26,4 grammi", o "valore mancante": per il lettore dello schermo, che salta il trattino. */
 export function spokenGrams(amount: number | null, kind: AmountKind = 'macro'): string {

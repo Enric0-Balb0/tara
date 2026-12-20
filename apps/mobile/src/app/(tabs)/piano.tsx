@@ -14,6 +14,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Segmented } from '@/components/Segmented';
 import { TaraText } from '@/components/TaraText';
+import { usePieceRules } from '@/components/usePieceRules';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { ensureMealSlots, type MealSlot } from '@/data/diaryStore';
 import { type PlanFoods, planFoods, setPlanFoods } from '@/data/planFoodsStore';
@@ -37,6 +38,7 @@ import {
   NO_TARGET,
 } from '@/domain/dayTypeForm';
 import { entryAmount, isRecipeSnapshot, toLocalDate, totals } from '@/domain/diary';
+import { entryPieceRule } from '@/domain/pieces';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -75,6 +77,9 @@ export default function PlanScreen() {
   // Una scrittura alla volta: un doppio tocco su "Salva" o sull'interruttore ne fa una.
   const writing = useRef(false);
   const latest = useRef(0);
+  const { rules: pieceRules, remember: rememberPiece } = usePieceRules(
+    (loaded?.plan ?? []).map((item) => item.foodId),
+  );
   // La schermata sta sotto l'intestazione: KeyboardAvoidingView ha bisogno di sapere
   // a che altezza della finestra comincia, altrimenti calcola male quanto copre la tastiera.
   const frame = useRef<ComponentRef<typeof View>>(null);
@@ -384,7 +389,8 @@ export default function PlanScreen() {
                                   <DiaryRow
                                     name={item.foodName}
                                     state={item.foodState}
-                                    quantity={item.quantity}
+                                    amount={item}
+                                    piecesOnly
                                     unit={item.unit}
                                     kcal={entryAmount(item.snapshot, 'energy_kcal', item.quantity)}
                                     protein={entryAmount(item.snapshot, 'protein_g', item.quantity)}
@@ -449,13 +455,17 @@ export default function PlanScreen() {
                 recipeWeightG: isRecipeSnapshot(editing.snapshot) ? null : undefined,
               }}
               mealName={editingSlot?.name}
-              startGrams={editing.quantity}
+              start={editing}
+              piece={entryPieceRule(
+                pieceRules[editing.foodId],
+                editing,
+                isRecipeSnapshot(editing.snapshot),
+              )}
+              onPieceWeight={(...weights) => rememberPiece(editing.foodId, ...weights)}
               unit={editing.unit}
               confirmVerb="Salva"
-              onConfirm={(quantity) =>
-                void write((owner) =>
-                  updatePlanQuantity(db, owner, editing.id, quantity, new Date()),
-                )
+              onConfirm={(amount) =>
+                void write((owner) => updatePlanQuantity(db, owner, editing.id, amount, new Date()))
               }
               onDelete={() =>
                 void write((owner) => deletePlanItem(db, owner, editing.id, new Date()))
