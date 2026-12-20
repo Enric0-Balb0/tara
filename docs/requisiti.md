@@ -150,6 +150,22 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | RF-58 | Limiti giornalieri opzionali per sodio, potassio e caffeina; caffeina tracciata come nutriente, anche da integratori e bevande. | S | F2 |
 | RF-59 | Colori dei macro personalizzabili, scelti per ogni macro da una tavolozza (sei tinte più il predefinito, niente colore libero; tinte di macro diversi distanti almeno ΔE 15, e nel tema scuro anche per luminosità); una tinta sotto 4,5:1 di contrasto viene corretta e lo si dice. Fatto il 28/11. | C | F1 |
 
+### Profilo e primo accesso
+
+| ID | Requisito | Priorità | Fase |
+| --- | --- | --- | --- |
+| RF-160 | Primo accesso guidato in tre schermate, saltabili: obiettivo (Cut, Mantenimento, Bulk) e nome facoltativo; sesso per il calcolo, età, altezza, peso, allenamenti a settimana e pasti al giorno; target proposti, da usare o da modificare nel Piano. Compare una volta sola, a chi non ha ancora un target; si rifà dal Profilo, «Obiettivo e misure» (approvato da Enrico il 20/12/2026). | M | F1 |
+
+**Calcolo dei target proposti (RF-160).** È una stima fatta sul telefono, che l'utente conferma o cambia:
+
+- Metabolismo basale con Mifflin-St Jeor: 10 × kg + 6,25 × cm − 5 × anni, + 5 (uomo) o − 161 (donna). Moltiplicato per gli allenamenti a settimana: 0–1 → 1,2; 2–3 → 1,375; 4–5 → 1,55; 6+ → 1,725.
+- Cut −20%, mai sotto il metabolismo basale; Mantenimento 0; Bulk +10%. Con un BMI sotto 18,5 il Cut propone il mantenimento e lo dice.
+- Proteine 2 g/kg, grassi 0,9 g/kg, il resto carboidrati. Se non ci stanno si riducono prima i grassi, fino a 0,6 g/kg, poi le proteine, fino a 1,6. Sopra un BMI di 30 si contano sul peso a BMI 30.
+- Calorie alla decina e macro interi. Niente proposta per l'acqua.
+- Limiti: età 18–100 anni, altezza 120–230 cm, peso 30–300 kg.
+
+**Dati del profilo (RF-160).** Nome, obiettivo, sesso, anno di nascita (ricavato dall'età), altezza e allenamenti stanno in una sola impostazione (`user_setting`, chiave `profile`); il peso è la pesata di oggi (RF-70). Chi salta ha solo la data. I pasti si cambiano solo al primo accesso, se sono ancora i predefiniti e nessuno è stato usato.
+
 ### Acqua
 
 | ID | Requisito | Priorità | Fase |
