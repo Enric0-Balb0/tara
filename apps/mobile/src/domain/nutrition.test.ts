@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkDeclaredKcal, expectedKcal, sodiumMgFromSaltG } from './nutrition';
+import { calorieShares, checkDeclaredKcal, expectedKcal, sodiumMgFromSaltG } from './nutrition';
 
 describe('expectedKcal', () => {
   it('applica i fattori 4/4/9/2', () => {
@@ -34,5 +34,34 @@ describe('sodiumMgFromSaltG', () => {
   it('converte il sale in sodio', () => {
     expect(sodiumMgFromSaltG(1)).toBe(400);
     expect(sodiumMgFromSaltG(0.25)).toBe(100);
+  });
+});
+
+describe('calorieShares', () => {
+  it('divide le calorie tra i macro in percentuali che sommano a 100', () => {
+    // 640, 1504 e 648 kcal su 2792: 22,9 · 53,9 · 23,2.
+    expect(calorieShares({ proteinG: 160, carbsG: 376, fatG: 72 })).toEqual({
+      protein: 23,
+      carbs: 54,
+      fat: 23,
+    });
+    // Tre terzi: il punto che manca va a uno solo.
+    const thirds = calorieShares({ proteinG: 9, carbsG: 9, fatG: 4 })!;
+    expect(thirds.protein + thirds.carbs + thirds.fat).toBe(100);
+  });
+
+  it('un macro a zero resta a zero', () => {
+    expect(calorieShares({ proteinG: 50, carbsG: 0, fatG: 0 })).toEqual({
+      protein: 100,
+      carbs: 0,
+      fat: 0,
+    });
+  });
+
+  it('senza un macro, o senza calorie, non c è niente da dividere', () => {
+    expect(calorieShares({ proteinG: 160, carbsG: null, fatG: 72 })).toBeNull();
+    expect(calorieShares({ proteinG: null, carbsG: 1, fatG: 1 })).toBeNull();
+    expect(calorieShares({ proteinG: 1, carbsG: 1, fatG: null })).toBeNull();
+    expect(calorieShares({ proteinG: 0, carbsG: 0, fatG: 0 })).toBeNull();
   });
 });

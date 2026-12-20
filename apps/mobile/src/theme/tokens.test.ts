@@ -9,6 +9,8 @@ import {
   goalsCard,
   radius,
   space,
+  targetField,
+  targetFieldWidth,
   touch,
   verticalSlop,
 } from './layout';
@@ -52,6 +54,19 @@ describe('motion', () => {
 
   it("l'attesa senza durata nota avanza piano, un passo ogni 320 ms", () => {
     expect(INDETERMINATE_STEP_MS).toBe(320);
+  });
+});
+
+describe('targetFieldWidth', () => {
+  it('cresce con il testo fino al 130%, sulla griglia da 4', () => {
+    expect(targetFieldWidth(1)).toBe(targetField);
+    expect(targetFieldWidth(1.3)).toBe(116);
+    expect(targetFieldWidth(2)).toBe(116);
+  });
+
+  it('tre campi stanno in riga su un telefono da 360 dp', () => {
+    const inner = 360 - 4 * space.l - 2;
+    expect(3 * targetField + 2 * space.m).toBeLessThanOrEqual(inner);
   });
 });
 

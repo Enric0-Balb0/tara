@@ -55,3 +55,35 @@ export function checkDeclaredKcal(
 export function sodiumMgFromSaltG(saltG: number): number {
   return (saltG / 2.5) * 1000;
 }
+
+/**
+ * Da dove vengono le calorie dei macro, in percentuali intere che sommano a 100 (i punti che
+ * mancano vanno ai resti più grandi). Null se un macro manca, perché la proporzione sarebbe
+ * falsa, o se non ci sono calorie.
+ */
+export function calorieShares(macros: {
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+}): { protein: number; carbs: number; fat: number } | null {
+  const { proteinG, carbsG, fatG } = macros;
+  if (proteinG === null || carbsG === null || fatG === null) return null;
+  const kcal = [
+    proteinG * KCAL_PER_GRAM.protein,
+    carbsG * KCAL_PER_GRAM.carbs,
+    fatG * KCAL_PER_GRAM.fat,
+  ];
+  const sum = kcal.reduce((total, value) => total + value, 0);
+  if (sum <= 0) return null;
+  const exact = kcal.map((value) => (value * 100) / sum);
+  const whole = exact.map(Math.floor);
+  const missing = 100 - whole.reduce((total, value) => total + value, 0);
+  exact
+    .map((value, index) => ({ index, rest: value - Math.floor(value) }))
+    .sort((a, b) => b.rest - a.rest)
+    .slice(0, missing)
+    .forEach(({ index }) => {
+      whole[index]! += 1;
+    });
+  return { protein: whole[0]!, carbs: whole[1]!, fat: whole[2]! };
+}

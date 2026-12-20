@@ -37,6 +37,7 @@ import {
   type MealSlot,
   updateEntryQuantity,
 } from '@/data/diaryStore';
+import { planFoods } from '@/data/planFoodsStore';
 import { confirmPlanItem, pendingPlan, type PlanItem, planFor } from '@/data/planStore';
 import { copyEntries } from '@/data/quickStore';
 import { saveMealFromDiary } from '@/data/savedMealsStore';
@@ -165,13 +166,15 @@ export default function TodayScreen() {
     // arrivata dopo, mostrerebbe le voci di un altro giorno.
     const request = ++latest.current;
     try {
-      const [activeSlots, archivedSlots, dayEntries, types, previousEntries] = await Promise.all([
-        ensureMealSlots(db, userId, new Date()),
-        archivedSlotsWithEntries(db, userId, date),
-        entriesForDay(db, userId, date),
-        ensureDayTypes(db, userId, new Date()),
-        entriesForDay(db, userId, addDays(date, -1)),
-      ]);
+      const [activeSlots, archivedSlots, dayEntries, types, previousEntries, foods] =
+        await Promise.all([
+          ensureMealSlots(db, userId, new Date()),
+          archivedSlotsWithEntries(db, userId, date),
+          entriesForDay(db, userId, date),
+          ensureDayTypes(db, userId, new Date()),
+          entriesForDay(db, userId, addDays(date, -1)),
+          planFoods(db, userId),
+        ]);
       // Un giorno con voci fissa il suo tipo: cambiare i tipi dopo non riscrive il passato.
       if (dayEntries.length > 0) await keepDayType(db, userId, date, new Date());
       const typeId = await dayTypeFor(db, userId, date);
@@ -184,8 +187,9 @@ export default function TodayScreen() {
         weights(db, userId, addDays(date, -6), date),
       ]);
       // Il piano vale da oggi in avanti, come i target: un giorno passato non ha voci
-      // previste, e cambiare il piano oggi non riapre i pasti di ieri.
-      const planned = typeId !== undefined && date >= toLocalDate(new Date());
+      // previste, e cambiare il piano oggi non riapre i pasti di ieri. Con "Alimenti nel piano"
+      // spento il giorno è come senza piano: le voci già confermate restano voci normali.
+      const planned = foods.enabled && typeId !== undefined && date >= toLocalDate(new Date());
       const dayPlan = planned ? await planFor(db, userId, typeId) : [];
       const dayPending = planned ? await pendingPlan(db, userId, date, typeId) : [];
       if (request !== latest.current) return;

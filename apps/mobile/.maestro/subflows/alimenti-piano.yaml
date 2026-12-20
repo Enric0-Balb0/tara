@@ -1,0 +1,20 @@
+# Accende "Alimenti nel piano" nel Piano già aperto (RF-130): per un account nuovo è spento e
+# il piano ha solo target e pasti. L'interruttore sta sotto i pasti; acceso, ogni pasto ha
+# "Aggiungi alimento" e l'elenco si allunga sopra di lui, quindi si verifica un pasto e non
+# l'interruttore, che può essere uscito dallo schermo.
+appId: com.enricobalbo.tara
+---
+- scrollUntilVisible:
+    element:
+      id: alimenti-nel-piano
+    direction: DOWN
+    centerElement: true
+- assertVisible:
+    id: alimenti-nel-piano
+    checked: false
+- tapOn:
+    id: alimenti-nel-piano
+- runFlow:
+    file: vedi.yaml
+    env:
+      ELEMENTO: 'Aggiungi al piano: Pranzo'

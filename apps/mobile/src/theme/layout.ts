@@ -24,6 +24,9 @@ export const goals = { label: 92, value: 84, gap: 8 } as const;
  */
 export const goalsCard = { rowGap: 10, paddingTop: 12, paddingBottom: 14 } as const;
 
+/** Larghezza minima di un campo dei target nel Piano, con il testo non ingrandito. */
+export const targetField = 88;
+
 /** Testo ingrandito oltre il quale TaraText non scala più (docs/design.md, "Carattere"). */
 export const MAX_FONT_SCALE = 1.3;
 
@@ -52,6 +55,15 @@ export function entryColumns(fontScale: number): {
     protein: grown(columns.protein, fontScale),
     gap: columns.gap,
   };
+}
+
+/**
+ * La larghezza minima di un campo dei target nel Piano ("2790 kcal", "376 g"): cresce con il
+ * testo. Tre campi stanno in riga su un telefono da 360 dp; con meno spazio vanno a capo invece
+ * di tagliare il numero.
+ */
+export function targetFieldWidth(fontScale: number): number {
+  return grown(targetField, fontScale);
 }
 
 /** Una larghezza cresciuta con il testo, tra il 100% e il 130%, arrotondata alla griglia da 4. */

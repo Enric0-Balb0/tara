@@ -18,7 +18,9 @@ tags:
 - tapOn:
     id: tab-piano
     retryTapIfNoChange: true
-- assertVisible: Target di Allenamento
+# Un account nuovo ha un solo tipo di giornata, e i pasti si vedono già qui.
+- assertVisible: Ogni giorno
+- assertVisible: Aggiungi un altro tipo di giornata
 - takeScreenshot: screenshots/piano
 
 # Le tab per id, ritoccando se lo schermo non cambia: a volte il primo tocco si perde.

@@ -1,7 +1,7 @@
-# Acqua (RF-60, RF-61; serve il backend per l'accesso): imposto 3000 ml di acqua per
-# Allenamento nel Piano, in Oggi leggo "0 di 3 l", aggiungo 500 ml due volte ("1 di 3 l") e
-# annullo l'ultima aggiunta ("0,5 di 3 l"). I testi sono quelli del lettore dello schermo: a
-# vista la riga dell'acqua dice "0,0 / 3 l", come gli obiettivi.
+# Acqua (RF-60, RF-61; serve il backend per l'accesso): imposto 3 litri di acqua nel Piano, in
+# Oggi leggo "0 di 3 l", aggiungo 500 ml due volte ("1 di 3 l") e annullo l'ultima aggiunta
+# ("0,5 di 3 l"). I testi sono quelli del lettore dello schermo: a vista la riga dell'acqua dice
+# "0,0 / 3 l", come gli obiettivi.
 appId: com.enricobalbo.tara
 name: Acqua
 tags:
@@ -22,7 +22,7 @@ tags:
 - assertVisible:
     id: acqua-500
 
-# Dal Piano: il target dell'acqua di Allenamento, salvato con la scheda.
+# Dal Piano: il target dell'acqua, in litri, salvato con la scheda.
 # Le tab per id, ritoccando se lo schermo non cambia: a volte il primo tocco si perde.
 - tapOn:
     id: tab-piano
@@ -31,20 +31,20 @@ tags:
     visible:
       id: piano
     timeout: 10000
-# Il campo sta sotto i quattro dei macro: lo porto sullo schermo prima di toccarlo, e così il
-# pulsante Salva dopo aver chiuso la tastiera.
+# Il campo sta in alto, accanto alle calorie; il pulsante Salva torna sullo schermo dopo aver
+# chiuso la tastiera.
 - runFlow:
     file: subflows/etichetta.yaml
     env:
       CAMPO: tipo-0-acqua
-      TESTO: '3000'
+      TESTO: '3'
 - hideKeyboard
 - scrollUntilVisible:
     element:
-      text: Salva Allenamento
+      text: Salva Ogni giorno
     direction: DOWN
     centerElement: true
-- tapOn: Salva Allenamento
+- tapOn: Salva Ogni giorno
 - takeScreenshot: screenshots/piano-acqua
 
 # In Oggi: 0 di 3 l, poi +500 ml due volte, poi Annulla.

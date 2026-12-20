@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { type DayTypeValues, NO_TARGET } from '@/domain/dayTypeForm';
+
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import {
@@ -9,6 +11,7 @@ import {
   deleteDayType,
   ensureDayTypes,
   renameDayType,
+  saveDayType,
   setDayType,
   setTarget,
   targetOn,
@@ -16,6 +19,7 @@ import {
 import { legacyDayTypes, trainingAndRest } from './testing/dayTypes';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
+import { setWaterTarget, waterTarget } from './waterStore';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';
 const OTHER = '0195f1a2-0000-7000-8000-000000000002';
@@ -178,6 +182,87 @@ describe('target con storico (RF-50, RF-53)', () => {
     const allenamento = await typeNamed('Allenamento');
     await setTarget(db, USER, allenamento.id, '2026-11-21', FULL, NOW);
     expect(await targetOn(db, OTHER, allenamento.id, '2026-11-21')).toBeUndefined();
+  });
+});
+
+describe('saveDayType: la scheda del Piano', () => {
+  const TODAY = '2026-11-21';
+  const values = (change: Partial<DayTypeValues> = {}): DayTypeValues => ({
+    name: 'Ogni giorno',
+    target: FULL,
+    waterMl: 3000,
+    ...change,
+  });
+  const targets = () =>
+    db.getAllAsync<{ valid_from: string; kcal: number | null }>(
+      'SELECT valid_from, kcal FROM day_type_target ORDER BY valid_from',
+    );
+
+  async function only() {
+    return (await ensureDayTypes(db, USER, NOW))[0]!;
+  }
+
+  it('salva nome, target e acqua insieme', async () => {
+    const type = await only();
+    expect(await saveDayType(db, USER, type.id, values({ name: 'Cut' }), NOW)).toBe(true);
+    expect((await only()).name).toBe('Cut');
+    expect(await targetOn(db, USER, type.id, TODAY)).toMatchObject({ ...FULL, validFrom: TODAY });
+    expect(await waterTarget(db, USER, type.id)).toBe(3000);
+  });
+
+  it('un target cambiato vale da oggi: i giorni passati tengono il loro (RF-53)', async () => {
+    const type = await only();
+    await setTarget(db, USER, type.id, '2026-11-01', { ...FULL, kcal: 2600 }, NOW);
+    await saveDayType(db, USER, type.id, values(), NOW);
+    expect((await targetOn(db, USER, type.id, '2026-11-20'))?.kcal).toBe(2600);
+    expect((await targetOn(db, USER, type.id, TODAY))?.kcal).toBe(2800);
+  });
+
+  it('scrive solo ciò che cambia: un nome o dell’acqua nuovi non aggiungono un target', async () => {
+    const type = await only();
+    await setTarget(db, USER, type.id, '2026-11-01', FULL, NOW);
+    await saveDayType(db, USER, type.id, values({ name: 'Cut', waterMl: 2500 }), later(1));
+    expect(await targets()).toEqual([{ valid_from: '2026-11-01', kcal: 2800 }]);
+    // Niente target e niente acqua da salvare: nessuna riga vuota.
+    const extra = await addDayType(db, USER, 'Riposo', later(2));
+    await saveDayType(
+      db,
+      USER,
+      extra.id,
+      { name: 'Riposo', target: NO_TARGET, waterMl: null },
+      later(3),
+    );
+    expect(await targets()).toHaveLength(1);
+  });
+
+  it('un campo svuotato toglie il target da oggi, e l’acqua', async () => {
+    const type = await only();
+    await setTarget(db, USER, type.id, '2026-11-01', FULL, NOW);
+    await setWaterTarget(db, USER, type.id, 3000, NOW);
+    const cleared = values({ target: { ...FULL, kcal: null }, waterMl: null });
+    await saveDayType(db, USER, type.id, cleared, later(1));
+    expect(await targetOn(db, USER, type.id, TODAY)).toMatchObject({ kcal: null, protein_g: 240 });
+    expect((await targetOn(db, USER, type.id, '2026-11-20'))?.kcal).toBe(2800);
+    expect(await waterTarget(db, USER, type.id)).toBeNull();
+  });
+
+  it('tutto o niente: un valore rifiutato non lascia il nome cambiato', async () => {
+    const type = await only();
+    const wrong = values({ name: 'Cut', target: { ...FULL, kcal: -1 } });
+    await expect(saveDayType(db, USER, type.id, wrong, NOW)).rejects.toThrow(
+      /day_type_target_values_non_negative/,
+    );
+    expect((await only()).name).toBe('Ogni giorno');
+    expect(await waterTarget(db, USER, type.id)).toBeNull();
+  });
+
+  it('un tipo che non c’è più, o di un altro, non si salva e lo dice', async () => {
+    const type = await only();
+    expect(await saveDayType(db, OTHER, type.id, values(), NOW)).toBe(false);
+    const extra = await addDayType(db, USER, 'Riposo', NOW);
+    await deleteDayType(db, USER, extra.id, NOW);
+    expect(await saveDayType(db, USER, extra.id, values(), NOW)).toBe(false);
+    expect(await targets()).toEqual([]);
   });
 });
 

@@ -1,5 +1,5 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { type ComponentRef, useCallback, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -41,7 +41,8 @@ function normalizeTime(text: string): string | null {
 /**
  * Pasti della giornata (RF-40): nome, orario facoltativo con cui il pasto viene proposto,
  * ordine, eliminazione e aggiunta. Nome e orario si salvano uscendo dal campo; le altre
- * azioni salvano prima ciò che è stato scritto.
+ * azioni salvano prima ciò che è stato scritto. Si apre dal Piano: con `pasto` scorre fino al
+ * pasto toccato, con `nuovo` parte dal nome di quello da aggiungere.
  */
 export default function MealSlotsScreen() {
   const db = useDatabase();
@@ -50,6 +51,10 @@ export default function MealSlotsScreen() {
   const { colors } = useTheme();
   const { session } = useSession();
   const userId = session?.user.id;
+  const params = useLocalSearchParams<{ pasto?: string; nuovo?: string }>();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Il pasto da portare in vista, una volta sola: dopo un riordino la scheda cambia posto.
+  const wanted = useRef(params.pasto);
 
   const [slots, setSlots] = useState<MealSlot[]>([]);
   const [archived, setArchived] = useState<MealSlot[]>([]);
@@ -212,6 +217,7 @@ export default function MealSlotsScreen() {
         </TaraText>
       </View>
       <ScrollView
+        ref={scroll}
         contentContainerStyle={[styles.content, { paddingBottom: space.l + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         testID="pasti"
@@ -223,7 +229,16 @@ export default function MealSlotsScreen() {
           const draft = drafts[slot.id];
           const used = inUse.has(slot.id);
           return (
-            <View key={slot.id} style={[styles.card, cardColors]}>
+            <View
+              key={slot.id}
+              onLayout={(event) => {
+                if (wanted.current !== slot.id) return;
+                wanted.current = undefined;
+                const { y } = event.nativeEvent.layout;
+                scroll.current?.scrollTo({ y: y - space.l, animated: false });
+              }}
+              style={[styles.card, cardColors]}
+            >
               <View style={styles.row}>
                 <View style={styles.name}>
                   <TextField
@@ -302,43 +317,47 @@ export default function MealSlotsScreen() {
           );
         })}
 
-        <View style={[styles.card, cardColors]}>
-          <View style={styles.row}>
-            <View style={styles.name}>
-              <TextField
-                compact
-                label="Nome del nuovo pasto"
-                value={newName}
-                onChangeText={setNewName}
-                placeholder="Nuovo pasto"
-                autoCapitalize="sentences"
-                returnKeyType="done"
-                testID="nuovo-pasto-nome"
-              />
+        {/* Dopo i pasti, non prima: `autoFocus` deve trovare il campo già al suo posto. */}
+        {slots.length > 0 ? (
+          <View style={[styles.card, cardColors]}>
+            <View style={styles.row}>
+              <View style={styles.name}>
+                <TextField
+                  compact
+                  label="Nome del nuovo pasto"
+                  value={newName}
+                  onChangeText={setNewName}
+                  placeholder="Nuovo pasto"
+                  autoFocus={params.nuovo === '1'}
+                  autoCapitalize="sentences"
+                  returnKeyType="done"
+                  testID="nuovo-pasto-nome"
+                />
+              </View>
+              <View style={styles.time}>
+                <TextField
+                  compact
+                  label="Orario del nuovo pasto"
+                  value={newTime}
+                  onChangeText={setNewTime}
+                  placeholder="--:--"
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={5}
+                  returnKeyType="done"
+                  testID="nuovo-pasto-orario"
+                />
+              </View>
             </View>
-            <View style={styles.time}>
-              <TextField
-                compact
-                label="Orario del nuovo pasto"
-                value={newTime}
-                onChangeText={setNewTime}
-                placeholder="--:--"
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-                returnKeyType="done"
-                testID="nuovo-pasto-orario"
-              />
-            </View>
+            <Button
+              kind="secondary"
+              label="Aggiungi un pasto"
+              onPress={() => void add()}
+              disabled={newName.trim() === ''}
+              loading={busy}
+              testID="aggiungi-pasto"
+            />
           </View>
-          <Button
-            kind="secondary"
-            label="Aggiungi un pasto"
-            onPress={() => void add()}
-            disabled={newName.trim() === ''}
-            loading={busy}
-            testID="aggiungi-pasto"
-          />
-        </View>
+        ) : null}
         {archived.length > 0 ? (
           <View style={styles.archived}>
             <TaraText variant="minimum" color="textSecondary">

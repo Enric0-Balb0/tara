@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BALANCE_TOLERANCE_KCAL,
   DEFAULT_DAY_TYPES,
   formatTargetInput,
   goalFigures,
-  macroKcalCheck,
+  macroBalance,
+  macroBalanceText,
   parseTargetInput,
   remaining,
   remainingText,
@@ -91,16 +93,35 @@ describe('remaining', () => {
   });
 });
 
-describe('macroKcalCheck', () => {
-  it('dice quante kcal fanno i macro quando non tornano con le kcal del target', () => {
-    // 240·4 + 300·4 + 70·9 = 2790: con 2800 kcal torna.
-    expect(macroKcalCheck({ kcal: 2800, protein_g: 240, carbs_g: 300, fat_g: 70 })).toBeNull();
-    // 240·4 + 400·4 + 70·9 = 3190 contro 2800: oltre il 10%.
-    expect(macroKcalCheck({ kcal: 2800, protein_g: 240, carbs_g: 400, fat_g: 70 })).toBe(3190);
+describe('macroBalance', () => {
+  const target = { kcal: 2790, protein_g: 160, carbs_g: 376, fat_g: 72 };
+
+  it('dice che i macro tornano con le calorie', () => {
+    const balance = macroBalance(target)!;
+    expect(balance).toEqual({ kcal: 2792, difference: 2, ok: true });
+    expect(macroBalanceText(balance)).toBe('I macro fanno 2792 kcal: tornano con le calorie.');
+  });
+
+  it('dice di quanto si scostano, in più o in meno, senza giudicare', () => {
+    const more = macroBalance({ kcal: 2800, protein_g: 240, carbs_g: 400, fat_g: 70 })!;
+    expect(more).toEqual({ kcal: 3190, difference: 390, ok: false });
+    expect(macroBalanceText(more)).toBe('I macro fanno 3190 kcal, 390 più delle calorie.');
+    const less = macroBalance({ ...target, kcal: 3000 })!;
+    expect(macroBalanceText(less)).toBe('I macro fanno 2792 kcal, 208 meno delle calorie.');
+  });
+
+  it('tollera gli arrotondamenti di chi scrive a mano: macro ai 5 g, calorie ai 50', () => {
+    expect(BALANCE_TOLERANCE_KCAL).toBe(67.5);
+    expect(macroBalance({ ...target, kcal: 2792 - 67 })?.ok).toBe(true);
+    expect(macroBalance({ ...target, kcal: 2792 + 67 })?.ok).toBe(true);
+    expect(macroBalance({ ...target, kcal: 2792 - 68 })?.ok).toBe(false);
+    expect(macroBalance({ ...target, kcal: 2792 + 68 })?.ok).toBe(false);
   });
 
   it('serve un target completo per confrontare', () => {
-    expect(macroKcalCheck({ kcal: 2800, protein_g: 240, carbs_g: null, fat_g: 70 })).toBeNull();
+    for (const field of ['kcal', 'protein_g', 'carbs_g', 'fat_g'] as const) {
+      expect(macroBalance({ ...target, [field]: null })).toBeNull();
+    }
   });
 });
 
