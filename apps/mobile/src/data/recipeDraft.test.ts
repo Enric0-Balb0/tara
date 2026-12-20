@@ -6,7 +6,7 @@ import {
   getDraft,
   readYield,
   removeItem,
-  setItemGrams,
+  setItemAmount,
   setName,
   setYieldMode,
   setYieldText,
@@ -23,6 +23,8 @@ const MILK = {
   baseUnit: 'ml' as const,
 };
 
+const grams = (quantity: number) => ({ quantity, pieces: null });
+
 beforeEach(() => clearDraft());
 
 describe('bozza della ricetta (RF-20)', () => {
@@ -36,8 +38,8 @@ describe('bozza della ricetta (RF-20)', () => {
   });
 
   it('aggiunge gli ingredienti in ordine, ognuno con la sua chiave', () => {
-    addItem(OATS, 50);
-    addItem(OATS, 30);
+    addItem(OATS, grams(50));
+    addItem(OATS, grams(30));
     const { items } = getDraft();
     expect(
       items.map((item) => [item.foodId, item.foodName, item.foodState, item.gramsRaw]),
@@ -49,8 +51,8 @@ describe('bozza della ricetta (RF-20)', () => {
   });
 
   it("ricorda l'unità dell'ingrediente: un liquido resta in ml", () => {
-    addItem(MILK, 200);
-    addItem(OATS, 40);
+    addItem(MILK, grams(200));
+    addItem(OATS, grams(40));
     expect(getDraft().items.map((item) => [item.foodId, item.baseUnit])).toEqual([
       ['latte', 'ml'],
       ['avena', 'g'],
@@ -58,13 +60,22 @@ describe('bozza della ricetta (RF-20)', () => {
   });
 
   it('cambia i grammi di un solo ingrediente e ne toglie uno', () => {
-    addItem(OATS, 50);
-    addItem(EGG, 200);
+    addItem(OATS, grams(50));
+    addItem(EGG, grams(200));
     const [first, second] = getDraft().items;
-    setItemGrams(first?.key ?? '', 60);
+    setItemAmount(first?.key ?? '', grams(60));
     expect(getDraft().items.map((item) => item.gramsRaw)).toEqual([60, 200]);
     removeItem(second?.key ?? '');
     expect(getDraft().items.map((item) => item.foodId)).toEqual(['avena']);
+  });
+
+  it('tiene i pezzi di un ingrediente, e li toglie se si torna ai grammi', () => {
+    const eggs = { quantity: 120, pieces: { count: 2, name: 'uovo' } };
+    addItem(EGG, eggs);
+    const [item] = getDraft().items;
+    expect(item).toMatchObject({ gramsRaw: 120, pieces: eggs.pieces });
+    setItemAmount(item?.key ?? '', grams(100));
+    expect(getDraft().items[0]).toMatchObject({ gramsRaw: 100, pieces: null });
   });
 
   it('cambiando modo di resa il testo riparte: porzioni a 1, peso cotto vuoto', () => {
@@ -90,7 +101,7 @@ describe('bozza della ricetta (RF-20)', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeDraft(listener);
     setName('Torta');
-    addItem(OATS, 10);
+    addItem(OATS, grams(10));
     expect(listener).toHaveBeenCalledTimes(2);
     unsubscribe();
     setName('Altro');

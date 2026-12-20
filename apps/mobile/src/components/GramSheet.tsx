@@ -12,24 +12,42 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { FoodState } from '@/domain/food';
 import { formatAmount } from '@/domain/format';
-import {
-  canAdd,
-  type GramEntry,
-  netGrams,
-  pressKey,
-  startEntry,
-  tareExceedsWeight,
-} from '@/domain/gramEntry';
+import { tareExceedsWeight } from '@/domain/gramEntry';
 import { amountFor } from '@/domain/label';
+import {
+  type Amount,
+  amountText,
+  pieceWeightText,
+  pieceWord,
+  type PieceRule,
+  type PieceWeight,
+  spokenAmount,
+} from '@/domain/pieces';
+import {
+  amountOf,
+  canConfirm,
+  countText,
+  pickShortcut,
+  pressCountKey,
+  pressGramKey,
+  type QuantityEntry,
+  type QuantityUnit,
+  startQuantity,
+  switchUnit,
+} from '@/domain/quantityEntry';
 import { gramSheetCaption } from '@/domain/recipeSummary';
+import { servingShortcuts } from '@/domain/serving';
 import type { ColorToken } from '@/theme/colors';
 import { radius, space, touch } from '@/theme/layout';
 import { curves, durations } from '@/theme/motion';
+import { textStyles } from '@/theme/typography';
 import { useTheme } from '@/theme/useTheme';
 
 import { Icon } from './Icon';
 import { Keypad } from './Keypad';
+import { PieceForm } from './PieceForm';
 import { PressableScale } from './PressableScale';
+import { Segmented } from './Segmented';
 import { StateTag } from './StateTag';
 import { TaraText } from './TaraText';
 
@@ -49,19 +67,26 @@ interface Props {
   food: SheetFood;
   /** Pasto a cui va la voce, mostrato in alto; senza (catalogo dei componenti) non c'è. */
   mealName?: string;
-  lastGrams?: number;
-  /** Peso da cui parte la lettura, senza la scorciatoia "Ultima volta" (modifica di una voce). */
-  startGrams?: number;
+  /** L'ultima quantità registrata: la lettura parte da qui, e c'è la scorciatoia. */
+  last?: Amount;
+  /** Quantità da cui parte la lettura, senza "Ultima volta" (modifica di una voce). */
+  start?: Amount;
+  /** Come si conta a pezzi l'alimento (RF-41); senza, il foglio è solo in grammi. */
+  piece?: PieceRule;
+  /** Per una voce nuova: l'alimento l'ultima volta si è contato a pezzi. */
+  openInPieces?: boolean;
+  /** Il peso di un pezzo appena scritto, da ricordare per le prossime volte. */
+  onPieceWeight?: (weight: PieceWeight) => void;
   /** Verbo del pulsante principale: "Aggiungi" per una voce nuova, "Salva" per modificarla. */
   confirmVerb?: string;
-  onConfirm: (grams: number) => void;
+  onConfirm: (amount: Amount) => void;
   /** Senza, il pulsante "Aggiungi e continua" non c'è. */
-  onConfirmAndContinue?: (grams: number) => void;
+  onConfirmAndContinue?: (amount: Amount) => void;
   onClose: () => void;
   /** Toglie la voce dal diario; senza, il pulsante "Elimina" non c'è. */
   onDelete?: () => void;
-  /** Quantità pronte accanto a "Ultima volta", come "1 porzione · 85 g" (RF-21). */
-  shortcuts?: readonly { label: string; grams: number }[];
+  /** Quantità pronte di una ricetta, come "1 porzione · 85 g" e "Tutta · 340 g" (RF-21). */
+  shortcuts?: readonly { label: string; grams: number; count?: number }[];
   /** Unità della quantità: i prodotti liquidi si pesano in millilitri. */
   unit?: 'g' | 'ml';
 }
@@ -74,7 +99,8 @@ const PREVIEW: readonly { code: string; label: string; color: ColorToken; kcal?:
 ];
 
 /**
- * Foglio dei grammi: lettura del netto, tara, macro per la quantità e tastierino (RF-41, RF-42).
+ * Foglio della quantità (RF-41, RF-42): in grammi con la tara, o a pezzi con i decimali; lettura,
+ * macro per la quantità e tastierino. Conferma sempre i grammi, e i pezzi se si è contato così.
  * Va messo come ultimo figlio della schermata: si apre sopra di lei e il tasto indietro lo chiude.
  */
 export function GramSheet(props: Props) {
@@ -97,19 +123,32 @@ export function GramSheet(props: Props) {
 function OpenSheet({
   food,
   mealName,
-  lastGrams,
-  startGrams,
+  last,
+  start,
+  piece,
+  openInPieces = false,
+  onPieceWeight,
   confirmVerb = 'Aggiungi',
   onConfirm,
   onConfirmAndContinue,
   onClose,
   onDelete,
-  shortcuts,
+  shortcuts: recipeShortcuts,
   unit = 'g',
 }: Props) {
   const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
-  const [entry, setEntry] = useState<GramEntry>(() => startEntry(startGrams ?? lastGrams));
+  // Il peso scritto adesso vince su quello ricordato, anche prima che sia salvato.
+  const [written, setWritten] = useState<PieceWeight | null>(null);
+  const weight = written ?? piece?.weight ?? null;
+  const [askingWeight, setAskingWeight] = useState(false);
+  const [entry, setEntry] = useState<QuantityEntry>(() =>
+    startQuantity(
+      start ?? last,
+      (start ? start.pieces !== null : openInPieces) ? 'pieces' : 'grams',
+      weight,
+    ),
+  );
 
   const fadeIn = FadeIn.duration(durations.quick);
   const fadeOut = FadeOut.duration(durations.quick);
@@ -120,21 +159,47 @@ function OpenSheet({
     ? fadeOut
     : SlideOutDown.duration(durations.sheetOut).easing(Easing.bezier(...curves.exit));
 
-  const net = netGrams(entry);
-  const tooMuchTare = tareExceedsWeight(entry);
-  const addable = canAdd(entry);
-  const netText = formatAmount(net, 'grams');
+  const inPieces = entry.unit === 'pieces' && weight !== null;
+  const amount = amountOf(entry, weight);
+  const tare = entry.grams.tare;
+  const onTare = entry.grams.editing === 'tare';
+  const tooMuchTare = !inPieces && tareExceedsWeight(entry.grams);
+  const addable = canConfirm(entry, weight);
+  const spoken = spokenAmount(amount, unit);
   const unitWord = unit === 'ml' ? 'millilitri' : 'grammi';
   const caption = gramSheetCaption(food.per100, unit, food.recipeWeightG);
   const lastLabel = mealName ? `Ultima volta a ${mealName.toLowerCase()}:` : 'Ultima volta:';
 
+  // Senza il peso di un pezzo l'ultima volta si legge in grammi.
+  const lastShown: Amount | undefined =
+    last && (weight === null ? { quantity: last.quantity, pieces: null } : last);
+  // Di una ricetta le sue; degli altri alimenti, in grammi, uno e due pezzi per una voce nuova.
+  const shortcuts =
+    recipeShortcuts ??
+    (piece?.kind === 'free' && weight !== null && !inPieces && start === undefined
+      ? servingShortcuts(weight.grams, weight.name ?? 'pezzo', unit)
+      : []);
+
+  function chooseUnit(next: QuantityUnit) {
+    if (next === 'pieces' && weight === null) setAskingWeight(true);
+    else setEntry((current) => switchUnit(current, next, weight));
+  }
+
+  function saveWeight(next: PieceWeight) {
+    setAskingWeight(false);
+    setWritten(next);
+    // La prima volta si passa a pezzi; con "cambia" i pezzi restano e cambiano i grammi.
+    setEntry((current) => switchUnit(current, 'pieces', next));
+    onPieceWeight?.(next);
+  }
+
   function confirm(andContinue: boolean) {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     if (andContinue && onConfirmAndContinue) {
-      onConfirmAndContinue(net);
-      setEntry(startEntry());
+      onConfirmAndContinue(amount);
+      setEntry(startQuantity(undefined, entry.unit, weight));
     } else {
-      onConfirm(net);
+      onConfirm(amount);
     }
   }
 
@@ -208,36 +273,82 @@ function OpenSheet({
               { backgroundColor: colors.background, borderColor: colors.border },
             ]}
           >
-            <View style={styles.readoutTop}>
-              <TaraText variant="minimum" color="textSecondary">
-                Netto
-              </TaraText>
-              {entry.tare !== '' || entry.editing === 'tare' ? (
-                <TaraText
-                  variant="minimum"
-                  color={entry.editing === 'tare' ? 'text' : 'textSecondary'}
-                >
-                  tara {formatAmount(Number(entry.tare || '0'), 'grams')} {unit}
+            {piece && piece.kind !== 'none' ? (
+              <Segmented
+                label="Unità"
+                options={[
+                  { key: 'grams', label: unit === 'ml' ? 'Millilitri' : 'Grammi' },
+                  { key: 'pieces', label: 'Pezzi' },
+                ]}
+                selectedKey={inPieces ? 'pieces' : 'grams'}
+                onSelect={(key) => chooseUnit(key as QuantityUnit)}
+              />
+            ) : null}
+            {inPieces ? null : (
+              <View style={styles.readoutTop}>
+                <TaraText variant="minimum" color="textSecondary">
+                  Netto
                 </TaraText>
-              ) : null}
-            </View>
+                {tare !== '' || onTare ? (
+                  <TaraText variant="minimum" color={onTare ? 'text' : 'textSecondary'}>
+                    tara {formatAmount(Number(tare || '0'), 'grams')} {unit}
+                  </TaraText>
+                ) : null}
+              </View>
+            )}
             <View style={styles.readoutRow}>
               <TaraText
                 variant="readout"
                 color={addable ? 'text' : 'textSecondary'}
-                accessibilityLabel={`${netText} ${unitWord}`}
+                accessibilityLabel={spoken}
                 accessibilityLiveRegion="polite"
                 adjustsFontSizeToFit
                 numberOfLines={1}
                 maxFontSizeMultiplier={1}
                 style={styles.readout}
               >
-                {netText}
+                {inPieces ? countText(entry) || '0' : formatAmount(amount.quantity, 'grams')}
               </TaraText>
-              <TaraText variant="section" color="textSecondary">
-                {unit}
+              <TaraText
+                variant="section"
+                color="textSecondary"
+                numberOfLines={1}
+                style={styles.unit}
+                // Già nella lettura qui accanto: "2 uova, 120 grammi".
+                accessibilityElementsHidden={inPieces}
+                importantForAccessibility={inPieces ? 'no' : 'auto'}
+              >
+                {inPieces ? pieceWord(amount.pieces?.count ?? 2, weight.name) : unit}
               </TaraText>
             </View>
+            {inPieces ? (
+              <View style={styles.pieceRow}>
+                <TaraText
+                  variant="caption"
+                  color="textSecondary"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  {addable ? `pari a ${formatAmount(amount.quantity, 'grams')} ${unit}` : ''}
+                </TaraText>
+                {piece?.kind === 'fixed' ? (
+                  <TaraText variant="caption" color="textSecondary">
+                    {pieceWeightText(weight, unit)}
+                  </TaraText>
+                ) : (
+                  <PressableScale
+                    onPress={() => setAskingWeight(true)}
+                    accessibilityLabel={`${pieceWeightText(weight, unit).replace(/ (g|ml)$/, ` ${unitWord}`)}, cambia`}
+                    testID="cambia-pezzo"
+                    style={styles.pieceWeight}
+                  >
+                    <TaraText variant="caption" style={styles.link}>
+                      {pieceWeightText(weight, unit)}, cambia
+                    </TaraText>
+                  </PressableScale>
+                )}
+              </View>
+            ) : null}
             {tooMuchTare ? (
               <View style={styles.error}>
                 <Icon name="alert" color="error" size={18} />
@@ -245,23 +356,28 @@ function OpenSheet({
                   La tara supera il peso
                 </TaraText>
               </View>
-            ) : lastGrams !== undefined || (shortcuts?.length ?? 0) > 0 ? (
+            ) : lastShown !== undefined || shortcuts.length > 0 ? (
               <View style={styles.chips}>
-                {lastGrams !== undefined ? (
+                {lastShown !== undefined ? (
                   <PressableScale
-                    onPress={() => setEntry(startEntry(lastGrams))}
-                    accessibilityLabel={`${lastLabel} ${formatAmount(lastGrams, 'grams')} ${unitWord}`}
+                    // Torna com'era stata inserita, a pezzi o in grammi.
+                    onPress={() =>
+                      setEntry(
+                        startQuantity(lastShown, lastShown.pieces ? 'pieces' : 'grams', weight),
+                      )
+                    }
+                    accessibilityLabel={`${lastLabel} ${spokenAmount(lastShown, unit)}`}
                     style={[styles.lastUsed, { borderColor: colors.borderStrong }]}
                   >
                     <TaraText variant="caption">
-                      {lastLabel} {formatAmount(lastGrams, 'grams')} {unit}
+                      {lastLabel} {amountText(lastShown, unit)}
                     </TaraText>
                   </PressableScale>
                 ) : null}
-                {shortcuts?.map((shortcut) => (
+                {shortcuts.map((shortcut) => (
                   <PressableScale
                     key={shortcut.label}
-                    onPress={() => setEntry(startEntry(shortcut.grams))}
+                    onPress={() => setEntry((current) => pickShortcut(current, shortcut, weight))}
                     accessibilityLabel={shortcut.label.replace(/ (g|ml)$/, ` ${unitWord}`)}
                     style={[styles.lastUsed, { borderColor: colors.borderStrong }]}
                   >
@@ -280,7 +396,7 @@ function OpenSheet({
                 </TaraText>
                 <TaraText variant="number" numberOfLines={1} adjustsFontSizeToFit>
                   {formatAmount(
-                    amountFor(food.per100[item.code] ?? null, net),
+                    amountFor(food.per100[item.code] ?? null, amount.quantity),
                     item.kcal ? 'kcal' : 'macro',
                   )}
                   {item.kcal ? ' kcal' : ' g'}
@@ -290,10 +406,14 @@ function OpenSheet({
           </View>
         </ScrollView>
 
-        <Keypad
-          tareActive={entry.editing === 'tare'}
-          onKey={(key) => setEntry((current) => pressKey(current, key))}
-        />
+        {inPieces ? (
+          <Keypad decimal onKey={(key) => setEntry((current) => pressCountKey(current, key))} />
+        ) : (
+          <Keypad
+            tareActive={onTare}
+            onKey={(key) => setEntry((current) => pressGramKey(current, key))}
+          />
+        )}
 
         <View style={styles.actions}>
           {onDelete ? (
@@ -326,7 +446,7 @@ function OpenSheet({
           <PressableScale
             disabled={!addable}
             onPress={() => confirm(false)}
-            accessibilityLabel={addable ? `${confirmVerb} ${netText} ${unitWord}` : confirmVerb}
+            accessibilityLabel={addable ? `${confirmVerb} ${spoken}` : confirmVerb}
             style={[styles.action, { backgroundColor: colors.action }]}
           >
             <TaraText
@@ -336,11 +456,20 @@ function OpenSheet({
               adjustsFontSizeToFit
               style={styles.actionLabel}
             >
-              {addable ? `${confirmVerb} ${netText} ${unit}` : confirmVerb}
+              {addable ? `${confirmVerb} ${amountText(amount, unit)}` : confirmVerb}
             </TaraText>
           </PressableScale>
         </View>
       </Animated.View>
+      {askingWeight ? (
+        <PieceForm
+          foodName={food.name}
+          unit={unit}
+          weight={weight}
+          onSave={saveWeight}
+          onClose={() => setAskingWeight(false)}
+        />
+      ) : null}
     </>
   );
 }
@@ -389,6 +518,18 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: space.s,
   },
+  // Il nome di un pezzo può essere lungo: si accorcia lui, non il numero.
+  unit: { flexShrink: 2 },
+  pieceRow: {
+    minHeight: touch.min,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: space.m,
+  },
+  pieceWeight: { minHeight: touch.min, justifyContent: 'center', marginLeft: 'auto' },
+  link: { fontFamily: textStyles.bodyStrong.fontFamily, textDecorationLine: 'underline' },
   error: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 32 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   lastUsed: {

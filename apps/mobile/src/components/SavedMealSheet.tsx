@@ -9,7 +9,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { SavedMealItem } from '@/data/savedMealsStore';
-import { formatAmount } from '@/domain/format';
+import { type Amount, fullAmountText, spokenAmount } from '@/domain/pieces';
 import { radius, space, touch } from '@/theme/layout';
 import { curves, durations } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
@@ -24,8 +24,8 @@ interface Props {
   /** Nome del pasto di Oggi a cui si registra, es. "Pranzo". */
   mealName: string;
   items: readonly SavedMealItem[];
-  /** Grammi cambiati a mano, per id della voce; le altre restano come nel pasto salvato. */
-  quantities: Readonly<Record<string, number>>;
+  /** Quantità cambiate a mano, per id della voce; le altre restano come nel pasto salvato. */
+  amounts: Readonly<Record<string, Amount>>;
   /** Id degli alimenti che non ci sono più: le loro voci non si registrano. */
   missingFoodIds?: ReadonlySet<string>;
   busy?: boolean;
@@ -35,14 +35,14 @@ interface Props {
 }
 
 /**
- * Registrare un pasto salvato con un tocco (RF-31): l'elenco delle voci con i grammi, che si
+ * Registrare un pasto salvato con un tocco (RF-31): l'elenco delle voci con la quantità, che si
  * correggono con un tocco, e il pulsante che le scrive nel pasto. Sta dentro un Modal.
  */
 export function SavedMealSheet({
   name,
   mealName,
   items,
-  quantities,
+  amounts,
   missingFoodIds,
   busy = false,
   onEditItem,
@@ -94,8 +94,7 @@ export function SavedMealSheet({
             <TaraText color="textSecondary">Il pasto salvato non ha più alimenti.</TaraText>
           ) : null}
           {items.map((item) => {
-            const quantity = quantities[item.id] ?? item.quantity;
-            const unitWord = item.unit === 'ml' ? 'millilitri' : 'grammi';
+            const amount = amounts[item.id] ?? item;
             if (isMissing(item)) {
               // Senza alimento non si registra né si corregge: solo l'avviso.
               return (
@@ -120,7 +119,7 @@ export function SavedMealSheet({
               <PressableScale
                 key={item.id}
                 onPress={() => onEditItem(item)}
-                accessibilityLabel={`${item.foodName}, ${formatAmount(quantity, 'grams')} ${unitWord}. Modifica`}
+                accessibilityLabel={`${item.foodName}, ${spokenAmount(amount, item.unit)}. Modifica`}
                 style={[styles.item, { borderBottomColor: colors.border }]}
               >
                 <View style={styles.itemName}>
@@ -129,8 +128,8 @@ export function SavedMealSheet({
                   </TaraText>
                   <StateTag state={item.foodState} />
                 </View>
-                <TaraText variant="bodyStrong">
-                  {formatAmount(quantity, 'grams')} {item.unit}
+                <TaraText variant="bodyStrong" style={styles.itemAmount}>
+                  {fullAmountText(amount, item.unit)}
                 </TaraText>
               </PressableScale>
             );
@@ -178,4 +177,5 @@ const styles = StyleSheet.create({
   },
   itemName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.s },
   itemText: { flexShrink: 1 },
+  itemAmount: { flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
 });

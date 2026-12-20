@@ -12,6 +12,7 @@ import { ResultRow } from '@/components/ResultRow';
 import { SavedMealSheet } from '@/components/SavedMealSheet';
 import { SearchField } from '@/components/SearchField';
 import { TaraText } from '@/components/TaraText';
+import { usePieceRules } from '@/components/usePieceRules';
 import { useCatalog } from '@/data/CatalogProvider';
 import { type FoodHit, searchFoods } from '@/data/catalogStore';
 import { useDatabase } from '@/data/DatabaseProvider';
@@ -34,7 +35,7 @@ import {
 } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
 import { foodCountLabel, toLocalDate } from '@/domain/diary';
-import { formatAmount } from '@/domain/format';
+import { type Amount, amountText, entryPieceRule } from '@/domain/pieces';
 import { catalogReadyNotice, downloadProgress, searchStatus } from '@/domain/searchStatus';
 import { radius, space, touch } from '@/theme/layout';
 import { durations } from '@/theme/motion';
@@ -88,8 +89,12 @@ export default function SearchScreen() {
     // Alimenti spariti o eliminati: la registrazione li salta.
     missing: ReadonlySet<string>;
   } | null>(null);
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [amounts, setAmounts] = useState<Record<string, Amount>>({});
   const [editingItem, setEditingItem] = useState<SavedMealItem | null>(null);
+  const editingAmount = editingItem ? (amounts[editingItem.id] ?? editingItem) : null;
+  const { rules: pieceRules, remember: rememberPiece } = usePieceRules(
+    (openMeal?.items ?? []).map((item) => item.foodId),
+  );
   const [logging, setLogging] = useState(false);
   const loggingNow = useRef(false);
   const opening = useRef(false);
@@ -157,7 +162,7 @@ export default function SearchScreen() {
         ingredientValues(db, foodIds),
         unavailableFoodIds(db, foodIds),
       ]);
-      setQuantities({});
+      setAmounts({});
       setEditingItem(null);
       setOpenMeal({
         meal,
@@ -187,7 +192,7 @@ export default function SearchScreen() {
         savedMealId: openMeal.meal.id,
         date: date ?? toLocalDate(new Date()),
         mealSlotId: slot,
-        quantities,
+        amounts,
         now: new Date(),
       });
       if (logged === 0) {
@@ -358,7 +363,7 @@ export default function SearchScreen() {
                   key={`r-${food.foodId}`}
                   name={food.foodName}
                   state={food.foodState}
-                  detail={`ultima volta ${formatAmount(food.lastQuantity, 'grams')} ${food.unit}`}
+                  detail={`ultima volta ${amountText(food.last, food.unit)}`}
                   onPress={() => open(food.foodId)}
                 />
               ))}
@@ -441,14 +446,14 @@ export default function SearchScreen() {
               name={openMeal.meal.name}
               mealName={openMeal.mealName}
               items={openMeal.items}
-              quantities={quantities}
+              amounts={amounts}
               missingFoodIds={openMeal.missing}
               busy={logging}
               onEditItem={setEditingItem}
               onConfirm={() => void logMeal()}
               onClose={() => setOpenMeal(null)}
             />
-            {editingItem ? (
+            {editingItem && editingAmount ? (
               <GramSheet
                 visible
                 food={{
@@ -458,11 +463,13 @@ export default function SearchScreen() {
                   recipeWeightG: openMeal.recipeWeights[editingItem.foodId],
                 }}
                 mealName={openMeal.mealName}
-                startGrams={quantities[editingItem.id] ?? editingItem.quantity}
+                start={editingAmount}
+                piece={entryPieceRule(pieceRules[editingItem.foodId], editingAmount)}
+                onPieceWeight={(weight) => rememberPiece(editingItem.foodId, weight)}
                 unit={editingItem.unit}
                 confirmVerb="Salva"
-                onConfirm={(grams) => {
-                  setQuantities((current) => ({ ...current, [editingItem.id]: grams }));
+                onConfirm={(amount) => {
+                  setAmounts((current) => ({ ...current, [editingItem.id]: amount }));
                   setEditingItem(null);
                 }}
                 onClose={() => setEditingItem(null)}

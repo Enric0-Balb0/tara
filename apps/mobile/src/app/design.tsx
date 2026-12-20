@@ -141,7 +141,8 @@ export default function DesignScreen() {
         visible={sheet !== null}
         food={EGG_WHITE[sheet ?? 'raw']}
         mealName="Cena"
-        lastGrams={500}
+        last={{ quantity: 500, pieces: null }}
+        piece={{ kind: 'free', weight: { grams: 33, name: 'uovo' } }}
         onConfirm={() => setSheet(null)}
         onConfirmAndContinue={() => undefined}
         onClose={() => setSheet(null)}

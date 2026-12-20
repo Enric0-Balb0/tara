@@ -22,7 +22,14 @@ const entry = (
   quantity: number,
   provenance = 'reference',
   unit: 'g' | 'ml' = 'g',
-) => ({ mealSlotId, foodName, quantity, unit, snapshot: snapshot(provenance) });
+) => ({
+  mealSlotId,
+  foodName,
+  quantity,
+  pieces: null,
+  unit,
+  snapshot: snapshot(provenance),
+});
 
 const base: DayImageInput = {
   date: '2026-10-26',
@@ -90,6 +97,15 @@ describe('buildDayImage', () => {
     ]);
   });
 
+  it('writes a quantity counted in pieces as pieces, without the grams', () => {
+    const eggs = { ...entry('a', 'Uovo di gallina', 120), pieces: { count: 2, name: 'uovo' } };
+    const image = buildDayImage({ ...base, entries: [eggs, entry('a', 'Riso', 70)] });
+    expect(image.meals[0]?.items).toEqual([
+      { name: 'Uovo di gallina', quantity: '2 uova' },
+      { name: 'Riso', quantity: '70 g' },
+    ]);
+  });
+
   it('marks incomplete totals with ≥', () => {
     const { energy_kcal: _kcal, ...noEnergy } = snapshot();
     const image = buildDayImage({
@@ -99,7 +115,7 @@ describe('buildDayImage', () => {
         {
           mealSlotId: 'b',
           foodName: 'Ignoto',
-          quantity: 10,
+          quantity: 10, pieces: null,
           unit: 'g',
           snapshot: noEnergy,
         },

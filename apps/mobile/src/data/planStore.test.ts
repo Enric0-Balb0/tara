@@ -121,7 +121,7 @@ describe('piano alimentare (RF-130)', () => {
       quantity: 300,
       now: later(1),
     });
-    await updatePlanQuantity(db, USER, riso.id, 120, later(2));
+    await updatePlanQuantity(db, USER, riso.id, { quantity: 120 }, later(2));
     await deletePlanItem(db, USER, pollo.id, later(3));
     expect((await planFor(db, USER, allenamento)).map((i) => [i.foodName, i.quantity])).toEqual([
       ['Riso', 120],
@@ -138,7 +138,7 @@ describe('piano alimentare (RF-130)', () => {
       quantity: 100,
       now: NOW,
     });
-    await updatePlanQuantity(db, OTHER, riso.id, 999, later(1));
+    await updatePlanQuantity(db, OTHER, riso.id, { quantity: 999 }, later(1));
     await deletePlanItem(db, OTHER, riso.id, later(2));
     expect(await planFor(db, OTHER, allenamento)).toEqual([]);
     expect((await planFor(db, USER, allenamento)).map((i) => i.quantity)).toEqual([100]);
@@ -196,7 +196,7 @@ describe('voci previste di un giorno', () => {
       userId: USER,
       date: DATE,
       item: riso,
-      quantity: 120,
+      amount: { quantity: 120, pieces: null },
       now: later(2),
     });
     expect(entry).toMatchObject({
@@ -224,7 +224,7 @@ describe('voci previste di un giorno', () => {
       userId: USER,
       date: DATE,
       item: riso,
-      quantity: 100,
+      amount: { quantity: 100, pieces: null },
       now: later(1),
     });
     await deleteEntry(db, USER, entry.id, later(2));
@@ -269,11 +269,11 @@ describe('una voce del piano si conferma una volta sola al giorno', () => {
       userId: USER,
       date: DATE,
       item: riso,
-      quantity: 100,
+      amount: { quantity: 100, pieces: null },
       now: later(1),
     });
     await expect(
-      confirmPlanItem(db, { userId: USER, date: DATE, item: riso, quantity: 100, now: later(2) }),
+      confirmPlanItem(db, { userId: USER, date: DATE, item: riso, amount: { quantity: 100, pieces: null }, now: later(2) }),
     ).rejects.toThrow(/diary_entry\.user_id, diary_entry\.date, diary_entry\.plan_item_id/);
   });
 
@@ -291,12 +291,12 @@ describe('una voce del piano si conferma una volta sola al giorno', () => {
       userId: USER,
       date: DATE,
       item: riso,
-      quantity: 100,
+      amount: { quantity: 100, pieces: null },
       now: later(1),
     });
     await deleteEntry(db, USER, first.id, later(2));
     await expect(
-      confirmPlanItem(db, { userId: USER, date: DATE, item: riso, quantity: 120, now: later(3) }),
+      confirmPlanItem(db, { userId: USER, date: DATE, item: riso, amount: { quantity: 120, pieces: null }, now: later(3) }),
     ).resolves.toMatchObject({ quantity: 120 });
   });
 });

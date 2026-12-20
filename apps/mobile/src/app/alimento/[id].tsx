@@ -14,8 +14,10 @@ import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { type FoodDetail, getFood } from '@/data/catalogStore';
+import { usePieceRules } from '@/components/usePieceRules';
 import { useDatabase } from '@/data/DatabaseProvider';
-import { addEntry, ensureMealSlots, lastQuantity, type MealSlot } from '@/data/diaryStore';
+import { addEntry, ensureMealSlots, lastAmount, type MealSlot } from '@/data/diaryStore';
+import { lastUse } from '@/data/piecesStore';
 import { addItem as addRecipeItem, getDraft } from '@/data/recipeDraft';
 import {
   duplicateRecipe,
@@ -28,9 +30,9 @@ import { isFavorite, setFavorite } from '@/data/quickStore';
 import { useSession } from '@/data/SessionProvider';
 import { minutesOfDay, slotForTime, toLocalDate } from '@/domain/diary';
 import { parseLabelValue } from '@/domain/foodForm';
-import { formatAmount, formatTime } from '@/domain/format';
+import { formatTime } from '@/domain/format';
+import { type Amount, fullAmountText, ingredientAmount, spokenAmount } from '@/domain/pieces';
 import { MISSING_INGREDIENT_TEXT, recipeShortcuts } from '@/domain/recipe';
-import { servingShortcuts } from '@/domain/serving';
 import { sourceLabel } from '@/domain/sources';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -64,9 +66,12 @@ export default function FoodScreen() {
   const [slotId, setSlotId] = useState<string | undefined>(params.slot);
   // L'ultima quantità vale solo per l'alimento e il pasto per cui è stata letta: cambiando
   // pasto, finché non arriva la nuova, la scorciatoia non compare.
-  const [last, setLast] = useState<{ key: string; grams: number | null } | null>(null);
+  const [last, setLast] = useState<{ key: string; amount: Amount | null } | null>(null);
   const lastKey = `${id}:${slotId ?? ''}`;
-  const lastGrams = last?.key === lastKey ? last.grams : null;
+  const lastHere = last?.key === lastKey ? last.amount : null;
+  // Il foglio si apre nell'unità usata l'ultima volta per l'alimento, in qualunque pasto (RF-41).
+  const [openInPieces, setOpenInPieces] = useState(false);
+  const { rules: pieceRules, remember: rememberPiece } = usePieceRules([id]);
   const [sheetOpen, setSheetOpen] = useState(false);
   // Solo per una ricetta: ingredienti e resa, riletti dopo ogni aggiornamento del peso.
   const [recipe, setRecipe] = useState<RecipeDetail | null>(null);
@@ -148,13 +153,26 @@ export default function FoodScreen() {
     if (userId === undefined || slotId === undefined) return undefined;
     let current = true;
     const key = `${id}:${slotId}`;
-    void lastQuantity(db, userId, id, slotId).then((grams) => {
-      if (current) setLast({ key, grams });
+    void lastAmount(db, userId, id, slotId).then((amount) => {
+      if (current) setLast({ key, amount });
     });
     return () => {
       current = false;
     };
   }, [db, userId, id, slotId]);
+
+  useEffect(() => {
+    if (userId === undefined) return undefined;
+    let current = true;
+    void lastUse(db, userId, id)
+      .then((use) => {
+        if (current) setOpenInPieces(use?.pieces != null);
+      })
+      .catch((error: unknown) => console.error('Ultimo uso non letto', error));
+    return () => {
+      current = false;
+    };
+  }, [db, userId, id]);
 
   const back = (
     <PressableScale onPress={() => router.back()} accessibilityLabel="Indietro" style={styles.back}>
@@ -189,12 +207,12 @@ export default function FoodScreen() {
   const slot = slots.find((candidate) => candidate.id === slotId);
 
   // Ingrediente di una ricetta: va nella bozza in memoria, non nel database.
-  function addToRecipe(quantity: number) {
+  function addToRecipe(amount: Amount) {
     if (!food || saving.current) return;
     saving.current = true;
     addRecipeItem(
       { id: food.id, name: food.name, state: food.state, baseUnit: food.baseUnit },
-      quantity,
+      amount,
     );
     setSheetOpen(false);
     // Tornando al editor i parametri si sostituiscono: senza `id` una ricetta in modifica
@@ -253,7 +271,7 @@ export default function FoodScreen() {
     }
   }
 
-  async function add(quantity: number, andContinue: boolean) {
+  async function add(amount: Amount, andContinue: boolean) {
     if (userId === undefined || slot === undefined || !food || saving.current) return;
     saving.current = true;
     try {
@@ -263,11 +281,11 @@ export default function FoodScreen() {
           dayTypeId: params.plan,
           mealSlotId: slot.id,
           food,
-          quantity,
+          ...amount,
           now: new Date(),
         });
       } else {
-        await addEntry(db, { userId, date, mealSlotId: slot.id, food, quantity, now: new Date() });
+        await addEntry(db, { userId, date, mealSlotId: slot.id, food, ...amount, now: new Date() });
       }
     } catch (error: unknown) {
       saving.current = false;
@@ -368,8 +386,12 @@ export default function FoodScreen() {
                   <TaraText style={styles.ingredientName} numberOfLines={2}>
                     {item.foodName}
                   </TaraText>
-                  <TaraText variant="bodyStrong">
-                    {formatAmount(item.gramsRaw, 'grams')} {item.foodBaseUnit}
+                  <TaraText
+                    variant="bodyStrong"
+                    accessibilityLabel={spokenAmount(ingredientAmount(item), item.foodBaseUnit)}
+                    style={styles.ingredientAmount}
+                  >
+                    {fullAmountText(ingredientAmount(item), item.foodBaseUnit)}
                   </TaraText>
                 </View>
               ))}
@@ -458,20 +480,15 @@ export default function FoodScreen() {
           recipeWeightG: recipe?.totalWeightG,
         }}
         mealName={params.ricetta ? undefined : slot?.name}
-        lastGrams={params.ricetta ? undefined : (lastGrams ?? undefined)}
+        last={params.ricetta ? undefined : (lastHere ?? undefined)}
+        piece={pieceRules[id]}
+        openInPieces={openInPieces}
+        onPieceWeight={(weight) => rememberPiece(id, weight)}
         confirmVerb="Aggiungi"
         unit={food.baseUnit}
-        shortcuts={
-          recipe
-            ? recipeShortcuts(recipe)
-            : food.serving
-              ? servingShortcuts(food.serving.grams, food.serving.name, food.baseUnit)
-              : undefined
-        }
-        onConfirm={(quantity) =>
-          params.ricetta ? addToRecipe(quantity) : void add(quantity, false)
-        }
-        onConfirmAndContinue={params.ricetta ? undefined : (quantity) => void add(quantity, true)}
+        shortcuts={recipe ? recipeShortcuts(recipe) : undefined}
+        onConfirm={(amount) => (params.ricetta ? addToRecipe(amount) : void add(amount, false))}
+        onConfirmAndContinue={params.ricetta ? undefined : (amount) => void add(amount, true)}
         onClose={() => setSheetOpen(false)}
       />
     </View>
@@ -501,6 +518,7 @@ const styles = StyleSheet.create({
     gap: space.m,
   },
   ingredientName: { flex: 1 },
+  ingredientAmount: { flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
   cooked: { gap: space.s },
   heading: { gap: space.xs },
   title: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.s },

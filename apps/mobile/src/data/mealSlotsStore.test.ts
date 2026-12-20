@@ -411,7 +411,7 @@ describe('archivio dei pasti (RF-40)', () => {
         savedMealId: saved ?? '',
         date: '2026-11-25',
         mealSlotId: cena.id,
-        quantities: {},
+        amounts: {},
         now: NOW,
       }),
     ).rejects.toThrow();

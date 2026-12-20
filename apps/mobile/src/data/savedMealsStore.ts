@@ -6,6 +6,7 @@
 
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { newId } from '@/domain/ids';
+import { type Amount, type Pieces, piecesOf } from '@/domain/pieces';
 
 import { getFood } from './catalogStore';
 import { addEntry, entriesForDay } from './diaryStore';
@@ -22,11 +23,14 @@ export interface SavedMealItemInput {
   foodName: string;
   foodState: FoodState;
   quantity: number;
+  /** Come si è inserita la quantità (RF-41); assente o null se in grammi. */
+  pieces?: Pieces | null;
   unit: BaseUnit;
 }
 
 export interface SavedMealItem extends SavedMealItemInput {
   id: string;
+  pieces: Pieces | null;
   position: number;
 }
 
@@ -48,6 +52,7 @@ export async function saveMealFromDiary(
       foodName: entry.foodName,
       foodState: entry.foodState,
       quantity: entry.quantity,
+      pieces: entry.pieces,
       unit: entry.unit,
     })),
     input.now,
@@ -75,8 +80,8 @@ export async function createSavedMeal(
     for (const [position, item] of items.entries()) {
       await db.runAsync(
         `INSERT INTO saved_meal_item (id, user_id, saved_meal_id, food_id, food_name, food_state,
-           quantity, unit, position, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           quantity, pieces, piece_name, unit, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         newId(now.getTime() + position),
         userId,
         id,
@@ -84,6 +89,8 @@ export async function createSavedMeal(
         item.foodName,
         item.foodState,
         item.quantity,
+        item.pieces?.count ?? null,
+        item.pieces?.name ?? null,
         item.unit,
         position,
         stamp,
@@ -114,9 +121,11 @@ export async function savedMealItems(
   userId: string,
   savedMealId: string,
 ): Promise<SavedMealItem[]> {
-  return db.getAllAsync<SavedMealItem>(
+  const rows = await db.getAllAsync<
+    Omit<SavedMealItem, 'pieces'> & { pieces: number | null; piece_name: string | null }
+  >(
     `SELECT i.id, i.food_id AS foodId, i.food_name AS foodName, i.food_state AS foodState,
-            i.quantity, i.unit, i.position
+            i.quantity, i.pieces, i.piece_name, i.unit, i.position
      FROM saved_meal_item AS i
        JOIN saved_meal AS m ON m.id = i.saved_meal_id AND m.user_id = i.user_id
          AND m.deleted_at IS NULL
@@ -125,6 +134,10 @@ export async function savedMealItems(
     savedMealId,
     userId,
   );
+  return rows.map(({ piece_name: name, ...row }) => ({
+    ...row,
+    pieces: piecesOf(row.pieces, name),
+  }));
 }
 
 export async function renameSavedMeal(
@@ -173,17 +186,20 @@ export async function deleteSavedMeal(
   });
 }
 
+/** Cambia la quantità; senza `pieces` la voce è in grammi, mai con i pezzi di prima. */
 export async function updateSavedMealItem(
   db: SqlDatabase,
   userId: string,
   itemId: string,
-  quantity: number,
+  { quantity, pieces = null }: { quantity: number; pieces?: Pieces | null },
   now: Date,
 ): Promise<void> {
   await db.runAsync(
-    `UPDATE saved_meal_item SET quantity = ?, updated_at = ?
+    `UPDATE saved_meal_item SET quantity = ?, pieces = ?, piece_name = ?, updated_at = ?
      WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
     quantity,
+    pieces?.count ?? null,
+    pieces?.name ?? null,
     now.toISOString(),
     itemId,
     userId,
@@ -225,8 +241,8 @@ export async function unavailableFoodIds(
 }
 
 /**
- * Registra il pasto nel diario con i valori di adesso di ogni alimento. `quantities` può
- * sostituire il peso di singole voci (per id) solo per questa registrazione. Le voci il cui
+ * Registra il pasto nel diario con i valori di adesso di ogni alimento. `amounts` può
+ * sostituire la quantità di singole voci (per id) solo per questa registrazione. Le voci il cui
  * alimento non c'è più si saltano. Tutto o niente; un millisecondo in più per voce tiene
  * l'ordine del pasto. Un pasto salvato non dell'utente (o senza voci) registra 0. Lancia un
  * errore, senza scrivere niente, se il pasto del diario non è dell'utente o è eliminato, o se
@@ -240,14 +256,14 @@ export async function logSavedMeal(
     savedMealId: string;
     date: string;
     mealSlotId: string;
-    quantities: Record<string, number>;
+    amounts: Record<string, Amount>;
     now: Date;
   },
 ): Promise<number> {
   const items = await savedMealItems(db, input.userId, input.savedMealId);
   if (items.length === 0) return 0;
   const known = new Set(items.map((item) => item.id));
-  for (const [itemId, quantity] of Object.entries(input.quantities)) {
+  for (const [itemId, { quantity }] of Object.entries(input.amounts)) {
     if (!known.has(itemId)) throw new Error(`Voce non nel pasto salvato: ${itemId}`);
     if (!Number.isFinite(quantity) || quantity <= 0) {
       throw new Error(`Quantità non valida per la voce ${itemId}`);
@@ -264,12 +280,14 @@ export async function logSavedMeal(
     for (const item of items) {
       const food = await getFood(db, item.foodId);
       if (food === null) continue;
+      const { quantity, pieces } = input.amounts[item.id] ?? item;
       await addEntry(db, {
         userId: input.userId,
         date: input.date,
         mealSlotId: input.mealSlotId,
         food,
-        quantity: input.quantities[item.id] ?? item.quantity,
+        quantity,
+        pieces,
         now: new Date(input.now.getTime() + logged),
       });
       logged += 1;

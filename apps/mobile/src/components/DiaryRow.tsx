@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { FoodState } from '@/domain/food';
 import { formatAmount } from '@/domain/format';
+import { type Amount, amountText, spokenAmount } from '@/domain/pieces';
 import { columns, space, touch } from '@/theme/layout';
 
 import { PressableScale } from './PressableScale';
@@ -12,26 +13,36 @@ import { useEntryColumns } from './useEntryColumns';
 interface Props {
   name: string;
   state: FoodState;
-  quantity: number;
+  amount: Amount;
   unit: 'g' | 'ml';
+  /** Nel piano una quantità a pezzi non ripete i grammi: "2 uova" e basta (RF-41). */
+  piecesOnly?: boolean;
   kcal: number | null;
   protein: number | null;
   onPress: () => void;
 }
 
 /**
- * Voce di diario registrata (docs/design.md, "Componenti"): nome, peso, kcal e proteine
- * nelle colonne fisse, le stesse dell'intestazione del pasto. Un tocco la modifica.
+ * Voce di diario registrata (docs/design.md, "Componenti"): nome, quantità, kcal e proteine
+ * nelle colonne fisse, le stesse dell'intestazione del pasto. A pezzi la quantità è "2 uova",
+ * con i grammi sotto. Un tocco la modifica.
  */
-export function DiaryRow({ name, state, quantity, unit, kcal, protein, onPress }: Props) {
+export function DiaryRow({
+  name,
+  state,
+  amount,
+  unit,
+  piecesOnly = false,
+  kcal,
+  protein,
+  onPress,
+}: Props) {
   const entry = useEntryColumns();
-  const amount = formatAmount(quantity, 'grams');
-  const weight = `${amount} ${unit}`;
   const kcalText = formatAmount(kcal, 'kcal');
   const proteinText = formatAmount(protein, 'macro');
   const spoken = [
     `${name}${state === 'cooked' ? ', cotto' : ''}`,
-    `${amount} ${unit === 'g' ? 'grammi' : 'millilitri'}`,
+    spokenAmount(amount, unit),
     `${kcalText} kcal`,
     `${proteinText} grammi di proteine`,
   ].join(', ');
@@ -48,9 +59,23 @@ export function DiaryRow({ name, state, quantity, unit, kcal, protein, onPress }
         </TaraText>
         <StateTag state={state} />
       </View>
-      <TaraText variant="number" numberOfLines={1} style={[styles.number, { width: entry.weight }]}>
-        {weight}
-      </TaraText>
+      {/* "2 fette di pane" chiede più posto dei grammi: la colonna cresce verso il nome, così
+          kcal e proteine restano allineate. */}
+      <View style={{ minWidth: entry.weight, maxWidth: entry.weight * 2 }}>
+        <TaraText variant="number" numberOfLines={amount.pieces ? 2 : 1} style={styles.number}>
+          {amountText(amount, unit)}
+        </TaraText>
+        {amount.pieces && !piecesOnly ? (
+          <TaraText
+            variant="minimum"
+            color="textSecondary"
+            numberOfLines={1}
+            style={styles.number}
+          >
+            {amountText({ ...amount, pieces: null }, unit)}
+          </TaraText>
+        ) : null}
+      </View>
       <TaraText
         color="textSecondary"
         numberOfLines={1}

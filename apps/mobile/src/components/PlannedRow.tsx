@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { formatAmount } from '@/domain/format';
+import { type Amount, amountText, spokenAmount } from '@/domain/pieces';
 import { columns, radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -11,41 +12,40 @@ import { useEntryColumns } from './useEntryColumns';
 export interface PlannedItem {
   key: string;
   name: string;
-  quantity: number;
+  amount: Amount;
   unit: 'g' | 'ml';
   kcal: number | null;
   protein: number | null;
-  /** Conferma con i grammi del piano. */
+  /** Conferma con la quantità del piano. */
   onConfirm: () => void;
-  /** Apre il foglio per cambiare i grammi prima di confermare. */
+  /** Apre il foglio per cambiare la quantità prima di confermare. */
   onEdit: () => void;
 }
 
-function texts({ name, quantity, unit, kcal, protein }: PlannedItem) {
-  const amount = formatAmount(quantity, 'grams');
+function texts({ name, amount, unit, kcal, protein }: PlannedItem) {
   const kcalText = formatAmount(kcal, 'kcal');
   const proteinText = formatAmount(protein, 'macro');
   return {
-    amount,
+    quantity: amountText(amount, unit),
     kcalText,
     proteinText,
-    spoken: `${name}, previsto ${amount} ${unit === 'g' ? 'grammi' : 'millilitri'}, ${kcalText} kcal, ${proteinText} grammi di proteine`,
+    spoken: `${name}, previsto ${spokenAmount(amount, unit)}, ${kcalText} kcal, ${proteinText} grammi di proteine`,
   };
 }
 
 /**
  * Voce prevista dal piano (docs/design.md, "Voce di diario"): bordo tratteggiato, testo
- * attenuato e "Conferma". Un tocco sulla riga permette di cambiare i grammi prima.
+ * attenuato e "Conferma". Un tocco sulla riga permette di cambiare la quantità prima.
  */
 export function PlannedRow({ item }: { item: PlannedItem }) {
   const { colors } = useTheme();
-  const { amount, kcalText, proteinText, spoken } = texts(item);
+  const { quantity, kcalText, proteinText, spoken } = texts(item);
   return (
     <View style={[styles.row, { borderColor: colors.borderStrong }]}>
       <PressableScale
         onPress={item.onEdit}
         accessibilityLabel={spoken}
-        accessibilityHint="Cambia i grammi prima di confermare"
+        accessibilityHint="Cambia la quantità prima di confermare"
         style={styles.text}
       >
         <TaraText color="textSecondary" numberOfLines={1}>
@@ -53,7 +53,7 @@ export function PlannedRow({ item }: { item: PlannedItem }) {
         </TaraText>
         {/* Con il testo grande va su due righe invece di tagliare i numeri. */}
         <TaraText variant="caption" color="textSecondary" numberOfLines={2}>
-          previsto {amount} {item.unit}, {kcalText} kcal, {proteinText} prot.
+          previsto {quantity}, {kcalText} kcal, {proteinText} prot.
         </TaraText>
       </PressableScale>
       <PressableScale
@@ -70,16 +70,16 @@ export function PlannedRow({ item }: { item: PlannedItem }) {
 /**
  * Voce prevista dentro un pasto tutto da piano: la stessa griglia delle voci registrate (nome,
  * peso, kcal, proteine), attenuata, senza "Conferma" (c'è "Registra come da piano" sotto). Un
- * tocco apre il foglio per confermarla da sola, anche con altri grammi.
+ * tocco apre il foglio per confermarla da sola, anche con un'altra quantità.
  */
 export function PlannedLine({ item }: { item: PlannedItem }) {
   const entry = useEntryColumns();
-  const { amount, kcalText, proteinText, spoken } = texts(item);
+  const { quantity, kcalText, proteinText, spoken } = texts(item);
   return (
     <PressableScale
       onPress={item.onEdit}
       accessibilityLabel={spoken}
-      accessibilityHint="Conferma la voce, anche con altri grammi"
+      accessibilityHint="Conferma la voce, anche con un’altra quantità"
       style={styles.line}
     >
       <TaraText color="textSecondary" numberOfLines={1} style={styles.name}>
@@ -87,10 +87,10 @@ export function PlannedLine({ item }: { item: PlannedItem }) {
       </TaraText>
       <TaraText
         color="textSecondary"
-        numberOfLines={1}
-        style={[styles.number, { width: entry.weight }]}
+        numberOfLines={item.amount.pieces ? 2 : 1}
+        style={[styles.number, { minWidth: entry.weight, maxWidth: entry.weight * 2 }]}
       >
-        {`${amount} ${item.unit}`}
+        {quantity}
       </TaraText>
       <TaraText
         color="textSecondary"

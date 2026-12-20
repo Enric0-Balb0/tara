@@ -8,6 +8,7 @@ import {
 } from './diary';
 import type { BaseUnit } from './food';
 import { formatAmount } from './format';
+import { amountText, type Pieces } from './pieces';
 import { type RulerGeometry, rulerGeometry } from './ruler';
 import { CIQUAL_ATTRIBUTION } from './sources';
 import { goalFigures } from './targets';
@@ -36,6 +37,8 @@ export interface DayImageInput {
     mealSlotId: string;
     foodName: string;
     quantity: number;
+    /** "2 uova" al posto dei grammi, se la voce è a pezzi (RF-41). */
+    pieces: Pieces | null;
     unit: BaseUnit;
     snapshot: NutrientSnapshot;
   }[];
@@ -125,7 +128,7 @@ export function buildDayImage(input: DayImageInput): DayImage {
         protein: formatTotal(mealSum.protein_g, 'macro'),
         items: own.map((entry) => ({
           name: entry.foodName,
-          quantity: `${formatAmount(entry.quantity, 'grams')} ${entry.unit}`,
+          quantity: amountText(entry, entry.unit),
         })),
       };
     });
