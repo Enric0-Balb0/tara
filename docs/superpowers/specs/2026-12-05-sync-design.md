@@ -132,6 +132,7 @@ Tutte le tabelle di `PERSONAL_TABLES`, con queste regole. Il formato sul filo us
 - Valgono `NULL` anche se sul server erano piene: chi cambia i grammi da un'app vecchia non lascia "2 uova" accanto a 200 g. La voce allora si mostra in grammi.
 - In pull l'app vecchia ignora le colonne che non conosce. `MIN_SCHEMA_VERSION` resta 17.
 - Il peso di un pezzo: per un alimento personale è la sua porzione (`serving_g`, `serving_name`); per un generico è una riga di `user_setting` con chiave `piece:<food_id>` e valore `{"g":60,"name":"uovo"}`.
+- Un secondo dispositivo con l'app vecchia che rimanda tutto dopo un ripristino del server può azzerare i pezzi anche di righe non modificate, perché a parità di `updated_at` vince l'id del dispositivo più alto; i grammi restano giusti.
 - Un server tornato a un'immagine precedente a questa rifiuta le righe dell'app nuova come `invalid`: dopo la build per il telefono si corregge in avanti, non si torna indietro.
 
 ### 6.2 Conflitti: vince l'ultima scrittura per riga

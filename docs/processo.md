@@ -118,6 +118,10 @@ Regole per le migrazioni:
 - Le migrazioni partono prima del deploy, quindi ognuna deve funzionare anche con l'immagine precedente.
 - Una colonna o tabella si toglie in una release successiva a quella che smette di usarla.
 - Il rollback è ridistribuire lo SHA precedente da Render e correggere in avanti, senza `alembic downgrade` in produzione.
+- **Eccezione, quantità a pezzi (RF-41).** Con l'app nuova (schema 19) sul telefono non si torna a un'immagine del backend precedente alla migrazione `7e4b19c3a6d2`: si corregge solo in avanti.
+  - L'immagine vecchia rifiuta come `invalid` ogni riga di diario, piano, pasti salvati e ingredienti inviata dall'app nuova, anche in grammi.
+  - Le righe rifiutate non ripartono da sole quando il server torna aggiornato: si rimandano solo se si modificano.
+  - Finché non sono ripartite non si tocca "Scarta la modifica" in Profilo > Sincronizzazione: toglierebbe dal telefono voci che il server non ha mai avuto.
 - Ogni tabella nuova attiva la sicurezza per riga: lo controlla un test.
 - Le migrazioni girano come `tara` (segreto `TARA_MIGRATIONS_DATABASE_URL`), che non può creare estensioni: un'estensione nuova va prima in `infra/supabase/bootstrap.sql`, eseguito come `postgres`.
 
