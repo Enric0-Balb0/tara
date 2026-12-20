@@ -33,7 +33,7 @@ import {
   waterIncrements,
   waterTarget,
 } from '@/data/waterStore';
-import { entryAmount, toLocalDate, totals } from '@/domain/diary';
+import { entryAmount, isRecipeSnapshot, toLocalDate, totals } from '@/domain/diary';
 import type { MacroTargets } from '@/domain/targets';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -352,6 +352,7 @@ export default function PlanScreen() {
                 per100: Object.fromEntries(
                   Object.entries(editing.snapshot).map(([code, value]) => [code, value.amount]),
                 ),
+                recipeWeightG: isRecipeSnapshot(editing.snapshot) ? null : undefined,
               }}
               mealName={editingSlot?.name}
               startGrams={editing.quantity}

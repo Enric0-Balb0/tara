@@ -1,7 +1,8 @@
 # Ricerca e scheda alimento (serve il backend per il primo download: quello locale con la
 # development build, quello su Render con la build preview):
-# cerco albume, vedo i valori giusti e la fonte, passo al cotto dal foglio dei grammi. Il crudo
-# viene prima del cotto. L'aggiunta al diario è nel flusso diario.yaml.
+# cerco albume, vedo i valori giusti e la fonte; crudo e cotto sono due risultati, prima il
+# crudo, e il foglio dei grammi registra quello scelto senza offrire l'altro (RF-04). L'aggiunta
+# al diario è nel flusso diario.yaml.
 appId: com.enricobalbo.tara
 name: Ricerca e scheda alimento
 tags:
@@ -38,12 +39,27 @@ tags:
 
 # Dalla barra di ricerca il pasto è quello con l'orario più vicino: il nome cambia con l'ora.
 - assertVisible: 'Aggiungi a (Colazione|Spuntino|Pranzo|Merenda|Cena)'
-# Il foglio passa alla variante cotta dello stesso alimento.
+# Il foglio del crudo non offre il cotto (la maiuscola non conta: vale anche l'etichetta).
 - tapOn: 'Aggiungi a (Colazione|Spuntino|Pranzo|Merenda|Cena)'
-- tapOn: Cotto
+- assertVisible: Chiudi
+- assertNotVisible: Crudo
+- assertNotVisible: Cotto
 - tapOn: Chiudi
+
+# Il cotto è l'altro risultato, sotto il crudo: scheda e foglio lo dicono accanto al nome.
+- tapOn: Indietro
+- tapOn: "Albume d'uovo, cotto, .*"
+- extendedWaitUntil:
+    visible: per 100 g
+    timeout: 10000
 - assertVisible: '10,3 g'
 - assertVisible: cotto
+- tapOn: 'Aggiungi a (Colazione|Spuntino|Pranzo|Merenda|Cena)'
+- assertVisible: Chiudi
+- assertVisible: cotto
+- assertNotVisible: Crudo
+- takeScreenshot: screenshots/foglio-cotto
+- tapOn: Chiudi
 
 # I cotti con lo stesso nome si distinguono per la cottura.
 - tapOn: Indietro

@@ -83,6 +83,8 @@ export default function SearchScreen() {
     mealName: string;
     // Valori per 100 degli alimenti, per l'anteprima dei macro nel foglio dei grammi.
     values: Record<string, Record<string, number>>;
+    // Peso intero delle ricette tra gli alimenti: il foglio ne dice il totale.
+    recipeWeights: Record<string, number>;
     // Alimenti spariti o eliminati: la registrazione li salta.
     missing: ReadonlySet<string>;
   } | null>(null);
@@ -151,13 +153,20 @@ export default function SearchScreen() {
         return;
       }
       const foodIds = items.map((item) => item.foodId);
-      const [{ values }, missing] = await Promise.all([
+      const [{ values, recipeWeights }, missing] = await Promise.all([
         ingredientValues(db, foodIds),
         unavailableFoodIds(db, foodIds),
       ]);
       setQuantities({});
       setEditingItem(null);
-      setOpenMeal({ meal, items, mealName, values, missing: new Set(missing) });
+      setOpenMeal({
+        meal,
+        items,
+        mealName,
+        values,
+        recipeWeights,
+        missing: new Set(missing),
+      });
     } catch (error: unknown) {
       console.error('Pasto salvato non letto', error);
       Alert.alert('Pasto non aperto', 'Il telefono non è riuscito a leggerlo. Riprova.');
@@ -402,6 +411,7 @@ export default function SearchScreen() {
             brand={item.brand}
             kcalPer100={item.per100.energy_kcal}
             proteinPer100={item.per100.protein_g}
+            recipeWeightG={item.recipeWeightG}
             onPress={() => open(item.id)}
           />
         )}
@@ -445,6 +455,7 @@ export default function SearchScreen() {
                   name: editingItem.foodName,
                   state: editingItem.foodState,
                   per100: openMeal.values[editingItem.foodId] ?? {},
+                  recipeWeightG: openMeal.recipeWeights[editingItem.foodId],
                 }}
                 mealName={openMeal.mealName}
                 startGrams={quantities[editingItem.id] ?? editingItem.quantity}

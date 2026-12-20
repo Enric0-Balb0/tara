@@ -6,6 +6,7 @@ import { GramSheet, type SheetFood } from '@/components/GramSheet';
 import { MacroRuler } from '@/components/MacroRuler';
 import { NutritionLabel } from '@/components/NutritionLabel';
 import { PressableScale } from '@/components/PressableScale';
+import { RecipeSummary } from '@/components/RecipeSummary';
 import { ResultRow } from '@/components/ResultRow';
 import { SearchDock } from '@/components/SearchDock';
 import { TaraText } from '@/components/TaraText';
@@ -26,94 +27,124 @@ const EGG_WHITE: Record<'raw' | 'cooked', SheetFood> = {
   },
 };
 
+// Una ricetta inventata, per 100 g: gli zuccheri mancano a un ingrediente.
+const PANCAKE = {
+  energy_kcal: 102,
+  protein_g: 11.3,
+  carbs_g: 10.6,
+  fat_g: 1.3,
+  fiber_g: 1.7,
+  sat_fat_g: 0.2,
+  salt_g: 0.35,
+};
+
 const LONG_NAME =
   'Insalata di pasta al prosciutto crudo, formaggio e verdure crude, con salsa, pronta';
 
 /** Catalogo dei componenti, solo in sviluppo: si apre con tara://design. */
 export default function DesignScreen() {
   const { colors } = useTheme();
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // L'albume nel foglio dei grammi, crudo o cotto secondo la riga toccata.
+  const [sheet, setSheet] = useState<'raw' | 'cooked' | null>(null);
   const [calcOpen, setCalcOpen] = useState(false);
-  const [state, setState] = useState<'raw' | 'cooked'>('raw');
 
   if (!__DEV__) return <Redirect href="/" />;
 
-  const food = EGG_WHITE[state];
+  const covered = sheet !== null || calcOpen;
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <TaraText variant="title">Componenti</TaraText>
+      {/* Come nella scheda alimento: dietro un foglio aperto non c'è niente da leggere. */}
+      <View
+        style={styles.screen}
+        importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={covered}
+      >
+        <ScrollView contentContainerStyle={styles.content}>
+          <TaraText variant="title">Componenti</TaraText>
 
-        <View>
-          <ResultRow
-            name="Albume d'uovo"
-            state="raw"
-            kcalPer100={48.1}
-            proteinPer100={10.9}
-            onPress={() => setSheetOpen(true)}
+          <View>
+            <ResultRow
+              name="Albume d'uovo"
+              state="raw"
+              kcalPer100={48.1}
+              proteinPer100={10.9}
+              onPress={() => setSheet('raw')}
+            />
+            <ResultRow
+              name="Albume d'uovo"
+              state="cooked"
+              kcalPer100={47.3}
+              proteinPer100={10.3}
+              onPress={() => setSheet('cooked')}
+            />
+            <ResultRow
+              name="Broccoli"
+              state="cooked"
+              cooking="alla griglia, in padella, fritto"
+              kcalPer100={35.3}
+              proteinPer100={2.6}
+              onPress={() => undefined}
+            />
+            <ResultRow
+              name="Pancake"
+              state="not_applicable"
+              kcalPer100={PANCAKE.energy_kcal}
+              proteinPer100={PANCAKE.protein_g}
+              recipeWeightG={240}
+              onPress={() => undefined}
+            />
+            <ResultRow
+              name={LONG_NAME}
+              state="not_applicable"
+              kcalPer100={null}
+              proteinPer100={null}
+              onPress={() => undefined}
+            />
+          </View>
+
+          <View
+            style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          >
+            <MacroRuler macro="protein" label="Proteine" logged={120} target={240} />
+            <MacroRuler macro="carbs" label="Carboidrati" logged={49} planned={191} target={240} />
+            <MacroRuler macro="fat" label="Grassi" logged={300} target={240} />
+          </View>
+
+          <NutritionLabel per100={EGG_WHITE.raw.per100} />
+
+          <RecipeSummary
+            per100={PANCAKE}
+            size={{ totalWeightG: 240, yield: { mode: 'portions', portions: 4 } }}
           />
-          <ResultRow
-            name="Albume d'uovo"
-            state="cooked"
-            kcalPer100={47.3}
-            proteinPer100={10.3}
-            onPress={() => setSheetOpen(true)}
-          />
-          <ResultRow
-            name="Broccoli"
-            state="cooked"
-            cooking="alla griglia, in padella, fritto"
-            kcalPer100={35.3}
-            proteinPer100={2.6}
-            onPress={() => undefined}
-          />
-          <ResultRow
-            name={LONG_NAME}
-            state="not_applicable"
-            kcalPer100={null}
-            proteinPer100={null}
-            onPress={() => undefined}
-          />
-        </View>
 
-        <View
-          style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <MacroRuler macro="protein" label="Proteine" logged={120} target={240} />
-          <MacroRuler macro="carbs" label="Carboidrati" logged={49} planned={191} target={240} />
-          <MacroRuler macro="fat" label="Grassi" logged={300} target={240} />
-        </View>
+          <PressableScale
+            onPress={() => setSheet('raw')}
+            style={[styles.button, { backgroundColor: colors.action }]}
+          >
+            <TaraText variant="bodyStrong" color="background">
+              Apri il foglio dei grammi
+            </TaraText>
+          </PressableScale>
 
-        <NutritionLabel per100={EGG_WHITE.raw.per100} />
+          <PressableScale
+            onPress={() => setCalcOpen(true)}
+            style={[styles.button, { borderColor: colors.borderStrong, borderWidth: 1 }]}
+          >
+            <TaraText variant="bodyStrong">Foglio solo calcolo</TaraText>
+          </PressableScale>
+        </ScrollView>
 
-        <PressableScale
-          onPress={() => setSheetOpen(true)}
-          style={[styles.button, { backgroundColor: colors.action }]}
-        >
-          <TaraText variant="bodyStrong" color="background">
-            Apri il foglio dei grammi
-          </TaraText>
-        </PressableScale>
-
-        <PressableScale
-          onPress={() => setCalcOpen(true)}
-          style={[styles.button, { borderColor: colors.borderStrong, borderWidth: 1 }]}
-        >
-          <TaraText variant="bodyStrong">Foglio solo calcolo</TaraText>
-        </PressableScale>
-      </ScrollView>
-
-      <SearchDock onSearch={() => setSheetOpen(true)} onScan={() => undefined} />
+        <SearchDock onSearch={() => setSheet('raw')} onScan={() => undefined} />
+      </View>
 
       <GramSheet
-        visible={sheetOpen}
-        food={food}
+        visible={sheet !== null}
+        food={EGG_WHITE[sheet ?? 'raw']}
         mealName="Cena"
         lastGrams={500}
-        onConfirm={() => setSheetOpen(false)}
+        onConfirm={() => setSheet(null)}
         onConfirmAndContinue={() => undefined}
-        onClose={() => setSheetOpen(false)}
-        onChangeState={setState}
+        onClose={() => setSheet(null)}
       />
 
       {/* In F0 la scheda alimento calcola soltanto: niente pasto né "Aggiungi e continua". */}

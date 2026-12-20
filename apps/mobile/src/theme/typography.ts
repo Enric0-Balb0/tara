@@ -15,6 +15,7 @@ export type FontFamily =
 export type TextRole =
   | 'readout'
   | 'title'
+  | 'total'
   | 'bigNumber'
   | 'figure'
   | 'section'
@@ -33,6 +34,7 @@ export interface TextStyleToken {
 export const textStyles: Record<TextRole, TextStyleToken> = {
   readout: { fontFamily: 'ArchivoExpanded-ExtraBold', fontSize: 72, lineHeight: 76 },
   title: { fontFamily: 'ArchivoSemiExpanded-ExtraBold', fontSize: 30, lineHeight: 34 },
+  total: { fontFamily: 'ArchivoExpanded-Bold', fontSize: 44, lineHeight: 46 },
   bigNumber: { fontFamily: 'ArchivoExpanded-Bold', fontSize: 26, lineHeight: 28 },
   figure: { fontFamily: 'ArchivoExpanded-Bold', fontSize: 17, lineHeight: 22 },
   section: { fontFamily: 'Archivo-Bold', fontSize: 17, lineHeight: 22 },

@@ -1,4 +1,4 @@
-import { formatAmount } from './format';
+import { type AmountKind, formatAmount } from './format';
 
 /**
  * Diario (RF-40, RF-43, RF-45): pasti del giorno, date locali, quantità e totali.
@@ -149,6 +149,15 @@ export interface SnapshotValue {
 /** Valori per 100 g o 100 ml al momento della registrazione: solo i nutrienti noti. */
 export type NutrientSnapshot = Readonly<Record<string, SnapshotValue>>;
 
+/**
+ * I valori di una ricetta sono tutti calcolati (`estimated`). Un alimento inserito a mano può
+ * averne qualcuno ricavato (il sodio dal sale), ma non i macro: non è una ricetta.
+ */
+export function isRecipeSnapshot(snapshot: NutrientSnapshot): boolean {
+  const values = Object.values(snapshot);
+  return values.length > 0 && values.every((value) => value.provenance === 'estimated');
+}
+
 export function snapshotFrom(
   nutrients: readonly {
     code: string;
@@ -189,7 +198,7 @@ export interface Total {
 }
 
 /** "≥" quando qualche voce non ha il valore: il totale è un minimo (principio 2). */
-export function formatTotal(total: Total, kind: 'kcal' | 'macro'): string {
+export function formatTotal(total: Total, kind: AmountKind): string {
   return `${total.incomplete ? '≥ ' : ''}${formatAmount(total.amount, kind)}`;
 }
 

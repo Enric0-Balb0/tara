@@ -23,9 +23,26 @@ tags:
     visible: Componenti
     timeout: 10000
 - assertVisible: "Albume d'uovo"
+# Il foglio di un alimento cotto lo dice accanto al nome, senza offrire il crudo.
+- tapOn: "Albume d'uovo, cotto, .*"
+- assertVisible: Chiudi
+- assertVisible: cotto
+- assertNotVisible: Crudo
+- takeScreenshot: screenshots/design-foglio-cotto
+- tapOn: Chiudi
 - scrollUntilVisible:
     element: di cui zuccheri
 - takeScreenshot: screenshots/design-catalogo
+# Il riepilogo di una ricetta: il valore che manca a un ingrediente è un trattino, non zero.
+- scrollUntilVisible:
+    element:
+      id: altri-valori
+- tapOn:
+    id: altri-valori
+- scrollUntilVisible:
+    element: 'Il trattino indica un valore che manca in almeno un ingrediente.'
+- assertVisible: Zuccheri valore mancante
+- takeScreenshot: screenshots/design-ricetta
 
 - scrollUntilVisible:
     element: Apri il foglio dei grammi

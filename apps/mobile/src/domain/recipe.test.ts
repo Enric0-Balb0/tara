@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { portionShortcuts, recipeValues } from './recipe';
+import { recipeShortcuts, recipeValues } from './recipe';
 
 const EGG_WHITE = { energy_kcal: 48.1, protein_g: 10.9, carbs_g: 0.73, fat_g: 0.17, fiber_g: 0 };
 const OATS = { energy_kcal: 372, protein_g: 13.5, carbs_g: 60, fat_g: 7, fiber_g: 10 };
@@ -81,22 +81,32 @@ describe('recipeValues', () => {
   });
 });
 
-describe('portionShortcuts', () => {
-  it('propone una e due porzioni con i grammi corrispondenti', () => {
-    expect(portionShortcuts(85)).toEqual([
-      { label: '1 porzione · 85 g', grams: 85 },
-      { label: '2 porzioni · 170 g', grams: 170 },
+describe('recipeShortcuts', () => {
+  it('propone una e due porzioni e tutta la ricetta', () => {
+    expect(recipeShortcuts({ totalWeightG: 240, servingG: 60 })).toEqual([
+      { label: '1 porzione · 60 g', grams: 60 },
+      { label: '2 porzioni · 120 g', grams: 120 },
+      { label: 'Tutta · 240 g', grams: 240 },
     ]);
   });
 
-  it('arrotonda i grammi come la lettura del foglio', () => {
-    expect(portionShortcuts(112.5)).toEqual([
+  it('non offre due volte lo stesso peso né più della ricetta', () => {
+    expect(recipeShortcuts({ totalWeightG: 225, servingG: 112.5 })).toEqual([
       { label: '1 porzione · 113 g', grams: 112.5 },
-      { label: '2 porzioni · 225 g', grams: 225 },
+      { label: 'Tutta · 225 g', grams: 225 },
+    ]);
+    expect(recipeShortcuts({ totalWeightG: 240, servingG: 240 })).toEqual([
+      { label: 'Tutta · 240 g', grams: 240 },
     ]);
   });
 
-  it('non propone nulla se la porzione non pesa', () => {
-    expect(portionShortcuts(0)).toEqual([]);
+  it('con il peso da cotto offre solo la ricetta intera', () => {
+    expect(recipeShortcuts({ totalWeightG: 1150, servingG: null })).toEqual([
+      { label: 'Tutta · 1150 g', grams: 1150 },
+    ]);
+  });
+
+  it('non propone nulla se la ricetta non pesa', () => {
+    expect(recipeShortcuts({ totalWeightG: 0, servingG: 0 })).toEqual([]);
   });
 });

@@ -196,6 +196,13 @@ describe('updateFood e deleteFood', () => {
     expect(await searchFoods(db, 'muller', USER)).toEqual([]);
   });
 
+  it('uno già salvato come cotto resta cotto anche dopo la modifica (RF-04)', async () => {
+    const id = await createFood(db, USER, { ...SKYR, name: 'Riso', state: 'cooked' }, NOW);
+    const state = (await getFood(db, id))?.state ?? 'not_applicable';
+    await updateFood(db, USER, id, { ...SKYR, name: 'Riso basmati', state }, later(1));
+    expect(await getFood(db, id)).toMatchObject({ name: 'Riso basmati', state: 'cooked' });
+  });
+
   it("non tocca l'alimento di un altro utente né i generici", async () => {
     const id = await createFood(db, OTHER, SKYR, NOW);
     expect(await updateFood(db, USER, id, { ...SKYR, name: 'Rubato' }, later(1))).toBe(false);

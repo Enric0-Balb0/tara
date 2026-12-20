@@ -48,13 +48,25 @@ export interface RecipeListItem {
   id: string;
   name: string;
   kcalPer100: number | null;
-  servingG: number | null;
+  totalWeightG: number;
+  yield: RecipeYield;
 }
 
 interface RecipeRow {
   yield_mode: 'portions' | 'weight';
   portions: number | null;
   cooked_weight_g: number | null;
+}
+
+/**
+ * Colonna SQL con il peso intero di una ricetta, quello cotto o la somma dei crudi; NULL per
+ * ogni altro alimento. `foodId` è una colonna scritta nel codice, mai testo dell'utente.
+ */
+export function recipeWeightColumn(foodId: string): string {
+  return `(SELECT CASE w.yield_mode WHEN 'weight' THEN w.cooked_weight_g ELSE
+             (SELECT sum(grams_raw) FROM recipe_item
+              WHERE recipe_id = w.food_id AND deleted_at IS NULL) END
+           FROM recipe AS w WHERE w.food_id = ${foodId})`;
 }
 
 function yieldOf(row: RecipeRow): RecipeYield {
@@ -414,24 +426,41 @@ export async function setCookedWeight(
 
 /**
  * I valori per 100 degli ingredienti per l'anteprima dell'editor, letti come li legge il
- * calcolo salvato: anche di un alimento eliminato. `missing`: quelli spariti dal catalogo.
+ * calcolo salvato: anche di un alimento eliminato. `missing`: quelli spariti dal catalogo;
+ * `recipeWeights`: il peso intero di quelli che sono ricette.
  */
 export async function ingredientValues(
   db: SqlDatabase,
   foodIds: readonly string[],
-): Promise<{ values: Record<string, Record<string, number>>; missing: string[] }> {
-  const rows = await db.getAllAsync<{ id: string; code: string | null; amount: number | null }>(
-    `SELECT f.id, v.nutrient_code AS code, v.amount_per_100 AS amount
+): Promise<{
+  values: Record<string, Record<string, number>>;
+  missing: string[];
+  recipeWeights: Record<string, number>;
+}> {
+  const rows = await db.getAllAsync<{
+    id: string;
+    code: string | null;
+    amount: number | null;
+    recipe_weight_g: number | null;
+  }>(
+    `SELECT f.id, v.nutrient_code AS code, v.amount_per_100 AS amount,
+            ${recipeWeightColumn('f.id')} AS recipe_weight_g
      FROM food AS f LEFT JOIN nutrient_value AS v ON v.food_id = f.id
      WHERE f.id IN (SELECT value FROM json_each(?))`,
     JSON.stringify(foodIds),
   );
   const values: Record<string, Record<string, number>> = {};
+  const recipeWeights: Record<string, number> = {};
   for (const row of rows) {
     const per100 = (values[row.id] ??= {});
     if (row.code !== null && row.amount !== null) per100[row.code] = row.amount;
+    if (row.recipe_weight_g !== null) recipeWeights[row.id] = row.recipe_weight_g;
   }
-  return { values, missing: [...new Set(foodIds)].filter((id) => values[id] === undefined) };
+  return {
+    values,
+    missing: [...new Set(foodIds)].filter((id) => values[id] === undefined),
+    recipeWeights,
+  };
 }
 
 export async function duplicateRecipe(
@@ -550,13 +579,12 @@ export async function recipes(db: SqlDatabase, userId: string): Promise<RecipeLi
     yield_mode: 'portions' | 'weight';
     portions: number | null;
     cooked_weight_g: number | null;
-    total_raw: number | null;
+    total_weight_g: number | null;
   }>(
     `SELECT f.id, f.name, r.yield_mode, r.portions, r.cooked_weight_g,
             (SELECT amount_per_100 FROM nutrient_value
              WHERE food_id = f.id AND nutrient_code = 'energy_kcal') AS kcal,
-            (SELECT sum(grams_raw) FROM recipe_item
-             WHERE recipe_id = f.id AND deleted_at IS NULL) AS total_raw
+            ${recipeWeightColumn('f.id')} AS total_weight_g
      FROM food AS f JOIN recipe AS r ON r.food_id = f.id
      WHERE f.user_id = ? AND f.deleted_at IS NULL
      ORDER BY f.name COLLATE NOCASE`,
@@ -566,9 +594,7 @@ export async function recipes(db: SqlDatabase, userId: string): Promise<RecipeLi
     id: row.id,
     name: row.name,
     kcalPer100: row.kcal,
-    servingG:
-      row.yield_mode === 'portions' && row.portions !== null
-        ? (row.total_raw ?? 0) / row.portions
-        : null,
+    totalWeightG: row.total_weight_g ?? 0,
+    yield: yieldOf(row),
   }));
 }

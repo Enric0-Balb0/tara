@@ -8,11 +8,12 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { NutritionLabel } from '@/components/NutritionLabel';
 import { PressableScale } from '@/components/PressableScale';
+import { RecipeSummary } from '@/components/RecipeSummary';
 import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
-import { type FoodDetail, getFood, getVariant } from '@/data/catalogStore';
+import { type FoodDetail, getFood } from '@/data/catalogStore';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { addEntry, ensureMealSlots, lastQuantity, type MealSlot } from '@/data/diaryStore';
 import { addItem as addRecipeItem, getDraft } from '@/data/recipeDraft';
@@ -28,15 +29,15 @@ import { useSession } from '@/data/SessionProvider';
 import { minutesOfDay, slotForTime, toLocalDate } from '@/domain/diary';
 import { parseLabelValue } from '@/domain/foodForm';
 import { formatAmount, formatTime } from '@/domain/format';
-import { MISSING_INGREDIENT_TEXT, portionShortcuts } from '@/domain/recipe';
+import { MISSING_INGREDIENT_TEXT, recipeShortcuts } from '@/domain/recipe';
 import { servingShortcuts } from '@/domain/serving';
 import { sourceLabel } from '@/domain/sources';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 /**
- * Scheda alimento: etichetta per 100 g con la fonte, il pasto a cui va e il foglio dei
- * grammi (RF-41). Pasto e giorno arrivano da "Aggiungi" in Oggi; dalla barra di ricerca il
+ * Scheda alimento: etichetta per 100 g con la fonte, o il riepilogo di tutta la ricetta
+ * (RF-26), il pasto a cui va e il foglio dei grammi (RF-41). Pasto e giorno arrivano da "Aggiungi" in Oggi; dalla barra di ricerca il
  * giorno è oggi e il pasto quello con l'orario più vicino, sempre modificabile.
  * L'intestazione nativa è nascosta perché il foglio copra tutta la schermata.
  */
@@ -59,7 +60,6 @@ export default function FoodScreen() {
   const userId = session?.user.id;
   // undefined: si sta leggendo; null: l'alimento non c'è.
   const [food, setFood] = useState<FoodDetail | null | undefined>(undefined);
-  const [variantId, setVariantId] = useState<string | null>(null);
   const [slots, setSlots] = useState<MealSlot[]>([]);
   const [slotId, setSlotId] = useState<string | undefined>(params.slot);
   // L'ultima quantità vale solo per l'alimento e il pasto per cui è stata letta: cambiando
@@ -82,19 +82,12 @@ export default function FoodScreen() {
   const load = useCallback(
     async (isCurrent: () => boolean) => {
       const found = await getFood(db, id);
-      const other =
-        // La variante sta nel catalogo condiviso: per un alimento personale porterebbe a
-        // un generico con lo stesso nome, non a un prodotto dell'utente.
-        found && !found.personal && found.state !== 'not_applicable'
-          ? await getVariant(db, found.name, found.state === 'raw' ? 'cooked' : 'raw')
-          : null;
       const detail =
         found?.source === 'recipe' && userId !== undefined
           ? await recipeDetail(db, userId, id)
           : null;
       if (!isCurrent()) return;
       setFood(found);
-      setVariantId(other);
       setRecipe(detail);
       if (detail?.yield.mode === 'weight') {
         setCookedText(String(detail.yield.cookedWeightG).replace('.', ','));
@@ -361,6 +354,11 @@ export default function FoodScreen() {
             ) : null}
           </View>
           {recipe ? (
+            <RecipeSummary per100={per100} size={recipe} />
+          ) : (
+            <NutritionLabel per100={per100} unit={food.baseUnit} />
+          )}
+          {recipe ? (
             <View style={styles.ingredients} testID="ingredienti-ricetta">
               <TaraText variant="bodyStrong" accessibilityRole="header">
                 Ingredienti
@@ -385,15 +383,6 @@ export default function FoodScreen() {
               ) : null}
             </View>
           ) : null}
-          {recipe?.servingG ? (
-            <NutritionLabel title="Per porzione" per100={per100} grams={recipe.servingG} />
-          ) : null}
-          <NutritionLabel
-            title={recipe ? 'Per 100 g' : undefined}
-            per100={per100}
-            grams={100}
-            unit={food.baseUnit}
-          />
           {recipe?.yield.mode === 'weight' && !params.ricetta ? (
             <View style={styles.cooked}>
               <TextField
@@ -462,14 +451,19 @@ export default function FoodScreen() {
 
       <GramSheet
         visible={sheetOpen}
-        food={{ name: food.name, state: food.state, per100 }}
+        food={{
+          name: food.name,
+          state: food.state,
+          per100,
+          recipeWeightG: recipe?.totalWeightG,
+        }}
         mealName={params.ricetta ? undefined : slot?.name}
         lastGrams={params.ricetta ? undefined : (lastGrams ?? undefined)}
         confirmVerb="Aggiungi"
         unit={food.baseUnit}
         shortcuts={
-          recipe?.servingG
-            ? portionShortcuts(recipe.servingG)
+          recipe
+            ? recipeShortcuts(recipe)
             : food.serving
               ? servingShortcuts(food.serving.grams, food.serving.name, food.baseUnit)
               : undefined
@@ -479,17 +473,6 @@ export default function FoodScreen() {
         }
         onConfirmAndContinue={params.ricetta ? undefined : (quantity) => void add(quantity, true)}
         onClose={() => setSheetOpen(false)}
-        onChangeState={
-          variantId === null
-            ? undefined
-            : (state) => {
-                if (state === food.state) return;
-                // Le coppie sono uniche (getVariant): la variante della variante è l'alimento
-                // di partenza, già noto prima che la nuova scheda finisca di caricarsi.
-                setVariantId(food.id);
-                router.setParams({ id: variantId });
-              }
-        }
       />
     </View>
   );

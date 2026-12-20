@@ -21,6 +21,7 @@ import {
   tareExceedsWeight,
 } from '@/domain/gramEntry';
 import { amountFor } from '@/domain/label';
+import { gramSheetCaption } from '@/domain/recipeSummary';
 import type { ColorToken } from '@/theme/colors';
 import { radius, space, touch } from '@/theme/layout';
 import { curves, durations } from '@/theme/motion';
@@ -29,12 +30,18 @@ import { useTheme } from '@/theme/useTheme';
 import { Icon } from './Icon';
 import { Keypad } from './Keypad';
 import { PressableScale } from './PressableScale';
+import { StateTag } from './StateTag';
 import { TaraText } from './TaraText';
 
 export interface SheetFood {
   name: string;
   state: FoodState;
   per100: Readonly<Record<string, number | null | undefined>>;
+  /**
+   * Solo per una ricetta, che non si descrive per 100 g (RF-26): il suo peso intero, o null per
+   * una voce già registrata, quando non si sa quanto pesava la ricetta.
+   */
+  recipeWeightG?: number | null;
 }
 
 interface Props {
@@ -51,8 +58,6 @@ interface Props {
   /** Senza, il pulsante "Aggiungi e continua" non c'è. */
   onConfirmAndContinue?: (grams: number) => void;
   onClose: () => void;
-  /** Passa alla variante cruda o cotta dello stesso alimento (RF-04); senza, il selettore non c'è. */
-  onChangeState?: (state: 'raw' | 'cooked') => void;
   /** Toglie la voce dal diario; senza, il pulsante "Elimina" non c'è. */
   onDelete?: () => void;
   /** Quantità pronte accanto a "Ultima volta", come "1 porzione · 85 g" (RF-21). */
@@ -98,7 +103,6 @@ function OpenSheet({
   onConfirm,
   onConfirmAndContinue,
   onClose,
-  onChangeState,
   onDelete,
   shortcuts,
   unit = 'g',
@@ -121,6 +125,7 @@ function OpenSheet({
   const addable = canAdd(entry);
   const netText = formatAmount(net, 'grams');
   const unitWord = unit === 'ml' ? 'millilitri' : 'grammi';
+  const caption = gramSheetCaption(food.per100, unit, food.recipeWeightG);
   const lastLabel = mealName ? `Ultima volta a ${mealName.toLowerCase()}:` : 'Ultima volta:';
 
   function confirm(andContinue: boolean) {
@@ -179,42 +184,23 @@ function OpenSheet({
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.food}>
-            <TaraText variant="title" numberOfLines={2}>
-              {food.name}
-            </TaraText>
-            <TaraText variant="caption" color="textSecondary">
-              per 100 {unit}: {formatAmount(food.per100.energy_kcal ?? null, 'kcal')} kcal,{' '}
-              {formatAmount(food.per100.protein_g ?? null, 'macro')} g di proteine
-            </TaraText>
-          </View>
-
-          {food.state !== 'not_applicable' && onChangeState ? (
-            <View
-              accessibilityRole="radiogroup"
-              accessibilityLabel="Stato"
-              style={[styles.segmented, { backgroundColor: colors.background }]}
-            >
-              {(['raw', 'cooked'] as const).map((state) => {
-                const selected = food.state === state;
-                return (
-                  <PressableScale
-                    key={state}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selected }}
-                    onPress={() => onChangeState(state)}
-                    style={[styles.segment, selected ? { backgroundColor: colors.action } : null]}
-                  >
-                    <TaraText
-                      variant="bodyStrong"
-                      color={selected ? 'background' : 'textSecondary'}
-                    >
-                      {state === 'raw' ? 'Crudo' : 'Cotto'}
-                    </TaraText>
-                  </PressableScale>
-                );
-              })}
+            {/* Crudo o cotto si sceglie nella ricerca (RF-04): qui si vede solo cosa si pesa. */}
+            <View style={styles.name}>
+              <TaraText variant="title" numberOfLines={2} style={styles.nameText}>
+                {food.name}
+              </TaraText>
+              <StateTag state={food.state} />
             </View>
-          ) : null}
+            {caption ? (
+              <TaraText
+                variant="caption"
+                color="textSecondary"
+                accessibilityLabel={caption.spoken}
+              >
+                {caption.text}
+              </TaraText>
+            ) : null}
+          </View>
 
           <View
             style={[
@@ -387,14 +373,8 @@ const styles = StyleSheet.create({
   middleContent: { gap: space.m },
   readout: { flexShrink: 1 },
   food: { gap: space.xs },
-  segmented: { flexDirection: 'row', borderRadius: radius.key, padding: space.xs, gap: space.xs },
-  segment: {
-    flex: 1,
-    minHeight: touch.min,
-    borderRadius: radius.field,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  name: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  nameText: { flexShrink: 1 },
   readoutPanel: {
     borderRadius: radius.panel,
     borderWidth: 1,

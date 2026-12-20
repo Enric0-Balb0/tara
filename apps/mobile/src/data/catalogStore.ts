@@ -7,6 +7,7 @@
 import type { BaseUnit, FoodSource, FoodState } from '@/domain/food';
 import { MIN_QUERY_LENGTH, searchKey, searchWords } from '@/domain/search';
 
+import { recipeWeightColumn } from './recipesStore';
 import type { SqlDatabase } from './sql';
 
 export class SnapshotError extends Error {
@@ -229,6 +230,8 @@ export interface FoodHit {
   baseUnit: BaseUnit;
   /** Solo per i prodotti di marca personali (RF-02). */
   brand: string | null;
+  /** Il peso intero, se è una ricetta: nei risultati si mostra il suo totale (RF-26). */
+  recipeWeightG: number | null;
   /** Un macro sconosciuto è null, non zero (principio 2). */
   per100: {
     energy_kcal: number | null;
@@ -304,8 +307,11 @@ export async function searchFoods(
   if (key.length < MIN_QUERY_LENGTH) return [];
   // Il catalogo condiviso più quello personale dell'utente; a parità d'inizio i suoi
   // prodotti vengono prima dei generici (RF-07).
-  const rows = await db.getAllAsync<FoodRow & FoodHit['per100']>(
+  const rows = await db.getAllAsync<
+    FoodRow & FoodHit['per100'] & { recipe_weight_g: number | null }
+  >(
     `SELECT f.id, f.name, f.state, f.cooking, f.base_unit, f.brand,
+            ${recipeWeightColumn('f.id')} AS recipe_weight_g,
             ${macroColumn('energy_kcal')}, ${macroColumn('protein_g')},
             ${macroColumn('carbs_g')}, ${macroColumn('fat_g')}
      FROM food AS f
@@ -330,6 +336,7 @@ export async function searchFoods(
     cooking: row.cooking,
     baseUnit: row.base_unit,
     brand: row.brand,
+    recipeWeightG: row.recipe_weight_g,
     per100: {
       energy_kcal: row.energy_kcal,
       protein_g: row.protein_g,
@@ -376,25 +383,4 @@ export async function getFood(db: SqlDatabase, id: string): Promise<FoodDetail |
     serving: food.serving_g === null ? null : { grams: food.serving_g, name: food.serving_name },
     barcode: food.barcode,
   };
-}
-
-/**
- * La variante cruda o cotta di un alimento: nel catalogo hanno lo stesso nome e lo stato è
- * un campo (principio 4). Solo se il nome ha esattamente un crudo e un cotto: con più
- * preparazioni dello stesso nome (es. broccoli al vapore e bolliti) si sceglierebbe a caso,
- * e il ritorno non porterebbe sempre all'alimento di partenza.
- */
-export async function getVariant(
-  db: SqlDatabase,
-  name: string,
-  state: 'raw' | 'cooked',
-): Promise<string | null> {
-  const rows = await db.getAllAsync<{ id: string; state: FoodState }>(
-    "SELECT id, state FROM food WHERE user_id IS NULL AND name = ? AND state IN ('raw', 'cooked')",
-    name,
-  );
-  const raw = rows.filter((row) => row.state === 'raw');
-  const cooked = rows.filter((row) => row.state === 'cooked');
-  if (raw.length !== 1 || cooked.length !== 1) return null;
-  return (state === 'raw' ? raw[0]?.id : cooked[0]?.id) ?? null;
 }

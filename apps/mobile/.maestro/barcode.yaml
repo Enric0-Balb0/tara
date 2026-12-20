@@ -61,8 +61,12 @@ tags:
 - copyTextFrom:
     id: campo-nome
 - assertTrue: ${maestro.copiedText.length > 0}
-# Il campo del codice sta in fondo al form, sotto i valori: la tastiera si chiude e si scorre.
 - hideKeyboard
+# Un alimento nuovo si pesa così com'è: il form chiede solo se i valori sono per 100 g o 100 ml.
+- assertVisible: Per 100 ml
+- assertNotVisible: Crudo
+- assertNotVisible: Cotto
+# Il campo del codice sta in fondo al form, sotto i valori: si scorre.
 - scrollUntilVisible:
     element:
       id: campo-barcode

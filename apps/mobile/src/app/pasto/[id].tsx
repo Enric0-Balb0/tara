@@ -45,6 +45,8 @@ export default function SavedMealScreen() {
   const [items, setItems] = useState<SavedMealItem[]>([]);
   // Valori per 100 degli alimenti, per l'anteprima dei macro nel foglio dei grammi.
   const [values, setValues] = useState<Record<string, Record<string, number>>>({});
+  // Peso intero delle ricette tra gli alimenti: il foglio ne dice il totale.
+  const [recipeWeights, setRecipeWeights] = useState<Record<string, number>>({});
   const [editing, setEditing] = useState<SavedMealItem | null>(null);
   // Una scrittura alla volta: un doppio tocco non la ripete.
   const busy = useRef(false);
@@ -64,6 +66,7 @@ export default function SavedMealScreen() {
       setSavedName(meal?.name ?? null);
       setItems(rows);
       setValues(read.values);
+      setRecipeWeights(read.recipeWeights);
       // Il nome che si sta scrivendo non si sovrascrive rileggendo dopo una modifica delle voci.
       if (meal) setName((current) => (current === '' ? meal.name : current));
     } catch (error: unknown) {
@@ -251,6 +254,7 @@ export default function SavedMealScreen() {
                 name: editing.foodName,
                 state: editing.foodState,
                 per100: values[editing.foodId] ?? {},
+                recipeWeightG: recipeWeights[editing.foodId],
               }}
               startGrams={editing.quantity}
               unit={editing.unit}

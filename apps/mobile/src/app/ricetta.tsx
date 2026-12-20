@@ -6,8 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { GramSheet } from '@/components/GramSheet';
 import { Icon } from '@/components/Icon';
-import { NutritionLabel } from '@/components/NutritionLabel';
 import { PressableScale } from '@/components/PressableScale';
+import { RecipeSummary } from '@/components/RecipeSummary';
 import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
@@ -64,6 +64,8 @@ export default function RecipeScreen() {
   const draft = useRecipeDraft();
   const [missing, setMissing] = useState(false);
   const [values, setValues] = useState<Record<string, Per100>>({});
+  // Peso intero degli ingredienti che sono ricette: il foglio ne dice il totale.
+  const [recipeWeights, setRecipeWeights] = useState<Record<string, number>>({});
   // Gli ingredienti spariti dal catalogo: vanno sostituiti prima di salvare.
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -132,6 +134,7 @@ export default function RecipeScreen() {
       .then((read) => {
         if (!current) return;
         setValues((previous) => ({ ...previous, ...read.values }));
+        setRecipeWeights((previous) => ({ ...previous, ...read.recipeWeights }));
         if (read.missing.length > 0) setGone((previous) => new Set([...previous, ...read.missing]));
       })
       .catch((error: unknown) => console.error('Valori non letti', error));
@@ -351,15 +354,11 @@ export default function RecipeScreen() {
               />
             </View>
 
-            {result !== null ? (
-              <View style={styles.field}>
-                <NutritionLabel per100={result.per100} grams={100} />
-                {result.servingG !== null ? (
-                  <TaraText color="textSecondary" testID="porzione-ricetta">
-                    1 porzione = {formatAmount(result.servingG, 'grams')} g
-                  </TaraText>
-                ) : null}
-              </View>
+            {result !== null && recipeYield !== null ? (
+              <RecipeSummary
+                per100={result.per100}
+                size={{ totalWeightG: result.totalWeightG, yield: recipeYield }}
+              />
             ) : null}
 
             {draft.recipeId !== null ? (
@@ -391,6 +390,7 @@ export default function RecipeScreen() {
                 name: editing.foodName,
                 state: editing.foodState,
                 per100: values[editing.foodId] ?? {},
+                recipeWeightG: recipeWeights[editing.foodId],
               }}
               startGrams={editing.gramsRaw}
               unit={editing.baseUnit}

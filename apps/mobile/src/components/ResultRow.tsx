@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { type FoodState, stateLabel } from '@/domain/food';
 import { formatAmount } from '@/domain/format';
+import { amountFor } from '@/domain/label';
 import { columns, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -18,12 +19,14 @@ interface Props {
   brand?: string | null;
   kcalPer100: number | null;
   proteinPer100: number | null;
+  /** Il peso intero, se è una ricetta: kcal e proteine sono di tutta, non per 100 g (RF-26). */
+  recipeWeightG?: number | null;
   onPress: () => void;
 }
 
 /**
  * Risultato di ricerca: nome, "cotto" se serve (il crudo è il predefinito) con la cottura
- * sotto, kcal e proteine per 100 g.
+ * sotto, kcal e proteine per 100 g; di una ricetta il totale, e sotto il nome lo dice.
  */
 export function ResultRow({
   name,
@@ -32,17 +35,23 @@ export function ResultRow({
   brand = null,
   kcalPer100,
   proteinPer100,
+  recipeWeightG = null,
   onPress,
 }: Props) {
   const { colors } = useTheme();
-  const kcal = formatAmount(kcalPer100, 'kcal');
-  const protein = formatAmount(proteinPer100, 'macro');
-  const label = stateLabel(state, cooking);
-  const detail = [brand, cooking].filter((text) => text !== null).join(' · ');
+  const grams = recipeWeightG ?? 100;
+  const kcal = formatAmount(amountFor(kcalPer100, grams), 'kcal');
+  const protein = formatAmount(amountFor(proteinPer100, grams), 'macro');
+  const weight = formatAmount(grams, 'grams');
+  const isRecipe = recipeWeightG !== null;
+  const label = isRecipe ? 'ricetta' : stateLabel(state, cooking);
+  const whole = isRecipe ? `tutta la ricetta · ${weight} g` : null;
+  const detail = [brand, cooking, whole].filter((text) => text !== null).join(' · ');
+  const basis = isRecipe ? `in tutto, ${weight} grammi` : 'per 100 grammi';
   return (
     <PressableScale
       onPress={onPress}
-      accessibilityLabel={`${name}${brand ? `, ${brand}` : ''}${label ? `, ${label}` : ''}, ${kcal} kcal e ${protein} grammi di proteine per 100 grammi`}
+      accessibilityLabel={`${name}${brand ? `, ${brand}` : ''}${label ? `, ${label}` : ''}, ${kcal} kcal e ${protein} grammi di proteine ${basis}`}
       style={[styles.row, { borderBottomColor: colors.border }]}
     >
       <View style={styles.text}>
@@ -84,6 +93,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: columns.gap,
     paddingHorizontal: space.l,
+    // Con il nome su due righe e il dettaglio sotto, il testo non tocca la linea.
+    paddingVertical: space.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   text: { flex: 1 },

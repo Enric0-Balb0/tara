@@ -121,10 +121,16 @@ describe('createRecipe (RF-20)', () => {
 
   it("la ricerca trova la ricetta e l'elenco della Dispensa la mostra", async () => {
     const id = await pancake();
-    expect((await searchFoods(db, 'pancake', USER)).map((hit) => hit.id)).toEqual([id]);
+    const hits = await searchFoods(db, 'pancake', USER);
+    expect(hits.map((hit) => [hit.id, hit.recipeWeightG])).toEqual([[id, 250]]);
     expect(await searchFoods(db, 'pancake', OTHER)).toEqual([]);
     const [row] = await recipes(db, USER);
-    expect(row).toMatchObject({ id, name: 'Pancake proteici', servingG: 125 });
+    expect(row).toMatchObject({
+      id,
+      name: 'Pancake proteici',
+      totalWeightG: 250,
+      yield: { mode: 'portions', portions: 2 },
+    });
     expect(row?.kcalPer100).toBeCloseTo((48.1 * 2 + 372 * 0.5) / 2.5, 6);
   });
 
@@ -400,6 +406,24 @@ describe('ingredientValues (anteprima dell’editor)', () => {
     expect(values[oats]).toMatchObject({ energy_kcal: 372, protein_g: 13.5 });
     expect(values['albume-crudo']).toMatchObject({ protein_g: 10.9 });
     expect(missing).toEqual([]);
+  });
+
+  it('dice quanto pesa un ingrediente che è a sua volta una ricetta', async () => {
+    const id = await pancake();
+    const teglia = await createRecipe(
+      db,
+      USER,
+      {
+        name: 'Teglia',
+        yield: { mode: 'weight', cookedWeightG: 800 },
+        items: [{ foodId: oats, gramsRaw: 1000 }],
+      },
+      NOW,
+    );
+    const { recipeWeights } = await ingredientValues(db, [id, teglia, oats]);
+    expect(recipeWeights).toEqual({ [id]: 250, [teglia]: 800 });
+    const hits = await searchFoods(db, 'teglia', USER);
+    expect(hits[0]?.recipeWeightG).toBe(800);
   });
 
   it('segnala gli ingredienti che non sono più nel catalogo', async () => {
