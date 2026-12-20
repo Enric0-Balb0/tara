@@ -21,6 +21,7 @@ import {
   tareExceedsWeight,
 } from '@/domain/gramEntry';
 import { amountFor } from '@/domain/label';
+import { gramSheetCaption } from '@/domain/recipeSummary';
 import type { ColorToken } from '@/theme/colors';
 import { radius, space, touch } from '@/theme/layout';
 import { curves, durations } from '@/theme/motion';
@@ -36,6 +37,11 @@ export interface SheetFood {
   name: string;
   state: FoodState;
   per100: Readonly<Record<string, number | null | undefined>>;
+  /**
+   * Solo per una ricetta, che non si descrive per 100 g (RF-26): il suo peso intero, o null per
+   * una voce già registrata, quando non si sa quanto pesava la ricetta.
+   */
+  recipeWeightG?: number | null;
 }
 
 interface Props {
@@ -119,6 +125,7 @@ function OpenSheet({
   const addable = canAdd(entry);
   const netText = formatAmount(net, 'grams');
   const unitWord = unit === 'ml' ? 'millilitri' : 'grammi';
+  const caption = gramSheetCaption(food.per100, unit, food.recipeWeightG);
   const lastLabel = mealName ? `Ultima volta a ${mealName.toLowerCase()}:` : 'Ultima volta:';
 
   function confirm(andContinue: boolean) {
@@ -184,10 +191,15 @@ function OpenSheet({
               </TaraText>
               <StateTag state={food.state} />
             </View>
-            <TaraText variant="caption" color="textSecondary">
-              per 100 {unit}: {formatAmount(food.per100.energy_kcal ?? null, 'kcal')} kcal,{' '}
-              {formatAmount(food.per100.protein_g ?? null, 'macro')} g di proteine
-            </TaraText>
+            {caption ? (
+              <TaraText
+                variant="caption"
+                color="textSecondary"
+                accessibilityLabel={caption.spoken}
+              >
+                {caption.text}
+              </TaraText>
+            ) : null}
           </View>
 
           <View

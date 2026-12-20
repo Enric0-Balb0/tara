@@ -6,6 +6,7 @@
  */
 
 import type { DiaryNutrient } from './diary';
+import type { BaseUnit } from './food';
 import { type AmountKind, formatAmount, formatNumber } from './format';
 import { amountFor } from './label';
 import { KCAL_PER_GRAM } from './nutrition';
@@ -144,4 +145,41 @@ export function spokenPortion(portion: NonNullable<RecipeSummary['portion']>): s
     spokenKcal(portion.amounts.energy_kcal),
     ...macros,
   ].join(', ')}`;
+}
+
+/**
+ * Come si presenta la dimensione di una ricetta in un elenco: "4 porzioni da 60 g", o solo il
+ * peso ("800 g") se è a peso da cotto o di una porzione.
+ */
+export function recipeSizeText(size: RecipeSize): { text: string; spoken: string } {
+  const { totalWeightG, yield: recipeYield } = size;
+  if (recipeYield.mode === 'weight' || recipeYield.portions === 1) {
+    const grams = formatAmount(totalWeightG, 'grams');
+    return { text: `${grams} g`, spoken: `${grams} grammi` };
+  }
+  const portions = `${formatPortions(recipeYield.portions)} porzioni da ${formatAmount(totalWeightG / recipeYield.portions, 'grams')}`;
+  return { text: `${portions} g`, spoken: `${portions} grammi` };
+}
+
+/**
+ * La riga sotto il nome nel foglio dei grammi: "per 100 g: 48 kcal, 10,9 g di proteine". Di una
+ * ricetta (`recipeWeightG` non è undefined) si dice il totale, "tutta la ricetta, 240 g: …";
+ * con null il peso intero non è noto e la riga non c'è: è una voce già registrata, e la ricetta
+ * da allora può essere cambiata.
+ */
+export function gramSheetCaption(
+  per100: Per100,
+  unit: BaseUnit,
+  recipeWeightG?: number | null,
+): { text: string; spoken: string } | null {
+  if (recipeWeightG === null) return null;
+  const grams = recipeWeightG ?? 100;
+  const kcal = formatAmount(amountFor(per100.energy_kcal ?? null, grams), 'kcal');
+  const protein = formatAmount(amountFor(per100.protein_g ?? null, grams), 'macro');
+  const what = recipeWeightG === undefined ? 'per' : 'tutta la ricetta,';
+  const quantity = formatAmount(grams, 'grams');
+  return {
+    text: `${what} ${quantity} ${unit}: ${kcal} kcal, ${protein} g di proteine`,
+    spoken: `${what} ${quantity} ${unit === 'ml' ? 'millilitri' : 'grammi'}: ${kcal} kcal, ${protein} grammi di proteine`,
+  };
 }

@@ -67,6 +67,7 @@ import {
   dayLabel,
   defaultSavedMealName,
   entryAmount,
+  isRecipeSnapshot,
   mealPlanStatus,
   toLocalDate,
   totals,
@@ -637,6 +638,7 @@ export default function TodayScreen() {
               per100: Object.fromEntries(
                 Object.entries(editing.snapshot).map(([code, value]) => [code, value.amount]),
               ),
+              recipeWeightG: isRecipeSnapshot(editing.snapshot) ? null : undefined,
             }}
             mealName={editingSlot?.name}
             startGrams={editing.quantity}
@@ -666,6 +668,7 @@ export default function TodayScreen() {
               per100: Object.fromEntries(
                 Object.entries(confirming.snapshot).map(([code, value]) => [code, value.amount]),
               ),
+              recipeWeightG: isRecipeSnapshot(confirming.snapshot) ? null : undefined,
             }}
             mealName={slots.find((slot) => slot.id === confirming.mealSlotId)?.name}
             startGrams={confirming.quantity}

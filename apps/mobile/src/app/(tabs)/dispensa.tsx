@@ -15,6 +15,8 @@ import { type SavedMealSummary, savedMeals } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
 import { foodCountLabel } from '@/domain/diary';
 import { formatAmount } from '@/domain/format';
+import { amountFor } from '@/domain/label';
+import { recipeSizeText } from '@/domain/recipeSummary';
 import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -133,19 +135,19 @@ export default function PantryScreen() {
           const isRecipe = section.key === 'ricette';
           const recipeItem = item as RecipeListItem;
           const food = item as PersonalFood;
-          const kcal = formatAmount(isRecipe ? recipeItem.kcalPer100 : food.kcal, 'kcal');
-          const servingText =
-            isRecipe && recipeItem.servingG !== null
-              ? formatAmount(recipeItem.servingG, 'grams')
-              : null;
-          const serving = servingText === null ? null : `porzione ${servingText} g`;
-          const unit = isRecipe ? 'g' : food.baseUnit;
+          // Di una ricetta il totale, lo stesso numero della sua scheda; di un alimento i
+          // valori per 100 g.
+          const kcal = formatAmount(
+            isRecipe ? amountFor(recipeItem.kcalPer100, recipeItem.totalWeightG) : food.kcal,
+            'kcal',
+          );
+          const size = isRecipe ? recipeSizeText(recipeItem) : null;
           return (
             <PressableScale
               onPress={() => router.push({ pathname: '/alimento/[id]', params: { id: item.id } })}
               accessibilityLabel={
-                isRecipe
-                  ? `${recipeItem.name}, ricetta, ${kcal} kcal per 100 grammi${servingText ? `, porzione di ${servingText} grammi` : ''}`
+                size
+                  ? `${recipeItem.name}, ricetta, ${kcal} kcal in tutto, ${size.spoken}`
                   : `${food.name}${food.brand ? `, ${food.brand}` : ''}, ${kcal} kcal per 100 ${food.baseUnit === 'ml' ? 'millilitri' : 'grammi'}`
               }
               style={[styles.row, { borderBottomColor: colors.border }]}
@@ -162,16 +164,16 @@ export default function PantryScreen() {
                     {food.brand}
                   </TaraText>
                 ) : null}
-                {serving ? (
+                {size ? (
                   <TaraText variant="minimum" color="textSecondary" numberOfLines={1}>
-                    {serving}
+                    {size.text}
                   </TaraText>
                 ) : null}
               </View>
               <View style={styles.value}>
                 <TaraText variant="number">{kcal}</TaraText>
                 <TaraText variant="minimum" color="textSecondary">
-                  kcal/100 {unit}
+                  {isRecipe ? 'kcal in tutto' : `kcal/100 ${food.baseUnit}`}
                 </TaraText>
               </View>
             </PressableScale>

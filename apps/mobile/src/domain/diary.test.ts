@@ -13,6 +13,7 @@ import {
   mealPlanStatus,
   minutesOfDay,
   slotForTime,
+  isRecipeSnapshot,
   snapshotFrom,
   toLocalDate,
   totals,
@@ -168,6 +169,18 @@ describe('quantità e totali', () => {
 
   it('una giornata vuota ha totali a zero e completi', () => {
     expect(totals([]).protein_g).toEqual({ amount: 0, incomplete: false });
+  });
+
+  it('riconosce una ricetta dai valori tutti calcolati, non da uno solo ricavato', () => {
+    const value = (provenance: string) => ({ amount: 1, provenance, confidence: 1 });
+    expect(
+      isRecipeSnapshot({ protein_g: value('estimated'), energy_kcal: value('estimated') }),
+    ).toBe(true);
+    // Il sodio ricavato dal sale di un alimento inserito a mano.
+    expect(isRecipeSnapshot({ protein_g: value('manual'), sodium_mg: value('estimated') })).toBe(
+      false,
+    );
+    expect(isRecipeSnapshot({})).toBe(false);
   });
 
   it('snapshotFrom tiene valore, provenienza e confidenza dei soli nutrienti noti', () => {

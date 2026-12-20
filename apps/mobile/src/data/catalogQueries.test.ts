@@ -39,6 +39,7 @@ describe('searchFoods', () => {
         cooking: null,
         baseUnit: 'g',
         brand: null,
+        recipeWeightG: null,
         per100: { energy_kcal: 48.1, protein_g: 10.9, carbs_g: 0.73, fat_g: 0.17 },
       },
       {
@@ -48,6 +49,7 @@ describe('searchFoods', () => {
         cooking: null,
         baseUnit: 'g',
         brand: null,
+        recipeWeightG: null,
         per100: { energy_kcal: 47.3, protein_g: 10.3, carbs_g: 1.12, fat_g: 0.17 },
       },
     ]);

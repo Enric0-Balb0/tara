@@ -6,6 +6,7 @@ import { GramSheet, type SheetFood } from '@/components/GramSheet';
 import { MacroRuler } from '@/components/MacroRuler';
 import { NutritionLabel } from '@/components/NutritionLabel';
 import { PressableScale } from '@/components/PressableScale';
+import { RecipeSummary } from '@/components/RecipeSummary';
 import { ResultRow } from '@/components/ResultRow';
 import { SearchDock } from '@/components/SearchDock';
 import { TaraText } from '@/components/TaraText';
@@ -24,6 +25,17 @@ const EGG_WHITE: Record<'raw' | 'cooked', SheetFood> = {
     state: 'cooked',
     per100: { energy_kcal: 47.3, protein_g: 10.3, carbs_g: 1.12, fat_g: 0.17 },
   },
+};
+
+// Una ricetta inventata, per 100 g: gli zuccheri mancano a un ingrediente.
+const PANCAKE = {
+  energy_kcal: 102,
+  protein_g: 11.3,
+  carbs_g: 10.6,
+  fat_g: 1.3,
+  fiber_g: 1.7,
+  sat_fat_g: 0.2,
+  salt_g: 0.35,
 };
 
 const LONG_NAME =
@@ -74,6 +86,14 @@ export default function DesignScreen() {
               onPress={() => undefined}
             />
             <ResultRow
+              name="Pancake"
+              state="not_applicable"
+              kcalPer100={PANCAKE.energy_kcal}
+              proteinPer100={PANCAKE.protein_g}
+              recipeWeightG={240}
+              onPress={() => undefined}
+            />
+            <ResultRow
               name={LONG_NAME}
               state="not_applicable"
               kcalPer100={null}
@@ -91,6 +111,11 @@ export default function DesignScreen() {
           </View>
 
           <NutritionLabel per100={EGG_WHITE.raw.per100} />
+
+          <RecipeSummary
+            per100={PANCAKE}
+            size={{ totalWeightG: 240, yield: { mode: 'portions', portions: 4 } }}
+          />
 
           <PressableScale
             onPress={() => setSheet('raw')}

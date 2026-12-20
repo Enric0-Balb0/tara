@@ -451,7 +451,12 @@ export default function FoodScreen() {
 
       <GramSheet
         visible={sheetOpen}
-        food={{ name: food.name, state: food.state, per100 }}
+        food={{
+          name: food.name,
+          state: food.state,
+          per100,
+          recipeWeightG: recipe?.totalWeightG,
+        }}
         mealName={params.ricetta ? undefined : slot?.name}
         lastGrams={params.ricetta ? undefined : (lastGrams ?? undefined)}
         confirmVerb="Aggiungi"

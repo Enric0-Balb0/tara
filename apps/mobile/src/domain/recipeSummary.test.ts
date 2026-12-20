@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { recipeValues } from './recipe';
 import {
   formatPortions,
+  gramSheetCaption,
+  recipeSizeText,
   recipeSummary,
   spokenGrams,
   spokenKcal,
@@ -108,6 +110,45 @@ describe('recipeSummary', () => {
       ['Grassi saturi', 2.4],
       ['Sale', 0.04],
     ]);
+  });
+});
+
+describe('recipeSizeText', () => {
+  it('dice porzioni e grammi, o solo il peso intero', () => {
+    const portions = (count: number) => ({ mode: 'portions', portions: count }) as const;
+    expect(recipeSizeText({ totalWeightG: 240, yield: portions(4) })).toEqual({
+      text: '4 porzioni da 60 g',
+      spoken: '4 porzioni da 60 grammi',
+    });
+    expect(recipeSizeText({ totalWeightG: 240, yield: portions(1) }).text).toBe('240 g');
+    expect(
+      recipeSizeText({ totalWeightG: 800, yield: { mode: 'weight', cookedWeightG: 800 } }),
+    ).toEqual({ text: '800 g', spoken: '800 grammi' });
+  });
+});
+
+describe('gramSheetCaption', () => {
+  const per100 = { energy_kcal: 102, protein_g: 11.3 };
+
+  it('per un alimento i valori sono per 100 g o 100 ml', () => {
+    expect(gramSheetCaption(per100, 'g')?.text).toBe('per 100 g: 102 kcal, 11,3 g di proteine');
+    expect(gramSheetCaption(per100, 'ml')?.spoken).toBe(
+      'per 100 millilitri: 102 kcal, 11,3 grammi di proteine',
+    );
+  });
+
+  it('per una ricetta sono del totale, e mancano se mancano', () => {
+    expect(gramSheetCaption(per100, 'g', 240)).toEqual({
+      text: 'tutta la ricetta, 240 g: 245 kcal, 27,1 g di proteine',
+      spoken: 'tutta la ricetta, 240 grammi: 245 kcal, 27,1 grammi di proteine',
+    });
+    expect(gramSheetCaption({ energy_kcal: 102 }, 'g', 240)?.text).toBe(
+      'tutta la ricetta, 240 g: 245 kcal, – g di proteine',
+    );
+  });
+
+  it('senza il peso intero non dice niente, piuttosto che i valori per 100 g', () => {
+    expect(gramSheetCaption(per100, 'g', null)).toBeNull();
   });
 });
 

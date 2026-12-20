@@ -149,6 +149,15 @@ export interface SnapshotValue {
 /** Valori per 100 g o 100 ml al momento della registrazione: solo i nutrienti noti. */
 export type NutrientSnapshot = Readonly<Record<string, SnapshotValue>>;
 
+/**
+ * I valori di una ricetta sono tutti calcolati (`estimated`). Un alimento inserito a mano può
+ * averne qualcuno ricavato (il sodio dal sale), ma non i macro: non è una ricetta.
+ */
+export function isRecipeSnapshot(snapshot: NutrientSnapshot): boolean {
+  const values = Object.values(snapshot);
+  return values.length > 0 && values.every((value) => value.provenance === 'estimated');
+}
+
 export function snapshotFrom(
   nutrients: readonly {
     code: string;

@@ -115,11 +115,11 @@ tags:
 - tapOn:
     id: salva-ricetta
 
-# La ricetta compare nella Dispensa, con la porzione.
+# La ricetta compare nella Dispensa, con il totale e le porzioni.
 - extendedWaitUntil:
     visible: Ricette
     timeout: 10000
-- assertVisible: 'Pancake, ricetta, .* per 100 grammi, porzione di 60 grammi'
+- assertVisible: 'Pancake, ricetta, .* kcal in tutto, 4 porzioni da 60 grammi'
 - takeScreenshot: screenshots/dispensa-ricette
 
 # La scheda: tutta la ricetta, una porzione, il resto con un tocco; poi gli ingredienti.
@@ -157,8 +157,9 @@ tags:
     env:
       CAMPO: campo-ricerca
       TESTO: pancake
+# Anche tra i risultati una ricetta mostra il totale, non i valori per 100 g.
 - extendedWaitUntil:
-    visible: 'Pancake, .*kcal e .*'
+    visible: 'Pancake, ricetta, .*kcal e .* in tutto, 240 grammi'
     timeout: 10000
 - tapOn:
     text: 'Pancake, .*kcal e .*'
@@ -167,6 +168,7 @@ tags:
     visible: Aggiungi a Pranzo
     timeout: 10000
 - tapOn: Aggiungi a Pranzo
+- assertVisible: 'tutta la ricetta, 240 grammi: .*'
 - assertVisible: '1 porzione · 60 grammi'
 - assertVisible: '2 porzioni · 120 grammi'
 - assertVisible: 'Tutta · 240 grammi'

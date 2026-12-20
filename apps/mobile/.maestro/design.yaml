@@ -33,6 +33,16 @@ tags:
 - scrollUntilVisible:
     element: di cui zuccheri
 - takeScreenshot: screenshots/design-catalogo
+# Il riepilogo di una ricetta: il valore che manca a un ingrediente è un trattino, non zero.
+- scrollUntilVisible:
+    element:
+      id: altri-valori
+- tapOn:
+    id: altri-valori
+- scrollUntilVisible:
+    element: 'Il trattino indica un valore che manca in almeno un ingrediente.'
+- assertVisible: Zuccheri valore mancante
+- takeScreenshot: screenshots/design-ricetta
 
 - scrollUntilVisible:
     element: Apri il foglio dei grammi
