@@ -13,7 +13,7 @@
 
 import { DEFAULT_DAY_TYPES, LEGACY_DAY_TYPES } from '@/domain/targets';
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase, SqlSyncReader } from './sql';
 import type { Change } from './syncApi';
 import { NATURAL_KEYS, queueRow, stampAbove } from './syncApply';
 import { syncKey } from './syncContract';
@@ -54,6 +54,18 @@ export function initialPullDone(db: SqlDatabase, userId: string): Promise<boolea
  */
 export async function defaultsAllowed(db: SqlDatabase, userId: string): Promise<boolean> {
   return (await initialPullDone(db, userId)) || stateIs(db, offlineKey(userId));
+}
+
+/**
+ * Com'è finito il ripristino, letto in modo sincrono per la guardia di `_layout.tsx`: `restored`
+ * dopo il primo pull, `offline` se l'attesa è finita senza, null se non è ancora finito.
+ */
+export function restoreOutcome(db: SqlSyncReader, userId: string): 'restored' | 'offline' | null {
+  const is = (key: string) =>
+    db.getFirstSync<{ value: string }>('SELECT value FROM sync_state WHERE key = ?', key)
+      ?.value === '1';
+  if (is(initialPullKey(userId))) return 'restored';
+  return is(offlineKey(userId)) ? 'offline' : null;
 }
 
 /**

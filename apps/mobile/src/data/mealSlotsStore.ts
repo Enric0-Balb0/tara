@@ -182,45 +182,53 @@ export async function deleteMealSlot(
   id: string,
   now: Date,
 ): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    const counts = await db.getFirstAsync<{ mine: number; others: number; used: number }>(
-      `SELECT
-         (SELECT count(*) FROM meal_slot WHERE id = ? AND user_id = ? AND deleted_at IS NULL) AS mine,
-         (SELECT count(*) FROM meal_slot
-          WHERE id <> ? AND user_id = ? AND deleted_at IS NULL AND archived_at IS NULL) AS others,
-         (SELECT count(*) FROM diary_entry WHERE meal_slot_id = ? AND user_id = ? AND deleted_at IS NULL)
-         + (SELECT count(*) FROM plan_item AS p
-            JOIN day_type AS t ON t.id = p.day_type_id AND t.deleted_at IS NULL
-            WHERE p.meal_slot_id = ? AND p.user_id = ? AND p.deleted_at IS NULL) AS used`,
-      id,
-      userId,
-      id,
-      userId,
-      id,
-      userId,
-      id,
-      userId,
+  await db.withTransactionAsync(() => removeMealSlot(db, userId, id, now));
+}
+
+/** Come `deleteMealSlot`, dentro la transazione di chi la chiama. */
+export async function removeMealSlot(
+  db: SqlDatabase,
+  userId: string,
+  id: string,
+  now: Date,
+): Promise<void> {
+  const counts = await db.getFirstAsync<{ mine: number; others: number; used: number }>(
+    `SELECT
+       (SELECT count(*) FROM meal_slot WHERE id = ? AND user_id = ? AND deleted_at IS NULL) AS mine,
+       (SELECT count(*) FROM meal_slot
+        WHERE id <> ? AND user_id = ? AND deleted_at IS NULL AND archived_at IS NULL) AS others,
+       (SELECT count(*) FROM diary_entry WHERE meal_slot_id = ? AND user_id = ? AND deleted_at IS NULL)
+       + (SELECT count(*) FROM plan_item AS p
+          JOIN day_type AS t ON t.id = p.day_type_id AND t.deleted_at IS NULL
+          WHERE p.meal_slot_id = ? AND p.user_id = ? AND p.deleted_at IS NULL) AS used`,
+    id,
+    userId,
+    id,
+    userId,
+    id,
+    userId,
+    id,
+    userId,
+  );
+  if (!counts || counts.mine === 0) {
+    throw new MealSlotError('missing', 'Il pasto non esiste più.');
+  }
+  if (counts.used > 0) {
+    throw new MealSlotError(
+      'in_use',
+      'Il pasto ha voci nel diario o nel piano: non si può eliminare.',
     );
-    if (!counts || counts.mine === 0) {
-      throw new MealSlotError('missing', 'Il pasto non esiste più.');
-    }
-    if (counts.used > 0) {
-      throw new MealSlotError(
-        'in_use',
-        'Il pasto ha voci nel diario o nel piano: non si può eliminare.',
-      );
-    }
-    if (counts.others === 0) {
-      throw new MealSlotError('last', 'Deve restare almeno un pasto.');
-    }
-    await db.runAsync(
-      'UPDATE meal_slot SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
-      now.toISOString(),
-      now.toISOString(),
-      id,
-      userId,
-    );
-  });
+  }
+  if (counts.others === 0) {
+    throw new MealSlotError('last', 'Deve restare almeno un pasto.');
+  }
+  await db.runAsync(
+    'UPDATE meal_slot SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+    now.toISOString(),
+    now.toISOString(),
+    id,
+    userId,
+  );
 }
 
 /** I pasti con voci di diario o di piano vive: questi non si eliminano, si archiviano. */
