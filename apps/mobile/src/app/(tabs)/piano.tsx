@@ -338,15 +338,17 @@ export default function PlanScreen() {
                     <TaraText variant="bodyStrong">Modifica</TaraText>
                   </PressableScale>
                 </View>
-                <PlanFoodsCard
-                  foods={loaded.foods}
-                  onChange={(enabled) => void switchFoods(enabled)}
-                />
-                {several && loaded.foods.enabled ? (
-                  <TaraText variant="caption" color="textSecondary" style={styles.mealsNote}>
-                    Gli alimenti sono quelli di {type.name}.
-                  </TaraText>
-                ) : null}
+                <View style={styles.mealsFoods}>
+                  <PlanFoodsCard
+                    foods={loaded.foods}
+                    onChange={(enabled) => void switchFoods(enabled)}
+                  />
+                  {several && loaded.foods.enabled ? (
+                    <TaraText variant="caption" color="textSecondary">
+                      Gli alimenti sono quelli di {type.name}.
+                    </TaraText>
+                  ) : null}
+                </View>
                 {loaded.plan.length > 0 ? (
                   <View style={styles.total}>
                     <TaraText variant="bodyStrong">Totale del piano</TaraText>
@@ -494,8 +496,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.button,
     paddingHorizontal: space.m,
   },
-  mealsNote: { paddingTop: space.s },
-  total: { gap: space.xs, paddingTop: space.l, paddingBottom: space.m },
+  mealsFoods: { gap: space.s, paddingBottom: space.m },
+  total: { gap: space.xs, paddingBottom: space.m },
   add: {
     minHeight: touch.primary,
     borderRadius: radius.button,
