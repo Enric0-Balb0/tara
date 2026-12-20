@@ -5,6 +5,7 @@ import {
   amountText,
   entryPieceRule,
   formatPieces,
+  ingredientAmount,
   fullAmountText,
   parsePieceWeight,
   type PieceRule,
@@ -73,6 +74,13 @@ describe('testo di una quantità', () => {
     expect(pieceWeightText({ grams: 60, name: 'uovo' }, 'g')).toBe('1 uovo = 60 g');
     expect(pieceWeightText({ grams: 12.5, name: null }, 'g')).toBe('1 pezzo = 12,5 g');
     expect(pieceWeightText({ grams: 100 / 3, name: 'porzione' }, 'g')).toBe('1 porzione = 33 g');
+  });
+});
+
+describe('ingredientAmount', () => {
+  it('legge la quantità di un ingrediente, pesato a crudo', () => {
+    const pieces = { count: 2, name: 'uovo' };
+    expect(ingredientAmount({ gramsRaw: 120, pieces })).toEqual(eggs(2));
   });
 });
 

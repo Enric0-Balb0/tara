@@ -103,6 +103,20 @@ describe('switchUnit', () => {
     expect(amountOf(switchUnit(pieces, 'grams', weight), weight)).toEqual(grams(g));
   });
 
+  it('guardare i grammi e tornare indietro non cambia i pezzi', () => {
+    const typed = count(empty('pieces'), '1', 'comma', '5');
+    const weight = { grams: 33, name: null };
+    // 1,5 × 33 = 49,5, cioè 50 g, che da soli sarebbero 1,52 pezzi.
+    const back = switchUnit(switchUnit(typed, 'grams', weight), 'pieces', weight);
+    expect(countText(back)).toBe('1,5');
+    expect(amountOf(back, weight)).toEqual({ quantity: 50, pieces: { count: 1.5, name: null } });
+    // La prossima cifra sostituisce, come dopo ogni cambio di unità.
+    expect(countText(pressCountKey(back, '2'))).toBe('2');
+    // Se invece i grammi cambiano, si converte da quelli.
+    const other = weigh(switchUnit(typed, 'grams', weight), '6', '6');
+    expect(countText(switchUnit(other, 'pieces', weight))).toBe('2');
+  });
+
   it('meno di un centesimo di pezzo non si scrive: si riparte da vuoto', () => {
     const weight = { grams: 900, name: null };
     const pieces = switchUnit(startQuantity(grams(1), 'grams', weight), 'pieces', weight);

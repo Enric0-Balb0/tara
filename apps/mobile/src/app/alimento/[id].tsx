@@ -388,7 +388,12 @@ export default function FoodScreen() {
                   </TaraText>
                   <TaraText
                     variant="bodyStrong"
-                    accessibilityLabel={spokenAmount(ingredientAmount(item), item.foodBaseUnit)}
+                    // In grammi il testo si legge già bene; a pezzi il punto in mezzo no.
+                    accessibilityLabel={
+                      item.pieces
+                        ? spokenAmount(ingredientAmount(item), item.foodBaseUnit)
+                        : undefined
+                    }
                     style={styles.ingredientAmount}
                   >
                     {fullAmountText(ingredientAmount(item), item.foodBaseUnit)}

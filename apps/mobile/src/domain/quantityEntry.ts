@@ -115,7 +115,12 @@ export function switchUnit(
   if (unit === entry.unit || weight === null) return entry;
   const { quantity } = amountOf(entry, weight);
   const start = quantity > 0 ? { quantity, pieces: null } : undefined;
-  return startQuantity(start, unit, weight);
+  // I pezzi restano da parte: se i grammi sono ancora i loro, tornando indietro 1,5 è 1,5.
+  if (unit === 'grams') return { ...startQuantity(start, unit, weight), count: entry.count };
+  const kept = quantity > 0 && quantityFor(countOf(entry.count), weight) === quantity;
+  return kept
+    ? { ...entry, unit, count: { ...entry.count, replaceNext: true } }
+    : startQuantity(start, unit, weight);
 }
 
 /**
