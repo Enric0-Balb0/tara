@@ -1,0 +1,19 @@
+# Salta il primo accesso guidato (RF-160), se compare, e aspetta Oggi con i pasti.
+# Primo avvio: Oggi aspetta il ripristino dal server (fino a 90 s, il risveglio di Render, più
+# il giro); poi a un account senza target si apre il questionario. "Salta" lascia i cinque pasti
+# predefiniti e nessun target. Non compare a chi l'ha già visto: il profilo arriva con il
+# ripristino (ripristino.yaml).
+appId: com.enricobalbo.tara
+---
+- extendedWaitUntil:
+    visible: 'Salta, imposto io|Aggiungi a Colazione'
+    timeout: 120000
+- runFlow:
+    when:
+      visible: Salta, imposto io
+    commands:
+      - tapOn:
+          id: salta-primo-accesso
+- extendedWaitUntil:
+    visible: Aggiungi a Colazione
+    timeout: 120000

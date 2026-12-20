@@ -1,55 +1,10 @@
-# Accede con un codice già pronto, senza chiederne uno nuovo: "Ho già un codice".
-# Servono le variabili EMAIL e OTP: le passa scripts/e2e.mjs, che prima di ogni flusso
-# chiede a Supabase Auth un codice nuovo con la chiave segreta (API admin, nessuna email).
-# L'app non ha scorciatoie per i test.
+# Accede (entra.yaml), dà il consenso e salta il primo accesso guidato: i flussi partono da Oggi.
+# Servono le variabili EMAIL e OTP: le passa scripts/e2e.mjs.
 appId: com.enricobalbo.tara
 ---
-- extendedWaitUntil:
-    visible: Accedi a Tara
-    timeout: 30000
-- tapOn:
-    id: campo-email
 - runFlow:
-    file: scrivi.yaml
+    file: entra.yaml
     env:
-      CAMPO: campo-email
-      TESTO: ${EMAIL}
-- hideKeyboard
-- tapOn: Ho già un codice
-- extendedWaitUntil:
-    visible:
-      id: campo-codice
-    timeout: 10000
-- tapOn:
-    id: campo-codice
-- runFlow:
-    file: scrivi.yaml
-    env:
-      CAMPO: campo-codice
-      TESTO: ${OTP}
-- hideKeyboard
-- tapOn: Verifica
-# Dopo l'accesso, al primo avvio (avvio.yaml pulisce lo stato) l'app chiede il consenso ai
-# dati di salute (RNF-09a): si spuntano le due caselle e si continua. Si aspetta la schermata
-# del consenso oppure Oggi, così il subflow resta verde anche con il consenso già dato.
-- extendedWaitUntil:
-    visible:
-      id: schermata-consenso|diario
-    timeout: 30000
-- runFlow:
-    when:
-      visible:
-        id: schermata-consenso
-    commands:
-      - tapOn:
-          id: consenso-salute
-      - tapOn:
-          id: consenso-eta
-      - tapOn:
-          id: consenso-continua
-# Primo avvio: Oggi aspetta il ripristino dal server (fino a 90 s, il risveglio di Render, più
-# il giro) prima dei pasti. Ogni flusso parte quando ci sono: con l'account azzerato da
-# scripts/e2e.mjs sono i cinque predefiniti.
-- extendedWaitUntil:
-    visible: Aggiungi a Colazione
-    timeout: 120000
+      EMAIL: ${EMAIL}
+      OTP: ${OTP}
+- runFlow: salta-primo-accesso.yaml

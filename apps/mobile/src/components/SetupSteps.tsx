@@ -255,6 +255,12 @@ export function ProposalStep({
   const { target } = proposal;
   const shares = calorieShares(target);
   const current = currentTargetText(dayType.target);
+  const mealNames =
+    meals === null
+      ? ''
+      : mealsFor(meals)
+          .map(({ name }) => name)
+          .join(', ');
   const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }];
   return (
     <>
@@ -318,13 +324,13 @@ export function ProposalStep({
         In gravidanza, in allattamento o con una malattia, chiedi a un medico.
       </TaraText>
       {meals !== null ? (
-        <View accessible style={[card, styles.meals]}>
+        <View
+          accessible
+          accessibilityLabel={`${meals} pasti: ${mealNames}`}
+          style={[card, styles.meals]}
+        >
           <TaraText variant="bodyStrong">{meals} pasti</TaraText>
-          <TaraText color="textSecondary">
-            {mealsFor(meals)
-              .map(({ name }) => name)
-              .join(', ')}
-          </TaraText>
+          <TaraText color="textSecondary">{mealNames}</TaraText>
         </View>
       ) : null}
     </>

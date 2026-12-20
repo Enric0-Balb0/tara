@@ -1,0 +1,189 @@
+# Primo accesso guidato (RF-160; serve il backend, perché parte da un account azzerato): dopo il
+# consenso le tre schermate chiedono obiettivo e misure e propongono i target. Uomo, 26 anni,
+# 178 cm, 80 kg, 4–5 allenamenti, Cut: 2220 kcal, 160 g di proteine, 233 di carboidrati, 72 di
+# grassi. Confermati, si ritrovano in Oggi e nel Piano, con quattro pasti; al riavvio il
+# questionario non torna, e dal Profilo si riapre con i dati salvati.
+appId: com.enricobalbo.tara
+name: Primo accesso guidato
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/entra.yaml
+# Oggi aspetta il ripristino, fino a 90 s (il risveglio di Render) più il giro.
+- extendedWaitUntil:
+    visible:
+      id: obiettivo-passo-1
+    timeout: 120000
+- assertVisible: Partiamo da te
+
+# Senza obiettivo non si va avanti, e lo dice.
+- tapOn:
+    id: obiettivo-continua
+- assertVisible: Scegli un obiettivo.
+- tapOn:
+    id: campo-nome
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-nome
+      TESTO: Marco
+- hideKeyboard
+- tapOn:
+    id: obiettivo-cut
+- assertVisible:
+    id: obiettivo-cut
+    checked: true
+- takeScreenshot: screenshots/primo-accesso-obiettivo
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Continua
+- tapOn:
+    id: obiettivo-continua
+
+# Le misure: un'età sotto i 18 anni si rifiuta.
+- extendedWaitUntil:
+    visible: Qualche misura
+    timeout: 10000
+- tapOn: Uomo
+- tapOn:
+    id: campo-eta
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-eta
+      TESTO: '17'
+- tapOn:
+    id: campo-altezza
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-altezza
+      TESTO: '178'
+- tapOn:
+    id: campo-peso
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-peso
+      TESTO: '80'
+- hideKeyboard
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: 4–5
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: '4'
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Continua
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Tara è solo per chi ha almeno 18 anni.
+- tapOn:
+    id: campo-eta
+- eraseText: 3
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-eta
+      TESTO: '26'
+- hideKeyboard
+- takeScreenshot: screenshots/primo-accesso-misure
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Continua
+
+# La proposta, e il tasto indietro che torna alle misure ancora scritte.
+- extendedWaitUntil:
+    visible: 2220 kcal al giorno
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible: Qualche misura
+    timeout: 10000
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Continua
+- extendedWaitUntil:
+    visible: 2220 kcal al giorno
+    timeout: 10000
+- assertVisible: Proteine 160 grammi
+- assertVisible: Carboidrati 233 grammi
+- assertVisible: Grassi 72 grammi
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: '4 pasti: Colazione, Pranzo, Merenda, Cena'
+- takeScreenshot: screenshots/primo-accesso-proposta
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Usa questi target
+
+# In Oggi: i target e quattro pasti, senza lo Spuntino.
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 10000
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: '0 kcal di 2220, mancano 2220'
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Aggiungi a Merenda
+- assertNotVisible: Aggiungi a Spuntino
+
+# Nel Piano gli stessi numeri.
+- tapOn:
+    id: tab-piano
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: piano
+    timeout: 10000
+- assertVisible:
+    id: tipo-0-kcal
+    text: '2220'
+- assertVisible:
+    id: tipo-0-protein_g
+    text: '160'
+- takeScreenshot: screenshots/primo-accesso-piano
+
+# Al riavvio si apre Oggi: il questionario si vede una volta sola.
+- runFlow: subflows/riavvia.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+- assertNotVisible:
+    id: salta-primo-accesso
+
+# Dal Profilo si rifà, con i dati salvati; chiudere non cambia niente.
+- tapOn: Profilo
+- tapOn:
+    id: obiettivo-e-misure
+- extendedWaitUntil:
+    visible:
+      id: obiettivo-passo-1
+    timeout: 10000
+- assertVisible:
+    id: campo-nome
+    text: Marco
+- assertVisible:
+    id: obiettivo-cut
+    checked: true
+- tapOn:
+    id: chiudi-obiettivo
+- extendedWaitUntil:
+    visible: 'Obiettivo e misure: Marco · Cut'
+    timeout: 10000

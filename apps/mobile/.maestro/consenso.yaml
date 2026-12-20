@@ -1,5 +1,6 @@
 # Consenso ai dati di salute (RNF-09a): dopo l'accesso si vede solo la schermata del consenso;
-# "Continua" resta spento finché non si spuntano entrambe le caselle, poi si arriva a Oggi.
+# "Continua" resta spento finché non si spuntano entrambe le caselle, poi si arriva al primo
+# accesso guidato, che qui si salta, e a Oggi. Dopo un nuovo consenso il questionario non torna.
 # Dal Profilo, Privacy e consensi, la revoca riporta alla schermata del consenso; da lì si
 # possono ancora scaricare i dati o eliminare l'account (il flusso si ferma alla prima
 # conferma: non elimina mai l'account), "Rifiuto" offre anche di cancellare i dati, e "Esci e
@@ -63,7 +64,7 @@ name: Consenso ai dati di salute
 - assertVisible:
     id: schermata-consenso
 
-# Con entrambe si arriva a Oggi.
+# Con entrambe si entra: il primo accesso guidato, da saltare, poi Oggi.
 - tapOn:
     id: consenso-eta
 - assertVisible:
@@ -71,6 +72,7 @@ name: Consenso ai dati di salute
     enabled: true
 - tapOn:
     id: consenso-continua
+- runFlow: subflows/salta-primo-accesso.yaml
 - extendedWaitUntil:
     visible:
       id: diario
