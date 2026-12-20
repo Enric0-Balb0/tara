@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { newId } from '@/domain/ids';
+
 import { grantConsent } from './consentStore';
 import { addEntry, type EntryFood, ensureMealSlots } from './diaryStore';
 import { addMealSlot } from './mealSlotsStore';
@@ -970,19 +972,72 @@ describe('settleDayTypes', () => {
     expect(await names(OTHER)).toEqual(['Cut', 'Allenamento', 'Riposo']);
   });
 
-  it('after the first pull removes nothing, even if an older phone sends its defaults', async () => {
-    const server = fakeServer();
-    await runSync(db, context(server));
-    const [own] = await ensureDayTypes(db, USER, NOW);
-    await runSync(db, context(server));
-    server.put('day_type', serverType('zz-old-0', 'Allenamento', 0));
-    server.put('day_type', serverType('zz-old-1', 'Riposo', 1));
+  it.each([
+    ['before', -60_000, ['Allenamento', 'Ogni giorno', 'Riposo']],
+    ['after', 60_000, ['Ogni giorno', 'Allenamento', 'Riposo']],
+  ])(
+    'after the first pull keeps the defaults an older phone made %s ours',
+    async (_when, offset, expected) => {
+      const server = fakeServer();
+      await runSync(db, context(server));
+      const [own] = await ensureDayTypes(db, USER, NOW);
+      await setDayType(db, USER, DAY, own!.id, NOW);
+      await runSync(db, context(server));
+      const [training, rest] = [0, 1].map(() => newId(NOW.getTime() + offset));
+      server.put('day_type', serverType(training!, 'Allenamento', 0));
+      server.put('day_type', serverType(rest!, 'Riposo', 1));
+
+      await runSync(db, context(server));
+
+      // Non si può sapere se l'altro telefono li usa: si eliminano dal Piano, a mano. Alla
+      // stessa posizione viene prima il tipo creato prima (gli id sono UUIDv7): può essere
+      // Allenamento, e vale per i giorni senza assegnazione. Quelli assegnati non cambiano.
+      expect(await names()).toEqual(expected);
+      expect(await dayTypeFor(db, USER, DAY)).toBe(own!.id);
+      expect(await dayTypeFor(db, USER, '2026-12-06')).toBe(offset < 0 ? training : own!.id);
+    },
+  );
+
+  it('keeps the day the server already has over the one Oggi pinned by itself', async () => {
+    const { server, local } = await lateRestore();
+    // Usato, quindi resta; ma con un tipo solo i giorni li ha assegnati Oggi, non l'utente.
+    await setTarget(db, USER, local.id, DAY, FULL, NOW);
+    await keepDayType(db, USER, DAY, NOW);
+    await keepDayType(db, USER, '2026-12-06', NOW);
+    server.put('day_plan', {
+      id: 'srv-plan',
+      user_id: USER,
+      date: DAY,
+      day_type_id: `srv-${USER}-type-1`,
+      updated_at: T1,
+      deleted_at: null,
+    });
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', pending: 0 });
+
+    expect(await names()).toEqual(['Allenamento', 'Riposo', 'Ogni giorno']);
+    expect(await dayTypeFor(db, USER, DAY)).toBe(`srv-${USER}-type-1`);
+    // Un giorno che il server non ha resta assegnato com'era.
+    expect(await dayTypeFor(db, USER, '2026-12-06')).toBe(local.id);
+    expect(server.live('day_plan').map((row) => row.date)).toEqual([DAY, '2026-12-06']);
+  });
+
+  it('keeps the local day when the phone had more than one type to choose from', async () => {
+    const { server, local } = await lateRestore();
+    await addDayType(db, USER, 'Ricarica', NOW);
+    await setDayType(db, USER, DAY, local.id, NOW);
+    server.put('day_plan', {
+      id: 'srv-plan',
+      user_id: USER,
+      date: DAY,
+      day_type_id: `srv-${USER}-type-1`,
+      updated_at: T1,
+      deleted_at: null,
+    });
 
     await runSync(db, context(server));
 
-    // Non si può sapere se l'altro telefono li usa: si eliminano dal Piano, a mano.
-    expect(await names()).toEqual(['Ogni giorno', 'Allenamento', 'Riposo']);
-    expect(await dayTypeFor(db, USER, DAY)).toBe(own!.id);
+    expect(await dayTypeFor(db, USER, DAY)).toBe(local.id);
   });
 
   it('leaves a local type already on the server as it is', async () => {

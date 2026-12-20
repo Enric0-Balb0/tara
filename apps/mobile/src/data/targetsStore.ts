@@ -119,7 +119,7 @@ export async function deleteDayType(
   const types = await activeTypes(db, userId);
   if (!types.some((type) => type.id === id)) return;
   if (types.length <= 1) throw new Error("Non si può eliminare l'ultimo tipo di giornata");
-  await keepPlanFoods(db, userId, now);
+  await keepPlanFoods(db, userId);
   await db.runAsync(
     'UPDATE day_type SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
     now.toISOString(),

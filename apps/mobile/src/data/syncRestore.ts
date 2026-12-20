@@ -229,6 +229,26 @@ async function dayTypesUsed(
   return false;
 }
 
+/** Toglie del tutto, con la loro coda, i giorni assegnati del telefono che il server ha già. */
+async function dropAutomaticDays(txn: SqlDatabase, userId: string, incoming: readonly Change[]) {
+  const server = [...liveServerRows(incoming, userId, 'day_plan').values()];
+  const dates = JSON.stringify(server.map((row) => row.date));
+  await txn.runAsync(
+    `DELETE FROM sync_outbox WHERE user_id = ? AND table_name = 'day_plan' AND row_key IN
+       (SELECT json_array(id) FROM day_plan
+        WHERE user_id = ? AND deleted_at IS NULL AND date IN (SELECT value FROM json_each(?)))`,
+    userId,
+    userId,
+    dates,
+  );
+  await txn.runAsync(
+    `DELETE FROM day_plan
+     WHERE user_id = ? AND deleted_at IS NULL AND date IN (SELECT value FROM json_each(?))`,
+    userId,
+    dates,
+  );
+}
+
 /**
  * I tipi di giornata al primo pull, prima di `mergeByName` e nella stessa transazione. Se il
  * server ne ha già:
@@ -238,6 +258,8 @@ async function dayTypesUsed(
  *   assegnazione;
  * - quelli usati, e quelli aggiunti a mano, restano, ma dopo i tipi del server: il primo tipo
  *   vale per i giorni senza assegnazione, e deve restare quello ripristinato.
+ * Con un tipo solo sul telefono le assegnazioni dei giorni le ha scritte Oggi da sé: per le date
+ * che il server ha già vale la sua, che può essere una scelta dell'utente.
  * Restituisce quanti predefiniti ha tolto.
  */
 export async function settleDayTypes(
@@ -258,6 +280,7 @@ export async function settleDayTypes(
     defaults.length > 0 && !(await dayTypesUsed(txn, userId, defaults, locals.length === 1))
       ? defaults
       : [];
+  if (locals.length === 1) await dropAutomaticDays(txn, userId, incoming);
   const links = (await childLinks(txn)).get('day_type')!;
   for (const type of unused) {
     for (const { table, column } of [...links, { table: 'day_type', column: 'id' }]) {

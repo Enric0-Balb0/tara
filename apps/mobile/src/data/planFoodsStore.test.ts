@@ -7,6 +7,8 @@ import { addPlanItem, deletePlanItem, planFor } from './planStore';
 import { exportPersonalData } from './privacyStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
+import { applyRows, withApplying } from './syncApply';
+import { readWireRow } from './syncRows';
 import { deleteDayType } from './targetsStore';
 import { trainingAndRest } from './testing/dayTypes';
 import { openTestDatabase } from './testing/nodeDatabase';
@@ -98,6 +100,41 @@ describe('alimenti nel piano (RF-130)', () => {
     const types = await trainingAndRest(db, OTHER, NOW);
     await deleteDayType(db, OTHER, types[1]!.id, NOW);
     expect(await stored()).toEqual([{ user_id: USER, value: 'false' }]);
+  });
+
+  it('la scelta implicita perde contro una vera, anche fatta prima su un altro telefono', async () => {
+    const { item } = await plannedRice();
+    await deletePlanItem(db, USER, item.id, NOW);
+    expect((await planFoods(db, USER)).enabled).toBe(true);
+    const pending = await db.getFirstAsync<{ queued_at: string }>(
+      "SELECT queued_at FROM sync_outbox WHERE row_key = '[\"plan_foods\"]'",
+    );
+    expect(pending?.queued_at).toMatch(/^20/);
+
+    // Ieri, sull'altro telefono, l'utente li aveva spenti: arriva adesso.
+    const row = {
+      user_id: USER,
+      key: 'plan_foods',
+      value: 'false',
+      updated_at: '2026-12-19T08:00:00.000Z',
+    };
+    await withApplying(db, async (txn) => {
+      await applyRows(txn, USER, [{ table: 'user_setting', row }], { now: NOW });
+    });
+    expect((await planFoods(db, USER)).enabled).toBe(false);
+  });
+
+  it('la scelta implicita ha un istante valido sul filo, e una vera la sostituisce', async () => {
+    const { item } = await plannedRice();
+    await deletePlanItem(db, USER, item.id, NOW);
+    expect(await readWireRow(db, USER, 'user_setting', '["plan_foods"]')).toEqual({
+      user_id: USER,
+      key: 'plan_foods',
+      value: 'true',
+      updated_at: new Date(0).toISOString(),
+    });
+    await setPlanFoods(db, USER, false, NOW);
+    expect(await planFoods(db, USER)).toEqual({ enabled: false, hasItems: false });
   });
 
   it('un valore rovinato vale come nessuna scelta', async () => {

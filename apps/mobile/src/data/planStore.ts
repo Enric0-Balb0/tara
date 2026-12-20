@@ -151,7 +151,7 @@ export async function deletePlanItem(
   id: string,
   now: Date,
 ): Promise<void> {
-  await keepPlanFoods(db, userId, now);
+  await keepPlanFoods(db, userId);
   const stamp = now.toISOString();
   await db.runAsync(
     `UPDATE plan_item SET deleted_at = ?, updated_at = ?

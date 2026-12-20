@@ -9,6 +9,14 @@ import type { SqlDatabase } from './sql';
 
 const KEY = 'plan_foods';
 
+/**
+ * L'istante della scelta implicita (`keepPlanFoods`): il più vecchio possibile, così perde
+ * contro qualunque scelta vera, anche fatta prima su un altro telefono e non ancora arrivata. Il
+ * contratto lo ammette (il server rifiuta solo gli istanti nel futuro e non purga mai
+ * `user_setting`), e la coda di invio usa un istante suo.
+ */
+const IMPLICIT_AT = '1970-01-01T00:00:00.000Z';
+
 /** Le voci del piano dell'utente, anche di un pasto archiviato: torna quando si ripristina. */
 const PLAN_ITEMS = `SELECT 1 FROM plan_item AS p
   JOIN day_type AS t ON t.id = p.day_type_id AND t.user_id = p.user_id AND t.deleted_at IS NULL
@@ -58,14 +66,14 @@ export async function setPlanFoods(
  * Fissa la scelta di chi ha gli alimenti accesi senza averlo mai detto. Si chiama prima di
  * toglierne: altrimenti, via l'ultimo, l'interruttore si spegnerebbe da solo sotto le dita.
  */
-export async function keepPlanFoods(db: SqlDatabase, userId: string, now: Date): Promise<void> {
+export async function keepPlanFoods(db: SqlDatabase, userId: string): Promise<void> {
   await db.runAsync(
     `INSERT INTO user_setting (user_id, key, value, updated_at)
      SELECT ?, ?, 'true', ? WHERE EXISTS (${PLAN_ITEMS})
      ON CONFLICT (user_id, key) DO NOTHING`,
     userId,
     KEY,
-    now.toISOString(),
+    IMPLICIT_AT,
     userId,
   );
 }
