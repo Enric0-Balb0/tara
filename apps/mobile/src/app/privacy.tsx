@@ -1,7 +1,10 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useRef } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { KeyboardScreen } from '@/components/KeyboardScreen';
 import { PersonalDataActions } from '@/components/PersonalDataActions';
 import { showPrompt } from '@/components/showPrompt';
 import { TaraText } from '@/components/TaraText';
@@ -20,10 +23,13 @@ import { useTheme } from '@/theme/useTheme';
  * dati restano sul telefono e sul server, e da lì si scaricano o si eliminano
  * (`i-tuoi-dati.tsx`). Export ed eliminazione dell'account sono in `PersonalDataActions`. La
  * riga "Dati sul telefono" dice se il database è cifrato (RNF-15) o se, per questo avvio, è
- * ancora in chiaro.
+ * ancora in chiaro. Con `elimina` ("Elimina l'account" nel Profilo) parte già dalla prima
+ * conferma dell'eliminazione.
  */
 export default function PrivacyScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { elimina } = useLocalSearchParams<{ elimina?: string }>();
   const { latest, revoke } = useConsent();
   const revoking = useRef(false);
   const { outcome } = useDatabaseStatus();
@@ -49,46 +55,49 @@ export default function PrivacyScreen() {
     });
 
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-    >
-      <View style={styles.section}>
-        <TaraText variant="minimum" color="textSecondary">
-          Consenso
-        </TaraText>
-        <View
-          accessible
-          accessibilityLabel={`Dati di salute. ${status}. Informativa versione ${latest?.policy_version ?? 'nessuna'}`}
-          style={panel}
-          testID="stato-consenso"
-        >
-          <TaraText variant="bodyStrong">Dati di salute</TaraText>
-          <TaraText variant="caption" color="textSecondary">
-            {status}
+    <KeyboardScreen>
+      <ScrollView
+        style={{ backgroundColor: colors.background }}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.l }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.section}>
+          <TaraText variant="minimum" color="textSecondary">
+            Consenso
           </TaraText>
-          <TaraText variant="caption" color="textSecondary">
-            Informativa versione {latest?.policy_version ?? '–'}
-          </TaraText>
+          <View
+            accessible
+            accessibilityLabel={`Dati di salute. ${status}. Informativa versione ${latest?.policy_version ?? 'nessuna'}`}
+            style={panel}
+            testID="stato-consenso"
+          >
+            <TaraText variant="bodyStrong">Dati di salute</TaraText>
+            <TaraText variant="caption" color="textSecondary">
+              {status}
+            </TaraText>
+            <TaraText variant="caption" color="textSecondary">
+              Informativa versione {latest?.policy_version ?? '–'}
+            </TaraText>
+          </View>
+          <Button kind="secondary" label="Revoca il consenso" onPress={confirmRevoke} />
+          <Button
+            kind="quiet"
+            label="Leggi l’informativa"
+            onPress={() => void Linking.openURL(POLICY_URL)}
+          />
         </View>
-        <Button kind="secondary" label="Revoca il consenso" onPress={confirmRevoke} />
-        <Button
-          kind="quiet"
-          label="Leggi l’informativa"
-          onPress={() => void Linking.openURL(POLICY_URL)}
-        />
-      </View>
 
-      <View style={styles.section}>
-        <TaraText variant="minimum" color="textSecondary">
-          I tuoi dati
-        </TaraText>
-        <View style={panel} testID="stato-cifratura">
-          <TaraText variant="bodyStrong">{encryptionStatusLabel(outcome)}</TaraText>
+        <View style={styles.section}>
+          <TaraText variant="minimum" color="textSecondary">
+            I tuoi dati
+          </TaraText>
+          <View style={panel} testID="stato-cifratura">
+            <TaraText variant="bodyStrong">{encryptionStatusLabel(outcome)}</TaraText>
+          </View>
+          <PersonalDataActions askDelete={elimina === '1'} />
         </View>
-        <PersonalDataActions />
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardScreen>
   );
 }
 

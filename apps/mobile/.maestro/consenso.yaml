@@ -161,12 +161,38 @@ name: Consenso ai dati di salute
       id: diario
     timeout: 10000
 - tapOn: Profilo
+# "Elimina l'account" si trova già nel Profilo: apre la prima conferma, poi il campo ELIMINA con
+# il suo pulsante, tutti e due sopra la tastiera. Qui ci si ferma: l'account serve agli altri flussi.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Elimina l’account
+- extendedWaitUntil:
+    visible: "Eliminare l’account?"
+    timeout: 10000
+- tapOn: Continua
+- extendedWaitUntil:
+    visible:
+      id: campo-elimina
+    timeout: 10000
+- takeScreenshot: screenshots/elimina-account
+- assertVisible:
+    id: elimina-per-sempre
+- scrollUntilVisible:
+    element:
+      id: annulla-eliminazione
+    direction: DOWN
+- tapOn:
+    id: annulla-eliminazione
+- assertNotVisible:
+    id: conferma-eliminazione
+- back
 - runFlow:
     file: subflows/tocca.yaml
     env:
       ELEMENTO: Esci e cancella i dati da questo telefono
 - extendedWaitUntil:
-    visible: Tutti i tuoi dati di Tara su questo telefono verranno cancellati per sempre.*
+    visible: I tuoi dati spariscono da questo telefono, ma restano nel tuo account.*
     timeout: 10000
 - tapOn: Esci e cancella
 - extendedWaitUntil:

@@ -9,17 +9,20 @@ describe('rifiuto del consenso', () => {
       ['Esci', 'signOut'],
       ['Esci e cancella i dati', 'signOutAndWipe'],
     ]);
+    // Solo il telefono: i dati sincronizzati restano, e senza consenso il resto si perde.
+    expect(REFUSE_PROMPT.message).toMatch(/non ancora sincronizzati si perdono/);
+    expect(REFUSE_PROMPT.message).toMatch(/restano nel tuo account finché non lo elimini/);
+    expect(REFUSE_PROMPT.message).not.toMatch(/per sempre/);
     // Android mostra al massimo tre pulsanti in un Alert.
     expect(REFUSE_PROMPT.buttons).toHaveLength(3);
   });
 });
 
 describe('Esci e cancella dal Profilo', () => {
-  it('dice che oggi si perde tutto, senza promettere una sincronizzazione che non c’è', () => {
+  it('dice che i dati restano nell’account e come eliminarli davvero', () => {
     expect(WIPE_PROMPT.message).toBe(
-      'Tutti i tuoi dati di Tara su questo telefono verranno cancellati per sempre: diario, peso, acqua, ricette e impostazioni. Non si possono recuperare.',
+      'I tuoi dati spariscono da questo telefono, ma restano nel tuo account: li ritrovi quando rientri. Per cancellarli del tutto usa «Elimina l’account».',
     );
-    expect(WIPE_PROMPT.message).not.toMatch(/sincronizz/i);
     expect(WIPE_PROMPT.buttons.map(({ text, action }) => [text, action])).toEqual([
       ['Annulla', 'cancel'],
       ['Esci e cancella', 'signOutAndWipe'],

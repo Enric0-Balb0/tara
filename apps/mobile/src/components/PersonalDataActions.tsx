@@ -1,5 +1,5 @@
 import * as Sharing from 'expo-sharing';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { API_URL } from '@/config';
@@ -32,9 +32,10 @@ import { TextField } from './TextField';
  * L'export (RNF-09c) scrive un JSON con tutti i dati dell'utente in un file temporaneo e lo
  * passa al foglio di condivisione; il file resta in cache fino al prossimo export o
  * all'uscita. L'eliminazione dell'account (RNF-09b) chiede due conferme, la seconda scrivendo
- * ELIMINA; dopo, la guardia di `_layout.tsx` porta all'accesso.
+ * ELIMINA; dopo, la guardia di `_layout.tsx` porta all'accesso. Con `askDelete` la prima
+ * conferma si apre da sola: chi arriva da "Elimina l'account" nel Profilo l'ha già chiesta.
  */
-export function PersonalDataActions() {
+export function PersonalDataActions({ askDelete = false }: { askDelete?: boolean }) {
   const { colors } = useTheme();
   const { session, signOut } = useSession();
   const db = useDatabase();
@@ -47,6 +48,9 @@ export function PersonalDataActions() {
 
   const confirmDelete = () =>
     showPrompt(DELETE_ACCOUNT_PROMPT, { deleteAccount: () => setConfirmingDelete(true) });
+  useEffect(() => {
+    if (askDelete) confirmDelete();
+  }, [askDelete]);
 
   const eraseAccount = async () => {
     if (session === null || deleting.current) return;
@@ -72,7 +76,12 @@ export function PersonalDataActions() {
     if (outcome.kind === 'deleted_local_failed') {
       console.error('Pulizia dopo l’eliminazione non riuscita', outcome.cause);
     }
-    Alert.alert('Account non eliminato', deleteAccountFailure(outcome));
+    Alert.alert(
+      outcome.kind === 'deleted_local_failed'
+        ? 'Dati ancora su questo telefono'
+        : 'Account non eliminato',
+      deleteAccountFailure(outcome),
+    );
   };
 
   const downloadData = async () => {
