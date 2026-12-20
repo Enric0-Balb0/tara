@@ -1,5 +1,5 @@
-# Pasti configurabili (RF-40; serve il backend per l'accesso): nel Piano tocco Merenda, la
-# rinomino in "Pre-workout", aggiungo "Post-workout" e lo sposto in su (prima di Cena); il Piano
+# Pasti configurabili (RF-40; serve il backend per l'accesso): nel Piano tocco "Modifica", rinomino
+# Merenda in "Pre-workout", aggiungo "Post-workout" e lo sposto in su (prima di Cena); il Piano
 # e Oggi mostrano Pre-workout e poi Post-workout, nell'ordine giusto.
 appId: com.enricobalbo.tara
 name: Pasti della giornata
@@ -26,9 +26,14 @@ tags:
       id: piano-pasto-3
     direction: DOWN
     centerElement: true
-- assertVisible: 'Modifica Merenda, 16:30'
+- assertVisible: 'Merenda, 16:30'
+- scrollUntilVisible:
+    element:
+      id: piano-modifica-pasti
+    direction: UP
+    centerElement: true
 - tapOn:
-    id: piano-pasto-3
+    id: piano-modifica-pasti
 - extendedWaitUntil:
     visible:
       id: pasti-indietro
@@ -104,8 +109,8 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: Modifica Post-workout
-- assertVisible: 'Modifica Pre-workout, 16:30'
+      ELEMENTO: Post-workout
+- assertVisible: 'Pre-workout, 16:30'
 - takeScreenshot: screenshots/piano-pasti
 
 # In Oggi l'ordine è Pre-workout, Post-workout, Cena.
@@ -139,11 +144,11 @@ tags:
     timeout: 10000
 - scrollUntilVisible:
     element:
-      id: piano-pasto-4
-    direction: DOWN
+      id: piano-modifica-pasti
+    direction: UP
     centerElement: true
 - tapOn:
-    id: piano-pasto-4
+    id: piano-modifica-pasti
 - scrollUntilVisible:
     element:
       id: pasto-archivia-4

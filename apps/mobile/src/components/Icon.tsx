@@ -12,7 +12,10 @@ const ICONS = {
   chevronDown: ['M6 9l6 6 6-6'],
   chevronUp: ['M6 15l6-6 6 6'],
   close: ['M6 6l12 12M18 6L6 18'],
+  /** Il tasto che cancella una cifra; per eliminare qualcosa c'è `trash`. */
   delete: ['M9 6h11v12H9l-6-6z', 'M12 10l4 4M16 10l-4 4'],
+  trash: ['M4 7h16M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v5M14 11v5'],
+  edit: ['M4 20v-4L16 4l4 4L8 20z', 'M13 7l4 4'],
   check: ['M5 12l5 5 9-10'],
   plus: ['M12 5v14M5 12h14'],
   star: ['M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z'],

@@ -83,7 +83,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: alimenti-nel-piano
-    direction: DOWN
+    direction: UP
     centerElement: true
 - assertVisible: Se lo spegni gli alimenti restano salvati.
 - tapOn:

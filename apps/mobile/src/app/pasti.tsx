@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { type ComponentRef, useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -41,8 +41,8 @@ function normalizeTime(text: string): string | null {
 /**
  * Pasti della giornata (RF-40): nome, orario facoltativo con cui il pasto viene proposto,
  * ordine, eliminazione e aggiunta. Nome e orario si salvano uscendo dal campo; le altre
- * azioni salvano prima ciò che è stato scritto. Si apre dal Piano: con `pasto` scorre fino al
- * pasto toccato, con `nuovo` parte dal nome di quello da aggiungere.
+ * azioni salvano prima ciò che è stato scritto. Si apre dal Piano: con `nuovo` parte dal nome
+ * del pasto da aggiungere.
  */
 export default function MealSlotsScreen() {
   const db = useDatabase();
@@ -51,10 +51,7 @@ export default function MealSlotsScreen() {
   const { colors } = useTheme();
   const { session } = useSession();
   const userId = session?.user.id;
-  const params = useLocalSearchParams<{ pasto?: string; nuovo?: string }>();
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  // Il pasto da portare in vista, una volta sola: dopo un riordino la scheda cambia posto.
-  const wanted = useRef(params.pasto);
+  const params = useLocalSearchParams<{ nuovo?: string }>();
 
   const [slots, setSlots] = useState<MealSlot[]>([]);
   const [archived, setArchived] = useState<MealSlot[]>([]);
@@ -217,7 +214,6 @@ export default function MealSlotsScreen() {
         </TaraText>
       </View>
       <ScrollView
-        ref={scroll}
         contentContainerStyle={[styles.content, { paddingBottom: space.l + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         testID="pasti"
@@ -229,16 +225,7 @@ export default function MealSlotsScreen() {
           const draft = drafts[slot.id];
           const used = inUse.has(slot.id);
           return (
-            <View
-              key={slot.id}
-              onLayout={(event) => {
-                if (wanted.current !== slot.id) return;
-                wanted.current = undefined;
-                const { y } = event.nativeEvent.layout;
-                scroll.current?.scrollTo({ y: y - space.l, animated: false });
-              }}
-              style={[styles.card, cardColors]}
-            >
+            <View key={slot.id} style={[styles.card, cardColors]}>
               <View style={styles.row}>
                 <View style={styles.name}>
                   <TextField
@@ -309,7 +296,7 @@ export default function MealSlotsScreen() {
                     testID={`pasto-elimina-${index}`}
                     style={styles.iconButton}
                   >
-                    <Icon name="delete" color="text" />
+                    <Icon name="trash" color="text" />
                   </PressableScale>
                 )}
               </View>
