@@ -146,7 +146,7 @@ function OpenSheet({
   const weight = written ?? piece?.weight ?? null;
   const [askingWeight, setAskingWeight] = useState(false);
   const [entry, setEntry] = useState<QuantityEntry>(() =>
-    // Se il pezzo è cambiato dall'ultima volta, in grammi con i grammi di allora.
+    // Se il pezzo è cambiato dall'ultima volta si apre a pezzi, vuoto.
     openQuantity({ start, last, openInPieces, weight }),
   );
 

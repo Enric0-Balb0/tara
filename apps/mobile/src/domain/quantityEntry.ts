@@ -66,7 +66,8 @@ export function startQuantity(
 
 /**
  * Il foglio appena aperto su una voce da modificare (`start`), o per una nuova sull'ultima
- * quantità. Se da allora il pezzo è cambiato si parte dai grammi di allora, in grammi.
+ * quantità. Se da allora il pezzo è cambiato resta a pezzi, vuoto: tornare in grammi farebbe
+ * leggere un "3" battuto subito come 3 g, e i grammi di allora li dà "Ultima volta".
  */
 export function openQuantity(options: {
   start?: Amount | undefined;
@@ -77,7 +78,11 @@ export function openQuantity(options: {
 }): QuantityEntry {
   const { start, last, openInPieces, weight } = options;
   if (start) return startQuantity(start, start.pieces ? 'pieces' : 'grams', weight);
-  if (last?.pieces && !reusableAmount(last, weight).pieces) return pickLast(last, weight);
+  if (last?.pieces && !reusableAmount(last, weight).pieces) {
+    return openInPieces && weight
+      ? startQuantity(undefined, 'pieces', weight)
+      : pickLast(last, weight);
+  }
   return startQuantity(last, openInPieces ? 'pieces' : 'grams', weight);
 }
 

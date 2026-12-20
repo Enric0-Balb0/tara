@@ -197,9 +197,20 @@ describe('openQuantity', () => {
     expect(openQuantity({ last: undefined, openInPieces: true, weight: EGG }).unit).toBe('pieces');
   });
 
-  it('se il pezzo è cambiato si apre in grammi, con i grammi di allora', () => {
-    expect(open(jar, { grams: 15, name: 'cucchiaio' })).toEqual(grams(170));
-    expect(open(eggs(2), { grams: 55, name: 'uovo' })).toEqual(grams(120));
+  it.each([
+    ['nome e peso', jar, { grams: 15, name: 'cucchiaio' }],
+    ['solo il peso', eggs(2), { grams: 55, name: 'uovo' }],
+  ])('se del pezzo è cambiato %s resta a pezzi ma vuoto: non propone altri grammi', (_, last, weight) => {
+    const entry = openQuantity({ last, openInPieces: true, weight });
+    expect(entry.unit).toBe('pieces');
+    expect(countText(entry)).toBe(countText(empty('pieces')));
+    expect(canConfirm(entry, weight)).toBe(false);
+    // "3" vuol dire tre pezzi, non tre grammi.
+    expect(amountOf(count(entry, '3'), weight).pieces?.count).toBe(3);
+  });
+
+  it('se il pezzo è cambiato e si usavano i grammi, o non c’è più, parte dai grammi di allora', () => {
+    expect(open(eggs(2), { grams: 55, name: 'uovo' }, false)).toEqual(grams(120));
     expect(open(eggs(2), null)).toEqual(grams(120));
   });
 
