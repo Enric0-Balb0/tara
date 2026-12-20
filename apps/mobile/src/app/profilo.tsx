@@ -147,6 +147,12 @@ export default function ProfileScreen() {
           onPress={confirmWipe}
           loading={wiping}
         />
+        <Button
+          kind="quiet"
+          label="Elimina l’account"
+          testID="elimina-account"
+          onPress={() => router.push({ pathname: '/privacy', params: { elimina: '1' } })}
+        />
       </View>
 
       <View style={styles.section}>

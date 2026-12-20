@@ -14,7 +14,6 @@ interface Props {
   name: string;
   /** L'orario con cui il pasto viene proposto, se c'è. */
   time: string | null;
-  onEdit: () => void;
   testID?: string;
   /** Gli alimenti del pasto nel piano; senza, "Alimenti nel piano" è spento (RF-130). */
   foods?: {
@@ -26,25 +25,25 @@ interface Props {
 }
 
 /**
- * Un pasto nel Piano (RF-40, RF-130): nome e orario in una riga che apre la modifica dei pasti
- * e, con gli alimenti nel piano, le sue voci nelle stesse colonne di Oggi.
+ * Un pasto nel Piano (RF-40, RF-130): nome e orario e, con gli alimenti nel piano, le sue voci
+ * nelle stesse colonne di Oggi. La riga non si tocca: i pasti si cambiano tutti insieme, da
+ * "Modifica" accanto al titolo.
  */
-export function PlanMeal({ name, time, onEdit, testID, foods }: Props) {
+export function PlanMeal({ name, time, testID, foods }: Props) {
   const { colors } = useTheme();
   return (
     <View style={[styles.meal, { borderColor: colors.border }]}>
-      <PressableScale
+      <View
         testID={testID}
-        onPress={onEdit}
-        accessibilityLabel={`Modifica ${name}${time === null ? '' : `, ${time}`}`}
+        accessible
+        accessibilityLabel={`${name}${time === null ? '' : `, ${time}`}`}
         style={styles.row}
       >
         <TaraText variant="bodyStrong" numberOfLines={1} style={styles.name}>
           {name}
         </TaraText>
         {time === null ? null : <TaraText color="textSecondary">{time}</TaraText>}
-        <Icon name="chevronRight" color="textSecondary" size={20} />
-      </PressableScale>
+      </View>
       {foods ? (
         <View style={styles.foods}>
           {foods.entries.length > 0 ? (
@@ -75,7 +74,7 @@ export function PlanMeal({ name, time, onEdit, testID, foods }: Props) {
 const styles = StyleSheet.create({
   meal: { borderTopWidth: StyleSheet.hairlineWidth },
   row: {
-    minHeight: touch.primary,
+    minHeight: touch.min,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s,

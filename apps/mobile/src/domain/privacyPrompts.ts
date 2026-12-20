@@ -20,11 +20,14 @@ export interface Prompt {
 
 const CANCEL: PromptButton = { text: 'Annulla', style: 'cancel', action: 'cancel' };
 
-/** "Rifiuto" nella schermata del consenso: si esce, tenendo o cancellando i dati. */
+/**
+ * "Rifiuto" nella schermata del consenso: si esce, tenendo o togliendo i dati dal telefono. Senza
+ * consenso non si sincronizza: ciò che non era ancora partito esiste solo qui.
+ */
 export const REFUSE_PROMPT: Prompt = {
   title: 'Senza consenso non puoi usare Tara',
   message:
-    'Puoi uscire e tenere i dati su questo telefono, per acconsentire più avanti, oppure uscire e cancellarli per sempre.',
+    'Puoi uscire e tenere i dati su questo telefono, oppure toglierli: quelli non ancora sincronizzati si perdono. Quelli già sincronizzati restano nel tuo account finché non lo elimini da «Scarica o elimina i tuoi dati».',
   buttons: [
     CANCEL,
     { text: 'Esci', style: 'default', action: 'signOut' },
@@ -33,13 +36,14 @@ export const REFUSE_PROMPT: Prompt = {
 };
 
 /**
- * "Esci e cancella i dati da questo telefono" nel Profilo. Oggi non c'è sincronizzazione:
- * i dati stanno solo sul telefono e si perdono tutti.
+ * "Esci e cancella i dati da questo telefono" nel Profilo. Con la sincronizzazione i dati restano
+ * sul server e tornano al prossimo accesso: l'avviso lo dice, così nessuno lo scambia per
+ * l'eliminazione dell'account (successo a Enrico il 20/12/2026).
  */
 export const WIPE_PROMPT: Prompt = {
   title: 'Esci e cancella i dati',
   message:
-    'Tutti i tuoi dati di Tara su questo telefono verranno cancellati per sempre: diario, peso, acqua, ricette e impostazioni. Non si possono recuperare.',
+    'I tuoi dati spariscono da questo telefono, ma restano nel tuo account: li ritrovi quando rientri. Per cancellarli del tutto usa «Elimina l’account».',
   buttons: [CANCEL, { text: 'Esci e cancella', style: 'destructive', action: 'signOutAndWipe' }],
 };
 

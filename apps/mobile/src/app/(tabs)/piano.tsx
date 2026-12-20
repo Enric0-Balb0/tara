@@ -325,9 +325,24 @@ export default function PlanScreen() {
             {type && loaded.slots.length > 0 ? (
               <View>
                 <View style={styles.mealsTitle}>
-                  <TaraText variant="section" accessibilityRole="header">
+                  <TaraText variant="section" accessibilityRole="header" style={styles.title}>
                     Pasti
                   </TaraText>
+                  <PressableScale
+                    testID="piano-modifica-pasti"
+                    onPress={() => router.push('/pasti')}
+                    accessibilityLabel="Modifica i pasti"
+                    style={[styles.editMeals, { borderColor: colors.borderStrong }]}
+                  >
+                    <Icon name="edit" color="text" size={18} />
+                    <TaraText variant="bodyStrong">Modifica</TaraText>
+                  </PressableScale>
+                </View>
+                <View style={styles.mealsFoods}>
+                  <PlanFoodsCard
+                    foods={loaded.foods}
+                    onChange={(enabled) => void switchFoods(enabled)}
+                  />
                   {several && loaded.foods.enabled ? (
                     <TaraText variant="caption" color="textSecondary">
                       Gli alimenti sono quelli di {type.name}.
@@ -353,7 +368,6 @@ export default function PlanScreen() {
                       testID={`piano-pasto-${position}`}
                       name={slot.name}
                       time={slot.expectedTime}
-                      onEdit={() => router.push({ pathname: '/pasti', params: { pasto: slot.id } })}
                       foods={
                         loaded.foods.enabled
                           ? {
@@ -397,10 +411,6 @@ export default function PlanScreen() {
 
             {type ? (
               <>
-                <PlanFoodsCard
-                  foods={loaded.foods}
-                  onChange={(enabled) => void switchFoods(enabled)}
-                />
                 <WaterIncrements
                   // Rimonta quando cambiano i valori salvati, così i campi ripartono da lì.
                   key={loaded.increments.join(',')}
@@ -470,7 +480,23 @@ const styles = StyleSheet.create({
     gap: space.s,
   },
   title: { flexShrink: 1 },
-  mealsTitle: { gap: space.xs, paddingBottom: space.s },
+  mealsTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.s,
+    paddingBottom: space.m,
+  },
+  editMeals: {
+    minHeight: touch.min,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    borderWidth: 1,
+    borderRadius: radius.button,
+    paddingHorizontal: space.m,
+  },
+  mealsFoods: { gap: space.s, paddingBottom: space.m },
   total: { gap: space.xs, paddingBottom: space.m },
   add: {
     minHeight: touch.primary,

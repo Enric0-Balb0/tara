@@ -82,7 +82,7 @@ tags:
     env:
       ELEMENTO: Esci e cancella i dati da questo telefono
 - extendedWaitUntil:
-    visible: Tutti i tuoi dati di Tara su questo telefono verranno cancellati per sempre.*
+    visible: I tuoi dati spariscono da questo telefono, ma restano nel tuo account.*
     timeout: 10000
 - tapOn: Esci e cancella
 - extendedWaitUntil:
