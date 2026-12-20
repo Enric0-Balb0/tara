@@ -343,10 +343,16 @@ const styles = StyleSheet.create({
   grid: { gap: space.xs },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center' },
-  cell: { flex: 1, minHeight: touch.min + space.xs },
+  // Il bordo sta anche sulle celle vuote: conta nella larghezza minima: senza, le settimane
+  // incomplete avrebbero colonne diverse dalle altre.
+  cell: {
+    flex: 1,
+    minHeight: touch.min + space.xs,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
   day: {
     borderRadius: radius.key,
-    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.xs,
