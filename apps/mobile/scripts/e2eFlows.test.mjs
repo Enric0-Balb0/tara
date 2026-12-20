@@ -7,12 +7,53 @@ import {
   flowTags,
   otpResponse,
   pickE2eUser,
+  pickEmulator,
   resetE2eAccount,
   selectFlows,
   withRetry,
 } from './e2eFlows.mjs';
 
 const FLOW = (tags) => `appId: x\nname: Flusso\ntags:\n${tags.map((t) => `  - ${t}`).join('\n')}\n---\n- launchApp\n`;
+
+describe('pickEmulator', () => {
+  const list = (...lines) => ['List of devices attached', ...lines, '', ''].join('\r\n');
+  const PHONE = 'R5CT10ABCDE\tdevice';
+
+  it("sceglie l'unico emulatore, anche con un telefono collegato", () => {
+    expect(pickEmulator(list('emulator-5554\tdevice'))).toBe('emulator-5554');
+    expect(pickEmulator(list(PHONE, 'emulator-5554\tdevice'))).toBe('emulator-5554');
+  });
+
+  it('non usa mai un telefono, nemmeno se è il solo collegato', () => {
+    for (const phone of [PHONE, '192.168.1.20:5555\tdevice', 'adb-R5CT-x._adb-tls\tdevice']) {
+      expect(() => pickEmulator(list(phone))).toThrow(/Nessun emulatore pronto/);
+    }
+    expect(() => pickEmulator(list())).toThrow(/Nessun emulatore pronto/);
+    expect(() => pickEmulator('')).toThrow(/Nessun emulatore pronto/);
+  });
+
+  it('un emulatore offline o non autorizzato non è pronto', () => {
+    expect(() => pickEmulator(list('emulator-5554\toffline'))).toThrow(/Nessun emulatore pronto/);
+    const two = list('emulator-5554\tunauthorized', 'emulator-5556\tdevice');
+    expect(pickEmulator(two)).toBe('emulator-5556');
+  });
+
+  it('con più emulatori chiede quale, e TARA_E2E_DEVICE lo dice', () => {
+    const two = list('emulator-5554\tdevice', 'emulator-5556\tdevice');
+    expect(() => pickEmulator(two)).toThrow(/emulator-5554, emulator-5556.*TARA_E2E_DEVICE/);
+    expect(pickEmulator(two, ' emulator-5556 ')).toBe('emulator-5556');
+    expect(() => pickEmulator(two, 'emulator-5558')).toThrow(/non è pronto/);
+    expect(() => pickEmulator(list(PHONE), 'emulator-5554')).toThrow(/Emulatori pronti: nessuno/);
+  });
+
+  it('TARA_E2E_DEVICE non può essere un telefono, né altro testo', () => {
+    for (const wanted of ['R5CT10ABCDE', '192.168.1.20:5555', 'emulator-5554 & calc', 'emulator-']) {
+      expect(() => pickEmulator(list(PHONE, 'emulator-5554\tdevice'), wanted)).toThrow(
+        /non è un emulatore/,
+      );
+    }
+  });
+});
 
 describe('flowTags', () => {
   it("legge i tag dell'intestazione, con fine riga LF o CRLF", () => {

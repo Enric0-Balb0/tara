@@ -173,7 +173,7 @@ L'interfaccia si verifica a quattro livelli, dal più veloce al più realistico.
 | --- | --- | --- | --- |
 | Logica di dominio | Vitest (`npm run test:coverage`) | Node, in locale e in CI | Calcoli nutrizionali, parser, regole |
 | Componenti | jest-expo + React Native Testing Library, da introdurre con il primo componente con logica (e allora anche i test di dominio passano a Jest: un solo runner) | Node, in locale e in CI | Rendering e interazioni: tastierino dei grammi, form etichetta, totali |
-| Flussi end-to-end | Maestro (`apps/mobile/.maestro/`) | Emulatore o telefono in locale; in CI su `main` con EAS Workflows (da attivare) | Percorsi completi dell'utente, numero di tap di RNF-02 |
+| Flussi end-to-end | Maestro (`apps/mobile/.maestro/`) | Solo emulatore in locale; in CI su `main` con EAS Workflows (da attivare) | Percorsi completi dell'utente, numero di tap di RNF-02 |
 | Prova reale | Telefono Android | A mano | Fotocamera, Health Connect, tempi di risposta, gate delle fasi |
 
 **Emulatore.** Si usa l'emulatore di Android Studio, per esempio l'AVD `Pixel_6a` con Android 16 e Play Store; l'accelerazione WHPX di Windows lo rende veloce. La development build si installa una volta e si rifà solo quando cambiano le dipendenze native; il resto arriva dal dev server con il ricaricamento rapido.
@@ -212,6 +212,8 @@ npm run e2e:dev   # development build: dev server acceso, adb reverse automatico
 npm run e2e       # build preview, con il bundle incluso
 npm run e2e:dev -- ricerca primo-download   # solo i flussi indicati
 ```
+
+**Solo su un emulatore.** Ogni flusso cancella i dati dell'app prima di partire, e un telefono collegato al PC può avere dati veri. Lo script legge `adb devices`, prende l'unico emulatore pronto (`emulator-<porta>`) e lo passa a ogni comando: `adb -s` e `maestro --device`. Un telefono collegato si ignora sempre. Se non c'è nessun emulatore, o ce n'è più di uno, esce prima di toccare qualcosa, account e2e compreso; con più emulatori si sceglie con `TARA_E2E_DEVICE=emulator-5554`, che accetta solo un emulatore. Chi lancia `maestro test` a mano deve sempre mettere `--device emulator-<porta>`: senza, Maestro può scegliere il telefono.
 
 **Accesso nei flussi.** L'app non ha scorciatoie per i test: ogni flusso entra con `subflows/accedi.yaml`, che scrive email e codice e usa «Ho già un codice». Prima di ogni flusso lo script chiede a Supabase Auth un codice monouso nuovo per l'utente e2e (API admin `generate_link`, nessuna email inviata) e lo passa a Maestro come `EMAIL` e `OTP`. Un codice vale una volta sola e ogni flusso riparte da un'app pulita, quindi Maestro gira una volta per flusso. Un flusso che esce e rientra (`ripristino.yaml`) chiede il secondo codice a metà con `.maestro/scripts/nuovo-codice.js`: lo script lo serve su `OTP_URL`, un indirizzo di `127.0.0.1` con un percorso casuale, così la chiave resta nello script. Con il backend raggiungibile, prima di ogni flusso lo script azzera l'account e2e, perché con la sincronizzazione un'app pulita ripristinerebbe quello che hanno scritto i flussi prima: con un codice ottiene un token (`/auth/v1/verify`), chiama `DELETE /v1/me` (dati sul server e utente di Supabase Auth) e ricrea lo stesso indirizzo già confermato (`POST /auth/v1/admin/users`). Serve quindi un backend con la cancellazione configurata. Senza backend l'azzeramento si salta: cancellare solo l'utente lascerebbe i suoi dati sul server. Dopo l'accesso `subflows/accedi.yaml` aspetta fino a 120 s che Oggi mostri i pasti, cioè che il ripristino sia finito. Servono:
 
