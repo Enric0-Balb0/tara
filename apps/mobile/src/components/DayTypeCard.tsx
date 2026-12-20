@@ -75,8 +75,7 @@ export function DayTypeCard({ testID, saved, draft, onDraft, saving, onSave, onD
   const minWidth = targetFieldWidth(fontScale);
   const form = dayTypeForm(saved, draft);
   const { values, invalid, error, changed } = readDayTypeForm(form, saved);
-  const { protein_g, carbs_g, fat_g } = values.target;
-  const shares = calorieShares({ proteinG: protein_g, carbsG: carbs_g, fatG: fat_g });
+  const shares = calorieShares(values.target);
   const balance = macroBalance(values.target);
 
   return (
@@ -109,7 +108,7 @@ export function DayTypeCard({ testID, saved, draft, onDraft, saving, onSave, onD
           ))}
         </View>
       ))}
-      {shares ? <CalorieShareBar shares={shares} /> : null}
+      {shares ? <CalorieShareBar shares={shares} thin /> : null}
       {error !== null ? (
         <TaraText variant="caption" color="error">
           {error}

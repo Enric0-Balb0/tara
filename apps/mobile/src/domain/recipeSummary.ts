@@ -9,7 +9,7 @@ import type { DiaryNutrient } from './diary';
 import type { BaseUnit } from './food';
 import { type AmountKind, formatAmount, formatNumber } from './format';
 import { amountFor } from './label';
-import { KCAL_PER_GRAM } from './nutrition';
+import { calorieShares, type CalorieShares } from './nutrition';
 import type { RecipeYield } from './recipe';
 
 type Per100 = Readonly<Record<string, number | null | undefined>>;
@@ -29,7 +29,7 @@ export interface RecipeSummary {
    * Da dove vengono le calorie dei macro, in percentuali intere che sommano a 100; null se un
    * macro manca (la proporzione sarebbe falsa) o se non ce n'è nessuno.
    */
-  shares: Record<SummaryMacro, number> | null;
+  shares: CalorieShares | null;
   /** Una porzione, se la ricetta ne fa più (o meno) di una: di una sola ripeterebbe il totale. */
   portion: { count: number; grams: number; amounts: Record<DiaryNutrient, number | null> } | null;
   /** Le righe che si aprono con un tocco, per tutta la ricetta. */
@@ -60,35 +60,6 @@ function amountsFor(per100: Per100, grams: number): Record<DiaryNutrient, number
     carbs_g: at('carbs_g'),
     fat_g: at('fat_g'),
   };
-}
-
-/** Percentuali intere che sommano a 100: i punti che mancano vanno ai resti più grandi. */
-function wholePercentages(values: readonly number[]): number[] {
-  const sum = values.reduce((total, value) => total + value, 0);
-  const exact = values.map((value) => (value * 100) / sum);
-  const result = exact.map(Math.floor);
-  const missing = 100 - result.reduce((total, value) => total + value, 0);
-  exact
-    .map((value, index) => ({ index, rest: value - Math.floor(value) }))
-    .sort((a, b) => b.rest - a.rest)
-    .slice(0, missing)
-    .forEach(({ index }) => {
-      result[index] = (result[index] ?? 0) + 1;
-    });
-  return result;
-}
-
-function calorieShares(whole: RecipeSummary['whole']): RecipeSummary['shares'] {
-  const { protein_g, carbs_g, fat_g } = whole;
-  if (protein_g === null || carbs_g === null || fat_g === null) return null;
-  const kcal = [
-    protein_g * KCAL_PER_GRAM.protein,
-    carbs_g * KCAL_PER_GRAM.carbs,
-    fat_g * KCAL_PER_GRAM.fat,
-  ];
-  if (kcal.every((value) => value === 0)) return null;
-  const [protein = 0, carbs = 0, fat = 0] = wholePercentages(kcal);
-  return { protein_g: protein, carbs_g: carbs, fat_g: fat };
 }
 
 export function recipeSummary(per100: Per100, size: RecipeSize): RecipeSummary {
@@ -131,7 +102,7 @@ export function spokenKcal(amount: number | null): string {
 }
 
 /** "Da dove vengono le calorie: proteine 45%, carboidrati 42%, grassi 13%". */
-export function spokenShares(shares: NonNullable<RecipeSummary['shares']>): string {
+export function spokenShares(shares: CalorieShares): string {
   const parts = SUMMARY_MACROS.map(({ code, label }) => `${label.toLowerCase()} ${shares[code]}%`);
   return `Da dove vengono le calorie: ${parts.join(', ')}`;
 }

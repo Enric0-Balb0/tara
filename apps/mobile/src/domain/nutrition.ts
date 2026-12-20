@@ -56,22 +56,29 @@ export function sodiumMgFromSaltG(saltG: number): number {
   return (saltG / 2.5) * 1000;
 }
 
+/** Quanta parte delle calorie viene da ogni macro, in percentuali intere. */
+export interface CalorieShares {
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+
 /**
  * Da dove vengono le calorie dei macro, in percentuali intere che sommano a 100 (i punti che
  * mancano vanno ai resti più grandi). Null se un macro manca, perché la proporzione sarebbe
  * falsa, o se non ci sono calorie.
  */
 export function calorieShares(macros: {
-  proteinG: number | null;
-  carbsG: number | null;
-  fatG: number | null;
-}): { protein: number; carbs: number; fat: number } | null {
-  const { proteinG, carbsG, fatG } = macros;
-  if (proteinG === null || carbsG === null || fatG === null) return null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+}): CalorieShares | null {
+  const { protein_g, carbs_g, fat_g } = macros;
+  if (protein_g === null || carbs_g === null || fat_g === null) return null;
   const kcal = [
-    proteinG * KCAL_PER_GRAM.protein,
-    carbsG * KCAL_PER_GRAM.carbs,
-    fatG * KCAL_PER_GRAM.fat,
+    protein_g * KCAL_PER_GRAM.protein,
+    carbs_g * KCAL_PER_GRAM.carbs,
+    fat_g * KCAL_PER_GRAM.fat,
   ];
   const sum = kcal.reduce((total, value) => total + value, 0);
   if (sum <= 0) return null;
@@ -85,5 +92,5 @@ export function calorieShares(macros: {
     .forEach(({ index }) => {
       whole[index]! += 1;
     });
-  return { protein: whole[0]!, carbs: whole[1]!, fat: whole[2]! };
+  return { protein_g: whole[0]!, carbs_g: whole[1]!, fat_g: whole[2]! };
 }
