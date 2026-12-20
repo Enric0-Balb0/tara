@@ -30,8 +30,9 @@ async function activeTypes(db: SqlDatabase, userId: string): Promise<DayType[]> 
 }
 
 /**
- * I tipi di giornata dell'utente; la prima volta crea Allenamento e Riposo, ma non prima del
- * ripristino (come `ensureMealSlots`): fino ad allora restituisce [].
+ * I tipi di giornata dell'utente; la prima volta crea "Ogni giorno", ma non prima del
+ * ripristino (come `ensureMealSlots`): fino ad allora restituisce []. Chi ha già dei tipi li
+ * tiene come sono.
  */
 export async function ensureDayTypes(
   db: SqlDatabase,

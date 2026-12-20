@@ -12,8 +12,8 @@ import {
 } from './targets';
 
 describe('DEFAULT_DAY_TYPES', () => {
-  it('sono Allenamento e Riposo, da personalizzare nel Piano', () => {
-    expect(DEFAULT_DAY_TYPES).toEqual(['Allenamento', 'Riposo']);
+  it('è uno solo, che vale per tutti i giorni: gli altri si aggiungono nel Piano', () => {
+    expect(DEFAULT_DAY_TYPES).toEqual(['Ogni giorno']);
   });
 });
 

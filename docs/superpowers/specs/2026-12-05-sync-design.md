@@ -275,6 +275,12 @@ Il caso vero è un telefono nuovo o reinstallato: `ensureMealSlots` crea Colazio
    Quelli senza corrispettivo partono come nuovi. Tutto in una transazione, una volta sola per utente e telefono.
 3. **Dopo il primo pull**, due pasti attivi con lo stesso nome creati offline su due telefoni: il secondo che arriva viene rinominato "Spuntino (2)" dal telefono che lo riceve, e la modifica riparte. Il vincolo del nome resta vero e niente si perde.
 
+**Aggiornamento del 20/12/2026:** il tipo di giornata predefinito è uno solo, «Ogni giorno» (RF-50), e l'unione per nome non lo riconosce più davanti ad «Allenamento» e «Riposo» già sul server. Prima dell'unione, se il server ha dei tipi (`settleDayTypes`):
+- i predefiniti del telefono mai usati (anche la coppia delle versioni vecchie) si tolgono del tutto, senza essere mai partiti. Usato vuol dire: rinominato, con un target, con l'acqua o con una voce del piano. Un giorno assegnato conta solo se il telefono aveva altri tipi: con uno solo l'assegnazione la scrive Oggi, alla prima voce del giorno;
+- quelli usati o aggiunti a mano restano, ma dopo i tipi del server, così il primo tipo resta quello ripristinato.
+
+Dopo il primo pull non si toglie più niente: se un telefono con l'app vecchia, partito offline, manda i suoi «Allenamento» e «Riposo» a un account che ha già «Ogni giorno», i tipi sono tre e quelli in più si eliminano dal Piano.
+
 ### 6.9 Consenso ed export lato server (audit Task 4 e 7)
 
 - `consent_record` si sincronizza come le altre tabelle, ma il server accetta solo righe nuove e, su quelle esistenti, il passaggio di `revoked_at` da nullo a valorizzato. Tutto il resto è `rejected`.

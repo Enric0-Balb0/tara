@@ -380,7 +380,9 @@ export default function TodayScreen() {
     await load();
   }
 
-  const dayTypeName = dayTypes.find((type) => type.id === dayTypeId)?.name;
+  // Con un tipo solo il suo nome non dice niente: né nell'invito al Piano né nell'immagine.
+  const dayTypeName =
+    dayTypes.length > 1 ? dayTypes.find((type) => type.id === dayTypeId)?.name : undefined;
 
   const editingSlot = editing ? slots.find((slot) => slot.id === editing.mealSlotId) : undefined;
   const dayImage = buildDayImage({

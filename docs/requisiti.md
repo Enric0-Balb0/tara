@@ -132,7 +132,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
-| RF-50 | Target di kcal, proteine, carboidrati e grassi per tipo di giornata (es. OFF, ON Upper, ON Lower, High), con nomi e numero di tipi liberi; fibre opzionali. | M | F1 |
+| RF-50 | Target di kcal, proteine, carboidrati e grassi per tipo di giornata (es. OFF, ON Upper, ON Lower, High), con nomi e numero di tipi liberi; fibre opzionali. Un account nuovo parte con un solo tipo, «Ogni giorno»; gli altri si aggiungono a mano nel Piano e, finché il tipo è uno, il selettore non compare né lì né in Oggi. Chi ha già i suoi tipi li tiene (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). | M | F1 |
 | RF-51 | Assegnazione manuale del tipo di giornata a ogni data. | M | F1 |
 | RF-52 | Ciclo ricorrente configurabile di tipi di giornata (es. un High ogni N giorni di allenamento), con modifica dei singoli giorni. | S | F1 |
 | RF-53 | Storico dei target: cambiare un target non riscrive le giornate passate. | M | F1 |

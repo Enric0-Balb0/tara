@@ -23,7 +23,8 @@ import { copyEntries } from './quickStore';
 import { logSavedMeal, saveMealFromDiary } from './savedMealsStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
-import { deleteDayType, ensureDayTypes } from './targetsStore';
+import { deleteDayType } from './targetsStore';
+import { trainingAndRest } from './testing/dayTypes';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
 
@@ -202,7 +203,7 @@ describe('deleteMealSlot', () => {
 
   it('rifiuta un pasto con voci di piano', async () => {
     const cena = await slotNamed('Cena');
-    const types = await ensureDayTypes(db, USER, NOW);
+    const types = await trainingAndRest(db, USER, NOW);
     await addPlanItem(db, {
       userId: USER,
       dayTypeId: types[0]?.id ?? '',
@@ -227,7 +228,7 @@ describe('deleteMealSlot', () => {
       quantity: 100,
       now: NOW,
     });
-    const types = await ensureDayTypes(db, USER, NOW);
+    const types = await trainingAndRest(db, USER, NOW);
     const item = await addPlanItem(db, {
       userId: USER,
       dayTypeId: types[0]?.id ?? '',
@@ -310,7 +311,7 @@ describe('nomi duplicati', () => {
 describe('deleteMealSlot e piani di tipi eliminati', () => {
   it('le voci di piano di un tipo di giornata eliminato non bloccano', async () => {
     const cena = await slotNamed('Cena');
-    const types = await ensureDayTypes(db, USER, NOW);
+    const types = await trainingAndRest(db, USER, NOW);
     const type = types[0]?.id ?? '';
     await addPlanItem(db, {
       userId: USER,
@@ -393,7 +394,7 @@ describe('archivio dei pasti (RF-40)', () => {
       now: NOW,
     });
     await archiveMealSlot(db, USER, cena.id, NOW);
-    const types = await ensureDayTypes(db, USER, NOW);
+    const types = await trainingAndRest(db, USER, NOW);
     await expect(
       addPlanItem(db, {
         userId: USER,
@@ -436,7 +437,7 @@ describe('archivio dei pasti (RF-40)', () => {
 describe('piano e pasti archiviati', () => {
   it('le voci di piano di un pasto archiviato spariscono da piano e previste, e tornano col ripristino', async () => {
     const cena = await slotNamed('Cena');
-    const types = await ensureDayTypes(db, USER, NOW);
+    const types = await trainingAndRest(db, USER, NOW);
     const type = types[0]?.id ?? '';
     await addPlanItem(db, {
       userId: USER,

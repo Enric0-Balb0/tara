@@ -7,8 +7,17 @@
 import { type AmountKind, formatAmount, formatNumber } from './format';
 import { checkDeclaredKcal } from './nutrition';
 
-/** I tipi creati la prima volta; nomi, numero e target li sceglie l'utente nel Piano. */
-export const DEFAULT_DAY_TYPES: readonly string[] = ['Allenamento', 'Riposo'];
+/**
+ * Il tipo creato la prima volta: uno solo, che vale per tutti i giorni (decisione di Enrico del
+ * 20/12/2026). Nomi, numero e target li sceglie poi l'utente nel Piano.
+ */
+export const DEFAULT_DAY_TYPES: readonly string[] = ['Ogni giorno'];
+
+/**
+ * I tipi che creavano le versioni fino al 20/12/2026. Servono al ripristino (`syncRestore`) per
+ * riconoscere i predefiniti mai usati di un telefono aggiornato prima del suo primo pull.
+ */
+export const LEGACY_DAY_TYPES: readonly string[] = ['Allenamento', 'Riposo'];
 
 /** Il target in vigore in una data "AAAA-MM-GG": quello con la data di inizio più recente. */
 export function targetFor<T extends { validFrom: string }>(

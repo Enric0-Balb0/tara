@@ -13,6 +13,7 @@ import {
   setTarget,
   targetOn,
 } from './targetsStore';
+import { legacyDayTypes, trainingAndRest } from './testing/dayTypes';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
 
@@ -31,25 +32,30 @@ beforeEach(async () => {
 });
 
 async function typeNamed(name: string, user = USER) {
-  const types = await ensureDayTypes(db, user, NOW);
+  const types = await trainingAndRest(db, user, NOW);
   const found = types.find((t) => t.name === name);
   if (!found) throw new Error(`manca ${name}`);
   return found;
 }
 
 describe('tipi di giornata', () => {
-  it('la prima volta crea Allenamento e Riposo, poi non li duplica', async () => {
+  it('la prima volta crea un solo tipo, "Ogni giorno", poi non lo duplica', async () => {
     const first = await ensureDayTypes(db, USER, NOW);
-    expect(first.map((t) => [t.name, t.position])).toEqual([
-      ['Allenamento', 0],
-      ['Riposo', 1],
-    ]);
+    expect(first.map((t) => [t.name, t.position])).toEqual([['Ogni giorno', 0]]);
     const again = await ensureDayTypes(db, USER, later(1));
     expect(again.map((t) => t.id)).toEqual(first.map((t) => t.id));
   });
 
+  it('chi ha già Allenamento e Riposo li tiene come sono', async () => {
+    const [allenamento, riposo] = await legacyDayTypes(db, USER, NOW);
+    expect(await ensureDayTypes(db, USER, later(1))).toEqual([
+      { id: allenamento?.id, name: 'Allenamento', position: 0 },
+      { id: riposo?.id, name: 'Riposo', position: 1 },
+    ]);
+  });
+
   it('si aggiungono in fondo, si rinominano e si eliminano', async () => {
-    await ensureDayTypes(db, USER, NOW);
+    await trainingAndRest(db, USER, NOW);
     const high = await addDayType(db, USER, 'High', later(1));
     expect(high.position).toBe(2);
     await renameDayType(db, USER, high.id, 'Ricarica', later(2));
@@ -59,7 +65,7 @@ describe('tipi di giornata', () => {
   });
 
   it("l'ultimo tipo non si elimina: una giornata ha sempre un tipo", async () => {
-    await ensureDayTypes(db, USER, NOW);
+    await trainingAndRest(db, USER, NOW);
     await deleteDayType(db, USER, (await typeNamed('Riposo')).id, later(1));
     await expect(
       deleteDayType(db, USER, (await typeNamed('Allenamento')).id, later(2)),
@@ -112,7 +118,7 @@ describe('tipo assegnato a un giorno (RF-51)', () => {
 
   it('un giorno non si assegna al tipo di un altro utente', async () => {
     const theirs = await typeNamed('Riposo', OTHER);
-    await ensureDayTypes(db, USER, NOW);
+    await trainingAndRest(db, USER, NOW);
     await setDayType(db, USER, '2026-11-21', theirs.id, NOW);
     expect(await dayTypeFor(db, USER, '2026-11-21')).not.toBe(theirs.id);
   });
@@ -225,7 +231,7 @@ describe('vincoli del database', () => {
   });
 
   it("il database rifiuta di eliminare l'ultimo tipo, anche senza passare dallo store", async () => {
-    const [allenamento, riposo] = await ensureDayTypes(db, USER, NOW);
+    const [allenamento, riposo] = await trainingAndRest(db, USER, NOW);
     await db.runAsync('UPDATE day_type SET deleted_at = ? WHERE id = ?', 'x', riposo?.id ?? '');
     await expect(
       db.runAsync('UPDATE day_type SET deleted_at = ? WHERE id = ?', 'x', allenamento?.id ?? ''),

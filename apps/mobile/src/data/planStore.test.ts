@@ -11,7 +11,7 @@ import {
 } from './planStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
-import { ensureDayTypes } from './targetsStore';
+import { trainingAndRest } from './testing/dayTypes';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
 
@@ -44,7 +44,7 @@ beforeEach(async () => {
 
 async function setup(user = USER) {
   const slots = await ensureMealSlots(db, user, NOW);
-  const types = await ensureDayTypes(db, user, NOW);
+  const types = await trainingAndRest(db, user, NOW);
   const slot = (name: string) => {
     const found = slots.find((s) => s.name === name);
     if (!found) throw new Error(name);

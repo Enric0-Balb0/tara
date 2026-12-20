@@ -3,16 +3,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { grantConsent } from './consentStore';
 import { addEntry, type EntryFood, ensureMealSlots } from './diaryStore';
 import { addMealSlot } from './mealSlotsStore';
-import { addPlanItem } from './planStore';
+import { addPlanItem, deletePlanItem } from './planStore';
 import { wipePersonalData } from './privacyStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import type { Change } from './syncApi';
-import { withApplying } from './syncApply';
+import { applyRows, withApplying } from './syncApply';
 import { runSync, type SyncContext, type SyncOutcome } from './syncEngine';
 import { pendingCount, rejectedCount } from './syncOutbox';
-import { initialPullDone, mergeByName, restoreThenDefaults } from './syncRestore';
-import { addDayType, ensureDayTypes, setDayType, setTarget } from './targetsStore';
+import {
+  initialPullDone,
+  mergeByName,
+  restoreThenDefaults,
+  settleDayTypes,
+} from './syncRestore';
+import {
+  addDayType,
+  type DayType,
+  dayTypeFor,
+  ensureDayTypes,
+  keepDayType,
+  renameDayType,
+  setDayType,
+  setTarget,
+} from './targetsStore';
+import { legacyDayTypes, trainingAndRest } from './testing/dayTypes';
 import { type FakeServer, fakeServer } from './testing/fakeSyncServer';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { setWaterTarget } from './waterStore';
@@ -190,8 +205,7 @@ describe('defaults before the first pull', () => {
 
     expect((await ensureMealSlots(db, USER, NOW)).map((slot) => slot.name)).toEqual(SLOT_NAMES);
     expect((await ensureDayTypes(db, USER, NOW)).map((type) => type.name)).toEqual([
-      'Allenamento',
-      'Riposo',
+      'Ogni giorno',
     ]);
   });
 });
@@ -238,7 +252,7 @@ describe('restoreThenDefaults', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(await waiting).toBe('offline');
     expect((await ensureMealSlots(db, USER, NOW)).map((slot) => slot.name)).toEqual(SLOT_NAMES);
-    expect(await ensureDayTypes(db, USER, NOW)).toHaveLength(2);
+    expect(await ensureDayTypes(db, USER, NOW)).toHaveLength(1);
     expect(await initialPullDone(db, USER)).toBe(false);
   });
 
@@ -538,8 +552,8 @@ describe('mergeByName', () => {
     const server = fakeServer();
     server.put('day_type', serverType('srv-type-a', 'allenamento ', 0));
     server.put('day_type', serverType('srv-type-r', 'Riposo', 1));
-    const { slots, types } = await offlineDefaults();
-    const [training, rest] = types;
+    const { slots } = await offlineDefaults();
+    const [training, rest] = await trainingAndRest(db, USER, NOW);
     await setTarget(
       db,
       USER,
@@ -610,8 +624,8 @@ describe('mergeByName', () => {
   it('keeps the newer water and target when two local types merge into one', async () => {
     const server = fakeServer();
     server.put('day_type', serverType('srv-type-a', 'Allenamento', 0));
-    const { types } = await offlineDefaults();
-    const training = types[0]!;
+    await offlineDefaults();
+    const training = (await trainingAndRest(db, USER, NOW))[0]!;
     // Un secondo tipo con lo stesso nome, scritto prima della sync: il nome non è unico.
     const LATER = new Date(NOW.getTime() + 60_000);
     const twin = await addDayType(db, USER, 'allenamento ', NOW);
@@ -742,6 +756,247 @@ describe('mergeByName', () => {
     expect((await activeSlots(OTHER)).map((slot) => slot.id)).toEqual(
       SLOT_NAMES.map((_, position) => slotId(position, OTHER)),
     );
+  });
+});
+
+describe('settleDayTypes', () => {
+  const FULL = { kcal: 2800, protein_g: 200, carbs_g: 320, fat_g: 70 };
+  const names = async (user = USER) =>
+    (await ensureDayTypes(db, user, NOW)).map((type) => type.name);
+
+  /** Il server di un telefono con i tipi di sempre, e quello nuovo che si è arreso. */
+  async function lateRestore() {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    const { slots, types } = await offlineDefaults();
+    expect(types.map((type) => type.name)).toEqual(['Ogni giorno']);
+    return { server, slots, local: types[0]! };
+  }
+
+  /** I tipi che il telefono ha mandato al server, con qualunque esito. */
+  const pushedTypes = (server: FakeServer) =>
+    server
+      .pushes()
+      .flatMap((request) => request.body!.changes)
+      .filter((change) => change.table === 'day_type')
+      .map((change) => change.row.name);
+
+  it('drops the unused default of a late restore, without ever sending it', async () => {
+    const { server, local } = await lateRestore();
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', pending: 0 });
+
+    expect(await names()).toEqual(['Allenamento', 'Riposo']);
+    expect(pushedTypes(server)).toEqual([]);
+    expect(server.live('day_type')).toHaveLength(2);
+    // Tolto davvero, non eliminato: non resta neanche un tombstone.
+    expect(await db.getFirstAsync('SELECT 1 FROM day_type WHERE id = ?', local.id)).toBeNull();
+  });
+
+  it('drops it also when Oggi had pinned it to the days with entries', async () => {
+    const { server, slots, local } = await lateRestore();
+    const entry = await addEntry(db, {
+      userId: USER,
+      date: DAY,
+      mealSlotId: slots[0]!.id,
+      food: OATS,
+      quantity: 60,
+      now: NOW,
+    });
+    // Oggi fissa il tipo dei giorni con voci: con un tipo solo non è una scelta dell'utente.
+    await keepDayType(db, USER, DAY, NOW);
+    expect(await dayTypeFor(db, USER, DAY)).toBe(local.id);
+    // Sull'altro telefono lo stesso giorno era di riposo, scelto dall'utente.
+    server.put('day_plan', {
+      id: 'srv-plan',
+      user_id: USER,
+      date: DAY,
+      day_type_id: `srv-${USER}-type-1`,
+      updated_at: T1,
+      deleted_at: null,
+    });
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', rejected: 0 });
+
+    expect(await names()).toEqual(['Allenamento', 'Riposo']);
+    expect(await dayTypeFor(db, USER, DAY)).toBe(`srv-${USER}-type-1`);
+    expect(await dayTypeFor(db, USER, '2026-12-06')).toBe(`srv-${USER}-type-0`);
+    expect(await entrySlots()).toEqual({ [entry.id]: slotId(0) });
+    expect(server.live('day_plan').map((row) => row.id)).toEqual(['srv-plan']);
+  });
+
+  it.each<[string, (type: DayType, mealSlotId: string) => Promise<unknown>]>([
+    ['a target', (type) => setTarget(db, USER, type.id, DAY, FULL, NOW)],
+    ['a water target', (type) => setWaterTarget(db, USER, type.id, 3000, NOW)],
+    [
+      'a plan item',
+      (type, mealSlotId) =>
+        addPlanItem(db, {
+          userId: USER,
+          dayTypeId: type.id,
+          mealSlotId,
+          food: OATS,
+          quantity: 60,
+          now: NOW,
+        }),
+    ],
+  ])('keeps a default with %s, after the types of the server', async (_what, use) => {
+    const { server, slots, local } = await lateRestore();
+    await use(local, slots[0]!.id);
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', rejected: 0 });
+
+    // Il primo tipo vale per i giorni senza assegnazione: resta quello ripristinato.
+    expect(await names()).toEqual(['Allenamento', 'Riposo', 'Ogni giorno']);
+    expect(await dayTypeFor(db, USER, DAY)).toBe(`srv-${USER}-type-0`);
+    expect(server.live('day_type')).toHaveLength(3);
+    expect(server.live('day_type').find((row) => row.id === local.id)?.position).toBe(2);
+  });
+
+  it('keeps a renamed default, and a default the user chose for a day', async () => {
+    const { server, local } = await lateRestore();
+    await renameDayType(db, USER, local.id, 'Cut', NOW);
+    await runSync(db, context(server));
+    expect(await names()).toEqual(['Allenamento', 'Riposo', 'Cut']);
+
+    // Con un secondo tipo il selettore c'è, e l'assegnazione è una scelta.
+    const other = fakeServer();
+    serverWithDefaults(other, OTHER);
+    const { types } = await offlineDefaults(OTHER);
+    await addDayType(db, OTHER, 'Ricarica', NOW);
+    await setDayType(db, OTHER, DAY, types[0]!.id, NOW);
+    await runSync(db, context(other, { userId: OTHER }));
+    expect(await names(OTHER)).toEqual(['Allenamento', 'Riposo', 'Ogni giorno', 'Ricarica']);
+    expect(await dayTypeFor(db, OTHER, DAY)).toBe(types[0]!.id);
+  });
+
+  it('keeps a type added by hand next to the unused default it drops', async () => {
+    const { server } = await lateRestore();
+    await addDayType(db, USER, 'Ricarica', NOW);
+
+    await runSync(db, context(server));
+
+    expect(await names()).toEqual(['Allenamento', 'Riposo', 'Ricarica']);
+    expect(pushedTypes(server)).toEqual(['Ricarica']);
+  });
+
+  it('forgets a plan item and a water target that were added and removed', async () => {
+    const { server, slots, local } = await lateRestore();
+    const item = await addPlanItem(db, {
+      userId: USER,
+      dayTypeId: local.id,
+      mealSlotId: slots[0]!.id,
+      food: OATS,
+      quantity: 60,
+      now: NOW,
+    });
+    await deletePlanItem(db, USER, item.id, NOW);
+    await setWaterTarget(db, USER, local.id, 3000, NOW);
+    await setWaterTarget(db, USER, local.id, null, NOW);
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', pending: 0 });
+
+    expect(await names()).toEqual(['Allenamento', 'Riposo']);
+    expect(await db.getAllAsync('SELECT id FROM plan_item')).toEqual([]);
+    expect(await db.getAllAsync('SELECT id FROM day_type_water')).toEqual([]);
+    expect(await db.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
+  });
+
+  it('keeps and sends the default when the server has no live day type', async () => {
+    const server = fakeServer();
+    server.put('day_type', { ...serverType('srv-gone', 'Allenamento', 0), deleted_at: T1 });
+    server.put('day_type', serverType('srv-other', 'Riposo', 1, OTHER));
+    const { types } = await offlineDefaults();
+
+    await runSync(db, context(server));
+
+    expect(await names()).toEqual(['Ogni giorno']);
+    expect(server.live('day_type').map((row) => row.id)).toContain(types[0]!.id);
+  });
+
+  it('takes the "Ogni giorno" of the server, with its targets', async () => {
+    const server = fakeServer();
+    server.put('day_type', serverType('srv-type', 'Ogni giorno', 0));
+    server.put('day_type_target', {
+      id: 'srv-target',
+      user_id: USER,
+      day_type_id: 'srv-type',
+      valid_from: '2026-12-01',
+      ...FULL,
+      updated_at: T1,
+      deleted_at: null,
+    });
+    const { types } = await offlineDefaults();
+    // Anche usato: i target passano al tipo del server con lo stesso nome.
+    await setTarget(db, USER, types[0]!.id, DAY, { ...FULL, kcal: 2900 }, NOW);
+
+    await runSync(db, context(server));
+
+    expect((await ensureDayTypes(db, USER, NOW)).map((type) => type.id)).toEqual(['srv-type']);
+    const targets = await db.getAllAsync<{ kcal: number }>(
+      'SELECT kcal FROM day_type_target WHERE day_type_id = ? ORDER BY valid_from',
+      'srv-type',
+    );
+    expect(targets).toEqual([{ kcal: 2800 }, { kcal: 2900 }]);
+  });
+
+  it('drops the unused defaults of an older app updated before its first pull', async () => {
+    const server = fakeServer();
+    server.put('day_type', serverType('srv-type', 'Ogni giorno', 0));
+    await legacyDayTypes(db, USER, NOW);
+
+    await runSync(db, context(server));
+
+    expect(await names()).toEqual(['Ogni giorno']);
+    expect(pushedTypes(server)).toEqual([]);
+  });
+
+  it('keeps both defaults of an older app when one was used, or when made by hand', async () => {
+    const server = fakeServer();
+    server.put('day_type', serverType('srv-type', 'Ogni giorno', 0));
+    const [training] = await legacyDayTypes(db, USER, NOW);
+    await setTarget(db, USER, training!.id, DAY, FULL, NOW);
+    await runSync(db, context(server));
+    expect(await names()).toEqual(['Ogni giorno', 'Allenamento', 'Riposo']);
+
+    // Gli stessi nomi scritti dall'utente, uno alla volta: non sono i predefiniti.
+    const other = fakeServer();
+    other.put('day_type', serverType('srv-other', 'Cut', 0, OTHER));
+    await offlineDefaults(OTHER);
+    const [first] = await ensureDayTypes(db, OTHER, NOW);
+    await renameDayType(db, OTHER, first!.id, 'Allenamento', new Date(NOW.getTime() + 1));
+    await addDayType(db, OTHER, 'Riposo', NOW);
+    await runSync(db, context(other, { userId: OTHER }));
+    expect(await names(OTHER)).toEqual(['Cut', 'Allenamento', 'Riposo']);
+  });
+
+  it('after the first pull removes nothing, even if an older phone sends its defaults', async () => {
+    const server = fakeServer();
+    await runSync(db, context(server));
+    const [own] = await ensureDayTypes(db, USER, NOW);
+    await runSync(db, context(server));
+    server.put('day_type', serverType('zz-old-0', 'Allenamento', 0));
+    server.put('day_type', serverType('zz-old-1', 'Riposo', 1));
+
+    await runSync(db, context(server));
+
+    // Non si può sapere se l'altro telefono li usa: si eliminano dal Piano, a mano.
+    expect(await names()).toEqual(['Ogni giorno', 'Allenamento', 'Riposo']);
+    expect(await dayTypeFor(db, USER, DAY)).toBe(own!.id);
+  });
+
+  it('leaves a local type already on the server as it is', async () => {
+    const server = fakeServer();
+    server.put('day_type', serverType('srv-type', 'Cut', 0));
+    await offlineDefaults();
+    const renamed = { table: 'day_type', row: serverType('srv-type', 'Definizione', 4) };
+    await withApplying(db, async (txn) => {
+      await applyRows(txn, USER, [renamed], { now: NOW });
+      expect(await settleDayTypes(txn, USER, incoming(server), NOW)).toBe(1);
+    });
+    expect(await db.getAllAsync('SELECT id, position FROM day_type')).toEqual([
+      { id: 'srv-type', position: 4 },
+    ]);
   });
 });
 
