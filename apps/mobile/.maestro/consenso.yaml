@@ -162,7 +162,7 @@ name: Consenso ai dati di salute
     timeout: 10000
 - tapOn: Profilo
 # "Elimina l'account" si trova già nel Profilo: apre la prima conferma, poi il campo ELIMINA con
-# il suo pulsante, tutti e due sopra la tastiera. Qui ci si ferma: l'account serve agli altri flussi.
+# il suo pulsante. Qui ci si ferma: l'account serve agli altri flussi.
 - runFlow:
     file: subflows/tocca.yaml
     env:
