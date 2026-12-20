@@ -85,6 +85,8 @@ export default function PlanScreen() {
     async (wanted?: string): Promise<boolean> => {
       if (userId === undefined) return false;
       const request = ++latest.current;
+      // Subito: se una sincronizzazione fa rileggere tutto prima della fine, la scelta resta.
+      if (wanted !== undefined) selected.current = wanted;
       const today = toLocalDate(new Date());
       try {
         const [types, slots, foods] = await Promise.all([
@@ -99,7 +101,7 @@ export default function PlanScreen() {
           waters[type.id] = await waterTarget(db, userId, type.id);
         }
         const increments = await waterIncrements(db, userId);
-        const chosen = types.find((type) => type.id === (wanted ?? selected.current)) ?? types[0];
+        const chosen = types.find((type) => type.id === selected.current) ?? types[0];
         const plan = chosen && foods.enabled ? await planFor(db, userId, chosen.id) : [];
         if (request !== latest.current) return false;
         setLoaded({ types, targets, waters, increments, slots, foods, plan });
@@ -128,20 +130,20 @@ export default function PlanScreen() {
   }, [lastSuccessAt, load]);
 
   /** Salva la scheda di un tipo; se non riesce, ciò che è scritto resta nei campi. */
-  async function save(type: DayType, values: DayTypeValues) {
+  async function save(type: DayType, values: DayTypeValues, shown: DayTypeValues) {
     if (userId === undefined || writing.current) return;
     writing.current = true;
     setSaving(true);
     const submitted = drafts[type.id] ?? {};
     try {
-      const saved = await saveDayType(db, userId, type.id, values, new Date());
-      const shown = await load();
+      const saved = await saveDayType(db, userId, type.id, values, shown, new Date());
+      const reloaded = await load();
       if (!saved) {
         Alert.alert(
           'Target non salvato',
           'Questo tipo di giornata non c’è più: controlla quelli arrivati con la sincronizzazione e riprova.',
         );
-      } else if (shown) {
+      } else if (reloaded) {
         setDrafts((current) => ({
           ...current,
           [type.id]: draftAfterSave(current[type.id] ?? {}, submitted),
@@ -299,7 +301,7 @@ export default function PlanScreen() {
                     }))
                   }
                   saving={saving}
-                  onSave={(values) => void save(type, values)}
+                  onSave={(values, shown) => void save(type, values, shown)}
                   onDelete={several ? () => remove(type, loaded.types, loaded.foods) : undefined}
                 />
                 <PressableScale

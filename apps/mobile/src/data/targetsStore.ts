@@ -3,7 +3,12 @@
  * Come il diario: righe dell'utente, cancellazioni logiche, pronte per la sincronizzazione.
  */
 
-import { type DayTypeValues, NO_TARGET, sameTarget } from '@/domain/dayTypeForm';
+import {
+  applyDayTypeChanges,
+  type DayTypeValues,
+  NO_TARGET,
+  sameTarget,
+} from '@/domain/dayTypeForm';
 import { toLocalDate } from '@/domain/diary';
 import { newId } from '@/domain/ids';
 import { DEFAULT_DAY_TYPES, type MacroTargets, targetFor } from '@/domain/targets';
@@ -305,8 +310,9 @@ export async function targetOn(
 
 /**
  * Salva la scheda di un tipo: nome, target e acqua insieme, tutto o niente. Scrive solo ciò che
- * cambia: rinominare non aggiunge un target alla storia (RF-53). Un target cambiato vale da
- * oggi; l'acqua non ha storia (RF-61). False, senza scrivere, se il tipo non c'è più (tolto
+ * l'utente ha cambiato rispetto a `shown`, i valori che la scheda mostrava: rinominare non
+ * aggiunge un target alla storia (RF-53) né riscrive quello arrivato intanto da un altro
+ * telefono. Un target cambiato vale da oggi; l'acqua non ha storia (RF-61). False, senza scrivere, se il tipo non c'è più (tolto
  * dal ripristino o su un altro telefono).
  */
 export async function saveDayType(
@@ -314,6 +320,7 @@ export async function saveDayType(
   userId: string,
   id: string,
   values: DayTypeValues,
+  shown: DayTypeValues,
   now: Date,
 ): Promise<boolean> {
   let saved = false;
@@ -321,13 +328,18 @@ export async function saveDayType(
     const type = (await activeTypes(db, userId)).find((candidate) => candidate.id === id);
     if (type === undefined) return;
     const today = toLocalDate(now);
-    const current = await targetOn(db, userId, id, today);
-    if (values.name !== type.name) await renameDayType(db, userId, id, values.name, now);
-    if (!sameTarget(values.target, current ?? NO_TARGET)) {
-      await setTarget(db, userId, id, today, values.target, now);
+    const current: DayTypeValues = {
+      name: type.name,
+      target: (await targetOn(db, userId, id, today)) ?? NO_TARGET,
+      waterMl: await waterTarget(db, userId, id),
+    };
+    const next = applyDayTypeChanges(current, shown, values);
+    if (next.name !== current.name) await renameDayType(db, userId, id, next.name, now);
+    if (!sameTarget(next.target, current.target)) {
+      await setTarget(db, userId, id, today, next.target, now);
     }
-    if (values.waterMl !== (await waterTarget(db, userId, id))) {
-      await setWaterTarget(db, userId, id, values.waterMl, now);
+    if (next.waterMl !== current.waterMl) {
+      await setWaterTarget(db, userId, id, next.waterMl, now);
     }
     saved = true;
   });

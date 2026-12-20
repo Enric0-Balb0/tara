@@ -37,8 +37,17 @@ export const NO_TARGET: MacroTargets = {
 
 const TARGET_FIELDS = ['kcal', 'protein_g', 'carbs_g', 'fat_g'] as const;
 
-export function dayTypeForm(saved: DayTypeValues, draft: DayTypeDraft = {}): DayTypeForm {
-  return {
+/**
+ * I campi della scheda: ciò che è salvato, con sopra ciò che si sta scrivendo. Con `nameShown`
+ * false (un tipo solo, niente campo del nome) un nome scritto prima e non salvato non conta:
+ * vuoto bloccherebbe "Salva" senza farsi vedere, a metà si salverebbe di nascosto.
+ */
+export function dayTypeForm(
+  saved: DayTypeValues,
+  draft: DayTypeDraft = {},
+  nameShown = true,
+): DayTypeForm {
+  const form = {
     name: saved.name,
     kcal: formatTargetInput(saved.target.kcal),
     protein_g: formatTargetInput(saved.target.protein_g),
@@ -47,6 +56,7 @@ export function dayTypeForm(saved: DayTypeValues, draft: DayTypeDraft = {}): Day
     water: formatLitresInput(saved.waterMl),
     ...draft,
   };
+  return nameShown ? form : { ...form, name: saved.name };
 }
 
 export interface DayTypeReading {
@@ -93,6 +103,27 @@ export function sameTarget(a: MacroTargets, b: MacroTargets): boolean {
 
 function sameDayType(a: DayTypeValues, b: DayTypeValues): boolean {
   return a.name === b.name && a.waterMl === b.waterMl && sameTarget(a.target, b.target);
+}
+
+/**
+ * Le modifiche dell'utente portate sui valori di adesso: un campo che non ha cambiato rispetto a
+ * ciò che vedeva (`shown`) resta com'è in `current`, anche se nel frattempo la sincronizzazione
+ * l'ha aggiornato.
+ */
+export function applyDayTypeChanges(
+  current: DayTypeValues,
+  shown: DayTypeValues,
+  values: DayTypeValues,
+): DayTypeValues {
+  const target = { ...current.target };
+  for (const field of TARGET_FIELDS) {
+    if (values.target[field] !== shown.target[field]) target[field] = values.target[field];
+  }
+  return {
+    name: values.name === shown.name ? current.name : values.name,
+    target,
+    waterMl: values.waterMl === shown.waterMl ? current.waterMl : values.waterMl,
+  };
 }
 
 /**

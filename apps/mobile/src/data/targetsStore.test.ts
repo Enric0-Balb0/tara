@@ -202,9 +202,23 @@ describe('saveDayType: la scheda del Piano', () => {
     return (await ensureDayTypes(db, USER, NOW))[0]!;
   }
 
+  /** Ciò che la scheda mostra: i valori salvati adesso. */
+  async function shown(id: string): Promise<DayTypeValues> {
+    const type = (await ensureDayTypes(db, USER, NOW)).find((found) => found.id === id);
+    return {
+      name: type?.name ?? '',
+      target: (await targetOn(db, USER, id, TODAY)) ?? NO_TARGET,
+      waterMl: await waterTarget(db, USER, id),
+    };
+  }
+
+  /** Salva ciò che è scritto nella scheda, che mostra i valori di adesso. */
+  const save = async (id: string, written: DayTypeValues, now: Date) =>
+    saveDayType(db, USER, id, written, await shown(id), now);
+
   it('salva nome, target e acqua insieme', async () => {
     const type = await only();
-    expect(await saveDayType(db, USER, type.id, values({ name: 'Cut' }), NOW)).toBe(true);
+    expect(await save(type.id, values({ name: 'Cut' }), NOW)).toBe(true);
     expect((await only()).name).toBe('Cut');
     expect(await targetOn(db, USER, type.id, TODAY)).toMatchObject({ ...FULL, validFrom: TODAY });
     expect(await waterTarget(db, USER, type.id)).toBe(3000);
@@ -213,7 +227,7 @@ describe('saveDayType: la scheda del Piano', () => {
   it('un target cambiato vale da oggi: i giorni passati tengono il loro (RF-53)', async () => {
     const type = await only();
     await setTarget(db, USER, type.id, '2026-11-01', { ...FULL, kcal: 2600 }, NOW);
-    await saveDayType(db, USER, type.id, values(), NOW);
+    await save(type.id, values(), NOW);
     expect((await targetOn(db, USER, type.id, '2026-11-20'))?.kcal).toBe(2600);
     expect((await targetOn(db, USER, type.id, TODAY))?.kcal).toBe(2800);
   });
@@ -221,17 +235,11 @@ describe('saveDayType: la scheda del Piano', () => {
   it('scrive solo ciò che cambia: un nome o dell’acqua nuovi non aggiungono un target', async () => {
     const type = await only();
     await setTarget(db, USER, type.id, '2026-11-01', FULL, NOW);
-    await saveDayType(db, USER, type.id, values({ name: 'Cut', waterMl: 2500 }), later(1));
+    await save(type.id, values({ name: 'Cut', waterMl: 2500 }), later(1));
     expect(await targets()).toEqual([{ valid_from: '2026-11-01', kcal: 2800 }]);
     // Niente target e niente acqua da salvare: nessuna riga vuota.
     const extra = await addDayType(db, USER, 'Riposo', later(2));
-    await saveDayType(
-      db,
-      USER,
-      extra.id,
-      { name: 'Riposo', target: NO_TARGET, waterMl: null },
-      later(3),
-    );
+    await save(extra.id, { name: 'Riposo', target: NO_TARGET, waterMl: null }, later(3));
     expect(await targets()).toHaveLength(1);
   });
 
@@ -240,7 +248,7 @@ describe('saveDayType: la scheda del Piano', () => {
     await setTarget(db, USER, type.id, '2026-11-01', FULL, NOW);
     await setWaterTarget(db, USER, type.id, 3000, NOW);
     const cleared = values({ target: { ...FULL, kcal: null }, waterMl: null });
-    await saveDayType(db, USER, type.id, cleared, later(1));
+    await save(type.id, cleared, later(1));
     expect(await targetOn(db, USER, type.id, TODAY)).toMatchObject({ kcal: null, protein_g: 240 });
     expect((await targetOn(db, USER, type.id, '2026-11-20'))?.kcal).toBe(2800);
     expect(await waterTarget(db, USER, type.id)).toBeNull();
@@ -249,7 +257,7 @@ describe('saveDayType: la scheda del Piano', () => {
   it('tutto o niente: un valore rifiutato non lascia il nome cambiato', async () => {
     const type = await only();
     const wrong = values({ name: 'Cut', target: { ...FULL, kcal: -1 } });
-    await expect(saveDayType(db, USER, type.id, wrong, NOW)).rejects.toThrow(
+    await expect(save(type.id, wrong, NOW)).rejects.toThrow(
       /day_type_target_values_non_negative/,
     );
     expect((await only()).name).toBe('Ogni giorno');
@@ -258,11 +266,37 @@ describe('saveDayType: la scheda del Piano', () => {
 
   it('un tipo che non c’è più, o di un altro, non si salva e lo dice', async () => {
     const type = await only();
-    expect(await saveDayType(db, OTHER, type.id, values(), NOW)).toBe(false);
+    const seen = await shown(type.id);
+    expect(await saveDayType(db, OTHER, type.id, values(), seen, NOW)).toBe(false);
     const extra = await addDayType(db, USER, 'Riposo', NOW);
     await deleteDayType(db, USER, extra.id, NOW);
-    expect(await saveDayType(db, USER, extra.id, values(), NOW)).toBe(false);
+    expect(await save(extra.id, values(), NOW)).toBe(false);
     expect(await targets()).toEqual([]);
+  });
+
+  it('non riscrive ciò che un altro telefono ha cambiato con la scheda aperta', async () => {
+    const type = await only();
+    await setTarget(db, USER, type.id, '2026-11-01', FULL, NOW);
+    await setWaterTarget(db, USER, type.id, 3000, NOW);
+    const seen = await shown(type.id);
+    // Arriva dalla sincronizzazione, e la scheda mostra ancora i valori di prima.
+    await setTarget(db, USER, type.id, TODAY, { ...FULL, kcal: 3000, fat_g: 80 }, later(1));
+    await setWaterTarget(db, USER, type.id, 3500, later(1));
+
+    await saveDayType(db, USER, type.id, { ...seen, name: 'Cut' }, seen, later(2));
+    expect((await only()).name).toBe('Cut');
+    expect(await targetOn(db, USER, type.id, TODAY)).toMatchObject({ kcal: 3000, fat_g: 80 });
+    expect(await waterTarget(db, USER, type.id)).toBe(3500);
+
+    // Un campo cambiato si salva, gli altri restano quelli arrivati.
+    const target = { ...seen.target, protein_g: 200 };
+    await saveDayType(db, USER, type.id, { ...seen, target }, seen, later(3));
+    expect(await targetOn(db, USER, type.id, TODAY)).toMatchObject({
+      kcal: 3000,
+      protein_g: 200,
+      fat_g: 80,
+    });
+    expect((await only()).name).toBe('Cut');
   });
 });
 

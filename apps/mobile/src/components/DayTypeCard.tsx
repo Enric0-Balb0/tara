@@ -59,7 +59,8 @@ interface Props {
   draft: DayTypeDraft;
   onDraft: (change: DayTypeDraft) => void;
   saving: boolean;
-  onSave: (values: DayTypeValues) => void;
+  /** I valori scritti, e quelli salvati che la scheda mostrava: si scrive solo la differenza. */
+  onSave: (values: DayTypeValues, shown: DayTypeValues) => void;
   /** Con più tipi di giornata: il nome si cambia qui e il tipo si elimina. */
   onDelete?: () => void;
 }
@@ -73,7 +74,7 @@ export function DayTypeCard({ testID, saved, draft, onDraft, saving, onSave, onD
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const minWidth = targetFieldWidth(fontScale);
-  const form = dayTypeForm(saved, draft);
+  const form = dayTypeForm(saved, draft, onDelete !== undefined);
   const { values, invalid, error, changed } = readDayTypeForm(form, saved);
   const shares = calorieShares(values.target);
   const balance = macroBalance(values.target);
@@ -134,7 +135,7 @@ export function DayTypeCard({ testID, saved, draft, onDraft, saving, onSave, onD
           </PressableScale>
         ) : null}
         <PressableScale
-          onPress={() => onSave(values)}
+          onPress={() => onSave(values, saved)}
           disabled={!changed || error !== null || saving}
           accessibilityLabel={`Salva ${form.name.trim() || saved.name}`}
           style={[styles.button, { backgroundColor: colors.action }]}

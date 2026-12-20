@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  applyDayTypeChanges,
   dayTypeForm,
   type DayTypeValues,
   draftAfterSave,
@@ -36,6 +37,18 @@ describe('dayTypeForm', () => {
     expect(dayTypeForm(SAVED, draft).kcal).toBe('29');
     const changedElsewhere = { ...SAVED, waterMl: 3000 };
     expect(dayTypeForm(changedElsewhere, draft)).toMatchObject({ kcal: '29', water: '3' });
+  });
+
+  it('senza il campo del nome ignora un nome scritto e non salvato', () => {
+    // Due tipi, il nome svuotato o a metà, poi l'altro tipo eliminato: il campo non c'è più.
+    for (const name of ['', 'Cu']) {
+      const reading = readDayTypeForm(dayTypeForm(SAVED, { name }, false), SAVED);
+      expect(reading).toMatchObject({ error: null, changed: false });
+      const withKcal = readDayTypeForm(dayTypeForm(SAVED, { name, kcal: '2500' }, false), SAVED);
+      expect(withKcal).toMatchObject({ error: null, changed: true });
+      expect(withKcal.values.name).toBe('Ogni giorno');
+    }
+    expect(readDayTypeForm(dayTypeForm(SAVED, { name: '' }), SAVED).error).not.toBeNull();
   });
 });
 
@@ -80,6 +93,24 @@ describe('readDayTypeForm', () => {
     expect(unnamed.changed).toBe(true);
     expect([...unnamed.invalid]).toEqual(['name']);
     expect([...read({ kcal: '-1', fat_g: 'x' }).invalid]).toEqual(['kcal', 'fat_g']);
+  });
+});
+
+describe('applyDayTypeChanges', () => {
+  it('porta solo le modifiche sui valori di adesso', () => {
+    const current: DayTypeValues = {
+      name: 'Base',
+      target: { ...SAVED.target, kcal: 3000 },
+      waterMl: 3500,
+    };
+    expect(applyDayTypeChanges(current, SAVED, SAVED)).toEqual(current);
+    const cleared = { ...SAVED, target: { ...SAVED.target, fat_g: null }, waterMl: null };
+    expect(applyDayTypeChanges(current, SAVED, cleared)).toEqual({
+      name: 'Base',
+      target: { ...current.target, fat_g: null },
+      waterMl: null,
+    });
+    expect(applyDayTypeChanges(current, SAVED, { ...SAVED, name: 'Cut' }).name).toBe('Cut');
   });
 });
 
