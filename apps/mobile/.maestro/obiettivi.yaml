@@ -1,6 +1,7 @@
-# Tipi di giornata e target (RF-50, RF-51, RF-53; serve il backend per il primo download):
-# imposto i target di Allenamento nel Piano, li ritrovo in Oggi con kcal e barre graduate,
-# registro 200 g di albume e i valori si aggiornano; Riposo, senza target, invita al Piano.
+# Tipi di giornata e target (RF-50, RF-51, RF-53; serve il backend per il primo download): un
+# account nuovo ha un tipo solo, "Ogni giorno", e nessun selettore. Imposto i target nel Piano, li
+# ritrovo in Oggi con kcal e barre graduate, registro 200 g di albume e i valori si aggiornano.
+# Poi aggiungo Riposo: compare il selettore, e senza target Oggi invita al Piano.
 appId: com.enricobalbo.tara
 name: Obiettivi della giornata
 tags:
@@ -12,16 +13,16 @@ tags:
     visible:
       id: diario
     timeout: 30000
-- assertVisible: Allenamento
-- assertVisible: Riposo
-- assertVisible: 'Nessun target per Allenamento: impostalo nel Piano'
+- assertNotVisible: Ogni giorno
+- assertVisible: 'Nessun target: impostalo nel Piano'
 
-# Dal Piano: i quattro target di Allenamento.
-- tapOn: 'Nessun target per Allenamento: impostalo nel Piano'
+# Dal Piano: i quattro target, e i macro che tornano con le calorie.
+- tapOn: 'Nessun target: impostalo nel Piano'
 - extendedWaitUntil:
     visible:
       id: piano
     timeout: 10000
+- assertVisible: Ogni giorno
 - tapOn:
     id: tipo-0-kcal
 - runFlow:
@@ -51,7 +52,14 @@ tags:
       CAMPO: tipo-0-fat_g
       TESTO: '70'
 - hideKeyboard
-- tapOn: Salva Allenamento
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'I macro fanno 2790 kcal: tornano con le calorie.'
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Salva Ogni giorno
 - takeScreenshot: screenshots/piano-target
 
 # In Oggi: kcal con quanto manca e le barre dei macro.
@@ -97,7 +105,42 @@ tags:
 - assertVisible: 'Proteine 22 di 240 grammi'
 - takeScreenshot: screenshots/oggi-obiettivi
 
-# Riposo non ha target: tornano i totali con l'invito al Piano.
+# Un secondo tipo di giornata, con il suo nome: da qui si cambia anche quello di "Ogni giorno".
+- tapOn:
+    id: tab-piano
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: piano
+    timeout: 10000
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi un altro tipo di giornata
+- scrollUntilVisible:
+    element:
+      id: tipo-1-nome
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: tipo-1-nome
+- eraseText: 30
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: tipo-1-nome
+      TESTO: Riposo
+- hideKeyboard
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Salva Riposo
+- takeScreenshot: screenshots/piano-due-tipi
+
+# In Oggi compare il selettore. Riposo non ha target: tornano i totali con l'invito al Piano.
+- tapOn:
+    id: tab-oggi
+    retryTapIfNoChange: true
 - runFlow:
     file: subflows/tocca.yaml
     env:
@@ -108,7 +151,7 @@ tags:
 - runFlow:
     file: subflows/tocca.yaml
     env:
-      ELEMENTO: Allenamento
+      ELEMENTO: Ogni giorno
 - runFlow:
     file: subflows/vedi.yaml
     env:

@@ -6,6 +6,7 @@ import { MAX_INCREMENT, MAX_INCREMENTS, MIN_INCREMENT, parseIncrements } from '@
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
+import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { TaraText } from './TaraText';
 import { TextField } from './TextField';
@@ -19,7 +20,8 @@ interface Props {
 
 /**
  * Gli incrementi dei pulsanti dell'acqua in Oggi (RF-60): fino a tre valori in ml. Un campo
- * vuoto si salta; ne serve almeno uno.
+ * vuoto si salta; ne serve almeno uno. Si cambiano di rado: in fondo al Piano c'è solo una riga
+ * con i valori, che si apre con un tocco; dopo il salvataggio chi la usa la rimonta, chiusa.
  */
 export function WaterIncrements({ testID, increments, onSave }: Props) {
   const { colors } = useTheme();
@@ -27,6 +29,7 @@ export function WaterIncrements({ testID, increments, onSave }: Props) {
     Array.from({ length: MAX_INCREMENTS }, (_, i) => formatTargetInput(increments[i] ?? null)),
   );
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
   const parsed = parseIncrements(texts);
   const changed = parsed === undefined || parsed.join(',') !== increments.join(',');
 
@@ -40,55 +43,79 @@ export function WaterIncrements({ testID, increments, onSave }: Props) {
     }
   }
 
+  const values = increments.map((value) => `+${value}`).join(' · ');
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <View style={styles.intro}>
-        <TaraText variant="section" accessibilityRole="header">
-          Incrementi dell&apos;acqua
-        </TaraText>
-        <TaraText variant="caption" color="textSecondary">
-          I pulsanti di Oggi: da uno a tre valori in ml, da {MIN_INCREMENT} a {MAX_INCREMENT}.
-        </TaraText>
-      </View>
-      <View style={styles.row}>
-        {texts.map((text, index) => (
-          <View key={index} style={styles.cell}>
-            <TextField
-              label={`Incremento ${index + 1} (ml)`}
-              testID={`${testID}-${index}`}
-              value={text}
-              onChangeText={(next) =>
-                setTexts((current) => current.map((value, i) => (i === index ? next : value)))
-              }
-              keyboardType="number-pad"
-              invalid={text.trim() !== '' && parseIncrements([text]) === undefined}
-              placeholder="–"
-            />
-          </View>
-        ))}
-      </View>
-      {parsed === undefined ? (
-        <TaraText variant="caption" color="error">
-          Scrivi interi tra {MIN_INCREMENT} e {MAX_INCREMENT}, almeno uno.
-        </TaraText>
-      ) : null}
+    <View style={[styles.section, { borderColor: colors.border }]}>
       <PressableScale
-        onPress={() => void save()}
-        disabled={parsed === undefined || !changed || saving}
-        accessibilityLabel="Salva gli incrementi dell'acqua"
-        style={[styles.button, { backgroundColor: colors.action }]}
+        testID={`${testID}-apri`}
+        onPress={() => setOpen((current) => !current)}
+        accessibilityLabel={`Pulsanti dell’acqua: ${increments.join(', ')} millilitri`}
+        accessibilityState={{ expanded: open }}
+        style={styles.header}
       >
-        <TaraText variant="bodyStrong" color="background">
-          Salva
+        <TaraText numberOfLines={1} style={styles.title}>
+          Pulsanti dell’acqua
         </TaraText>
+        <TaraText color="textSecondary">{values} ml</TaraText>
+        <Icon name={open ? 'chevronUp' : 'chevronDown'} color="textSecondary" size={20} />
       </PressableScale>
+      {open ? (
+        <View style={styles.body}>
+          <TaraText variant="caption" color="textSecondary">
+            I pulsanti di Oggi: da uno a tre valori in ml, da {MIN_INCREMENT} a {MAX_INCREMENT}.
+          </TaraText>
+          <View style={styles.row}>
+            {texts.map((text, index) => (
+              <View key={index} style={styles.cell}>
+                <TextField
+                  label={`Pulsante ${index + 1}`}
+                  accessibilityLabel={`Pulsante ${index + 1} in millilitri`}
+                  testID={`${testID}-${index}`}
+                  value={text}
+                  onChangeText={(next) =>
+                    setTexts((current) => current.map((value, i) => (i === index ? next : value)))
+                  }
+                  keyboardType="number-pad"
+                  invalid={text.trim() !== '' && parseIncrements([text]) === undefined}
+                  placeholder="–"
+                />
+              </View>
+            ))}
+          </View>
+          {parsed === undefined ? (
+            <TaraText variant="caption" color="error">
+              Scrivi interi tra {MIN_INCREMENT} e {MAX_INCREMENT}, almeno uno.
+            </TaraText>
+          ) : null}
+          <PressableScale
+            onPress={() => void save()}
+            disabled={parsed === undefined || !changed || saving}
+            accessibilityLabel="Salva i pulsanti dell’acqua"
+            style={[styles.button, { backgroundColor: colors.action }]}
+          >
+            <TaraText variant="bodyStrong" color="background">
+              Salva
+            </TaraText>
+          </PressableScale>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.panel, borderWidth: 1, padding: space.l, gap: space.m },
-  intro: { gap: space.xs },
+  section: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  header: {
+    minHeight: touch.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+  },
+  title: { flex: 1, minWidth: 0 },
+  body: { gap: space.m, paddingBottom: space.l },
   row: { flexDirection: 'row', gap: space.m },
   cell: { flex: 1 },
   button: {

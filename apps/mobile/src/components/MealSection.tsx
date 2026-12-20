@@ -8,10 +8,10 @@ import { curves, durations } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 import { Icon } from './Icon';
+import { MealLegend, MealTotals } from './MealColumns';
 import { type PlannedItem, PlannedLine, PlannedRow } from './PlannedRow';
 import { PressableScale } from './PressableScale';
 import { TaraText } from './TaraText';
-import { useEntryColumns } from './useEntryColumns';
 
 // Azioni secondarie del pasto: icona piccola accanto al testo normale, tocco sempre da 44.
 const ACTION_ICON = 18;
@@ -33,8 +33,6 @@ interface Props {
   onToggle?: () => void;
   /** Senza, niente "Aggiungi": un pasto archiviato si modifica ma non si riempie (RF-40). */
   onAdd?: () => void;
-  /** Etichetta per il lettore dello schermo; di base "Aggiungi a Pranzo". */
-  addLabel?: string;
   /** Copia il pasto da un altro giorno (RF-44), es. "Copia da ieri"; senza, niente pulsante. */
   copy?: { label: string; onPress: () => void };
   /** Salva le voci del pasto come pasto salvato (RF-30); senza, niente pulsante. */
@@ -60,12 +58,10 @@ export function MealSection({
   collapsed = false,
   onToggle,
   onAdd,
-  addLabel,
   copy,
   onSave,
 }: Props) {
   const { colors, reduceMotion } = useTheme();
-  const entry = useEntryColumns();
   // "voce": la riga nuova compare e le altre si spostano; con il movimento ridotto solo
   // la dissolvenza.
   const layout = reduceMotion
@@ -114,7 +110,7 @@ export function MealSection({
   const addButton = onAdd ? (
     <PressableScale
       onPress={onAdd}
-      accessibilityLabel={addLabel ?? `Aggiungi a ${name}`}
+      accessibilityLabel={`Aggiungi a ${name}`}
       style={styles.action}
     >
       <Icon name="plus" color="textSecondary" size={ACTION_ICON} />
@@ -146,36 +142,7 @@ export function MealSection({
   }
 
   const allPlanned = entries.length === 0 && planned.length > 1 && onConfirmAll !== undefined;
-  const legend =
-    entries.length > 0 || allPlanned ? (
-      <View
-        style={styles.legend}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <TaraText
-          variant="minimum"
-          color="textSecondary"
-          style={[styles.number, { width: entry.weight }]}
-        >
-          peso
-        </TaraText>
-        <TaraText
-          variant="minimum"
-          color="textSecondary"
-          style={[styles.number, { width: entry.kcal }]}
-        >
-          kcal
-        </TaraText>
-        <TaraText
-          variant="minimum"
-          color="textSecondary"
-          style={[styles.number, { width: entry.protein }]}
-        >
-          prot.
-        </TaraText>
-      </View>
-    ) : null;
+  const legend = entries.length > 0 || allPlanned ? <MealLegend /> : null;
   const confirmAll =
     planned.length > 1 && onConfirmAll ? (
       <PressableScale
@@ -186,8 +153,6 @@ export function MealSection({
         <TaraText variant="bodyStrong">Registra come da piano</TaraText>
       </PressableScale>
     ) : null;
-  const kcalText = formatTotal(kcal, 'kcal');
-  const proteinText = formatTotal(protein, 'macro');
 
   return (
     <Animated.View layout={layout}>
@@ -222,23 +187,7 @@ export function MealSection({
 
       {/* Con una voce sola il totale ripeterebbe la riga: compare da due voci in su,
           subito sotto le voci che somma (le previste non contano). */}
-      {entries.length > 1 ? (
-        <View
-          accessible
-          accessibilityLabel={`Totale ${name}: ${kcalText} kcal, ${proteinText} grammi di proteine`}
-          style={styles.totals}
-        >
-          <TaraText color="textSecondary" numberOfLines={1} style={styles.name}>
-            Totale
-          </TaraText>
-          <TaraText numberOfLines={1} style={[styles.number, { width: entry.kcal }]}>
-            {kcalText}
-          </TaraText>
-          <TaraText numberOfLines={1} style={[styles.number, { width: entry.protein }]}>
-            {proteinText}
-          </TaraText>
-        </View>
-      ) : null}
+      {entries.length > 1 ? <MealTotals name={name} kcal={kcal} protein={protein} /> : null}
 
       {allPlanned ? (
         <View style={[styles.plannedBox, { borderColor: colors.borderStrong }]}>
@@ -300,9 +249,6 @@ const styles = StyleSheet.create({
     paddingBottom: space.xs,
   },
   name: { flex: 1, minWidth: 0 },
-  legend: { flexDirection: 'row', gap: columns.gap },
-  // Larghezze da useEntryColumns: crescono con il testo, la stessa fonte per righe e legenda.
-  number: { textAlign: 'right' },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth },
   planned: { marginTop: space.s },
   // Il bordo tratteggiato è largo 1: le righe dentro rientrano di 1 per restare in colonna.
@@ -321,14 +267,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.field,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  // Le stesse colonne delle voci: "Totale" al posto del nome, kcal e proteine sotto le loro.
-  totals: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: columns.gap,
-    paddingHorizontal: space.m,
-    paddingVertical: space.s,
   },
   footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: space.xs },
   footerEnd: { marginLeft: 'auto' },

@@ -27,7 +27,7 @@ import {
 } from './syncOutbox';
 import { childLinks } from './syncLinks';
 import { pushConsent, pushOutbox, type RequestAuth } from './syncPush';
-import { initialPullDone, initialPullKey, mergeByName } from './syncRestore';
+import { initialPullDone, initialPullKey, mergeByName, settleDayTypes } from './syncRestore';
 import { rowKeyOf } from './syncRows';
 
 export type SyncOutcome =
@@ -323,8 +323,11 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
   try {
     await withApplying(db, async (txn) => {
       // Prima di applicare: un pasto del server con il nome di uno locale va unito, non
-      // rinominato.
-      if (!restored) await mergeByName(txn, userId, changes, now);
+      // rinominato. I tipi di giornata predefiniti mai usati se ne vanno ancora prima.
+      if (!restored) {
+        await settleDayTypes(txn, userId, changes, now);
+        await mergeByName(txn, userId, changes, now);
+      }
       const applied = await applyRows(txn, userId, changes, { now });
       if (removeMissing) await removeUnsent(txn, userId, changes);
       if (applied.recipesTouched) await markRecipesStale(txn);

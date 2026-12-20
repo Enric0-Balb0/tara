@@ -5,10 +5,19 @@
  */
 
 import { type AmountKind, formatAmount, formatNumber } from './format';
-import { checkDeclaredKcal } from './nutrition';
+import { expectedKcal, KCAL_PER_GRAM } from './nutrition';
 
-/** I tipi creati la prima volta; nomi, numero e target li sceglie l'utente nel Piano. */
-export const DEFAULT_DAY_TYPES: readonly string[] = ['Allenamento', 'Riposo'];
+/**
+ * Il tipo creato la prima volta: uno solo, che vale per tutti i giorni (decisione di Enrico del
+ * 20/12/2026). Nomi, numero e target li sceglie poi l'utente nel Piano.
+ */
+export const DEFAULT_DAY_TYPES: readonly string[] = ['Ogni giorno'];
+
+/**
+ * I tipi che creavano le versioni fino al 20/12/2026. Servono al ripristino (`syncRestore`) per
+ * riconoscere i predefiniti mai usati di un telefono aggiornato prima del suo primo pull.
+ */
+export const LEGACY_DAY_TYPES: readonly string[] = ['Allenamento', 'Riposo'];
 
 /** Il target in vigore in una data "AAAA-MM-GG": quello con la data di inizio più recente. */
 export function targetFor<T extends { validFrom: string }>(
@@ -82,12 +91,38 @@ export function remainingText(left: number | null, kind: AmountKind): string | n
 }
 
 /**
- * Le kcal che fanno i macro del target, se si discostano oltre il 10% dalle kcal scritte:
- * un aiuto per accorgersi di un numero sbagliato. Null se tornano o se manca un valore.
+ * Di quanto i macro possono scostarsi dalle calorie restando "tornano". È un valore assoluto
+ * perché lo scarto viene dagli arrotondamenti di chi scrive un target a mano, che non crescono
+ * con le calorie: macro ai 5 g (2,5 g di scarto ciascuno, 42,5 kcal in tutto) e calorie ai 50
+ * (25 kcal). Oltre, uno dei quattro numeri è da rivedere.
  */
-export function macroKcalCheck(target: MacroTargets): number | null {
+export const BALANCE_TOLERANCE_KCAL =
+  2.5 * (KCAL_PER_GRAM.protein + KCAL_PER_GRAM.carbs + KCAL_PER_GRAM.fat) + 25;
+
+export interface MacroBalance {
+  /** Le calorie che fanno i macro del target, arrotondate. */
+  kcal: number;
+  /** Quante in più (o in meno, se negativo) delle calorie scritte. */
+  difference: number;
+  ok: boolean;
+}
+
+/** I macro del target contro le sue calorie; null se manca uno dei quattro valori. */
+export function macroBalance(target: MacroTargets): MacroBalance | null {
   const { kcal, protein_g, carbs_g, fat_g } = target;
   if (kcal === null || protein_g === null || carbs_g === null || fat_g === null) return null;
-  const check = checkDeclaredKcal(kcal, { proteinG: protein_g, carbsG: carbs_g, fatG: fat_g });
-  return check.ok ? null : Math.round(check.expectedKcal);
+  const macros = Math.round(expectedKcal({ proteinG: protein_g, carbsG: carbs_g, fatG: fat_g }));
+  const difference = macros - Math.round(kcal);
+  return { kcal: macros, difference, ok: Math.abs(difference) <= BALANCE_TOLERANCE_KCAL };
+}
+
+/**
+ * "I macro fanno 2792 kcal: tornano con le calorie." oppure "I macro fanno 3190 kcal, 390 più
+ * delle calorie.": dice il conto senza giudicare, perché il target lo decide l'utente.
+ */
+export function macroBalanceText({ kcal, difference, ok }: MacroBalance): string {
+  const sum = `I macro fanno ${formatAmount(kcal, 'kcal')} kcal`;
+  if (ok) return `${sum}: tornano con le calorie.`;
+  const gap = formatAmount(Math.abs(difference), 'kcal');
+  return `${sum}, ${gap} ${difference > 0 ? 'più' : 'meno'} delle calorie.`;
 }

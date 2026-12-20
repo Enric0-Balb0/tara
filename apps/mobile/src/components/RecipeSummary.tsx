@@ -12,7 +12,6 @@ import {
   spokenGrams,
   spokenKcal,
   spokenPortion,
-  spokenShares,
   SUMMARY_MACROS,
   type SummaryMacro,
 } from '@/domain/recipeSummary';
@@ -21,6 +20,7 @@ import { radius, space, touch } from '@/theme/layout';
 import { durations } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
+import { CalorieShareBar } from './CalorieShareBar';
 import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { TaraText } from './TaraText';
@@ -74,24 +74,7 @@ export function RecipeSummary({ per100, size }: Props) {
         <TaraText color="textSecondary">kcal</TaraText>
       </View>
 
-      {shares ? (
-        <View
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={spokenShares(shares)}
-          style={styles.bar}
-        >
-          {SUMMARY_MACROS.filter(({ code }) => shares[code] > 0).map(({ code }) => (
-            <View
-              key={code}
-              style={[
-                styles.share,
-                { flexGrow: shares[code], backgroundColor: colors[TOKENS[code]] },
-              ]}
-            />
-          ))}
-        </View>
-      ) : null}
+      {shares ? <CalorieShareBar shares={shares} /> : null}
 
       <View style={styles.columns}>
         {SUMMARY_MACROS.map(({ code, label }) => (
@@ -216,9 +199,6 @@ const styles = StyleSheet.create({
   },
   shrink: { flexShrink: 1 },
   kcal: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
-  bar: { flexDirection: 'row', height: 14, gap: 3 },
-  // Anche l'1% resta una tacca visibile.
-  share: { flexBasis: 0, minWidth: 4, borderRadius: radius.label },
   columns: { flexDirection: 'row', gap: space.m },
   column: { flex: 1 },
   block: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.m, gap: space.xs },

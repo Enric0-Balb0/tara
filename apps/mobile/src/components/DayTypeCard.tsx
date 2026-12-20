@@ -1,153 +1,132 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { formatAmount } from '@/domain/format';
-import { parseWaterTarget } from '@/domain/water';
 import {
-  formatTargetInput,
-  macroKcalCheck,
-  type MacroTargets,
-  parseTargetInput,
-} from '@/domain/targets';
-import { radius, space, touch } from '@/theme/layout';
+  dayTypeForm,
+  type DayTypeDraft,
+  type DayTypeField,
+  type DayTypeValues,
+  readDayTypeForm,
+} from '@/domain/dayTypeForm';
+import { calorieShares } from '@/domain/nutrition';
+import { macroBalance, macroBalanceText } from '@/domain/targets';
+import { radius, space, targetFieldWidth, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
+import { CalorieShareBar } from './CalorieShareBar';
+import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { TaraText } from './TaraText';
 import { TextField } from './TextField';
+import { UnitField } from './UnitField';
 
-const FIELDS: readonly { key: keyof MacroTargets; label: string }[] = [
-  { key: 'kcal', label: 'kcal' },
-  { key: 'protein_g', label: 'Proteine (g)' },
-  { key: 'carbs_g', label: 'Carboidrati (g)' },
-  { key: 'fat_g', label: 'Grassi (g)' },
+interface FieldSpec {
+  field: Exclude<DayTypeField, 'name'>;
+  label: string;
+  unit: string;
+  spokenUnit: string;
+  testID: string;
+}
+
+const ROWS: readonly (readonly FieldSpec[])[] = [
+  [
+    { field: 'kcal', label: 'Calorie', unit: 'kcal', spokenUnit: 'in kcal', testID: 'kcal' },
+    { field: 'water', label: 'Acqua', unit: 'l', spokenUnit: 'in litri', testID: 'acqua' },
+  ],
+  [
+    {
+      field: 'protein_g',
+      label: 'Proteine',
+      unit: 'g',
+      spokenUnit: 'in grammi',
+      testID: 'protein_g',
+    },
+    {
+      field: 'carbs_g',
+      label: 'Carboidrati',
+      unit: 'g',
+      spokenUnit: 'in grammi',
+      testID: 'carbs_g',
+    },
+    { field: 'fat_g', label: 'Grassi', unit: 'g', spokenUnit: 'in grammi', testID: 'fat_g' },
+  ],
 ];
-
-const EMPTY: MacroTargets = { kcal: null, protein_g: null, carbs_g: null, fat_g: null };
 
 interface Props {
   /** Prefisso dei testID dei campi (es. "tipo-0" dà "tipo-0-kcal"), per i flussi Maestro. */
   testID: string;
-  name: string;
-  /** Il target in vigore oggi; undefined se il tipo non ne ha ancora uno. */
-  target: MacroTargets | undefined;
-  /** Il target dell'acqua in ml; null se non impostato (RF-61). */
-  water: number | null;
-  canDelete: boolean;
-  onSave: (name: string, values: MacroTargets, water: number | null) => Promise<void>;
-  onDelete: () => void;
-}
-
-type Texts = Record<keyof MacroTargets, string>;
-
-function textsOf(target: MacroTargets): Texts {
-  return {
-    kcal: formatTargetInput(target.kcal),
-    protein_g: formatTargetInput(target.protein_g),
-    carbs_g: formatTargetInput(target.carbs_g),
-    fat_g: formatTargetInput(target.fat_g),
-  };
+  saved: DayTypeValues;
+  /** Ciò che si è scritto e non ancora salvato: lo tiene la schermata, che può rileggere. */
+  draft: DayTypeDraft;
+  onDraft: (change: DayTypeDraft) => void;
+  saving: boolean;
+  /** I valori scritti, e quelli salvati che la scheda mostrava: si scrive solo la differenza. */
+  onSave: (values: DayTypeValues, shown: DayTypeValues) => void;
+  /** Con più tipi di giornata: il nome si cambia qui e il tipo si elimina. */
+  onDelete?: () => void;
 }
 
 /**
- * Un tipo di giornata nel Piano (RF-50): nome e target di kcal e macro. Un campo vuoto è un
- * target non impostato; se i macro non tornano con le kcal lo dice, senza bloccare.
+ * Un tipo di giornata nel Piano (RF-50, RF-61): calorie, acqua e macro in una scheda sola, da
+ * dove vengono le calorie e se i macro tornano con loro. Un campo vuoto è un target non
+ * impostato. Il nome compare solo quando i tipi sono più di uno.
  */
-export function DayTypeCard({ testID, name, target, water, canDelete, onSave, onDelete }: Props) {
+export function DayTypeCard({ testID, saved, draft, onDraft, saving, onSave, onDelete }: Props) {
   const { colors } = useTheme();
-  const saved = target ?? EMPTY;
-  const [nameText, setNameText] = useState(name);
-  const [texts, setTexts] = useState<Texts>(() => textsOf(saved));
-  const [waterText, setWaterText] = useState(() => formatTargetInput(water));
-  const [saving, setSaving] = useState(false);
-
-  const parsed = Object.fromEntries(
-    FIELDS.map((field) => [field.key, parseTargetInput(texts[field.key])]),
-  ) as Record<keyof MacroTargets, number | null | undefined>;
-  const parsedWater = parseWaterTarget(waterText);
-  // L'acqua è in ml interi e zero non vale: vuoto vuol dire non impostato.
-  const waterInvalid = parsedWater === undefined;
-  const macroInvalid = FIELDS.some((field) => parsed[field.key] === undefined);
-  const invalid = macroInvalid || waterInvalid;
-  const values: MacroTargets = {
-    kcal: parsed.kcal ?? null,
-    protein_g: parsed.protein_g ?? null,
-    carbs_g: parsed.carbs_g ?? null,
-    fat_g: parsed.fat_g ?? null,
-  };
-  const nameOk = nameText.trim().length > 0;
-  const waterValue = parsedWater ?? null;
-  const changed =
-    nameText.trim() !== name ||
-    FIELDS.some((field) => values[field.key] !== saved[field.key]) ||
-    waterValue !== water;
-  const macroKcal = invalid ? null : macroKcalCheck(values);
-
-  async function save() {
-    setSaving(true);
-    try {
-      await onSave(nameText.trim(), values, waterValue);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { fontScale } = useWindowDimensions();
+  const minWidth = targetFieldWidth(fontScale);
+  const form = dayTypeForm(saved, draft, onDelete !== undefined);
+  const { values, invalid, error, changed } = readDayTypeForm(form, saved);
+  const shares = calorieShares(values.target);
+  const balance = macroBalance(values.target);
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <TextField
-        label="Nome del tipo di giornata"
-        testID={`${testID}-nome`}
-        value={nameText}
-        onChangeText={setNameText}
-        invalid={!nameOk}
-        variant="section"
-        maxLength={30}
-      />
-      <View style={styles.grid}>
-        {FIELDS.map((field) => (
-          <View key={field.key} style={styles.cell}>
-            <TextField
-              label={field.label}
-              testID={`${testID}-${field.key}`}
-              value={texts[field.key]}
-              onChangeText={(text) => setTexts((current) => ({ ...current, [field.key]: text }))}
-              keyboardType="decimal-pad"
-              invalid={parsed[field.key] === undefined}
-              placeholder="–"
-            />
-          </View>
-        ))}
-        <View style={styles.cell}>
-          <TextField
-            label="Acqua (ml)"
-            testID={`${testID}-acqua`}
-            value={waterText}
-            onChangeText={setWaterText}
-            keyboardType="number-pad"
-            invalid={waterInvalid}
-            placeholder="–"
-          />
+      {onDelete ? (
+        <TextField
+          label="Nome del tipo di giornata"
+          testID={`${testID}-nome`}
+          value={form.name}
+          onChangeText={(name) => onDraft({ name })}
+          invalid={invalid.has('name')}
+          variant="bodyStrong"
+          maxLength={30}
+        />
+      ) : null}
+      {ROWS.map((row) => (
+        <View key={row[0]!.field} style={styles.row}>
+          {row.map((spec) => (
+            <View key={spec.field} style={[styles.cell, { flexBasis: minWidth }]}>
+              <UnitField
+                label={spec.label}
+                unit={spec.unit}
+                spokenUnit={spec.spokenUnit}
+                testID={`${testID}-${spec.testID}`}
+                value={form[spec.field]}
+                onChangeText={(text) => onDraft({ [spec.field]: text })}
+                invalid={invalid.has(spec.field)}
+              />
+            </View>
+          ))}
         </View>
-      </View>
-      {macroInvalid ? (
+      ))}
+      {shares ? <CalorieShareBar shares={shares} thin /> : null}
+      {error !== null ? (
         <TaraText variant="caption" color="error">
-          Scrivi solo numeri, con la virgola per i decimali.
+          {error}
         </TaraText>
-      ) : waterInvalid ? (
-        <TaraText variant="caption" color="error">
-          L&apos;acqua è un numero intero di ml, maggiore di zero (o vuoto).
-        </TaraText>
-      ) : macroKcal !== null ? (
-        <TaraText variant="caption" color="textSecondary">
-          Con questi macro le kcal sono {formatAmount(macroKcal, 'kcal')}, non{' '}
-          {formatAmount(values.kcal, 'kcal')}.
-        </TaraText>
+      ) : balance !== null ? (
+        <View style={styles.balance}>
+          {balance.ok ? <Icon name="check" color="textSecondary" size={18} /> : null}
+          <TaraText variant="caption" color="textSecondary" style={styles.balanceText}>
+            {macroBalanceText(balance)}
+          </TaraText>
+        </View>
       ) : null}
       <View style={styles.actions}>
-        {canDelete ? (
+        {onDelete ? (
           <PressableScale
             onPress={onDelete}
-            accessibilityLabel={`Elimina ${name}`}
+            accessibilityLabel={`Elimina ${saved.name}`}
             style={[styles.button, { borderColor: colors.error, borderWidth: 1 }]}
           >
             <TaraText variant="bodyStrong" color="error">
@@ -156,9 +135,9 @@ export function DayTypeCard({ testID, name, target, water, canDelete, onSave, on
           </PressableScale>
         ) : null}
         <PressableScale
-          onPress={() => void save()}
-          disabled={!changed || invalid || !nameOk || saving}
-          accessibilityLabel={`Salva ${nameText.trim() || name}`}
+          onPress={() => onSave(values, saved)}
+          disabled={!changed || error !== null || saving}
+          accessibilityLabel={`Salva ${form.name.trim() || saved.name}`}
           style={[styles.button, { backgroundColor: colors.action }]}
         >
           <TaraText variant="bodyStrong" color="background">
@@ -177,9 +156,11 @@ const styles = StyleSheet.create({
     padding: space.l,
     gap: space.m,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.m },
-  // Due campi per riga.
-  cell: { flexBasis: '45%', flexGrow: 1 },
+  // Con poco spazio o il testo grande i campi vanno a capo invece di tagliare i numeri.
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.m },
+  cell: { flexGrow: 1, flexShrink: 1 },
+  balance: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  balanceText: { flexShrink: 1 },
   actions: { flexDirection: 'row', gap: space.s },
   button: {
     flex: 1,

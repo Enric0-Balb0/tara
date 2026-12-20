@@ -1,5 +1,5 @@
-# Voci previste dal piano (RF-130; serve il backend per il primo download): metto 300 g di
-# albume nel Pranzo del piano di Allenamento; in Oggi compare come voce prevista, la confermo
+# Voci previste dal piano (RF-130; serve il backend per il primo download): accendo "Alimenti
+# nel piano" e metto 300 g di albume nel Pranzo; in Oggi compare come voce prevista, la confermo
 # a 200 g, il pasto completo si chiude in una riga, lo riapro, elimino la voce e torna prevista.
 # Poi due voci a Cena: un pasto tutto da piano sta in un contenitore tratteggiato e
 # "Registra come da piano" le conferma insieme.
@@ -15,7 +15,7 @@ tags:
       id: diario
     timeout: 30000
 
-# Il piano: 300 g di albume a pranzo nei giorni di allenamento.
+# Il piano: 300 g di albume a pranzo, dopo aver acceso gli alimenti.
 # Le tab per id, ritoccando se lo schermo non cambia: a volte il primo tocco si perde.
 - tapOn:
     id: tab-piano
@@ -24,8 +24,7 @@ tags:
     visible:
       id: piano
     timeout: 10000
-- scrollUntilVisible:
-    element: 'Aggiungi al piano: Pranzo'
+- runFlow: subflows/alimenti-piano.yaml
 - tapOn: 'Aggiungi al piano: Pranzo'
 - runFlow:
     file: subflows/scrivi.yaml
@@ -118,9 +117,10 @@ tags:
     visible:
       id: piano
     timeout: 10000
-- scrollUntilVisible:
-    element: 'Aggiungi al piano: Cena'
-- tapOn: 'Aggiungi al piano: Cena'
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: 'Aggiungi al piano: Cena'
 - runFlow:
     file: subflows/scrivi.yaml
     env:
@@ -144,9 +144,10 @@ tags:
     visible:
       id: piano
     timeout: 10000
-- scrollUntilVisible:
-    element: 'Aggiungi al piano: Cena'
-- tapOn: 'Aggiungi al piano: Cena'
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: 'Aggiungi al piano: Cena'
 - runFlow:
     file: subflows/scrivi.yaml
     env:

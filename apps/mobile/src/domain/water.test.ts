@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_INCREMENTS,
   formatLitres,
+  formatLitresInput,
   parseIncrements,
-  parseWaterTarget,
+  parseLitres,
   validIncrements,
   waterFigures,
   waterFraction,
@@ -81,18 +82,34 @@ describe('parseIncrements', () => {
   });
 });
 
-describe('parseWaterTarget', () => {
-  it('vuoto è non impostato, un intero positivo è il target', () => {
-    expect(parseWaterTarget('')).toBeNull();
-    expect(parseWaterTarget(' 3000 ')).toBe(3000);
+describe('parseLitres', () => {
+  it('vuoto è non impostato, i litri diventano ml interi', () => {
+    expect(parseLitres('')).toBeNull();
+    expect(parseLitres('  ')).toBeNull();
+    expect(parseLitres(' 3 ')).toBe(3000);
+    expect(parseLitres('2,5')).toBe(2500);
+    expect(parseLitres('2.75')).toBe(2750);
+    expect(parseLitres('1,1')).toBe(1100);
   });
 
-  it('rifiuta zero, decimali, testo e valori enormi', () => {
-    expect(parseWaterTarget('0')).toBeUndefined();
-    expect(parseWaterTarget('2500,5')).toBeUndefined();
-    expect(parseWaterTarget('2500.5')).toBeUndefined();
-    expect(parseWaterTarget('abc')).toBeUndefined();
-    expect(parseWaterTarget('100000')).toBeUndefined();
+  it('rifiuta zero, testo, negativi e i ml scritti per abitudine', () => {
+    for (const text of ['0', '0,0', 'abc', '-1', '2,', ',5', '3000', '100']) {
+      expect(parseLitres(text)).toBeUndefined();
+    }
+  });
+
+  it('formatLitresInput è il contrario, per riempire il campo', () => {
+    expect(formatLitresInput(null)).toBe('');
+    for (const [ml, text] of [
+      [3000, '3'],
+      [2500, '2,5'],
+      [2755, '2,755'],
+      [10000, '10'],
+      [50, '0,05'],
+    ] as const) {
+      expect(formatLitresInput(ml)).toBe(text);
+      expect(parseLitres(text)).toBe(ml);
+    }
   });
 });
 

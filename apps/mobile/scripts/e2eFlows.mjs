@@ -1,5 +1,44 @@
-// Pure helpers of scripts/e2e.mjs, tested in e2eFlows.test.mjs: which flows to run, and
-// the checks on the secret key and the e2e user. Messages are in Italian, like the script.
+// Pure helpers of scripts/e2e.mjs, tested in e2eFlows.test.mjs: on which emulator and which
+// flows to run, and the checks on the secret key and the e2e user. Messages are in Italian, like the script.
+
+// Every flow starts the app with clearState, and a phone plugged into this PC holds real data:
+// the flows run only on an emulator, always named explicitly. `adbDevices` is the output of
+// `adb devices`; `wanted` is TARA_E2E_DEVICE. Returns the serial, or throws with the reason.
+const EMULATOR = /^emulator-\d+$/;
+
+export function pickEmulator(adbDevices, wanted) {
+  const ready = adbDevices
+    .split(/\r?\n/)
+    .map((line) => line.trim().split(/\s+/))
+    .filter(([serial, state]) => EMULATOR.test(serial) && state === 'device')
+    .map(([serial]) => serial);
+  const chosen = wanted?.trim();
+  if (chosen) {
+    if (!EMULATOR.test(chosen)) {
+      throw new Error(
+        `TARA_E2E_DEVICE vale ${chosen}, che non è un emulatore (emulator-<porta>): i flussi ` +
+          "cancellano i dati dell'app, quindi su un telefono vero non girano.",
+      );
+    }
+    if (!ready.includes(chosen)) {
+      const found = ready.length > 0 ? ready.join(', ') : 'nessuno';
+      throw new Error(`L'emulatore ${chosen} non è pronto. Emulatori pronti: ${found}.`);
+    }
+    return chosen;
+  }
+  if (ready.length === 0) {
+    throw new Error(
+      "Nessun emulatore pronto: avvialo e riprova. I flussi cancellano i dati dell'app, quindi " +
+        'un telefono collegato non si usa mai.',
+    );
+  }
+  if (ready.length > 1) {
+    throw new Error(
+      `Più emulatori pronti (${ready.join(', ')}): scegline uno con TARA_E2E_DEVICE.`,
+    );
+  }
+  return ready[0];
+}
 
 // Tags listed in the flow header (the part before `---`).
 export function flowTags(text) {

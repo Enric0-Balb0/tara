@@ -91,15 +91,6 @@ export default function ProfileScreen() {
           Dieta
         </TaraText>
         <PressableScale
-          testID="pasti-giornata"
-          onPress={() => router.push('/pasti')}
-          accessibilityLabel="Pasti della giornata"
-          style={rowStyle}
-        >
-          <TaraText>Pasti della giornata</TaraText>
-          <Icon name="chevronRight" color="textSecondary" />
-        </PressableScale>
-        <PressableScale
           testID="colori-macro"
           onPress={() => router.push('/colori')}
           accessibilityLabel="Colori dei macro"

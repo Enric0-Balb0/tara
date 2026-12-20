@@ -5,12 +5,18 @@
  * giornata predefiniti non si creano: prima arriva il ripristino dal server, e Oggi intanto
  * dice "Recupero i tuoi dati…". Se il primo pull non arriva entro l'attesa (niente rete, o il
  * server non risponde) i predefiniti si creano come prima; al primo pull riuscito l'unione
- * per nome li fa coincidere con quelli del server, senza doppioni e senza perdere voci.
+ * per nome li fa coincidere con quelli del server, senza doppioni e senza perdere voci. Il tipo
+ * di giornata predefinito può chiamarsi in modo diverso da quelli del server ("Ogni giorno"
+ * contro "Allenamento" e "Riposo"): se non è mai stato usato se ne va, senza partire mai
+ * (`settleDayTypes`).
  */
+
+import { DEFAULT_DAY_TYPES, LEGACY_DAY_TYPES } from '@/domain/targets';
 
 import type { SqlDatabase } from './sql';
 import type { Change } from './syncApi';
 import { NATURAL_KEYS, queueRow, stampAbove } from './syncApply';
+import { syncKey } from './syncContract';
 import type { SyncOutcome } from './syncEngine';
 import { childLinks } from './syncLinks';
 import { rowKeyOf } from './syncRows';
@@ -153,6 +159,166 @@ async function settleMovedChild(
   await queueRow(txn, userId, table, rowKeyOf(table, rival));
 }
 
+/** Le righe vive dell'utente che il server manda, per id: di ognuna l'ultima versione. */
+function liveServerRows(
+  incoming: readonly Change[],
+  userId: string,
+  table: string,
+): Map<string, Change['row']> {
+  const latest = new Map<string, Change['row']>();
+  // Una riga può arrivare più volte.
+  for (const change of incoming) {
+    if (change.table === table && change.row.user_id === userId) {
+      latest.set(String(change.row.id), change.row);
+    }
+  }
+  for (const [id, row] of latest) {
+    const live =
+      (row.deleted_at ?? null) === null &&
+      (table !== 'meal_slot' || (row.archived_at ?? null) === null);
+    if (!live) latest.delete(id);
+  }
+  return latest;
+}
+
+interface LocalDayType {
+  id: string;
+  name: string;
+  position: number;
+  updated_at: string;
+}
+
+/**
+ * I tipi del telefono che sono ancora i predefiniti (di questa versione o di una vecchia) così
+ * come sono stati creati: stessi nomi e posizioni, scritti nello stesso istante.
+ */
+function pristineDefaults(locals: readonly LocalDayType[]): LocalDayType[] {
+  for (const names of [DEFAULT_DAY_TYPES, LEGACY_DAY_TYPES]) {
+    const found = names.flatMap((name, position) =>
+      locals.filter((type) => type.name === name && type.position === position),
+    );
+    if (found.length === names.length && new Set(found.map((t) => t.updated_at)).size === 1) {
+      return found;
+    }
+  }
+  return [];
+}
+
+/**
+ * Se uno dei tipi è stato usato: un target, dell'acqua o una voce del piano. Un giorno assegnato
+ * conta solo se il telefono aveva altri tipi tra cui scegliere: con un tipo solo il selettore
+ * non c'è, e l'assegnazione l'ha scritta Oggi da sé, alla prima voce del giorno (`keepDayType`).
+ */
+async function dayTypesUsed(
+  txn: SqlDatabase,
+  userId: string,
+  types: readonly LocalDayType[],
+  onlyType: boolean,
+): Promise<boolean> {
+  for (const { table, column } of (await childLinks(txn)).get('day_type')!) {
+    if (table === 'day_plan' && onlyType) continue;
+    for (const type of types) {
+      const child = await txn.getFirstAsync(
+        `SELECT 1 FROM ${table} WHERE user_id = ? AND ${column} = ? AND deleted_at IS NULL`,
+        userId,
+        type.id,
+      );
+      if (child !== null) return true;
+    }
+  }
+  return false;
+}
+
+/** Toglie del tutto, con la loro coda, i giorni assegnati del telefono che il server ha già. */
+async function dropAutomaticDays(txn: SqlDatabase, userId: string, incoming: readonly Change[]) {
+  const server = [...liveServerRows(incoming, userId, 'day_plan').values()];
+  const dates = JSON.stringify(server.map((row) => row.date));
+  await txn.runAsync(
+    `DELETE FROM sync_outbox WHERE user_id = ? AND table_name = 'day_plan' AND row_key IN
+       (SELECT json_array(id) FROM day_plan
+        WHERE user_id = ? AND deleted_at IS NULL AND date IN (SELECT value FROM json_each(?)))`,
+    userId,
+    userId,
+    dates,
+  );
+  await txn.runAsync(
+    `DELETE FROM day_plan
+     WHERE user_id = ? AND deleted_at IS NULL AND date IN (SELECT value FROM json_each(?))`,
+    userId,
+    dates,
+  );
+}
+
+/**
+ * I tipi di giornata al primo pull, prima di `mergeByName` e nella stessa transazione. Se il
+ * server ne ha già:
+ * - i predefiniti del telefono mai usati si tolgono del tutto, con la loro coda: non sono mai
+ *   partiti (prima del primo pull parte solo il consenso) e non devono comparire come un tipo in
+ *   più. I giorni con voci che puntavano lì prendono il tipo del server, come ogni giorno senza
+ *   assegnazione;
+ * - quelli usati, e quelli aggiunti a mano, restano, ma dopo i tipi del server: il primo tipo
+ *   vale per i giorni senza assegnazione, e deve restare quello ripristinato.
+ * Con un tipo solo sul telefono le assegnazioni dei giorni le ha scritte Oggi da sé: per le date
+ * che il server ha già vale la sua, che può essere una scelta dell'utente.
+ * Restituisce quanti predefiniti ha tolto.
+ */
+export async function settleDayTypes(
+  txn: SqlDatabase,
+  userId: string,
+  incoming: readonly Change[],
+  now: Date,
+): Promise<number> {
+  const server = liveServerRows(incoming, userId, 'day_type');
+  if (server.size === 0) return 0;
+  const locals = await txn.getAllAsync<LocalDayType>(
+    `SELECT id, name, position, updated_at FROM day_type
+     WHERE user_id = ? AND deleted_at IS NULL ORDER BY position, id`,
+    userId,
+  );
+  const defaults = pristineDefaults(locals);
+  const unused =
+    defaults.length > 0 && !(await dayTypesUsed(txn, userId, defaults, locals.length === 1))
+      ? defaults
+      : [];
+  if (locals.length === 1) await dropAutomaticDays(txn, userId, incoming);
+  const links = (await childLinks(txn)).get('day_type')!;
+  for (const type of unused) {
+    for (const { table, column } of [...links, { table: 'day_type', column: 'id' }]) {
+      const [key] = syncKey(table);
+      await txn.runAsync(
+        `DELETE FROM sync_outbox WHERE user_id = ? AND table_name = ? AND row_key IN
+           (SELECT json_array(${key}) FROM ${table} WHERE user_id = ? AND ${column} = ?)`,
+        userId,
+        table,
+        userId,
+        type.id,
+      );
+      await txn.runAsync(
+        `DELETE FROM ${table} WHERE user_id = ? AND ${column} = ?`,
+        userId,
+        type.id,
+      );
+    }
+  }
+
+  const serverTypes = [...server.values()];
+  const serverNames = new Set(serverTypes.map((row) => normalName(row.name)));
+  const after = Math.max(...serverTypes.map((row) => Number(row.position))) + 1;
+  const stamp = now.toISOString();
+  for (const type of locals) {
+    const known = server.has(type.id) || serverNames.has(normalName(type.name));
+    if (known || unused.includes(type)) continue;
+    await txn.runAsync(
+      'UPDATE day_type SET position = ?, updated_at = max(updated_at, ?) WHERE id = ?',
+      after + type.position,
+      stamp,
+      type.id,
+    );
+    await queueRow(txn, userId, 'day_type', rowKeyOf('day_type', { id: type.id }));
+  }
+  return unused.length;
+}
+
 /**
  * Unione per nome al primo pull (spec 6.8 punto 2), dentro la transazione di `withApplying`
  * e prima di applicare `incoming`, le righe del pull. Per ogni pasto attivo o tipo di giornata
@@ -175,19 +341,9 @@ export async function mergeByName(
   const links = await childLinks(txn);
   const counts: number[] = [];
   for (const { table, active } of MERGED) {
-    // L'ultima versione di ogni riga del server: una riga può arrivare più volte.
-    const latest = new Map<string, Change['row']>();
-    for (const change of incoming) {
-      if (change.table === table && change.row.user_id === userId) {
-        latest.set(String(change.row.id), change.row);
-      }
-    }
     const serverByName = new Map<string, string>();
-    for (const [id, row] of latest) {
-      const live =
-        (row.deleted_at ?? null) === null &&
-        (table !== 'meal_slot' || (row.archived_at ?? null) === null);
-      if (live) serverByName.set(normalName(row.name), id);
+    for (const [id, row] of liveServerRows(incoming, userId, table)) {
+      serverByName.set(normalName(row.name), id);
     }
     let merged = 0;
     if (serverByName.size > 0) {

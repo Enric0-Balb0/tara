@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
+import { Icon } from './Icon';
+import { PressableScale } from './PressableScale';
 import { TaraText } from './TaraText';
 
 interface Props {
@@ -18,6 +20,11 @@ interface Props {
   aside?: ReactNode;
   /** Il contenuto sotto è scorso: una linea sottile separa l'intestazione da ciò che passa sotto. */
   scrolled?: boolean;
+  /**
+   * Titolo e sottotitolo si toccano insieme (in Oggi aprono il calendario): una freccia accanto
+   * al sottotitolo lo dice, e il lettore dello schermo li legge come un pulsante solo.
+   */
+  onPressTitle?: { hint: string; expanded: boolean; onPress: () => void; testID: string };
 }
 
 /**
@@ -26,9 +33,34 @@ interface Props {
  * selettore, allineati in basso. Resta ferma sopra il contenuto che scorre, con una linea
  * sottile sotto quando il contenuto è scorso, e tiene conto della barra di stato.
  */
-export function ScreenHeader({ title, subtitle, actions, aside, scrolled = false }: Props) {
+export function ScreenHeader({
+  title,
+  subtitle,
+  actions,
+  aside,
+  scrolled = false,
+  onPressTitle,
+}: Props) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const titleText = (
+    <TaraText
+      variant="title"
+      accessibilityRole={onPressTitle ? undefined : 'header'}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.7}
+      style={onPressTitle ? undefined : styles.title}
+    >
+      {title}
+    </TaraText>
+  );
+  const subtitleText =
+    subtitle === undefined ? null : (
+      <TaraText color="textSecondary" numberOfLines={1} style={styles.subtitle}>
+        {subtitle}
+      </TaraText>
+    );
   return (
     <View
       style={[
@@ -42,24 +74,43 @@ export function ScreenHeader({ title, subtitle, actions, aside, scrolled = false
       ]}
     >
       <View style={styles.titleRow}>
-        <TaraText
-          variant="title"
-          accessibilityRole="header"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.7}
-          style={styles.title}
-        >
-          {title}
-        </TaraText>
+        {onPressTitle ? (
+          <PressableScale
+            testID={onPressTitle.testID}
+            onPress={onPressTitle.onPress}
+            accessibilityLabel={subtitle === undefined ? title : `${title}, ${subtitle}`}
+            accessibilityHint={onPressTitle.hint}
+            accessibilityState={{ expanded: onPressTitle.expanded }}
+            style={styles.titleButton}
+          >
+            {titleText}
+          </PressableScale>
+        ) : (
+          titleText
+        )}
         {actions ? <View style={styles.actions}>{actions}</View> : null}
       </View>
       {subtitle !== undefined || aside ? (
         <View style={styles.subtitleRow}>
-          {subtitle === undefined ? null : (
-            <TaraText color="textSecondary" numberOfLines={1} style={styles.subtitle}>
-              {subtitle}
-            </TaraText>
+          {onPressTitle && subtitleText !== null ? (
+            // Stesso tocco del titolo: il lettore dello schermo lo trova già lì sopra.
+            <PressableScale
+              onPress={onPressTitle.onPress}
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              hitSlop={{ bottom: space.s }}
+              style={styles.subtitleButton}
+            >
+              {subtitleText}
+              <Icon
+                name={onPressTitle.expanded ? 'chevronUp' : 'chevronDown'}
+                color="textSecondary"
+                size={18}
+              />
+            </PressableScale>
+          ) : (
+            subtitleText
           )}
           {aside ? <View style={styles.aside}>{aside}</View> : null}
         </View>
@@ -76,6 +127,7 @@ const styles = StyleSheet.create({
   },
   titleRow: { minHeight: touch.min, flexDirection: 'row', alignItems: 'center', gap: space.s },
   title: { flex: 1 },
+  titleButton: { flex: 1, minWidth: 0, minHeight: touch.min, justifyContent: 'center' },
   // Le icone hanno margini propri dentro i 44: l'ultima si allinea al bordo del contenuto.
   actions: { flexDirection: 'row', alignItems: 'center', marginRight: -space.s },
   subtitleRow: {
@@ -88,5 +140,13 @@ const styles = StyleSheet.create({
     rowGap: space.xs,
   },
   subtitle: { flexShrink: 1 },
+  subtitleButton: {
+    flexShrink: 1,
+    // Bassa, ma attaccata ai 44 del titolo, che fanno la stessa cosa.
+    minHeight: space.xxl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
   aside: { marginLeft: 'auto', maxWidth: '100%' },
 });

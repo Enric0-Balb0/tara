@@ -1,4 +1,5 @@
-// Runs the Maestro flows in .maestro/ on the running emulator or USB device.
+// Runs the Maestro flows in .maestro/ on the running emulator, never on a phone: each flow
+// clears the app data. With more than one emulator, TARA_E2E_DEVICE names it (pickEmulator).
 //   npm run e2e      -> preview build (JS bundle embedded, backend online on Render)
 //   npm run e2e:dev  -> development build, JS from the dev server on port 8081
 //   npm run e2e:dev -- ricerca primo-download  -> only the named flows
@@ -27,6 +28,7 @@ import {
   flowTags,
   otpResponse,
   pickE2eUser,
+  pickEmulator,
   resetE2eAccount,
   selectFlows,
   withRetry,
@@ -186,14 +188,28 @@ const env = { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1', MAESTRO_CLI_ANALYSI
 const jdk = androidStudioJdk();
 if (jdk) env.JAVA_HOME = jdk;
 
+// Before anything else, the account reset included: without an emulator nothing runs.
+let device;
+try {
+  const listed = spawnSync('adb', ['devices'], { encoding: 'utf8', shell: process.platform === 'win32' });
+  if (listed.error || listed.status !== 0) {
+    throw new Error('adb devices non riuscito: adb è nel PATH?');
+  }
+  device = pickEmulator(listed.stdout, process.env.TARA_E2E_DEVICE);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : 'Emulatore non trovato.');
+  process.exit(1);
+}
+console.log(`Emulatore: ${device}.`);
+
 const baseArgs = [];
 const excludedTags = [];
 const preview = previewEnv();
 // The backend of the flows: the account reset below calls its DELETE /v1/me.
 let apiUrl;
 if (devMode) {
-  if (run('adb', ['reverse', `tcp:${port}`, `tcp:${port}`]) !== 0) {
-    console.error('adb reverse non riuscito: emulatore o telefono collegato?');
+  if (run('adb', ['-s', device, 'reverse', `tcp:${port}`, `tcp:${port}`]) !== 0) {
+    console.error(`adb reverse non riuscito su ${device}.`);
     process.exit(1);
   }
   baseArgs.push('-e', `DEV_SERVER_URL=http://localhost:${port}`);
@@ -281,7 +297,7 @@ try {
       failed.push(name);
       continue;
     }
-    const args = ['test', join('.maestro', flow), '--test-output-dir', join('e2e-results', name)];
+    const args = ['--device', device, 'test', join('.maestro', flow), '--test-output-dir', join('e2e-results', name)];
     args.push(...baseArgs, '-e', `EMAIL=${email}`, '-e', `OTP=${otp}`, '-e', `OTP_URL=${otpUrl}`);
     if ((await runAsync('maestro', args, env)) !== 0) failed.push(name);
   }

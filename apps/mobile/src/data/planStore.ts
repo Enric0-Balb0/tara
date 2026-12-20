@@ -1,7 +1,8 @@
 /**
  * Piano alimentare per tipo di giornata (RF-130): per ogni tipo e pasto gli alimenti con i
  * grammi. In Oggi le voci del piano non ancora confermate quel giorno sono "previste"; una
- * conferma crea la voce del diario con plan_item_id.
+ * conferma crea la voce del diario con plan_item_id. Se il piano ha gli alimenti lo decide
+ * l'utente (`planFoodsStore`): queste letture non lo guardano, lo fa chi le mostra.
  */
 
 import type { BaseUnit, FoodState } from '@/domain/food';
@@ -9,6 +10,7 @@ import { type NutrientSnapshot, snapshotFrom } from '@/domain/diary';
 import { newId } from '@/domain/ids';
 
 import { addEntry, type DiaryEntry, type EntryFood } from './diaryStore';
+import { keepPlanFoods } from './planFoodsStore';
 import type { SqlDatabase } from './sql';
 
 export interface PlanItem {
@@ -149,6 +151,7 @@ export async function deletePlanItem(
   id: string,
   now: Date,
 ): Promise<void> {
+  await keepPlanFoods(db, userId);
   const stamp = now.toISOString();
   await db.runAsync(
     `UPDATE plan_item SET deleted_at = ?, updated_at = ?

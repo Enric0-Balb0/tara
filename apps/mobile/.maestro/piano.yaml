@@ -1,6 +1,7 @@
-# Piano alimentare (RF-130; serve il backend per il primo download): nel Piano di Allenamento
-# aggiungo 300 g di albume a Pranzo, lo ritrovo nel piano con i valori e il totale, poi lo porto
-# a 250 g. Le voci previste in Oggi sono nel flusso previste.yaml.
+# Piano alimentare (RF-130; serve il backend per il primo download): nel Piano accendo "Alimenti
+# nel piano", aggiungo 300 g di albume a Pranzo, lo ritrovo nel piano con i valori e il totale,
+# poi lo porto a 250 g. Spento l'interruttore l'albume sparisce dal Piano ma resta salvato:
+# riacceso, torna. Le voci previste in Oggi sono nel flusso previste.yaml.
 appId: com.enricobalbo.tara
 name: Piano alimentare
 tags:
@@ -20,9 +21,8 @@ tags:
     visible:
       id: piano
     timeout: 10000
-- assertVisible: Piano di Allenamento
-- scrollUntilVisible:
-    element: 'Aggiungi al piano: Pranzo'
+- assertVisible: Ogni giorno
+- runFlow: subflows/alimenti-piano.yaml
 - tapOn: 'Aggiungi al piano: Pranzo'
 - runFlow:
     file: subflows/scrivi.yaml
@@ -58,7 +58,10 @@ tags:
 - takeScreenshot: screenshots/piano-albume
 
 # Un tocco sulla voce del piano: si cambiano i grammi.
-- tapOn: "Albume d'uovo, 300 grammi, 144 kcal, 32,7 grammi di proteine"
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 300 grammi, 144 kcal, 32,7 grammi di proteine"
 - tapOn:
     id: tasto-delete
 - tapOn:
@@ -75,3 +78,27 @@ tags:
 - extendedWaitUntil:
     visible: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"
     timeout: 10000
+
+# Spento, il Piano ha solo target e pasti, e dice che gli alimenti restano salvati.
+- scrollUntilVisible:
+    element:
+      id: alimenti-nel-piano
+    direction: DOWN
+    centerElement: true
+- assertVisible: Se lo spegni gli alimenti restano salvati.
+- tapOn:
+    id: alimenti-nel-piano
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Gli alimenti già scelti sono salvati: tornano quando lo riaccendi.'
+- assertNotVisible: 'Aggiungi al piano: Cena'
+- takeScreenshot: screenshots/piano-senza-alimenti
+
+# Riacceso, l'albume è ancora lì.
+- tapOn:
+    id: alimenti-nel-piano
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"

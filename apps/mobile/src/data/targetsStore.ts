@@ -3,11 +3,20 @@
  * Come il diario: righe dell'utente, cancellazioni logiche, pronte per la sincronizzazione.
  */
 
+import {
+  applyDayTypeChanges,
+  type DayTypeValues,
+  NO_TARGET,
+  sameTarget,
+} from '@/domain/dayTypeForm';
+import { toLocalDate } from '@/domain/diary';
 import { newId } from '@/domain/ids';
 import { DEFAULT_DAY_TYPES, type MacroTargets, targetFor } from '@/domain/targets';
 
+import { keepPlanFoods } from './planFoodsStore';
 import type { SqlDatabase } from './sql';
 import { defaultsAllowed } from './syncRestore';
+import { setWaterTarget, waterTarget } from './waterStore';
 
 export interface DayType {
   id: string;
@@ -30,8 +39,9 @@ async function activeTypes(db: SqlDatabase, userId: string): Promise<DayType[]> 
 }
 
 /**
- * I tipi di giornata dell'utente; la prima volta crea Allenamento e Riposo, ma non prima del
- * ripristino (come `ensureMealSlots`): fino ad allora restituisce [].
+ * I tipi di giornata dell'utente; la prima volta crea "Ogni giorno", ma non prima del
+ * ripristino (come `ensureMealSlots`): fino ad allora restituisce []. Chi ha già dei tipi li
+ * tiene come sono.
  */
 export async function ensureDayTypes(
   db: SqlDatabase,
@@ -114,6 +124,7 @@ export async function deleteDayType(
   const types = await activeTypes(db, userId);
   if (!types.some((type) => type.id === id)) return;
   if (types.length <= 1) throw new Error("Non si può eliminare l'ultimo tipo di giornata");
+  await keepPlanFoods(db, userId);
   await db.runAsync(
     'UPDATE day_type SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
     now.toISOString(),
@@ -295,4 +306,42 @@ export async function targetOn(
         fat_g: row.fat_g,
       }
     : undefined;
+}
+
+/**
+ * Salva la scheda di un tipo: nome, target e acqua insieme, tutto o niente. Scrive solo ciò che
+ * l'utente ha cambiato rispetto a `shown`, i valori che la scheda mostrava: rinominare non
+ * aggiunge un target alla storia (RF-53) né riscrive quello arrivato intanto da un altro
+ * telefono. Un target cambiato vale da oggi; l'acqua non ha storia (RF-61). False, senza scrivere, se il tipo non c'è più (tolto
+ * dal ripristino o su un altro telefono).
+ */
+export async function saveDayType(
+  db: SqlDatabase,
+  userId: string,
+  id: string,
+  values: DayTypeValues,
+  shown: DayTypeValues,
+  now: Date,
+): Promise<boolean> {
+  let saved = false;
+  await db.withTransactionAsync(async () => {
+    const type = (await activeTypes(db, userId)).find((candidate) => candidate.id === id);
+    if (type === undefined) return;
+    const today = toLocalDate(now);
+    const current: DayTypeValues = {
+      name: type.name,
+      target: (await targetOn(db, userId, id, today)) ?? NO_TARGET,
+      waterMl: await waterTarget(db, userId, id),
+    };
+    const next = applyDayTypeChanges(current, shown, values);
+    if (next.name !== current.name) await renameDayType(db, userId, id, next.name, now);
+    if (!sameTarget(next.target, current.target)) {
+      await setTarget(db, userId, id, today, next.target, now);
+    }
+    if (next.waterMl !== current.waterMl) {
+      await setWaterTarget(db, userId, id, next.waterMl, now);
+    }
+    saved = true;
+  });
+  return saved;
 }

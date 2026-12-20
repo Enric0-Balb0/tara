@@ -65,14 +65,22 @@ export function parseIncrements(texts: readonly string[]): number[] | undefined 
   return validIncrements(unique) ? unique : undefined;
 }
 
+const MAX_TARGET_ML = 99_999;
+
 /**
- * Il target dell'acqua scritto a mano: null se vuoto (non impostato), undefined se non è un
- * intero in ml maggiore di zero (i ml sono interi: niente decimali).
+ * Il target dell'acqua scritto a mano in litri ("3", "2,5") come ml interi: null se vuoto (non
+ * impostato), undefined se non è un numero maggiore di zero. Chi scrive i ml per abitudine
+ * ("3000") supera il massimo e lo scopre subito.
  */
-export function parseWaterTarget(text: string): number | null | undefined {
+export function parseLitres(text: string): number | null | undefined {
   const trimmed = text.trim();
   if (trimmed === '') return null;
-  if (!/^\d+$/.test(trimmed)) return undefined;
-  const value = Number(trimmed);
-  return value > 0 && value <= 99_999 ? value : undefined;
+  if (!/^\d+([.,]\d+)?$/.test(trimmed)) return undefined;
+  const ml = Math.round(Number(trimmed.replace(',', '.')) * 1000);
+  return ml > 0 && ml <= MAX_TARGET_ML ? ml : undefined;
+}
+
+/** Il contrario di `parseLitres`, per riempire il campo: fino al millilitro, senza zeri in coda. */
+export function formatLitresInput(ml: number | null): string {
+  return ml === null ? '' : formatNumber(ml / 1000, 3).replace(/,?0+$/, '');
 }

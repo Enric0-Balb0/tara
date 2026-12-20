@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  calendarInset,
   columns,
   entryColumns,
   fitColumn,
@@ -9,6 +10,8 @@ import {
   goalsCard,
   radius,
   space,
+  targetField,
+  targetFieldWidth,
   touch,
   verticalSlop,
 } from './layout';
@@ -52,6 +55,30 @@ describe('motion', () => {
 
   it("l'attesa senza durata nota avanza piano, un passo ogni 320 ms", () => {
     expect(INDETERMINATE_STEP_MS).toBe(320);
+  });
+});
+
+describe('targetFieldWidth', () => {
+  it('cresce con il testo fino al 130%, sulla griglia da 4', () => {
+    expect(targetFieldWidth(1)).toBe(targetField);
+    expect(targetFieldWidth(1.3)).toBe(116);
+    expect(targetFieldWidth(2)).toBe(116);
+  });
+
+  it('tre campi stanno in riga su un telefono da 360 dp', () => {
+    const inner = 360 - 4 * space.l - 2;
+    expect(3 * targetField + 2 * space.m).toBeLessThanOrEqual(inner);
+  });
+});
+
+describe('calendarInset', () => {
+  it('lascia ai sette giorni almeno 44 dp anche a 320', () => {
+    for (const width of [320, 360, 390, 412, 800]) {
+      expect((width - 2 * calendarInset(width)) / 7).toBeGreaterThanOrEqual(touch.min);
+    }
+    expect(calendarInset(320)).toBe(6);
+    expect(calendarInset(390)).toBe(space.m);
+    expect(calendarInset(300)).toBe(0);
   });
 });
 

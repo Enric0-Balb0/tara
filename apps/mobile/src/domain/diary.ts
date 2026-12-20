@@ -71,7 +71,8 @@ export function addDays(date: string, days: number): string {
 }
 
 const WEEKDAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
-const MONTHS = [
+/** I mesi in italiano, senza Intl: gennaio è il primo. */
+export const MONTHS: readonly string[] = [
   'gennaio',
   'febbraio',
   'marzo',
