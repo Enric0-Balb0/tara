@@ -1,4 +1,4 @@
-import { formatAmount } from './format';
+import { type AmountKind, formatAmount } from './format';
 
 /**
  * Diario (RF-40, RF-43, RF-45): pasti del giorno, date locali, quantità e totali.
@@ -198,7 +198,7 @@ export interface Total {
 }
 
 /** "≥" quando qualche voce non ha il valore: il totale è un minimo (principio 2). */
-export function formatTotal(total: Total, kind: 'kcal' | 'macro'): string {
+export function formatTotal(total: Total, kind: AmountKind): string {
   return `${total.incomplete ? '≥ ' : ''}${formatAmount(total.amount, kind)}`;
 }
 

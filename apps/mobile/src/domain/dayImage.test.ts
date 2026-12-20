@@ -43,32 +43,51 @@ const base: DayImageInput = {
 };
 
 describe('buildDayImage', () => {
-  it('writes the date with a capital and the day type', () => {
+  it('writes the weekday with a capital, the date and the day type', () => {
     const image = buildDayImage(base);
-    expect(image.title).toBe('Lunedì 26 ottobre');
+    expect(image.title).toEqual({ weekday: 'Lunedì', day: '26 ottobre' });
     expect(image.dayType).toBe('allenamento');
   });
 
-  it('totals against the plan, with the unit on the macros only', () => {
-    const rows = buildDayImage(base).totals;
-    expect(rows.map((row) => row.label)).toEqual(['Energia', 'Proteine', 'Carboidrati', 'Grassi']);
-    expect(rows[0]).toMatchObject({ total: '400', plan: '4800 kcal' });
-    expect(rows[1]).toMatchObject({ total: '40,0 g', plan: '240 g' });
+  it('puts kcal and macros against the target, with whole grams and a bar', () => {
+    const image = buildDayImage(base);
+    expect(image.kcal).toEqual({ value: '400', rest: ' / 4800 kcal' });
+    expect(image.macros.map(({ label, value, rest }) => [label, value + rest])).toEqual([
+      ['Proteine', '40 / 240 g'],
+      ['Carboidrati', '80 / 720 g'],
+      ['Grassi', '20 / 107 g'],
+    ]);
+    expect(image.macros[0]?.bar).toEqual({ logged: 40 / 240, planned: 0, target: 1 });
   });
 
-  it('has no plan column without a target', () => {
-    const image = buildDayImage({ ...base, target: undefined });
-    expect(image.hasPlan).toBe(false);
-    expect(image.totals[0]?.plan).toBeNull();
+  it('keeps what exceeds the target visible beyond its mark', () => {
+    const target = { kcal: 300, protein_g: 20, carbs_g: 80, fat_g: 20 };
+    const image = buildDayImage({ ...base, target });
+    expect(image.macros[0]?.bar).toEqual({ logged: 1, planned: 0, target: 0.5 });
   });
 
-  it('shows a missing target value as a dash', () => {
+  it('has neither targets nor bars without a target', () => {
+    const image = buildDayImage({ ...base, target: undefined, waterMl: 500 });
+    expect(image.kcal).toEqual({ value: '400', rest: ' kcal' });
+    expect(image.macros.map(({ value, rest, bar }) => [value + rest, bar])).toEqual([
+      ['40 g', null],
+      ['80 g', null],
+      ['20 g', null],
+    ]);
+    expect(image.water).toEqual({ value: '0,5', rest: ' l', bar: null });
+  });
+
+  it('leaves out only the targets that are not set', () => {
     const image = buildDayImage({
       ...base,
-      target: { kcal: 4800, protein_g: null, carbs_g: null, fat_g: null },
+      target: { kcal: null, protein_g: 240, carbs_g: null, fat_g: null },
     });
-    expect(image.hasPlan).toBe(true);
-    expect(image.totals[1]?.plan).toBe('–');
+    expect(image.kcal.rest).toBe(' kcal');
+    expect(image.macros.map(({ rest, bar }) => [rest, bar !== null])).toEqual([
+      [' / 240 g', true],
+      [' g', false],
+      [' g', false],
+    ]);
   });
 
   it('marks incomplete totals with ≥', () => {
@@ -86,15 +105,15 @@ describe('buildDayImage', () => {
         },
       ],
     });
-    expect(image.totals[0]?.total).toBe('≥ 400');
-    expect(image.totals[1]?.total).toBe('41,0 g');
-    expect(image.meals[1]?.summary).toBe('≥ 200 kcal, 21,0 g prot.');
+    expect(image.kcal.value).toBe('≥ 400');
+    expect(image.macros[0]?.value).toBe('41');
+    expect(image.meals[1]).toMatchObject({ kcal: '≥ 200', protein: '21,0' });
   });
 
   it('lists meals with their items and grams, skipping empty meals', () => {
     const { meals } = buildDayImage(base);
     expect(meals.map((meal) => meal.name)).toEqual(['Colazione', 'Pranzo']);
-    expect(meals[0]?.summary).toBe('200 kcal, 20,0 g prot.');
+    expect(meals[0]).toMatchObject({ kcal: '200', protein: '20,0' });
     expect(meals[0]?.items).toEqual([
       { name: 'Uovo di gallina', quantity: '150 g' },
       { name: 'Latte', quantity: '50 ml' },
@@ -103,7 +122,11 @@ describe('buildDayImage', () => {
 
   it('adds water only when there is some', () => {
     expect(buildDayImage(base).water).toBeNull();
-    expect(buildDayImage({ ...base, waterMl: 1250, waterTarget: 3000 }).water).toBe('1,25 di 3 l');
+    expect(buildDayImage({ ...base, waterMl: 2000, waterTarget: 3000 }).water).toEqual({
+      value: '2,0',
+      rest: ' / 3 l',
+      bar: { logged: 2 / 3, planned: 0, target: 1 },
+    });
   });
 
   it('cites only the sources present, from the saved provenance', () => {
@@ -150,7 +173,7 @@ describe('buildDayImage', () => {
     const image = buildDayImage(base);
     expect(JSON.stringify(image)).not.toMatch(/@|user|email/i);
     expect(Object.keys(image).sort()).toEqual(
-      ['canShare', 'dayType', 'hasPlan', 'meals', 'sources', 'title', 'totals', 'water'].sort(),
+      ['canShare', 'dayType', 'kcal', 'macros', 'meals', 'sources', 'title', 'water'].sort(),
     );
   });
 });

@@ -125,7 +125,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | RF-44 | Preferiti, recenti, copia di un pasto da un altro giorno, copia di una giornata intera. | M | F1 |
 | RF-45 | Riepilogo di kcal e macro consumati, target e residuo, per pasto e per giornata. | M | F1 |
 | RF-46 | Inserimento testuale rapido ("riso 80 pollo 200 olio 10") con parser deterministico sul catalogo personale; voci ambigue risolte con una scelta. | S | F2 |
-| RF-47 | Immagine della giornata come etichetta (totali contro il piano, pasti con voci e grammi, attribuzione delle fonti) da condividere. Fatto: su main con #103 il 13/12; il PNG passa da `cache/tara-share`, che si cancella all'uscita. | S | F1 |
+| RF-47 | Immagine della giornata da condividere, nello stile dell'app e non più come etichetta (deciso da Enrico il 19/12/2026 dopo la prova sul telefono): data e tipo di giornata, kcal, macro e acqua contro i target con le barre, una scheda per pasto con kcal, proteine, voci e grammi, attribuzione delle fonti per intero. Sempre nel tema chiaro, senza dati personali. Fatto: su main con #103 il 13/12; il PNG passa da `cache/tara-share`, che si cancella all'uscita. | S | F1 |
 | RF-130 | Piano alimentare per tipo di giornata: pasti con alimenti e grammi; il diario del giorno parte dal piano con voci previste, confermabili una per una o per pasto, modificabili e sostituibili. | M | F1 |
 
 ### Target, tipi di giornata e fasi della dieta
