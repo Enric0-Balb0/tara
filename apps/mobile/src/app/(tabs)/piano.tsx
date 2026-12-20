@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ComponentRef, useCallback, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { DayGoals } from '@/components/DayGoals';
@@ -19,6 +19,7 @@ import { ensureMealSlots, type MealSlot } from '@/data/diaryStore';
 import { type PlanFoods, planFoods, setPlanFoods } from '@/data/planFoodsStore';
 import { deletePlanItem, type PlanItem, planFor, updatePlanQuantity } from '@/data/planStore';
 import { useSession } from '@/data/SessionProvider';
+import { useSync } from '@/data/SyncProvider';
 import {
   addDayType,
   type DayTarget,
@@ -118,6 +119,13 @@ export default function PlanScreen() {
       void load();
     }, [load]),
   );
+
+  // Un giro di sincronizzazione può portare tipi, target e pasti con la schermata aperta: il
+  // primo ripristino, o un altro telefono. Ciò che si sta scrivendo resta nei campi.
+  const { lastSuccessAt } = useSync().state;
+  useEffect(() => {
+    if (lastSuccessAt !== null) void load();
+  }, [lastSuccessAt, load]);
 
   /** Salva la scheda di un tipo; se non riesce, ciò che è scritto resta nei campi. */
   async function save(type: DayType, values: DayTypeValues) {
@@ -386,19 +394,25 @@ export default function PlanScreen() {
             ) : null}
 
             {type ? (
-              <PlanFoodsCard
-                foods={loaded.foods}
-                onChange={(enabled) => void switchFoods(enabled)}
-              />
-            ) : null}
-
-            <WaterIncrements
-              // Rimonta quando cambiano i valori salvati, così i campi ripartono da lì.
-              key={loaded.increments.join(',')}
-              testID="incrementi"
-              increments={loaded.increments}
-              onSave={saveIncrements}
-            />
+              <>
+                <PlanFoodsCard
+                  foods={loaded.foods}
+                  onChange={(enabled) => void switchFoods(enabled)}
+                />
+                <WaterIncrements
+                  // Rimonta quando cambiano i valori salvati, così i campi ripartono da lì.
+                  key={loaded.increments.join(',')}
+                  testID="incrementi"
+                  increments={loaded.increments}
+                  onSave={saveIncrements}
+                />
+              </>
+            ) : (
+              // Primo avvio: i tipi arrivano con il ripristino, o si creano se non arriva.
+              <TaraText color="textSecondary">
+                Qui trovi target e pasti appena i tuoi dati sono pronti.
+              </TaraText>
+            )}
           </ScrollView>
         </KeyboardAvoidingView>
 
