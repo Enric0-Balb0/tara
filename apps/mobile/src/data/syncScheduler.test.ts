@@ -332,6 +332,21 @@ describe('createSyncScheduler', () => {
     scheduler.dispose();
   });
 
+  it('wipes at once after a consent stop, with no other round', async () => {
+    // "Elimina l'account" senza consenso: la revoca ancora da inviare non ferma la pulizia.
+    const { scheduler, runs, setStatus } = setup({ steps: [failed('consent')] });
+    setStatus({ pending: 1 });
+    scheduler.start();
+    await flush();
+    expect(scheduler.state).toMatchObject({ lastFailure: 'consent', pending: 1 });
+    const wipe = vi.fn(async () => 'done');
+    expect(await scheduler.exclusive(wipe)).toBe('done');
+    expect(wipe).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(runs).toHaveLength(1);
+    scheduler.dispose();
+  });
+
   it('tries once more on every return to foreground after a consent stop', async () => {
     // Il consenso può tornare dato su un altro telefono: un 403 per ritorno nell'app.
     const { scheduler, runs } = setup({ steps: [failed('consent'), failed('consent')] });

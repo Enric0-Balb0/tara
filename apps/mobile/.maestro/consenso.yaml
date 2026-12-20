@@ -1,7 +1,9 @@
 # Consenso ai dati di salute (RNF-09a): dopo l'accesso si vede solo la schermata del consenso;
 # "Continua" resta spento finché non si spuntano entrambe le caselle, poi si arriva a Oggi.
-# Dal Profilo, Privacy e consensi, la revoca riporta alla schermata del consenso; "Rifiuto"
-# offre anche di cancellare i dati, e "Esci e cancella" dal Profilo riporta all'accesso.
+# Dal Profilo, Privacy e consensi, la revoca riporta alla schermata del consenso; da lì si
+# possono ancora scaricare i dati o eliminare l'account (il flusso si ferma alla prima
+# conferma: non elimina mai l'account), "Rifiuto" offre anche di cancellare i dati, e "Esci e
+# cancella" dal Profilo riporta all'accesso.
 # Si entra senza subflows/accedi.yaml, che accetterebbe il consenso da solo: stessi passi, a
 # mano, fino al codice (EMAIL, OTP da scripts/e2e.mjs).
 appId: com.enricobalbo.tara
@@ -97,6 +99,40 @@ name: Consenso ai dati di salute
 - assertVisible:
     id: consenso-continua
     enabled: false
+
+# Senza consenso si possono ancora scaricare i dati ed eliminare l'account: la schermata si
+# apre, la prima conferma dell'eliminazione si annulla e Indietro torna al consenso.
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Scarica o elimina i tuoi dati
+- tapOn:
+    id: consenso-i-tuoi-dati
+- extendedWaitUntil:
+    visible:
+      id: schermata-i-tuoi-dati
+    timeout: 10000
+- assertVisible: Scarica o elimina i dati
+- assertVisible: Scarica i miei dati
+- assertVisible: Elimina l’account
+- assertNotVisible:
+    id: tab-oggi
+- takeScreenshot: screenshots/i-tuoi-dati
+- tapOn: Elimina l’account
+- extendedWaitUntil:
+    visible: "Eliminare l’account?"
+    timeout: 10000
+- tapOn: Annulla
+- assertVisible: Elimina l’account
+- assertNotVisible:
+    id: conferma-eliminazione
+- back
+- extendedWaitUntil:
+    visible:
+      id: schermata-consenso
+    timeout: 10000
+- assertNotVisible:
+    id: schermata-i-tuoi-dati
 
 # "Rifiuto" offre di uscire tenendo i dati o cancellandoli: senza consenso il Profilo non si
 # raggiunge, quindi la pulizia del telefono sta qui. "Annulla" resta sulla schermata.

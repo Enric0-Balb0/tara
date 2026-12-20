@@ -1,0 +1,180 @@
+import * as Sharing from 'expo-sharing';
+import { useRef, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+
+import { API_URL } from '@/config';
+import {
+  CONFIRM_WORD,
+  deleteAccount,
+  deleteAccountFailure,
+  freshAccessToken,
+  isDeletionConfirmed,
+  runAccountDeletion,
+} from '@/data/accountDeletion';
+import { useDatabase } from '@/data/DatabaseProvider';
+import { SharingUnavailableError, sharePersonalExport } from '@/data/personalExport';
+import { useSession } from '@/data/SessionProvider';
+import { clearSharedDirectory, sharedFile } from '@/data/sharedFilesPorts';
+import { supabase } from '@/data/supabase';
+import { DELETE_ACCOUNT_PROMPT } from '@/domain/privacyPrompts';
+import { radius, space } from '@/theme/layout';
+import { useTheme } from '@/theme/useTheme';
+
+import { Button } from './Button';
+import { showPrompt } from './showPrompt';
+import { TaraText } from './TaraText';
+import { TextField } from './TextField';
+
+/**
+ * "Scarica i miei dati" ed "Elimina l'account", uguali in Privacy e consensi e, senza
+ * consenso, in `i-tuoi-dati.tsx`: nessuna delle due azioni chiede un consenso attivo.
+ *
+ * L'export (RNF-09c) scrive un JSON con tutti i dati dell'utente in un file temporaneo e lo
+ * passa al foglio di condivisione; il file resta in cache fino al prossimo export o
+ * all'uscita. L'eliminazione dell'account (RNF-09b) chiede due conferme, la seconda scrivendo
+ * ELIMINA; dopo, la guardia di `_layout.tsx` porta all'accesso.
+ */
+export function PersonalDataActions() {
+  const { colors } = useTheme();
+  const { session, signOut } = useSession();
+  const db = useDatabase();
+  const deleting = useRef(false);
+  const exporting = useRef(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const confirmDelete = () =>
+    showPrompt(DELETE_ACCOUNT_PROMPT, { deleteAccount: () => setConfirmingDelete(true) });
+
+  const eraseAccount = async () => {
+    if (session === null || deleting.current) return;
+    deleting.current = true;
+    setBusy(true);
+    const token = await freshAccessToken(() => supabase.auth.getSession());
+    if (token === null) {
+      deleting.current = false;
+      setBusy(false);
+      Alert.alert(
+        'Account non eliminato',
+        deleteAccountFailure({ kind: 'failed', reason: 'unauthorized' }),
+      );
+      return;
+    }
+    const outcome = await runAccountDeletion({
+      remove: () => deleteAccount(token, { apiUrl: API_URL }),
+      wipeAndSignOut: () => signOut({ wipe: true }),
+    });
+    if (outcome.kind === 'deleted') return; // la guardia di `_layout.tsx` porta all'accesso
+    deleting.current = false;
+    setBusy(false);
+    if (outcome.kind === 'deleted_local_failed') {
+      console.error('Pulizia dopo l’eliminazione non riuscita', outcome.cause);
+    }
+    Alert.alert('Account non eliminato', deleteAccountFailure(outcome));
+  };
+
+  const downloadData = async () => {
+    if (session === null || exporting.current) return;
+    exporting.current = true;
+    setExportBusy(true);
+    try {
+      await sharePersonalExport({
+        db,
+        userId: session.user.id,
+        now: new Date(),
+        isSharingAvailable: () => Sharing.isAvailableAsync(),
+        clearPrevious: async () => clearSharedDirectory(),
+        writeFile: async (name, text) => {
+          const file = sharedFile(name);
+          file.create({ overwrite: true });
+          file.writeSync(text);
+          return { uri: file.uri };
+        },
+        share: (uri) =>
+          Sharing.shareAsync(uri, {
+            mimeType: 'application/json',
+            dialogTitle: 'Scarica i miei dati',
+            UTI: 'public.json',
+          }),
+      });
+    } catch (error) {
+      if (error instanceof SharingUnavailableError) {
+        Alert.alert('Condivisione non disponibile', 'Su questo telefono non posso condividere file.');
+      } else {
+        console.error('Export dei dati non riuscito', error);
+        Alert.alert('Non sono riuscito a preparare i tuoi dati', 'Riprova.');
+      }
+    } finally {
+      exporting.current = false;
+      setExportBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.actions}>
+      <Button
+        kind="secondary"
+        label="Scarica i miei dati"
+        onPress={() => void downloadData()}
+        loading={exportBusy}
+        testID="scarica-dati"
+      />
+      <TaraText variant="caption" color="textSecondary">
+        Un file JSON con tutti i dati che hai su questo telefono.
+      </TaraText>
+      {confirmingDelete ? (
+        <View
+          style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          testID="conferma-eliminazione"
+        >
+          <TaraText variant="bodyStrong">Elimina l’account</TaraText>
+          <TaraText variant="caption" color="textSecondary">
+            Per confermare scrivi {CONFIRM_WORD}.
+          </TaraText>
+          <TextField
+            label={`Scrivi ${CONFIRM_WORD}`}
+            value={typed}
+            onChangeText={setTyped}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            editable={!busy}
+            testID="campo-elimina"
+            autoFocus
+          />
+          <Button
+            label="Elimina per sempre"
+            onPress={() => void eraseAccount()}
+            disabled={!isDeletionConfirmed(typed) || busy}
+            loading={busy}
+            testID="elimina-per-sempre"
+          />
+          <Button
+            kind="quiet"
+            label="Annulla"
+            testID="annulla-eliminazione"
+            disabled={busy}
+            onPress={() => {
+              setConfirmingDelete(false);
+              setTyped('');
+            }}
+          />
+        </View>
+      ) : (
+        <Button kind="secondary" label="Elimina l’account" onPress={confirmDelete} />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  actions: { gap: space.s },
+  panel: {
+    borderRadius: radius.button,
+    borderWidth: 1,
+    paddingHorizontal: space.l,
+    paddingVertical: space.m,
+    gap: space.xs,
+  },
+});

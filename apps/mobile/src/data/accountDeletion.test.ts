@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { REFUSE_PROMPT } from '@/domain/privacyPrompts';
+
 import {
   CONFIRM_WORD,
   deleteAccount,
@@ -173,13 +175,17 @@ describe('deleteAccountFailure', () => {
     );
   });
 
-  it('dopo il 204 con la pulizia fallita dice di riprovare a uscire', () => {
-    expect(
-      deleteAccountFailure({
-        kind: 'deleted_local_failed',
-        cause: new Error('x'),
-      }),
-    ).toMatch(/account è stato eliminato/);
+  it('dopo il 204 con la pulizia fallita dice come finire, anche senza il Profilo', () => {
+    const message = deleteAccountFailure({
+      kind: 'deleted_local_failed',
+      cause: new Error('x'),
+    });
+    expect(message).toMatch(/account è stato eliminato/);
+    expect(message).toMatch(/riprova/);
+    // Senza consenso il Profilo non si raggiunge: il nome del pulsante vale nei due posti.
+    expect(message).not.toMatch(/Profilo/);
+    const wipe = REFUSE_PROMPT.buttons.find(({ action }) => action === 'signOutAndWipe');
+    expect(message).toContain(`«${wipe?.text}»`);
   });
 });
 

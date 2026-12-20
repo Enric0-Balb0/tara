@@ -43,16 +43,19 @@ export const WIPE_PROMPT: Prompt = {
   buttons: [CANCEL, { text: 'Esci e cancella', style: 'destructive', action: 'signOutAndWipe' }],
 };
 
-/** "Revoca il consenso" in Privacy e consensi. */
+/**
+ * "Revoca il consenso" in Privacy e consensi. La schermata successiva è quella del consenso:
+ * da lì "Scarica o elimina i tuoi dati" apre l'export e l'eliminazione dell'account.
+ */
 export const REVOKE_PROMPT: Prompt = {
   title: 'Revocare il consenso?',
   message:
-    'Senza consenso Tara si ferma finché non lo dai di nuovo. I tuoi dati restano su questo telefono: dalla schermata successiva puoi anche uscire e cancellarli.',
+    'Senza consenso Tara si ferma finché non lo dai di nuovo. I tuoi dati restano su questo telefono e sul server: dalla schermata successiva puoi scaricarli o eliminare l’account.',
   buttons: [CANCEL, { text: 'Revoca', style: 'destructive', action: 'revoke' }],
 };
 
 /**
- * "Elimina l'account" in Privacy e consensi, prima conferma; la seconda chiede di scrivere
+ * "Elimina l'account" (`PersonalDataActions`), prima conferma; la seconda chiede di scrivere
  * ELIMINA (`accountDeletion.ts`).
  */
 export const DELETE_ACCOUNT_PROMPT: Prompt = {
