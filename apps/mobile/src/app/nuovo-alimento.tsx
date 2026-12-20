@@ -36,12 +36,6 @@ import {
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
-// "n.a." non compare nell'interfaccia (docs/design.md): è ciò che si pesa così com'è.
-const STATES: readonly { key: FoodState; label: string }[] = [
-  { key: 'not_applicable', label: "Così com'è" },
-  { key: 'raw', label: 'Crudo' },
-  { key: 'cooked', label: 'Cotto' },
-];
 const UNITS: readonly { key: BaseUnit; label: string }[] = [
   { key: 'g', label: 'Per 100 g' },
   { key: 'ml', label: 'Per 100 ml' },
@@ -99,6 +93,8 @@ export default function NewFoodScreen() {
     return typed.charAt(0).toUpperCase() + typed.slice(1);
   });
   const [brand, setBrand] = useState(prefill?.brand ?? '');
+  // Un alimento nuovo si pesa così com'è (n.a., RF-04) e il form non lo chiede: la variante
+  // cotta di un prodotto è un altro alimento. In modifica resta lo stato che ha già.
   const [state, setState] = useState<FoodState>('not_applicable');
   const [unit, setUnit] = useState<BaseUnit>(prefill?.unit ?? 'g');
   const [servingName, setServingName] = useState(prefill?.servingName ?? '');
@@ -358,12 +354,6 @@ export default function NewFoodScreen() {
               </View>
             </View>
 
-            <Segmented
-              label="Si pesa"
-              options={STATES}
-              selectedKey={state}
-              onSelect={(key) => setState(key as FoodState)}
-            />
             <Segmented
               label="Valori"
               options={UNITS}

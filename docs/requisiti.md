@@ -57,7 +57,7 @@ Un nuovo prodotto entra nel catalogo da barcode, foto dell'etichetta o inserimen
 | RF-01 | Catalogo di alimenti generici importato da CIQUAL 2025 con nomi in italiano; USDA FoodData Central si aggiunge quando manca un generico usato davvero. | M | F0 |
 | RF-02 | Prodotti di marca con nome, marca, categoria, barcode, unità base (g o ml), porzione dichiarata e alimento generico di riferimento. Fatti: nome, marca, unità, porzione (grammi o ml e nome facoltativo, che nel foglio dei grammi diventa la scorciatoia «1 vasetto · 150 g»); restano da fare la categoria (RF-05) e il generico di riferimento (RF-17). | M | F1 |
 | RF-03 | Valori nutrizionali salvati per 100 g o 100 ml, un record per nutriente con provenienza e confidenza. | M | F0 |
-| RF-04 | Varianti crudo e cotto come alimenti distinti, etichettate nella ricerca; il crudo è la variante predefinita. | M | F1 |
+| RF-04 | Varianti crudo e cotto come alimenti distinti, etichettate nella ricerca; il crudo è la variante predefinita. Un alimento personale nuovo, a mano o dal barcode, si pesa così com'è (n.a.) e il form non chiede lo stato: la variante cotta di un prodotto è un altro alimento; uno già salvato come crudo o cotto tiene il suo stato anche dopo una modifica (deciso da Enrico il 19/12/2026 dopo la prova sul telefono). | M | F1 |
 | RF-05 | Categoria scelta da una tassonomia fissa, non testo libero. | M | F1 |
 | RF-06 | Correzione di qualsiasi valore; la correzione resta nel catalogo personale e prevale sulla fonte esterna. | M | F1 |
 | RF-07 | Ricerca con in testa le marche usate di recente, poi l'alimento generico. | M | F1 |
