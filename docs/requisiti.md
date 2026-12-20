@@ -159,8 +159,8 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 **Calcolo dei target proposti (RF-160).** È una stima fatta sul telefono, che l'utente conferma o cambia:
 
 - Metabolismo basale con Mifflin-St Jeor: 10 × kg + 6,25 × cm − 5 × anni, + 5 (uomo) o − 161 (donna). Moltiplicato per gli allenamenti a settimana: 0–1 → 1,2; 2–3 → 1,375; 4–5 → 1,55; 6+ → 1,725.
-- Cut −20%, mai sotto il metabolismo basale; Mantenimento 0; Bulk +10%. Con un BMI sotto 18,5 il Cut propone il mantenimento e lo dice.
-- Proteine 2 g/kg, grassi 0,9 g/kg, il resto carboidrati. Se non ci stanno si riducono prima i grassi, fino a 0,6 g/kg, poi le proteine, fino a 1,6. Sopra un BMI di 30 si contano sul peso a BMI 30.
+- Cut −20%, mai sotto il più alto tra il metabolismo basale e un minimo di 1200 kcal (donna) o 1500 kcal (uomo), e mai sopra il mantenimento *(scelta di progetto)*; Mantenimento 0; Bulk +10%. Con un BMI sotto 18,5 il Cut propone il mantenimento e lo dice.
+- Proteine 2 g/kg, grassi 0,9 g/kg, il resto carboidrati, almeno 100 g *(scelta di progetto)*. Sotto i 100 g si riducono, solo di quanto basta, prima i grassi, fino a 0,6 g/kg, poi le proteine, fino a 1,6; se non basta ancora, i carboidrati sono quelli che restano. Sopra un BMI di 30 si contano sul peso a BMI 30.
 - Calorie alla decina e macro interi. Niente proposta per l'acqua.
 - Limiti: età 18–100 anni, altezza 120–230 cm, peso 30–300 kg.
 

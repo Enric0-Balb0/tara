@@ -37,6 +37,11 @@ const LOW_BMI = 18.5;
 
 const KCAL_STEP = 10;
 
+/** Il Cut non propone meno di così, a meno che il mantenimento sia già sotto. */
+const MIN_CUT_KCAL: Record<Sex, number> = { female: 1200, male: 1500 };
+/** I carboidrati che si cerca di lasciare, riducendo grassi e proteine fino ai loro minimi. */
+const MIN_CARBS_G = 100;
+
 export interface StartingTargets {
   target: { kcal: number; protein_g: number; carbs_g: number; fat_g: number };
   /** I grammi per chilo usati davvero: meno del solito se non ci stavano nelle calorie. */
@@ -45,10 +50,11 @@ export interface StartingTargets {
   /** Il peso su cui si contano proteine e grassi, se non è quello scritto. */
   referenceKg: number | null;
   /**
-   * Cosa ha frenato il Cut: `basal` si è fermato al metabolismo basale, `lowWeight` il peso è già
-   * basso e si propone il mantenimento.
+   * Cosa ha frenato il Cut: `basal` si è fermato al metabolismo basale, `minimum` al minimo di
+   * calorie. Propongono invece il mantenimento `maintenance`, perché è già sotto il minimo, e
+   * `lowWeight`, perché il peso è già basso.
    */
-  limit: 'basal' | 'lowWeight' | null;
+  limit: 'basal' | 'minimum' | 'maintenance' | 'lowWeight' | null;
 }
 
 /** Calorie consumate a riposo (Mifflin-St Jeor). */
@@ -56,47 +62,75 @@ export function basalKcal({ sex, ageYears, heightCm, weightKg }: Measures): numb
   return 10 * weightKg + 6.25 * heightCm - 5 * ageYears + (sex === 'male' ? 5 : -161);
 }
 
+const roundKcal = (kcal: number) => Math.round(kcal / KCAL_STEP) * KCAL_STEP;
+
+/**
+ * Le calorie del Cut: il 20% in meno, ma non sotto il metabolismo basale né sotto il minimo per il
+ * sesso, e mai sopra il mantenimento. Con un peso già basso si resta al mantenimento.
+ */
+function cutKcal(
+  basal: number,
+  maintenance: number,
+  sex: Sex,
+  lowWeight: boolean,
+): Pick<StartingTargets, 'limit'> & { kcal: number } {
+  const most = roundKcal(maintenance);
+  if (lowWeight) return { kcal: most, limit: 'lowWeight' };
+  const wanted = roundKcal(maintenance * GOAL_FACTOR.cut);
+  // Anche l'arrotondamento resta sopra il metabolismo basale.
+  const rest = Math.ceil(basal / KCAL_STEP) * KCAL_STEP;
+  const least = Math.max(rest, MIN_CUT_KCAL[sex]);
+  if (wanted >= least) return { kcal: wanted, limit: null };
+  if (least > most) return { kcal: most, limit: 'maintenance' };
+  return { kcal: least, limit: least === rest ? 'basal' : 'minimum' };
+}
+
 /**
  * I target proposti: calorie alla decina e macro interi, così i macro fanno le calorie a meno
  * dell'arrotondamento (`macroBalance`) senza sembrare più precisi di una stima.
  */
 export function startingTargets(goal: Goal, measures: Measures): StartingTargets {
-  const { weightKg, activity } = measures;
+  const { sex, weightKg, activity } = measures;
   const squareMetres = (measures.heightCm / 100) ** 2;
   const bmi = weightKg / squareMetres;
-  const lowWeight = goal === 'cut' && bmi < LOW_BMI;
   const basal = basalKcal(measures);
-  const wanted =
-    basal * ACTIVITY_FACTOR[activity] * (lowWeight ? GOAL_FACTOR.maintenance : GOAL_FACTOR[goal]);
-  // Anche l'arrotondamento resta sopra il metabolismo basale.
-  const kcal = Math.max(
-    Math.round(wanted / KCAL_STEP) * KCAL_STEP,
-    Math.ceil(basal / KCAL_STEP) * KCAL_STEP,
-  );
+  const maintenance = basal * ACTIVITY_FACTOR[activity];
+  const { kcal, limit } =
+    goal === 'cut'
+      ? cutKcal(basal, maintenance, sex, bmi < LOW_BMI)
+      : { kcal: roundKcal(maintenance * GOAL_FACTOR[goal]), limit: null };
 
   const heavy = bmi > REFERENCE_BMI;
   const kg = heavy ? REFERENCE_BMI * squareMetres : weightKg;
-  // Se non ci stanno si riducono prima i grassi, poi le proteine.
-  const fatRoom = (kcal - PROTEIN_PER_KG.usual * kg * KCAL_PER_GRAM.protein) / KCAL_PER_GRAM.fat;
-  const fatPerKg = clamp(fatRoom / kg, FAT_PER_KG);
-  const proteinRoom = (kcal - fatPerKg * kg * KCAL_PER_GRAM.fat) / KCAL_PER_GRAM.protein;
-  const proteinPerKg = clamp(proteinRoom / kg, PROTEIN_PER_KG);
-  const protein_g = Math.round(proteinPerKg * kg);
-  const fat_g = Math.round(fatPerKg * kg);
-  const left = kcal - protein_g * KCAL_PER_GRAM.protein - fat_g * KCAL_PER_GRAM.fat;
+  // Per lasciare posto ai carboidrati si riducono prima i grassi, poi le proteine, di quanto basta.
+  const room = kcal - MIN_CARBS_G * KCAL_PER_GRAM.carbs;
+  const usualProteinKcal = Math.round(PROTEIN_PER_KG.usual * kg) * KCAL_PER_GRAM.protein;
+  const fat = fit((room - usualProteinKcal) / KCAL_PER_GRAM.fat, kg, FAT_PER_KG);
+  const fatKcal = fat.grams * KCAL_PER_GRAM.fat;
+  const protein = fit((room - fatKcal) / KCAL_PER_GRAM.protein, kg, PROTEIN_PER_KG);
+  const left = kcal - protein.grams * KCAL_PER_GRAM.protein - fatKcal;
   const carbs_g = Math.max(0, Math.round(left / KCAL_PER_GRAM.carbs));
 
   return {
-    target: { kcal, protein_g, carbs_g, fat_g },
-    proteinPerKg,
-    fatPerKg,
+    target: { kcal, protein_g: protein.grams, carbs_g, fat_g: fat.grams },
+    proteinPerKg: protein.perKg,
+    fatPerKg: fat.perKg,
     referenceKg: heavy ? kg : null,
-    limit: lowWeight ? 'lowWeight' : wanted < basal ? 'basal' : null,
+    limit,
   };
 }
 
-function clamp(value: number, { usual, least }: { usual: number; least: number }): number {
-  return Math.min(usual, Math.max(least, value));
+/** I grammi interi che ci stanno in `room`, tra il solito e il minimo per chilo. */
+function fit(
+  room: number,
+  kg: number,
+  { usual, least }: { usual: number; least: number },
+): { grams: number; perKg: number } {
+  const most = Math.round(usual * kg);
+  if (room >= most) return { grams: most, perKg: usual };
+  const fewest = Math.round(least * kg);
+  const grams = Math.floor(room);
+  return grams > fewest ? { grams, perKg: grams / kg } : { grams: fewest, perKg: least };
 }
 
 /** "2", "0,9", "0,85": al massimo due decimali, senza zeri in fondo. */
@@ -129,6 +163,14 @@ export function explainStartingTargets(
   ];
   if (limit === 'basal') {
     lines.push('Il Cut si ferma alle calorie che consumi a riposo: non scendo sotto.');
+  }
+  if (limit === 'minimum') {
+    lines.push(`Il Cut si ferma a ${target.kcal} kcal, il minimo che propongo.`);
+  }
+  if (limit === 'maintenance') {
+    lines.push(
+      'Il tuo mantenimento è già sotto il minimo di calorie che uso per il Cut: ti propongo quello.',
+    );
   }
   if (limit === 'lowWeight') {
     lines.push(

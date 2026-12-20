@@ -28,6 +28,35 @@ const WOMAN: Measures = {
   activity: '2-3',
 };
 
+const SMALL_WOMAN: Measures = {
+  sex: 'female',
+  ageYears: 30,
+  heightCm: 160,
+  weightKg: 50,
+  activity: '0-1',
+};
+const SMALL_MAN: Measures = {
+  sex: 'male',
+  ageYears: 60,
+  heightCm: 165,
+  weightKg: 60,
+  activity: '0-1',
+};
+const OLDER_WOMAN: Measures = {
+  sex: 'female',
+  ageYears: 65,
+  heightCm: 158,
+  weightKg: 74,
+  activity: '0-1',
+};
+const OLDER: Measures = {
+  sex: 'female',
+  ageYears: 100,
+  heightCm: 140,
+  weightKg: 70,
+  activity: '0-1',
+};
+
 describe('basalKcal (Mifflin-St Jeor)', () => {
   it('uomo: 10·80 + 6,25·178 − 5·26 + 5 = 1787,5', () => {
     expect(basalKcal(MAN)).toBe(1787.5);
@@ -117,34 +146,60 @@ describe('startingTargets', () => {
     expect(startingTargets('bulk', light).target.kcal).toBe(1900);
   });
 
-  it('se proteine e grassi non ci stanno si riducono prima i grassi', () => {
-    // BMI 35,7: si conta su 58,8 kg. 920 − 4·117,6 = 449,6 kcal, 49,96 g di grassi (0,85 g/kg).
-    const older: Measures = {
-      sex: 'female',
-      ageYears: 100,
-      heightCm: 140,
-      weightKg: 70,
-      activity: '0-1',
-    };
-    const cut = startingTargets('cut', older);
-    expect(cut.target).toEqual({ kcal: 920, protein_g: 118, carbs_g: 0, fat_g: 50 });
-    expect(cut.proteinPerKg).toBe(2);
-    expect(cut.fatPerKg).toBeCloseTo(0.85, 2);
+  describe('minimo di calorie del Cut', () => {
+    it('donna: non scende sotto 1200', () => {
+      // 1189 × 1,2 × 0,8 = 1141,4; a riposo 1189. Con 45 g di grassi resterebbero 99 g di carboidrati.
+      const cut = startingTargets('cut', SMALL_WOMAN);
+      expect(cut.target).toEqual({ kcal: 1200, protein_g: 100, carbs_g: 101, fat_g: 44 });
+      expect(cut.limit).toBe('minimum');
+    });
+
+    it('uomo: non scende sotto 1500', () => {
+      // 1336,25 × 1,2 × 0,8 = 1282,8.
+      const cut = startingTargets('cut', SMALL_MAN);
+      expect(cut.target).toEqual({ kcal: 1500, protein_g: 120, carbs_g: 134, fat_g: 54 });
+      expect(cut.limit).toBe('minimum');
+    });
+
+    it('ma mai sopra il mantenimento', () => {
+      // 914 × 1,2 = 1096,8: già sotto 1200.
+      const cut = startingTargets('cut', OLDER);
+      expect(cut.target).toEqual(startingTargets('maintenance', OLDER).target);
+      expect(cut.target.kcal).toBe(1100);
+      expect(cut.limit).toBe('maintenance');
+    });
+
+    it('gli altri obiettivi non hanno un minimo', () => {
+      expect(startingTargets('maintenance', OLDER).limit).toBeNull();
+      expect(startingTargets('bulk', OLDER).target.kcal).toBe(1210);
+    });
   });
 
-  it('poi le proteine, con i grassi fermi a 0,6 g/kg', () => {
-    // 43,2 kg, 521 kcal a riposo: grassi 25,9 g, e (530 − 233,3) / 4 = 74,2 g di proteine.
-    const small: Measures = {
-      sex: 'female',
-      ageYears: 100,
-      heightCm: 120,
-      weightKg: 43.2,
-      activity: '0-1',
-    };
-    const cut = startingTargets('cut', small);
-    expect(cut.target).toEqual({ kcal: 530, protein_g: 74, carbs_g: 0, fat_g: 26 });
-    expect(cut.fatPerKg).toBeCloseTo(0.6, 6);
-    expect(cut.proteinPerKg).toBeCloseTo(1.72, 2);
+  describe('almeno 100 g di carboidrati', () => {
+    it('si riducono prima i grassi, e solo quanto basta', () => {
+      // 1330 − 400 − 480 = 450 kcal: 50 g di grassi invece di 54.
+      const cut = startingTargets('cut', { ...WOMAN, activity: '0-1' });
+      expect(cut.target).toEqual({ kcal: 1330, protein_g: 120, carbs_g: 100, fat_g: 50 });
+      expect(cut.proteinPerKg).toBe(2);
+      expect(cut.fatPerKg).toBeCloseTo(50 / 60, 6);
+    });
+
+    it('poi le proteine, con i grassi fermi a 0,6 g/kg', () => {
+      // BMI 35,7: 58,8 kg. Grassi 35 g; (1100 − 400 − 315) / 4 = 96 g di proteine.
+      const { target, proteinPerKg, fatPerKg } = startingTargets('maintenance', OLDER);
+      expect(target).toEqual({ kcal: 1100, protein_g: 96, carbs_g: 100, fat_g: 35 });
+      expect(fatPerKg).toBe(0.6);
+      expect(proteinPerKg).toBeCloseTo(96 / 58.8, 6);
+    });
+
+    it('se non basta resta quello che viene', () => {
+      // 1241,5 a riposo: 1250. Grassi 44 g, proteine 118 g: (1250 − 472 − 396) / 4 = 95,5.
+      const cut = startingTargets('cut', OLDER_WOMAN);
+      expect(cut.target).toEqual({ kcal: 1250, protein_g: 118, carbs_g: 96, fat_g: 44 });
+      expect(cut.proteinPerKg).toBe(1.6);
+      expect(cut.fatPerKg).toBe(0.6);
+      expect(cut.limit).toBe('basal');
+    });
   });
 
   it('per tutte le misure ammesse i macro tornano con le calorie e restano nei limiti', () => {
@@ -160,15 +215,22 @@ describe('startingTargets', () => {
               for (let weightKg = 30; weightKg <= 300; weightKg += 13.5) {
                 const measures = { sex, ageYears, heightCm, weightKg, activity };
                 const { target, proteinPerKg, fatPerKg } = startingTargets(goal, measures);
+                const maintenance = startingTargets('maintenance', measures).target.kcal;
+                const least = Math.min(maintenance, sex === 'male' ? 1500 : 1200);
                 const ok =
                   macroBalance(target)?.ok === true &&
                   Object.values(target).every((value) => Number.isInteger(value) && value >= 0) &&
                   target.kcal >= basalKcal(measures) &&
                   target.kcal % 10 === 0 &&
-                  proteinPerKg >= 1.6 - 1e-9 &&
+                  (goal !== 'cut' || (target.kcal >= least && target.kcal <= maintenance)) &&
+                  proteinPerKg >= 1.6 &&
                   proteinPerKg <= 2 &&
-                  fatPerKg >= 0.6 - 1e-9 &&
-                  fatPerKg <= 0.9;
+                  fatPerKg >= 0.6 &&
+                  fatPerKg <= 0.9 &&
+                  // Le proteine si toccano solo con i grassi al minimo.
+                  (proteinPerKg === 2 || fatPerKg === 0.6) &&
+                  // Sotto i 100 g solo se non c'è più niente da ridurre.
+                  (target.carbs_g >= 100 || (proteinPerKg === 1.6 && fatPerKg === 0.6));
                 if (!ok) problems.push(JSON.stringify({ goal, measures, target }));
               }
     expect(problems).toEqual([]);
@@ -219,17 +281,23 @@ describe('explainStartingTargets', () => {
     expect(note).toBe('Proteine e grassi sono contati su 95 kg, in rapporto alla tua altezza.');
   });
 
+  it('dice quando ha agito il minimo di calorie', () => {
+    const [formula, note] = explain('cut', SMALL_WOMAN);
+    expect(formula).not.toContain('20%');
+    expect(note).toBe('Il Cut si ferma a 1200 kcal, il minimo che propongo.');
+    expect(explain('cut', SMALL_MAN)[1]).toBe('Il Cut si ferma a 1500 kcal, il minimo che propongo.');
+    expect(explain('cut', OLDER)[1]).toBe(
+      'Il tuo mantenimento è già sotto il minimo di calorie che uso per il Cut: ti propongo quello.',
+    );
+  });
+
   it('i grammi per chilo sono quelli usati davvero', () => {
-    const older: Measures = {
-      sex: 'female',
-      ageYears: 100,
-      heightCm: 140,
-      weightKg: 70,
-      activity: '0-1',
-    };
-    const [formula] = explain('cut', older);
-    expect(formula).toContain('Grassi: 0,85 g per chilo.');
-    expect(formula).not.toContain('carboidrati');
+    expect(explain('cut', SMALL_WOMAN)[0]).toContain(
+      'Proteine: 2 g per chilo. Grassi: 0,88 g per chilo. Il resto in carboidrati.',
+    );
+    expect(explain('cut', OLDER_WOMAN)[0]).toContain(
+      'Proteine: 1,6 g per chilo. Grassi: 0,6 g per chilo.',
+    );
   });
 });
 
