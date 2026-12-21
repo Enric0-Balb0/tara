@@ -1,0 +1,176 @@
+# Tipi di giornata nei giorni della settimana (RF-164): aggiungo Riposo, accendo "Giorni della
+# settimana" e metto Riposo nel giorno di domani. In Oggi domani è già Riposo; lo cambio a mano e
+# resta come l'ho scelto, mentre fra otto giorni la settimana si ripete. Spenta, quel giorno torna
+# al primo tipo. Il giorno di domani lo calcola scripts/domani.js; non lanciarlo a mezzanotte.
+appId: com.enricobalbo.tara
+name: Giorni della settimana
+tags:
+  - api
+---
+- runScript: scripts/domani.js
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+
+# Con un tipo solo la scheda non c'è: compare con il secondo.
+# Le tab per id, ritoccando se lo schermo non cambia: a volte il primo tocco si perde.
+- tapOn:
+    id: tab-piano
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: piano
+    timeout: 10000
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Aggiungi un altro tipo di giornata
+- assertNotVisible:
+    id: giorni-della-settimana
+- tapOn: Aggiungi un altro tipo di giornata
+- scrollUntilVisible:
+    element:
+      id: tipo-1-nome
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: tipo-1-nome
+- eraseText: 30
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: tipo-1-nome
+      TESTO: Riposo
+- hideKeyboard
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Salva Riposo
+
+# Spenta di base; accesa, ogni giorno parte dal primo tipo.
+- scrollUntilVisible:
+    element:
+      id: giorni-della-settimana
+    centerElement: true
+- assertVisible:
+    id: giorni-della-settimana
+    checked: false
+- assertNotVisible:
+    id: settimana-0-0
+- tapOn:
+    id: giorni-della-settimana
+- scrollUntilVisible:
+    element:
+      id: settimana-6-0
+    centerElement: true
+- assertVisible:
+    id: settimana-6-0
+    text: Domenica, Ogni giorno
+    checked: true
+
+# Riposo nel giorno di domani: si salva al tocco.
+- scrollUntilVisible:
+    element:
+      id: settimana-${output.domani}-1
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: settimana-${output.domani}-1
+- extendedWaitUntil:
+    visible:
+      id: settimana-${output.domani}-1
+      checked: true
+    timeout: 10000
+- assertVisible:
+    id: settimana-${output.domani}-0
+    checked: false
+- takeScreenshot: screenshots/piano-settimana
+
+# In Oggi: oggi è del primo tipo, domani è già Riposo.
+- tapOn:
+    id: tab-oggi
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      text: Ogni giorno
+      checked: true
+    timeout: 10000
+- tapOn: Giorno successivo
+- extendedWaitUntil:
+    visible:
+      id: apri-calendario
+      text: 'Domani, .*'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      text: Riposo
+      checked: true
+    timeout: 10000
+- takeScreenshot: screenshots/oggi-domani-riposo
+
+# La scelta a mano vale per quel giorno: resta dopo aver guardato un altro giorno.
+- tapOn: Ogni giorno
+- extendedWaitUntil:
+    visible:
+      text: Ogni giorno
+      checked: true
+    timeout: 10000
+- tapOn: Giorno precedente
+- extendedWaitUntil:
+    visible:
+      id: apri-calendario
+      text: 'Oggi, .*'
+    timeout: 10000
+- tapOn: Giorno successivo
+- extendedWaitUntil:
+    visible:
+      id: apri-calendario
+      text: 'Domani, .*'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      text: Ogni giorno
+      checked: true
+    timeout: 10000
+
+# Una settimana dopo domani la regola vale ancora.
+- repeat:
+    times: 7
+    commands:
+      - tapOn: Giorno successivo
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      text: Riposo
+      checked: true
+    timeout: 10000
+
+# Spenta, lo stesso giorno torna al primo tipo.
+- tapOn:
+    id: tab-piano
+    retryTapIfNoChange: true
+- scrollUntilVisible:
+    element:
+      id: giorni-della-settimana
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: giorni-della-settimana
+- extendedWaitUntil:
+    notVisible:
+      id: settimana-0-0
+    timeout: 10000
+- assertVisible:
+    id: giorni-della-settimana
+    checked: false
+- tapOn:
+    id: tab-oggi
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      text: Ogni giorno
+      checked: true
+    timeout: 10000
