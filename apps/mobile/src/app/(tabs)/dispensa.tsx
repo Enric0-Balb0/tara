@@ -1,10 +1,11 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { SectionList, StyleSheet, View } from 'react-native';
+import { type ReactNode, useCallback, useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { useDatabase } from '@/data/DatabaseProvider';
@@ -13,17 +14,40 @@ import { startDraft } from '@/data/recipeDraft';
 import { type RecipeListItem, recipes } from '@/data/recipesStore';
 import { type SavedMealSummary, savedMeals } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
-import { foodCountLabel } from '@/domain/diary';
 import { formatAmount } from '@/domain/format';
+import { newId } from '@/domain/ids';
 import { amountFor } from '@/domain/label';
+import { PANTRY_SECTIONS, type PantrySectionKey, savedMealContentLabel } from '@/domain/pantry';
 import { recipeSizeText } from '@/domain/recipeSummary';
 import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
+interface Pantry {
+  foods: PersonalFood[];
+  recipes: RecipeListItem[];
+  meals: SavedMealSummary[];
+}
+
+type Item =
+  | { kind: 'food'; food: PersonalFood }
+  | { kind: 'recipe'; recipe: RecipeListItem }
+  | { kind: 'meal'; meal: SavedMealSummary };
+
+function itemsOf(pantry: Pantry, section: PantrySectionKey): Item[] {
+  if (section === 'foods') return pantry.foods.map((food) => ({ kind: 'food', food }));
+  if (section === 'recipes') return pantry.recipes.map((recipe) => ({ kind: 'recipe', recipe }));
+  return pantry.meals.map((meal) => ({ kind: 'meal', meal }));
+}
+
+function idOf(item: Item): string {
+  if (item.kind === 'food') return item.food.id;
+  return item.kind === 'recipe' ? item.recipe.id : item.meal.id;
+}
+
 /**
- * Dispensa: il catalogo personale (RF-02, RF-18). I prodotti inseriti qui si trovano nella
- * ricerca come i generici; le ricette (RF-20) e i pasti salvati (RF-32) stanno nelle loro
- * sezioni.
+ * Dispensa: il catalogo personale (RF-02, RF-18), le ricette (RF-20) e i pasti salvati (RF-30),
+ * una sezione alla volta. Ogni sezione dice che cosa contiene e ha il suo pulsante, anche vuota.
+ * I prodotti inseriti qui si trovano nella ricerca come i generici.
  */
 export default function PantryScreen() {
   const db = useDatabase();
@@ -31,31 +55,23 @@ export default function PantryScreen() {
   const { colors } = useTheme();
   const { session } = useSession();
   const userId = session?.user.id;
-  // undefined: si sta leggendo.
-  const [foods, setFoods] = useState<PersonalFood[] | undefined>(undefined);
-  const [recipeList, setRecipeList] = useState<RecipeListItem[]>([]);
-  const [mealList, setMealList] = useState<SavedMealSummary[]>([]);
-  const [failed, setFailed] = useState(false);
+  // undefined: si sta leggendo; null: non si è riusciti a leggere.
+  const [pantry, setPantry] = useState<Pantry | null | undefined>(undefined);
+  // La tab resta montata: la sezione scelta si ritrova finché l'app è aperta.
+  const [selected, setSelected] = useState<PantrySectionKey>('foods');
+  const section = PANTRY_SECTIONS.find(({ key }) => key === selected) ?? PANTRY_SECTIONS[0]!;
 
   useFocusEffect(
     useCallback(() => {
       if (userId === undefined) return undefined;
       let current = true;
       void Promise.all([personalFoods(db, userId), recipes(db, userId), savedMeals(db, userId)])
-        .then(([list, recipeRows, mealRows]) => {
-          if (!current) return;
-          setFoods(list);
-          setRecipeList(recipeRows);
-          setMealList(mealRows);
-          setFailed(false);
+        .then(([foods, recipeRows, meals]) => {
+          if (current) setPantry({ foods, recipes: recipeRows, meals });
         })
         .catch((error: unknown) => {
           console.error('Dispensa non letta', error);
-          if (!current) return;
-          setFoods([]);
-          setRecipeList([]);
-          setMealList([]);
-          setFailed(true);
+          if (current) setPantry(null);
         });
       return () => {
         current = false;
@@ -63,133 +79,170 @@ export default function PantryScreen() {
     }, [db, userId]),
   );
 
-  const sections = [
-    ...(recipeList.length > 0 ? [{ key: 'ricette', title: 'Ricette', data: recipeList }] : []),
-    ...(mealList.length > 0 ? [{ key: 'pasti', title: 'Pasti salvati', data: mealList }] : []),
-    ...(foods && foods.length > 0
-      ? [{ key: 'alimenti', title: 'I tuoi alimenti', data: foods }]
-      : []),
-  ];
+  function create() {
+    if (selected === 'foods') router.push('/nuovo-alimento');
+    else if (selected === 'recipes') {
+      // La bozza riparte vuota qui, senza contare sulla pulizia dell'editor.
+      startDraft();
+      router.push('/ricetta');
+    } else {
+      // L'id c'è già, ma il pasto si salva con la sua prima voce (RF-33).
+      router.push({ pathname: '/pasto/[id]', params: { id: newId(), nuovo: '1' } });
+    }
+  }
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader title="Dispensa" />
-      <SectionList<PersonalFood | RecipeListItem | SavedMealSummary>
+      <View style={styles.sections}>
+        <Segmented
+          label="Sezione della Dispensa"
+          options={PANTRY_SECTIONS.map(({ key, tab }) => ({ key, label: tab }))}
+          selectedKey={selected}
+          onSelect={(key) => setSelected(key as PantrySectionKey)}
+        />
+      </View>
+      <FlatList
+        // Una lista per sezione: cambiando sezione si riparte dall'alto.
+        key={selected}
         contentContainerStyle={styles.content}
-        sections={sections}
-        keyExtractor={(item) => item.id}
+        data={pantry ? itemsOf(pantry, selected) : []}
+        keyExtractor={idOf}
         testID="dispensa"
-        stickySectionHeadersEnabled={false}
         ListHeaderComponent={
-          <View style={styles.buttons}>
-            <View style={styles.button}>
-              <Button label="Nuovo alimento" onPress={() => router.push('/nuovo-alimento')} />
+          <View style={styles.intro}>
+            <View style={styles.what}>
+              <TaraText variant="section" accessibilityRole="header">
+                {section.title}
+              </TaraText>
+              <TaraText color="textSecondary">{section.text}</TaraText>
             </View>
-            <View style={styles.button}>
-              <Button
-                label="Nuova ricetta"
-                kind="secondary"
-                testID="nuova-ricetta"
-                onPress={() => {
-                  // La bozza riparte vuota qui, senza contare sulla pulizia dell'editor.
-                  startDraft();
-                  router.push('/ricetta');
-                }}
-              />
-            </View>
+            <Button label={section.add} onPress={create} />
           </View>
         }
-        renderSectionHeader={({ section }) => (
-          <TaraText variant="bodyStrong" accessibilityRole="header" style={styles.section}>
-            {section.title}
-          </TaraText>
-        )}
         ListEmptyComponent={
-          foods ? (
+          pantry === undefined ? undefined : (
             <TaraText color="textSecondary" style={styles.empty}>
-              {failed
-                ? 'Il telefono non è riuscito a leggere i tuoi alimenti: riprova tornando qui.'
-                : "Qui trovi i prodotti che inserisci tu, le tue ricette e i pasti salvati: copi l'etichetta una volta, poi li cerchi come tutti gli altri."}
+              {pantry === null
+                ? 'Il telefono non è riuscito a leggere la Dispensa: riprova tornando qui.'
+                : section.empty}
             </TaraText>
-          ) : undefined
+          )
         }
-        renderItem={({ item, section }) => {
-          if (section.key === 'pasti') {
-            const meal = item as SavedMealSummary;
-            const count = foodCountLabel(meal.itemCount);
-            return (
-              <PressableScale
-                onPress={() => router.push({ pathname: '/pasto/[id]', params: { id: meal.id } })}
-                accessibilityLabel={`${meal.name}, pasto salvato, ${count}`}
-                style={[styles.row, { borderBottomColor: colors.border }]}
-              >
-                <View style={styles.text}>
-                  <TaraText numberOfLines={2}>{meal.name}</TaraText>
-                </View>
-                <TaraText variant="caption" color="textSecondary">
-                  {count}
-                </TaraText>
-              </PressableScale>
-            );
-          }
-          const isRecipe = section.key === 'ricette';
-          const recipeItem = item as RecipeListItem;
-          const food = item as PersonalFood;
-          // Di una ricetta il totale, lo stesso numero della sua scheda; di un alimento i
-          // valori per 100 g.
-          const kcal = formatAmount(
-            isRecipe ? amountFor(recipeItem.kcalPer100, recipeItem.totalWeightG) : food.kcal,
-            'kcal',
-          );
-          const size = isRecipe ? recipeSizeText(recipeItem) : null;
-          return (
-            <PressableScale
-              onPress={() => router.push({ pathname: '/alimento/[id]', params: { id: item.id } })}
-              accessibilityLabel={
-                size
-                  ? `${recipeItem.name}, ricetta, ${kcal} kcal in tutto, ${size.spoken}`
-                  : `${food.name}${food.brand ? `, ${food.brand}` : ''}, ${kcal} kcal per 100 ${food.baseUnit === 'ml' ? 'millilitri' : 'grammi'}`
-              }
-              style={[styles.row, { borderBottomColor: colors.border }]}
-            >
-              <View style={styles.text}>
-                <View style={styles.name}>
-                  <TaraText numberOfLines={2} style={styles.shrink}>
-                    {item.name}
-                  </TaraText>
-                  {isRecipe ? null : <StateTag state={food.state} />}
-                </View>
-                {!isRecipe && food.brand ? (
-                  <TaraText variant="minimum" color="textSecondary" numberOfLines={1}>
-                    {food.brand}
-                  </TaraText>
-                ) : null}
-                {size ? (
-                  <TaraText variant="minimum" color="textSecondary" numberOfLines={1}>
-                    {size.text}
-                  </TaraText>
-                ) : null}
-              </View>
-              <View style={styles.value}>
-                <TaraText variant="number">{kcal}</TaraText>
-                <TaraText variant="minimum" color="textSecondary">
-                  {isRecipe ? 'kcal in tutto' : `kcal/100 ${food.baseUnit}`}
-                </TaraText>
-              </View>
-            </PressableScale>
-          );
-        }}
+        renderItem={({ item }) => <PantryRow item={item} />}
       />
     </View>
   );
 }
 
+function PantryRow({ item }: { item: Item }) {
+  const router = useRouter();
+  if (item.kind === 'meal') {
+    const { meal } = item;
+    const content = savedMealContentLabel(meal);
+    // Se manca il valore di una voce il numero non c'è: sarebbe un totale falso.
+    const kcal = meal.kcal === null ? null : formatAmount(meal.kcal, 'kcal');
+    return (
+      <Row
+        name={meal.name}
+        detail={content}
+        value={kcal}
+        basis="kcal in tutto"
+        spoken={`${meal.name}, pasto salvato, ${content}${kcal === null ? '' : `, ${kcal} kcal in tutto`}`}
+        onPress={() => router.push({ pathname: '/pasto/[id]', params: { id: meal.id } })}
+      />
+    );
+  }
+  const open = (id: string) => router.push({ pathname: '/alimento/[id]', params: { id } });
+  if (item.kind === 'recipe') {
+    const { recipe } = item;
+    // Di una ricetta il totale, lo stesso numero della sua scheda; di un alimento i valori per
+    // 100 g.
+    const kcal = formatAmount(amountFor(recipe.kcalPer100, recipe.totalWeightG), 'kcal');
+    const size = recipeSizeText(recipe);
+    return (
+      <Row
+        name={recipe.name}
+        detail={size.text}
+        value={kcal}
+        basis="kcal in tutto"
+        spoken={`${recipe.name}, ricetta, ${kcal} kcal in tutto, ${size.spoken}`}
+        onPress={() => open(recipe.id)}
+      />
+    );
+  }
+  const { food } = item;
+  const kcal = formatAmount(food.kcal, 'kcal');
+  return (
+    <Row
+      name={food.name}
+      tag={<StateTag state={food.state} />}
+      detail={food.brand}
+      value={kcal}
+      basis={`kcal/100 ${food.baseUnit}`}
+      spoken={`${food.name}${food.brand ? `, ${food.brand}` : ''}, ${kcal} kcal per 100 ${food.baseUnit === 'ml' ? 'millilitri' : 'grammi'}`}
+      onPress={() => open(food.id)}
+    />
+  );
+}
+
+/** Una riga della Dispensa: nome e dettaglio a sinistra, le kcal e a cosa si riferiscono a destra. */
+function Row({
+  name,
+  tag,
+  detail,
+  value,
+  basis,
+  spoken,
+  onPress,
+}: {
+  name: string;
+  tag?: ReactNode;
+  detail: string | null;
+  /** null: il valore non si conosce e la riga non ha numero. */
+  value: string | null;
+  basis: string;
+  spoken: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityLabel={spoken}
+      style={[styles.row, { borderBottomColor: colors.border }]}
+    >
+      <View style={styles.text}>
+        <View style={styles.name}>
+          <TaraText numberOfLines={2} style={styles.shrink}>
+            {name}
+          </TaraText>
+          {tag}
+        </View>
+        {detail ? (
+          <TaraText variant="minimum" color="textSecondary" numberOfLines={2}>
+            {detail}
+          </TaraText>
+        ) : null}
+      </View>
+      {value === null ? null : (
+        <View style={styles.value}>
+          <TaraText variant="number">{value}</TaraText>
+          <TaraText variant="minimum" color="textSecondary">
+            {basis}
+          </TaraText>
+        </View>
+      )}
+    </PressableScale>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  sections: { paddingHorizontal: space.l, paddingTop: space.s, paddingBottom: space.m },
   content: { paddingBottom: space.xl },
-  buttons: { flexDirection: 'row', gap: space.s, padding: space.l },
-  button: { flex: 1 },
-  section: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.s },
+  intro: { paddingHorizontal: space.l, paddingBottom: space.m, gap: space.m },
+  what: { gap: space.xs },
   empty: { paddingHorizontal: space.l },
   row: {
     minHeight: touch.primary,

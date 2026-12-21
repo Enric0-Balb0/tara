@@ -55,6 +55,9 @@ export default function NewFoodScreen() {
     date?: string;
     plan?: string;
     ricetta?: string;
+    /** Per un pasto salvato (RF-33): il suo id e, se è ancora da creare, il nome. */
+    pasto?: string;
+    nomePasto?: string;
     /** Dallo scanner (RF-10): il barcode letto, il prodotto di Open Food Facts (JSON) o l'esito. */
     barcode?: string;
     prodotto?: string;
@@ -244,6 +247,8 @@ export default function NewFoodScreen() {
             ...(params.date ? { date: params.date } : {}),
             ...(params.plan ? { plan: params.plan } : {}),
             ...(params.ricetta ? { ricetta: params.ricetta } : {}),
+            ...(params.pasto ? { pasto: params.pasto } : {}),
+            ...(params.nomePasto ? { nomePasto: params.nomePasto } : {}),
           },
         });
       } else router.back();

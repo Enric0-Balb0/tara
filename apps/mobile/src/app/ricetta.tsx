@@ -34,12 +34,8 @@ import {
   updateRecipe,
 } from '@/data/recipesStore';
 import { useSession } from '@/data/SessionProvider';
-import {
-  entryPieceRule,
-  fullAmountText,
-  ingredientAmount,
-  spokenAmount,
-} from '@/domain/pieces';
+import { entryPieceRule, fullAmountText, ingredientAmount, spokenAmount } from '@/domain/pieces';
+import { RECIPE_TEXT } from '@/domain/pantry';
 import { MISSING_INGREDIENT_TEXT, recipeValues } from '@/domain/recipe';
 import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -278,6 +274,7 @@ export default function RecipeScreen() {
             keyboardShouldPersistTaps="handled"
             testID="ricetta"
           >
+            {id === undefined ? <TaraText color="textSecondary">{RECIPE_TEXT}</TaraText> : null}
             <View style={styles.field}>
               <TextField
                 label="Nome"

@@ -19,6 +19,8 @@ interface Props {
   disabled?: boolean;
   /** Mostra l'attesa al posto del testo e blocca il tocco, senza cambiare dimensione. */
   loading?: boolean;
+  /** Un testo lungo va su due righe invece di accorciarsi, con il testo grande su 320 dp. */
+  wrap?: boolean;
   accessibilityLabel?: string;
   testID?: string;
 }
@@ -30,6 +32,7 @@ export function Button({
   kind = 'primary',
   disabled = false,
   loading = false,
+  wrap = false,
   accessibilityLabel,
   testID,
 }: Props) {
@@ -48,14 +51,14 @@ export function Button({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       testID={testID}
-      style={shape}
+      style={[shape, wrap ? styles.wrap : null]}
     >
       {/* Il testo resta per tenere la larghezza; durante l'attesa lo copre l'indicatore. */}
       <TaraText
         variant="bodyStrong"
         color={textColor}
-        numberOfLines={1}
-        style={loading ? styles.hidden : null}
+        numberOfLines={wrap ? 2 : 1}
+        style={[wrap ? styles.centered : null, loading ? styles.hidden : null]}
       >
         {label}
       </TaraText>
@@ -82,6 +85,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  wrap: { height: undefined, minHeight: touch.primary, paddingVertical: space.xs },
+  centered: { textAlign: 'center' },
   hidden: { opacity: 0 },
   spinner: {
     position: 'absolute',

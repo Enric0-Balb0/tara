@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { getFood, replaceCatalog } from './catalogStore';
 import { addEntry, ensureMealSlots, entriesForDay, type EntryFood } from './diaryStore';
 import { createFood, deleteFood, type PersonalFoodInput, updateFood } from './foodsStore';
-import { createRecipe } from './recipesStore';
+import { createRecipe, deleteRecipe } from './recipesStore';
 import {
+  addToSavedMeal,
   createSavedMeal,
   deleteSavedMeal,
   logSavedMeal,
@@ -123,8 +124,8 @@ describe('elenco e isolamento', () => {
     await createSavedMeal(db, USER, 'Zeta', [OATS_ITEM], NOW);
     await createSavedMeal(db, USER, 'alfa', [OATS_ITEM, { ...OATS_ITEM, quantity: 20 }], NOW);
     expect(await savedMeals(db, USER)).toEqual([
-      expect.objectContaining({ name: 'alfa', itemCount: 2 }),
-      expect.objectContaining({ name: 'Zeta', itemCount: 1 }),
+      expect.objectContaining({ name: 'alfa', foodCount: 2, recipeCount: 0 }),
+      expect.objectContaining({ name: 'Zeta', foodCount: 1, recipeCount: 0 }),
     ]);
   });
 
@@ -138,7 +139,7 @@ describe('elenco e isolamento', () => {
     await updateSavedMealItem(db, OTHER, row!.id, { quantity: 999 }, NOW);
     await removeSavedMealItem(db, OTHER, row!.id, NOW);
     expect(await savedMeals(db, USER)).toEqual([
-      expect.objectContaining({ name: 'Mio', itemCount: 1 }),
+      expect.objectContaining({ name: 'Mio', foodCount: 1 }),
     ]);
     expect((await savedMealItems(db, USER, id))[0]!.quantity).toBe(50);
     const logged = await logSavedMeal(db, {
@@ -150,6 +151,191 @@ describe('elenco e isolamento', () => {
       now: NOW,
     });
     expect(logged).toBe(0);
+  });
+});
+
+describe('che cosa contiene un pasto (RF-30)', () => {
+  const item = (foodId: string, foodName: string, quantity: number) => ({
+    foodId,
+    foodName,
+    foodState: 'raw' as const,
+    quantity,
+    unit: 'g' as const,
+  });
+
+  async function pancake(): Promise<string> {
+    return createRecipe(
+      db,
+      USER,
+      {
+        name: 'Pancake',
+        yield: { mode: 'portions', portions: 2 },
+        items: [{ foodId: oats, gramsRaw: 200 }],
+      },
+      NOW,
+    );
+  }
+
+  it('distingue le ricette dagli alimenti, nel conto e voce per voce', async () => {
+    const recipe = await pancake();
+    const id = await createSavedMeal(
+      db,
+      USER,
+      'Colazione',
+      [item(oats, 'Avena', 50), item(recipe, 'Pancake', 100), item(oats, 'Avena', 10)],
+      NOW,
+    );
+    expect(await savedMeals(db, USER)).toEqual([
+      expect.objectContaining({ foodCount: 2, recipeCount: 1 }),
+    ]);
+    expect((await savedMealItems(db, USER, id)).map((i) => i.isRecipe)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    // Una ricetta eliminata resta una ricetta, non diventa un alimento.
+    await deleteRecipe(db, USER, recipe, ms(10));
+    expect(await savedMeals(db, USER)).toEqual([
+      expect.objectContaining({ foodCount: 2, recipeCount: 1 }),
+    ]);
+  });
+
+  it('somma le kcal di alimenti e ricette', async () => {
+    const recipe = await pancake();
+    await createSavedMeal(
+      db,
+      USER,
+      'Colazione',
+      [item(oats, 'Avena', 50), item(recipe, 'Pancake', 100)],
+      NOW,
+    );
+    // L'avena ha 372 kcal per 100 g, e la ricetta è solo avena: 186 + 372.
+    expect((await savedMeals(db, USER))[0]!.kcal).toBeCloseTo(558);
+  });
+
+  it('senza le kcal di una voce il totale manca, non è un minimo né zero', async () => {
+    const unknown = await createFood(
+      db,
+      USER,
+      { ...OATS, name: 'Senza kcal', values: { protein_g: 10 } },
+      NOW,
+    );
+    await createSavedMeal(
+      db,
+      USER,
+      'Colazione',
+      [item(oats, 'Avena', 50), item(unknown, 'Senza kcal', 50)],
+      NOW,
+    );
+    expect((await savedMeals(db, USER))[0]!.kcal).toBeNull();
+  });
+
+  it('il totale manca anche con una voce eliminata, sparita, o senza voci', async () => {
+    const extra = await createFood(db, USER, { ...OATS, name: 'Altro' }, NOW);
+    await createSavedMeal(db, USER, 'A', [item(extra, 'Altro', 50)], NOW);
+    await createSavedMeal(db, USER, 'B', [item('non-esiste', 'Sparito', 50)], NOW);
+    await createSavedMeal(db, USER, 'C', [], NOW);
+    expect((await savedMeals(db, USER)).map((m) => m.kcal)).toEqual([186, null, null]);
+    await deleteFood(db, USER, extra, ms(10));
+    expect((await savedMeals(db, USER)).map((m) => m.kcal)).toEqual([null, null, null]);
+  });
+});
+
+describe('addToSavedMeal (RF-33)', () => {
+  const MEAL = '0195f1a2-0000-7000-8000-0000000000aa';
+  const rows = () => db.getAllAsync<{ id: string }>('SELECT id FROM saved_meal');
+
+  it('la prima voce crea il pasto con il suo nome, le altre vanno in fondo', async () => {
+    const meal = { userId: USER, savedMealId: MEAL, newName: ' Post allenamento ' };
+    await addToSavedMeal(db, { ...meal, item: { ...OATS_ITEM, foodId: oats }, now: NOW });
+    await addToSavedMeal(db, {
+      ...meal,
+      item: {
+        foodId: 'albume-crudo',
+        foodName: "Albume d'uovo",
+        foodState: 'raw',
+        quantity: 66,
+        pieces: { count: 2, name: 'uovo' },
+        unit: 'g',
+      },
+      // Stesso istante: l'ordine lo tiene la posizione.
+      now: NOW,
+    });
+    expect(await savedMeals(db, USER)).toEqual([
+      expect.objectContaining({ id: MEAL, name: 'Post allenamento', foodCount: 2 }),
+    ]);
+    expect(
+      (await savedMealItems(db, USER, MEAL)).map((i) => [i.foodId, i.quantity, i.pieces]),
+    ).toEqual([
+      [oats, 50, null],
+      ['albume-crudo', 66, { count: 2, name: 'uovo' }],
+    ]);
+  });
+
+  it("aggiunge in fondo a un pasto che c'è già, anche dopo averne tolto una voce", async () => {
+    const id = await createSavedMeal(
+      db,
+      USER,
+      'Colazione',
+      [OATS_ITEM, { ...OATS_ITEM, quantity: 10 }],
+      NOW,
+    );
+    const [first] = await savedMealItems(db, USER, id);
+    await removeSavedMealItem(db, USER, first!.id, ms(10));
+    await addToSavedMeal(db, {
+      userId: USER,
+      savedMealId: id,
+      item: { ...OATS_ITEM, quantity: 99 },
+      now: ms(20),
+    });
+    expect((await savedMealItems(db, USER, id)).map((i) => i.quantity)).toEqual([10, 99]);
+    // Il nome non cambia: `newName` vale solo per un pasto che non c'è ancora.
+    await addToSavedMeal(db, {
+      userId: USER,
+      savedMealId: id,
+      newName: 'Altro nome',
+      item: OATS_ITEM,
+      now: ms(30),
+    });
+    expect((await savedMeals(db, USER)).map((m) => m.name)).toEqual(['Colazione']);
+  });
+
+  it('senza nome un pasto nuovo non nasce, nemmeno a metà', async () => {
+    const add = (newName?: string) =>
+      addToSavedMeal(db, { userId: USER, savedMealId: MEAL, newName, item: OATS_ITEM, now: NOW });
+    await expect(add()).rejects.toThrow(/Pasto salvato non trovato/);
+    await expect(add('  ')).rejects.toThrow(/saved_meal_name_not_blank/);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('se la voce non si può salvare non resta un pasto vuoto', async () => {
+    await expect(
+      addToSavedMeal(db, {
+        userId: USER,
+        savedMealId: MEAL,
+        newName: 'Vuoto',
+        item: { ...OATS_ITEM, quantity: 0 },
+        now: NOW,
+      }),
+    ).rejects.toThrow(/saved_meal_item_quantity_positive/);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('non tocca un pasto eliminato né quello di un altro utente', async () => {
+    const mine = await createSavedMeal(db, USER, 'Mio', [OATS_ITEM], NOW);
+    const add = (userId: string) =>
+      addToSavedMeal(db, {
+        userId,
+        savedMealId: mine,
+        newName: 'Mio',
+        item: OATS_ITEM,
+        now: ms(10),
+      });
+    await expect(add(OTHER)).rejects.toThrow(/Pasto salvato non trovato/);
+    expect(await savedMealItems(db, USER, mine)).toHaveLength(1);
+    await deleteSavedMeal(db, USER, mine, ms(5));
+    await expect(add(USER)).rejects.toThrow(/Pasto salvato non trovato/);
+    expect(await savedMeals(db, USER)).toEqual([]);
   });
 });
 
@@ -167,7 +353,7 @@ describe('modifica', () => {
     await updateSavedMealItem(db, USER, first!.id, { quantity: 75 }, NOW);
     await removeSavedMealItem(db, USER, second!.id, NOW);
     expect(await savedMeals(db, USER)).toEqual([
-      expect.objectContaining({ name: 'Colazione 2', itemCount: 1 }),
+      expect.objectContaining({ name: 'Colazione 2', foodCount: 1 }),
     ]);
     expect((await savedMealItems(db, USER, id)).map((i) => i.quantity)).toEqual([75]);
   });

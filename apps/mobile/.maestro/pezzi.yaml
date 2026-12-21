@@ -1,6 +1,7 @@
 # Quantità a pezzi (RF-41; serve il backend per il primo download): la prima volta dico che un
 # uovo di albume pesa 33 g e ne registro 2 a pranzo; porto la voce a 1,5; riaprendo il foglio è
-# già a pezzi, e cambiando il peso a 35 g la voce registrata resta com'era; nel piano ne metto 3.
+# già a pezzi, e cambiando il peso a 35 g la voce registrata resta com'era; nel piano ne metto 3,
+# in un pasto salvato nuovo 2.
 appId: com.enricobalbo.tara
 name: Quantità a pezzi
 tags:
@@ -167,3 +168,44 @@ tags:
     env:
       ELEMENTO: "Albume d'uovo, 3 uova, 105 grammi, .*"
 - takeScreenshot: screenshots/pezzi-piano
+
+# In un pasto salvato creato da zero (RF-33): 2 uova, con i pezzi.
+- tapOn:
+    id: tab-dispensa
+    retryTapIfNoChange: true
+- tapOn: Pasti
+- tapOn: Nuovo pasto
+- extendedWaitUntil:
+    visible:
+      id: campo-nome-pasto
+    timeout: 10000
+- tapOn:
+    id: campo-nome-pasto
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-nome-pasto
+      TESTO: Uova
+- hideKeyboard
+- tapOn:
+    id: aggiungi-al-pasto
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+- tapOn:
+    text: "Albume d'uovo"
+    index: 0
+- extendedWaitUntil:
+    visible: Aggiungi al pasto salvato
+    timeout: 10000
+- tapOn:
+    id: aggiungi-alimento
+- tapOn:
+    id: tasto-2
+- tapOn: Aggiungi 2 uova, 70 grammi
+- extendedWaitUntil:
+    visible: "Albume d'uovo, 2 uova, 70 grammi. Modifica"
+    timeout: 10000
+- takeScreenshot: screenshots/pezzi-pasto-salvato

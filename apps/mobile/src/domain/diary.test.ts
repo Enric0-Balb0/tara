@@ -7,7 +7,6 @@ import {
   dayHeading,
   shortDayLabel,
   defaultSavedMealName,
-  foodCountLabel,
   entryAmount,
   formatTotal,
   mealPlanStatus,
@@ -111,12 +110,6 @@ describe('date', () => {
   it('defaultSavedMealName propone «Pranzo del 21 novembre», senza giorno della settimana', () => {
     expect(defaultSavedMealName('Pranzo', '2026-11-21')).toBe('Pranzo del 21 novembre');
     expect(defaultSavedMealName('Cena', '2026-02-28')).toBe('Cena del 28 febbraio');
-  });
-
-  it('foodCountLabel accorda il numero degli alimenti', () => {
-    expect(foodCountLabel(1)).toBe('1 alimento');
-    expect(foodCountLabel(0)).toBe('0 alimenti');
-    expect(foodCountLabel(3)).toBe('3 alimenti');
   });
 
   it('defaultSavedMealName elide davanti a 8 e 11 e scrive il primo del mese come 1°', () => {
