@@ -1,6 +1,6 @@
 # Smoke test: l'app si avvia su Oggi, le quattro tab aprono la schermata giusta, ognuna con
-# la sua intestazione (titolo grande, niente intestazione nativa), e il profilo si apre
-# dall'intestazione di Oggi. Si entra con subflows/accedi.yaml (EMAIL, OTP).
+# la sua intestazione (titolo grande, niente intestazione nativa), la Dispensa vuota ha le sue
+# tre sezioni, e il profilo si apre dall'intestazione di Oggi. Si entra con subflows/accedi.yaml (EMAIL, OTP).
 appId: com.enricobalbo.tara
 name: Navigazione tra le tab
 tags:
@@ -29,6 +29,14 @@ tags:
     retryTapIfNoChange: true
 - assertVisible: Nuovo alimento
 - takeScreenshot: screenshots/dispensa-vuota
+# Anche vuote, le sezioni dicono che cosa contengono e hanno il loro pulsante.
+- tapOn: Ricette
+- assertVisible: Alimenti con i loro grammi, uniti in un piatto solo.
+- assertVisible: Nuova ricetta
+- tapOn: Pasti
+- assertVisible: Alimenti e ricette che mangi insieme, da registrare con un tocco.
+- assertVisible: Nuovo pasto
+- takeScreenshot: screenshots/dispensa-pasti-vuota
 
 # Le tab per id, ritoccando se lo schermo non cambia: a volte il primo tocco si perde.
 - tapOn:

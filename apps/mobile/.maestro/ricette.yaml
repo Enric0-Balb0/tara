@@ -21,13 +21,14 @@ tags:
 - tapOn:
     id: tab-dispensa
     retryTapIfNoChange: true
-- tapOn:
-    id: nuova-ricetta
+- tapOn: Ricette
+- tapOn: Nuova ricetta
 - extendedWaitUntil:
     visible:
       id: campo-nome-ricetta
     timeout: 10000
 - assertVisible: Nuova ricetta
+- assertVisible: Alimenti con i loro grammi, uniti in un piatto solo.
 - tapOn:
     id: campo-nome-ricetta
 - runFlow:
@@ -117,9 +118,8 @@ tags:
 
 # La ricetta compare nella Dispensa, con il totale e le porzioni.
 - extendedWaitUntil:
-    visible: Ricette
+    visible: 'Pancake, ricetta, .* kcal in tutto, 4 porzioni da 60 grammi'
     timeout: 10000
-- assertVisible: 'Pancake, ricetta, .* kcal in tutto, 4 porzioni da 60 grammi'
 - takeScreenshot: screenshots/dispensa-ricette
 
 # La scheda: tutta la ricetta, una porzione, il resto con un tocco; poi gli ingredienti.
@@ -180,6 +180,7 @@ tags:
     timeout: 10000
 - takeScreenshot: screenshots/oggi-pancake
 
+# La Dispensa è rimasta su "Ricette".
 # Modifica: il terzo ingrediente (altri 100 g di albume) si sceglie dalla ricerca e
 # l'editor, tornando, è ancora "Modifica ricetta" della stessa ricetta.
 - tapOn:

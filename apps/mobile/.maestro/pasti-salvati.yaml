@@ -1,7 +1,8 @@
-# Pasti salvati (RF-30, RF-31, RF-32; serve il backend per l'accesso e il primo download):
+# Pasti salvati (RF-30, RF-31, RF-32, RF-33; serve il backend per l'accesso e il primo download):
 # oggi registro 200 g di albume a pranzo e lo salvo come "Pranzo leggero"; ieri, dalla
 # ricerca vuota di "Aggiungi a Pranzo", lo registro con un tocco cambiando i grammi a 150;
-# nella Dispensa il pasto salvato c'è, con i 200 g di partenza.
+# nella Dispensa il pasto salvato c'è, con i 200 g di partenza. Poi creo la ricetta "Pancake" e,
+# da zero, il pasto "Colazione tipo" con un alimento e la ricetta, e lo registro a cena.
 appId: com.enricobalbo.tara
 name: Pasti salvati
 tags:
@@ -126,12 +127,12 @@ tags:
 - tapOn:
     id: tab-dispensa
     retryTapIfNoChange: true
+- tapOn: Pasti
 - extendedWaitUntil:
-    visible: Pasti salvati
+    visible: 'Pranzo leggero, pasto salvato, 1 alimento, 96 kcal in tutto'
     timeout: 10000
-- assertVisible: 'Pranzo leggero, pasto salvato, 1 alimento'
 - takeScreenshot: screenshots/dispensa-pasti-salvati
-- tapOn: 'Pranzo leggero, pasto salvato, 1 alimento'
+- tapOn: 'Pranzo leggero, pasto salvato, 1 alimento, .*'
 - extendedWaitUntil:
     visible:
       id: campo-nome-pasto
@@ -146,3 +147,206 @@ tags:
     timeout: 10000
 - tapOn: Annulla
 - assertVisible: "Albume d'uovo, 200 grammi. Modifica"
+
+# Una ricetta da mettere nel pasto: Pancake, 200 g di albume, una porzione.
+- tapOn: Indietro
+- extendedWaitUntil:
+    visible: Nuovo pasto
+    timeout: 10000
+- tapOn: Ricette
+- tapOn: Nuova ricetta
+- extendedWaitUntil:
+    visible:
+      id: campo-nome-ricetta
+    timeout: 10000
+- tapOn:
+    id: campo-nome-ricetta
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-nome-ricetta
+      TESTO: Pancake
+- hideKeyboard
+- tapOn:
+    id: aggiungi-ingrediente
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 20000
+- tapOn:
+    text: "Albume d'uovo, .*kcal e .*"
+    index: 0
+- extendedWaitUntil:
+    visible: Aggiungi alla ricetta
+    timeout: 10000
+- tapOn:
+    id: aggiungi-alimento
+- tapOn:
+    id: tasto-2
+- tapOn:
+    id: tasto-0
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 200 grammi
+- extendedWaitUntil:
+    visible: "Albume d'uovo, 200 grammi. Modifica"
+    timeout: 10000
+- tapOn:
+    id: salva-ricetta
+- extendedWaitUntil:
+    visible: 'Pancake, ricetta, .* kcal in tutto, 200 grammi'
+    timeout: 10000
+
+# Un pasto nuovo chiede il nome; tornando indietro senza voci non resta niente.
+- tapOn: Pasti
+- tapOn: Nuovo pasto
+- extendedWaitUntil:
+    visible:
+      id: campo-nome-pasto
+    timeout: 10000
+- assertVisible: Alimenti e ricette che mangi insieme, da registrare con un tocco.
+- hideKeyboard
+- tapOn:
+    id: aggiungi-al-pasto
+- assertVisible: Scrivi il nome del pasto.
+- tapOn:
+    id: campo-nome-pasto
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-nome-pasto
+      TESTO: Vuoto
+- hideKeyboard
+- tapOn: Indietro
+- extendedWaitUntil:
+    visible: Nuovo pasto
+    timeout: 10000
+- assertVisible: 'Pranzo leggero, pasto salvato, 1 alimento, .*'
+- assertNotVisible: 'Vuoto, pasto salvato, .*'
+
+# "Colazione tipo": il primo alimento lo salva.
+- tapOn: Nuovo pasto
+- extendedWaitUntil:
+    visible:
+      id: campo-nome-pasto
+    timeout: 10000
+- tapOn:
+    id: campo-nome-pasto
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-nome-pasto
+      TESTO: Colazione tipo
+- hideKeyboard
+- takeScreenshot: screenshots/nuovo-pasto
+- tapOn:
+    id: aggiungi-al-pasto
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 20000
+- tapOn:
+    text: "Albume d'uovo, .*kcal e .*"
+    index: 0
+- extendedWaitUntil:
+    visible: Aggiungi al pasto salvato
+    timeout: 10000
+- tapOn:
+    id: aggiungi-alimento
+- tapOn:
+    id: tasto-1
+- tapOn:
+    id: tasto-0
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 100 grammi
+- extendedWaitUntil:
+    visible: "Albume d'uovo, 100 grammi. Modifica"
+    timeout: 10000
+- assertVisible: Pasto salvato
+
+# Al pasto che ora c'è si aggiunge la ricetta: stessa ricerca, che non propone altri pasti.
+- tapOn:
+    id: aggiungi-al-pasto
+- extendedWaitUntil:
+    visible:
+      id: campo-ricerca
+    timeout: 10000
+- assertNotVisible: 'Pranzo leggero, pasto salvato, .*'
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: pancake
+- extendedWaitUntil:
+    visible: 'Pancake, ricetta, .*kcal e .* in tutto, 200 grammi'
+    timeout: 10000
+- tapOn:
+    text: 'Pancake, ricetta, .*kcal e .*'
+    index: 0
+- extendedWaitUntil:
+    visible: Aggiungi al pasto salvato
+    timeout: 10000
+# Scegliendo una voce la ricetta non si copia: la copia perderebbe il pasto.
+- assertNotVisible:
+    id: duplica-ricetta
+- tapOn:
+    id: aggiungi-alimento
+- tapOn:
+    id: tasto-1
+- tapOn:
+    id: tasto-5
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 150 grammi
+- extendedWaitUntil:
+    visible: 'Pancake, ricetta, 150 grammi. Modifica'
+    timeout: 10000
+- assertVisible: "Albume d'uovo, 100 grammi. Modifica"
+- takeScreenshot: screenshots/pasto-con-ricetta
+
+# In Dispensa si vede che cosa contiene, con le kcal di tutto il pasto.
+- tapOn: Indietro
+- extendedWaitUntil:
+    visible: 'Colazione tipo, pasto salvato, 1 alimento e 1 ricetta, 120 kcal in tutto'
+    timeout: 10000
+- takeScreenshot: screenshots/dispensa-pasto-con-ricetta
+
+# In Oggi (ancora su ieri) si registra a cena: due voci in un tocco.
+- tapOn:
+    id: tab-oggi
+    retryTapIfNoChange: true
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Cena
+- extendedWaitUntil:
+    visible: 'Colazione tipo, pasto salvato, 1 alimento e 1 ricetta'
+    timeout: 10000
+- tapOn: 'Colazione tipo, pasto salvato, 1 alimento e 1 ricetta'
+- extendedWaitUntil:
+    visible:
+      id: registra-pasto-salvato
+    timeout: 10000
+- assertVisible: 1 alimento e 1 ricetta
+- assertVisible: 'Pancake, ricetta, 150 grammi. Modifica'
+- assertVisible: Registra a Cena
+- takeScreenshot: screenshots/registra-pasto-con-ricetta
+- tapOn:
+    id: registra-pasto-salvato
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Pancake, 150 grammi, .*'
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, 100 grammi, .*'
