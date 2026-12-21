@@ -31,7 +31,7 @@ L'app sostituisce la versione gratuita di FatSecret per il tracciamento della di
 | Alimento generico | Alimento senza marca preso da una tabella di composizione, es. "albume d'uovo crudo". |
 | Prodotto di marca | Alimento confezionato, da barcode o etichetta, collegato al suo alimento generico. |
 | Ricetta | Alimento composto da ingredienti con grammature a crudo, es. "pancake1". |
-| Pasto salvato | Gruppo di voci da registrare insieme, es. "colazione solita". |
+| Pasto salvato | Alimenti e ricette che si mangiano insieme, da registrare con un tocco, es. "colazione solita". |
 | Voce di diario | Un alimento registrato con quantità, data e slot pasto. |
 | Slot pasto | Posizione nella giornata (pasto 1…n), con numero e nomi configurabili. |
 | Piano | Per ogni tipo di giornata, i pasti con alimenti e grammi decisi dall'utente o dal suo coach; il diario del giorno parte da qui. |
@@ -84,7 +84,10 @@ Un nuovo prodotto entra nel catalogo da barcode, foto dell'etichetta o inserimen
 
 ## Ricette e pasti salvati
 
-Una ricetta è un alimento composto e si registra come qualsiasi altro alimento; un pasto salvato è un gruppo di voci da registrare insieme.
+Sono due cose diverse, dette con le stesse parole in tutta l'app (chiesto da Enrico il 21/12/2026):
+
+- **Ricetta**: alimenti con i loro grammi, uniti in un piatto solo. Le sue voci si chiamano ingredienti. È un alimento composto e si registra come qualsiasi altro alimento.
+- **Pasto salvato**: alimenti e ricette che si mangiano insieme, da registrare con un tocco. Le sue voci sono alimenti e ricette, mai altri pasti salvati.
 
 ### Ricette
 
@@ -107,8 +110,11 @@ Un ingrediente liquido si inserisce in ml e la ricetta lo somma come se 1 ml pes
 | RF-30 | Pasto salvato con nome e lista di voci (alimenti o ricette con quantità). | M | F1 |
 | RF-31 | Registrazione con un tap, con quantità modificabili prima di confermare. | M | F1 |
 | RF-32 | Creazione di un pasto salvato a partire da un pasto già registrato nel diario. | S | F1 |
+| RF-33 | Creazione di un pasto salvato da zero, dalla Dispensa: nome, poi alimenti e ricette scelti dalla ricerca, in grammi o a pezzi (RF-41). Alimenti e ricette si aggiungono anche a un pasto salvato che c'è già. | M | F1 |
 
-Scelte: le voci del pasto salvato tengono alimento, stato, quantità (con i pezzi, se si è contato così) e unità, non i valori nutrizionali, che si leggono dall'alimento nel momento della registrazione (poi la voce di diario ha il suo snapshot). Un alimento che non c'è più o è stato eliminato si salta: il foglio lo segna "non c'è più" e, a registrazione fatta, si dice quante voci sono state saltate; se non ne resta nessuna non si registra niente. Cambiare la quantità nel foglio vale solo per quella registrazione e non modifica il pasto salvato (si modifica dalla Dispensa). Dalla ricerca vuota i pasti salvati si offrono solo arrivando da un pasto di Oggi, non dal piano né dalla scelta di un ingrediente.
+Scelte: le voci del pasto salvato tengono alimento, stato, quantità (con i pezzi, se si è contato così) e unità, non i valori nutrizionali, che si leggono dall'alimento nel momento della registrazione (poi la voce di diario ha il suo snapshot). Un alimento che non c'è più o è stato eliminato si salta: il foglio lo segna "non c'è più" e, a registrazione fatta, si dice quante voci sono state saltate; se non ne resta nessuna non si registra niente. Cambiare la quantità nel foglio vale solo per quella registrazione e non modifica il pasto salvato (si modifica dalla Dispensa). Dalla ricerca vuota i pasti salvati si offrono solo arrivando da un pasto di Oggi, non dal piano né dalla scelta di un ingrediente o di una voce di un altro pasto.
+
+Un pasto creato da zero (RF-33) si salva con la sua prima voce: se si torna indietro prima, non resta un pasto vuoto. Poi ogni voce si salva appena aggiunta. Un pasto salvato dice sempre che cosa contiene, "2 alimenti e 1 ricetta", e in Dispensa le kcal di tutto il pasto con i valori di adesso; se a una voce manca il valore, o l'alimento non c'è più, il totale non si mostra.
 
 ## Diario, obiettivi, acqua e integratori
 
