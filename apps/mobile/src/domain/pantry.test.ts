@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { contentOf, savedMealContentLabel, spokenItemName } from './pantry';
+import {
+  contentOf,
+  PANTRY_SECTIONS,
+  RECIPE_TEXT,
+  SAVED_MEAL_TEXT,
+  savedMealContentLabel,
+  spokenItemName,
+} from './pantry';
 
 describe('contenuto di un pasto salvato (RF-30)', () => {
   it('conta alimenti e ricette, al singolare e al plurale', () => {
@@ -31,5 +38,19 @@ describe('contenuto di un pasto salvato (RF-30)', () => {
   it('il lettore dello schermo dice quale voce è una ricetta', () => {
     expect(spokenItemName({ foodName: 'Pancake', isRecipe: true })).toBe('Pancake, ricetta');
     expect(spokenItemName({ foodName: 'Avena', isRecipe: false })).toBe('Avena');
+  });
+});
+
+describe('sezioni della Dispensa', () => {
+  it('sono sempre tre, ognuna con la frase che la spiega e il suo pulsante', () => {
+    expect(PANTRY_SECTIONS.map(({ title, add }) => [title, add])).toEqual([
+      ['I tuoi alimenti', 'Nuovo alimento'],
+      ['Ricette', 'Nuova ricetta'],
+      ['Pasti salvati', 'Nuovo pasto'],
+    ]);
+    // Le stesse parole dell'editor della ricetta e del pasto nuovo.
+    const textOf = (key: string) => PANTRY_SECTIONS.find((section) => section.key === key)?.text;
+    expect(textOf('recipes')).toBe(RECIPE_TEXT);
+    expect(textOf('meals')).toBe(SAVED_MEAL_TEXT);
   });
 });
