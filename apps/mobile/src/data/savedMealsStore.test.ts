@@ -5,6 +5,7 @@ import { addEntry, ensureMealSlots, entriesForDay, type EntryFood } from './diar
 import { createFood, deleteFood, type PersonalFoodInput, updateFood } from './foodsStore';
 import { createRecipe, deleteRecipe } from './recipesStore';
 import {
+  addToSavedMeal,
   createSavedMeal,
   deleteSavedMeal,
   logSavedMeal,
@@ -237,6 +238,104 @@ describe('che cosa contiene un pasto (RF-30)', () => {
     expect((await savedMeals(db, USER)).map((m) => m.kcal)).toEqual([186, null, null]);
     await deleteFood(db, USER, extra, ms(10));
     expect((await savedMeals(db, USER)).map((m) => m.kcal)).toEqual([null, null, null]);
+  });
+});
+
+describe('addToSavedMeal (RF-33)', () => {
+  const MEAL = '0195f1a2-0000-7000-8000-0000000000aa';
+  const rows = () => db.getAllAsync<{ id: string }>('SELECT id FROM saved_meal');
+
+  it('la prima voce crea il pasto con il suo nome, le altre vanno in fondo', async () => {
+    const meal = { userId: USER, savedMealId: MEAL, newName: ' Post allenamento ' };
+    await addToSavedMeal(db, { ...meal, item: { ...OATS_ITEM, foodId: oats }, now: NOW });
+    await addToSavedMeal(db, {
+      ...meal,
+      item: {
+        foodId: 'albume-crudo',
+        foodName: "Albume d'uovo",
+        foodState: 'raw',
+        quantity: 66,
+        pieces: { count: 2, name: 'uovo' },
+        unit: 'g',
+      },
+      // Stesso istante: l'ordine lo tiene la posizione.
+      now: NOW,
+    });
+    expect(await savedMeals(db, USER)).toEqual([
+      expect.objectContaining({ id: MEAL, name: 'Post allenamento', foodCount: 2 }),
+    ]);
+    expect(
+      (await savedMealItems(db, USER, MEAL)).map((i) => [i.foodId, i.quantity, i.pieces]),
+    ).toEqual([
+      [oats, 50, null],
+      ['albume-crudo', 66, { count: 2, name: 'uovo' }],
+    ]);
+  });
+
+  it("aggiunge in fondo a un pasto che c'è già, anche dopo averne tolto una voce", async () => {
+    const id = await createSavedMeal(
+      db,
+      USER,
+      'Colazione',
+      [OATS_ITEM, { ...OATS_ITEM, quantity: 10 }],
+      NOW,
+    );
+    const [first] = await savedMealItems(db, USER, id);
+    await removeSavedMealItem(db, USER, first!.id, ms(10));
+    await addToSavedMeal(db, {
+      userId: USER,
+      savedMealId: id,
+      item: { ...OATS_ITEM, quantity: 99 },
+      now: ms(20),
+    });
+    expect((await savedMealItems(db, USER, id)).map((i) => i.quantity)).toEqual([10, 99]);
+    // Il nome non cambia: `newName` vale solo per un pasto che non c'è ancora.
+    await addToSavedMeal(db, {
+      userId: USER,
+      savedMealId: id,
+      newName: 'Altro nome',
+      item: OATS_ITEM,
+      now: ms(30),
+    });
+    expect((await savedMeals(db, USER)).map((m) => m.name)).toEqual(['Colazione']);
+  });
+
+  it('senza nome un pasto nuovo non nasce, nemmeno a metà', async () => {
+    const add = (newName?: string) =>
+      addToSavedMeal(db, { userId: USER, savedMealId: MEAL, newName, item: OATS_ITEM, now: NOW });
+    await expect(add()).rejects.toThrow(/Pasto salvato non trovato/);
+    await expect(add('  ')).rejects.toThrow(/saved_meal_name_not_blank/);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('se la voce non si può salvare non resta un pasto vuoto', async () => {
+    await expect(
+      addToSavedMeal(db, {
+        userId: USER,
+        savedMealId: MEAL,
+        newName: 'Vuoto',
+        item: { ...OATS_ITEM, quantity: 0 },
+        now: NOW,
+      }),
+    ).rejects.toThrow(/saved_meal_item_quantity_positive/);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('non tocca un pasto eliminato né quello di un altro utente', async () => {
+    const mine = await createSavedMeal(db, USER, 'Mio', [OATS_ITEM], NOW);
+    const add = (userId: string) =>
+      addToSavedMeal(db, {
+        userId,
+        savedMealId: mine,
+        newName: 'Mio',
+        item: OATS_ITEM,
+        now: ms(10),
+      });
+    await expect(add(OTHER)).rejects.toThrow(/Pasto salvato non trovato/);
+    expect(await savedMealItems(db, USER, mine)).toHaveLength(1);
+    await deleteSavedMeal(db, USER, mine, ms(5));
+    await expect(add(USER)).rejects.toThrow(/Pasto salvato non trovato/);
+    expect(await savedMeals(db, USER)).toEqual([]);
   });
 });
 

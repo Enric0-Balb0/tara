@@ -12,10 +12,17 @@ interface Props {
   value: string;
   onChangeText: (text: string) => void;
   autoFocus?: boolean;
+  /** Cosa si cerca: "Cerca un alimento", o anche una ricetta per un pasto salvato. */
+  label?: string;
 }
 
 /** Campo "Cerca un alimento": stessa forma della barra in basso, con il tasto per svuotarlo. */
-export function SearchField({ value, onChangeText, autoFocus = false }: Props) {
+export function SearchField({
+  value,
+  onChangeText,
+  autoFocus = false,
+  label = 'Cerca un alimento',
+}: Props) {
   const { colors } = useTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   return (
@@ -29,9 +36,9 @@ export function SearchField({ value, onChangeText, autoFocus = false }: Props) {
         value={value}
         onChangeText={onChangeText}
         autoFocus={autoFocus}
-        placeholder="Cerca un alimento"
+        placeholder={label}
         placeholderTextColor={colors.textSecondary}
-        accessibilityLabel="Cerca un alimento"
+        accessibilityLabel={label}
         returnKeyType="search"
         autoCapitalize="none"
         autoCorrect={false}

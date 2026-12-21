@@ -1,7 +1,8 @@
 /**
- * Pasti salvati (RF-30, RF-31, RF-32): un elenco con nome di alimenti e quantità, da registrare
- * nel diario in un tocco. Ogni riga è dell'utente e si cancella solo logicamente. Le voci non
- * tengono i valori nutrizionali: registrando si leggono dall'alimento di adesso (snapshot).
+ * Pasti salvati (RF-30, RF-31, RF-32, RF-33): un elenco con nome di alimenti e ricette, ognuno
+ * con la sua quantità, da registrare nel diario in un tocco. Ogni riga è dell'utente e si
+ * cancella solo logicamente. Le voci non tengono i valori nutrizionali: registrando si leggono
+ * dall'alimento di adesso (snapshot).
  */
 
 import type { BaseUnit, FoodState } from '@/domain/food';
@@ -70,39 +71,96 @@ export async function createSavedMeal(
   items: readonly SavedMealItemInput[],
   now: Date,
 ): Promise<string> {
-  const stamp = now.toISOString();
   const id = newId(now.getTime());
   await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      `INSERT INTO saved_meal (id, user_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
-      id,
-      userId,
-      name.trim(),
-      stamp,
-      stamp,
-    );
+    await insertMeal(db, userId, id, name, now);
     for (const [position, item] of items.entries()) {
-      await db.runAsync(
-        `INSERT INTO saved_meal_item (id, user_id, saved_meal_id, food_id, food_name, food_state,
-           quantity, pieces, piece_name, unit, position, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        newId(now.getTime() + position),
-        userId,
-        id,
-        item.foodId,
-        item.foodName,
-        item.foodState,
-        item.quantity,
-        item.pieces?.count ?? null,
-        item.pieces?.name ?? null,
-        item.unit,
-        position,
-        stamp,
-        stamp,
-      );
+      await insertItem(db, userId, id, item, position, now);
     }
   });
   return id;
+}
+
+async function insertMeal(
+  db: SqlDatabase,
+  userId: string,
+  id: string,
+  name: string,
+  now: Date,
+): Promise<void> {
+  const stamp = now.toISOString();
+  await db.runAsync(
+    `INSERT INTO saved_meal (id, user_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+    id,
+    userId,
+    name.trim(),
+    stamp,
+    stamp,
+  );
+}
+
+async function insertItem(
+  db: SqlDatabase,
+  userId: string,
+  savedMealId: string,
+  item: SavedMealItemInput,
+  position: number,
+  now: Date,
+): Promise<void> {
+  const stamp = now.toISOString();
+  await db.runAsync(
+    `INSERT INTO saved_meal_item (id, user_id, saved_meal_id, food_id, food_name, food_state,
+       quantity, pieces, piece_name, unit, position, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    newId(now.getTime() + position),
+    userId,
+    savedMealId,
+    item.foodId,
+    item.foodName,
+    item.foodState,
+    item.quantity,
+    item.pieces?.count ?? null,
+    item.pieces?.name ?? null,
+    item.unit,
+    position,
+    stamp,
+    stamp,
+  );
+}
+
+/**
+ * Aggiunge una voce in fondo a un pasto salvato (RF-33). Un pasto creato da zero nasce qui, con
+ * la sua prima voce e il nome `newName`: finché è vuoto non è nel database, quindi tornando
+ * indietro non resta niente. `newName` non rinomina un pasto che c'è già. Tutto o niente; lancia
+ * un errore se il pasto è eliminato, di un altro utente, o non c'è e manca il nome.
+ */
+export async function addToSavedMeal(
+  db: SqlDatabase,
+  input: {
+    userId: string;
+    savedMealId: string;
+    newName?: string;
+    item: SavedMealItemInput;
+    now: Date;
+  },
+): Promise<void> {
+  const { userId, savedMealId, newName, item, now } = input;
+  await db.withTransactionAsync(async () => {
+    const meal = await db.getFirstAsync<{ user_id: string; deleted_at: string | null }>(
+      'SELECT user_id, deleted_at FROM saved_meal WHERE id = ?',
+      savedMealId,
+    );
+    if (meal === null && newName !== undefined) {
+      await insertMeal(db, userId, savedMealId, newName, now);
+    } else if (meal === null || meal.user_id !== userId || meal.deleted_at !== null) {
+      throw new Error('Pasto salvato non trovato per questo utente');
+    }
+    const last = await db.getFirstAsync<{ position: number | null }>(
+      'SELECT max(position) AS position FROM saved_meal_item WHERE saved_meal_id = ?',
+      savedMealId,
+    );
+    await insertItem(db, userId, savedMealId, item, (last?.position ?? -1) + 1, now);
+  });
 }
 
 /**

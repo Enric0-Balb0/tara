@@ -4,6 +4,12 @@
  * elenco di alimenti e ricette da registrare insieme.
  */
 
+/** Che cos'è una ricetta: in Dispensa e in cima a una ricetta nuova. */
+export const RECIPE_TEXT = 'Alimenti con i loro grammi, uniti in un piatto solo.';
+
+/** Che cos'è un pasto salvato: in Dispensa e in cima a un pasto nuovo. */
+export const SAVED_MEAL_TEXT = 'Alimenti e ricette che mangi insieme, da registrare con un tocco.';
+
 /** Quante voci di un pasto salvato sono alimenti e quante ricette. */
 export interface SavedMealContent {
   foodCount: number;

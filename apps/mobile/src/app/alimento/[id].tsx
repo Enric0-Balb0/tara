@@ -27,6 +27,7 @@ import {
 } from '@/data/recipesStore';
 import { addPlanItem } from '@/data/planStore';
 import { isFavorite, setFavorite } from '@/data/quickStore';
+import { addToSavedMeal } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
 import { minutesOfDay, slotForTime, toLocalDate } from '@/domain/diary';
 import { parseLabelValue } from '@/domain/foodForm';
@@ -46,14 +47,20 @@ import { useTheme } from '@/theme/useTheme';
 export default function FoodScreen() {
   // plan: id del tipo di giornata quando si aggiunge al piano invece che al diario (RF-130).
   // ricetta: si sta scegliendo un ingrediente per la ricetta in modifica (RF-20).
+  // pasto: id del pasto salvato a cui va la voce (RF-33); con nomePasto è ancora da creare.
   const params = useLocalSearchParams<{
     id: string;
     slot?: string;
     date?: string;
     plan?: string;
     ricetta?: string;
+    pasto?: string;
+    nomePasto?: string;
   }>();
   const { id } = params;
+  // L'alimento va in una ricetta o in un pasto salvato: niente pasto del giorno da scegliere, e
+  // la ricetta aperta non si copia né si pesa, perché la copia perderebbe la destinazione.
+  const choosing = params.ricetta !== undefined || params.pasto !== undefined;
   const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -271,6 +278,54 @@ export default function FoodScreen() {
     }
   }
 
+  // RF-33: in fondo al pasto salvato; la prima voce di uno nuovo lo crea con il suo nome.
+  async function addToMeal(amount: Amount, andContinue: boolean) {
+    if (userId === undefined || params.pasto === undefined || !food || saving.current) return;
+    saving.current = true;
+    try {
+      await addToSavedMeal(db, {
+        userId,
+        savedMealId: params.pasto,
+        newName: params.nomePasto,
+        item: {
+          foodId: food.id,
+          foodName: food.name,
+          foodState: food.state,
+          ...amount,
+          unit: food.baseUnit,
+        },
+        now: new Date(),
+      });
+    } catch (error: unknown) {
+      saving.current = false;
+      console.error('Voce non salvata nel pasto', error);
+      Alert.alert(
+        'Voce non salvata',
+        error instanceof Error && error.message.startsWith('Pasto salvato non trovato')
+          ? 'Il pasto salvato non c’è più.'
+          : 'Il telefono non è riuscito a salvarla. Riprova.',
+      );
+      return;
+    }
+    setSheetOpen(false);
+    if (andContinue) {
+      router.dismissTo({
+        pathname: '/cerca',
+        params: {
+          pasto: params.pasto,
+          ...(params.nomePasto ? { nomePasto: params.nomePasto } : {}),
+        },
+      });
+      return;
+    }
+    // I parametri si sostituiscono: senza `nuovo`, finché non rilegge il pasto appena nato la
+    // schermata direbbe "Pasto non trovato".
+    router.dismissTo({
+      pathname: '/pasto/[id]',
+      params: { id: params.pasto, ...(params.nomePasto ? { nuovo: '1' } : {}) },
+    });
+  }
+
   async function add(amount: Amount, andContinue: boolean) {
     if (userId === undefined || slot === undefined || !food || saving.current) return;
     saving.current = true;
@@ -410,7 +465,7 @@ export default function FoodScreen() {
               ) : null}
             </View>
           ) : null}
-          {recipe?.yield.mode === 'weight' && !params.ricetta ? (
+          {recipe?.yield.mode === 'weight' && !choosing ? (
             <View style={styles.cooked}>
               <TextField
                 label="Peso da cotto di oggi (g)"
@@ -434,7 +489,7 @@ export default function FoodScreen() {
               />
             </View>
           ) : null}
-          {recipe && !params.ricetta ? (
+          {recipe && !choosing ? (
             <Button
               label="Duplica"
               kind="secondary"
@@ -449,7 +504,7 @@ export default function FoodScreen() {
           ) : null}
         </ScrollView>
         <View style={[styles.actions, { paddingBottom: space.l + insets.bottom }]}>
-          {params.ricetta ? null : (
+          {choosing ? null : (
             <Segmented
               label="Pasto"
               options={slots.map((candidate) => ({ key: candidate.id, label: candidate.name }))}
@@ -459,18 +514,20 @@ export default function FoodScreen() {
           )}
           <PressableScale
             onPress={() => setSheetOpen(true)}
-            disabled={slot === undefined && !params.ricetta}
+            disabled={slot === undefined && !choosing}
             testID="aggiungi-alimento"
             style={[styles.primary, { backgroundColor: colors.action }]}
           >
             <TaraText variant="bodyStrong" color="background">
               {params.ricetta
                 ? 'Aggiungi alla ricetta'
-                : slot
-                  ? params.plan
-                    ? `Aggiungi al piano: ${slot.name}`
-                    : `Aggiungi a ${slot.name}`
-                  : 'Aggiungi'}
+                : params.pasto
+                  ? 'Aggiungi al pasto salvato'
+                  : slot
+                    ? params.plan
+                      ? `Aggiungi al piano: ${slot.name}`
+                      : `Aggiungi a ${slot.name}`
+                    : 'Aggiungi'}
             </TaraText>
           </PressableScale>
         </View>
@@ -484,16 +541,24 @@ export default function FoodScreen() {
           per100,
           recipeWeightG: recipe?.totalWeightG,
         }}
-        mealName={params.ricetta ? undefined : slot?.name}
-        last={params.ricetta ? undefined : (lastHere ?? undefined)}
+        mealName={choosing ? undefined : slot?.name}
+        last={choosing ? undefined : (lastHere ?? undefined)}
         piece={pieceRules[id]}
         openInPieces={openInPieces}
         onPieceWeight={(...weights) => rememberPiece(id, ...weights)}
         confirmVerb="Aggiungi"
         unit={food.baseUnit}
         shortcuts={recipe ? recipeShortcuts(recipe) : undefined}
-        onConfirm={(amount) => (params.ricetta ? addToRecipe(amount) : void add(amount, false))}
-        onConfirmAndContinue={params.ricetta ? undefined : (amount) => void add(amount, true)}
+        onConfirm={(amount) => {
+          if (params.ricetta) addToRecipe(amount);
+          else if (params.pasto) void addToMeal(amount, false);
+          else void add(amount, false);
+        }}
+        onConfirmAndContinue={
+          params.ricetta
+            ? undefined
+            : (amount) => void (params.pasto ? addToMeal(amount, true) : add(amount, true))
+        }
         onClose={() => setSheetOpen(false)}
       />
     </View>

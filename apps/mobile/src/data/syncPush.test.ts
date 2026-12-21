@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { grantConsent } from './consentStore';
 import { createFood } from './foodsStore';
+import { createRecipe } from './recipesStore';
+import { addToSavedMeal } from './savedMealsStore';
 import { SCHEMA_VERSION, initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import type { PushBody, PushResult } from './syncApi';
 import { deviceId, pendingCount, queuedKeys } from './syncOutbox';
 import { applyRows, withApplying } from './syncApply';
+import { syncKey } from './syncContract';
 import { pushConsent, pushOutbox } from './syncPush';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { setWaterIncrements } from './waterStore';
@@ -45,10 +48,9 @@ function server(handler: Handler = (body) => respond(body.changes.map(result('ap
 function result(status: string, reason: string | null = null, row: PushResult['row'] = null) {
   return (change: PushBody['changes'][number]): PushResult => ({
     table: change.table,
-    key:
-      change.table === 'user_setting'
-        ? { key: String(change.row.key) }
-        : { id: String(change.row.id) },
+    key: Object.fromEntries(
+      syncKey(change.table).map((column) => [column, String(change.row[column])]),
+    ),
     status,
     reason,
     row,
@@ -97,6 +99,89 @@ describe('pushOutbox', () => {
       user_id: USER,
       age_confirmed: true,
     });
+    expect(await pendingCount(db, USER)).toBe(0);
+  });
+
+  // RF-33: un pasto creato da zero parte dal suo nome, poi le voci una alla volta.
+  it('sends a meal built from scratch before its items, with their pieces', async () => {
+    const eggs = await createFood(
+      db,
+      USER,
+      { name: 'Uova', brand: null, state: 'raw', baseUnit: 'g', values: { protein_g: 12 } },
+      NOW,
+    );
+    const pancake = await createRecipe(
+      db,
+      USER,
+      {
+        name: 'Pancake',
+        yield: { mode: 'portions', portions: 1 },
+        items: [{ foodId: eggs, gramsRaw: 60 }],
+      },
+      NOW,
+    );
+    const savedMealId = '0195f1a2-0000-7000-8000-0000000000aa';
+    const meal = { userId: USER, savedMealId, newName: 'Colazione' };
+    await addToSavedMeal(db, {
+      ...meal,
+      item: {
+        foodId: eggs,
+        foodName: 'Uova',
+        foodState: 'raw',
+        quantity: 120,
+        pieces: { count: 2, name: 'uovo' },
+        unit: 'g',
+      },
+      now: NOW,
+    });
+    const { bodies, opts } = server();
+    await pushOutbox(db, USER, 'tok', opts);
+    expect(bodies.flatMap((body) => body.changes.map((change) => change.table))).toEqual([
+      'food',
+      'food',
+      'recipe',
+      'recipe_item',
+      'saved_meal',
+      'saved_meal_item',
+    ]);
+    const [mealRow, itemRow] = bodies[0]!.changes.slice(-2).map((change) => change.row);
+    expect(mealRow).toMatchObject({ id: savedMealId, user_id: USER, name: 'Colazione' });
+    expect(itemRow).toMatchObject({
+      saved_meal_id: savedMealId,
+      food_id: eggs,
+      quantity: 120,
+      pieces: 2,
+      piece_name: 'uovo',
+      position: 0,
+    });
+
+    // Una voce aggiunta dopo viaggia da sola: il pasto non è cambiato.
+    await addToSavedMeal(db, {
+      ...meal,
+      item: {
+        foodId: pancake,
+        foodName: 'Pancake',
+        foodState: 'not_applicable',
+        quantity: 60,
+        pieces: { count: 1, name: 'porzione' },
+        unit: 'g',
+      },
+      now: new Date(LATER),
+    });
+    await pushOutbox(db, USER, 'tok', opts);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]!.changes).toEqual([
+      {
+        table: 'saved_meal_item',
+        row: expect.objectContaining({
+          saved_meal_id: savedMealId,
+          food_id: pancake,
+          pieces: 1,
+          piece_name: 'porzione',
+          position: 1,
+        }),
+      },
+    ]);
     expect(await pendingCount(db, USER)).toBe(0);
   });
 

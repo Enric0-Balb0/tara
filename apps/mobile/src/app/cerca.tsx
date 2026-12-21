@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, FlatList, Modal, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -46,16 +46,19 @@ import { useTheme } from '@/theme/useTheme';
  * "Cerca un alimento": a ogni lettera cerca nel catalogo sul telefono, anche offline. Pasto e
  * giorno, se arrivano da "Aggiungi" in Oggi, passano alla scheda per la voce del diario.
  * Con `ricetta=1` si scelgono gli ingredienti di una ricetta (RF-20): la ricetta in modifica e
- * quelle che la contengono non si offrono, per non chiudere un giro.
+ * quelle che la contengono non si offrono, per non chiudere un giro. Con `pasto` si sceglie una
+ * voce di quel pasto salvato (RF-33), alimento o ricetta: `nomePasto` c'è se è ancora da creare.
  */
 export default function SearchScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { slot, date, plan, ricetta } = useLocalSearchParams<{
+  const { slot, date, plan, ricetta, pasto, nomePasto } = useLocalSearchParams<{
     slot?: string;
     date?: string;
     plan?: string;
     ricetta?: string;
+    pasto?: string;
+    nomePasto?: string;
   }>();
   const db = useDatabase();
   const { info, syncing, progress, refresh } = useCatalog();
@@ -76,8 +79,9 @@ export default function SearchScreen() {
   });
 
   // Pasti salvati (RF-31): solo arrivando da un pasto di Oggi, cioè con `slot`; non dal piano
-  // né dalla scelta di un ingrediente, dove registrerebbero nel diario voci non volute.
-  const canLogMeals = slot !== undefined && !plan && !ricetta;
+  // né dalla scelta di un ingrediente, dove registrerebbero nel diario voci non volute, né
+  // per un pasto salvato, che non contiene altri pasti.
+  const canLogMeals = slot !== undefined && !plan && !ricetta && !pasto;
   const [savedMeals, setSavedMeals] = useState<SavedMealSummary[]>([]);
   const [openMeal, setOpenMeal] = useState<{
     meal: SavedMealSummary;
@@ -226,6 +230,15 @@ export default function SearchScreen() {
     }
   }
 
+  // Dove andrà la voce scelta: passa intatto alla scheda e al form di un alimento nuovo.
+  const target = {
+    ...(slot ? { slot } : {}),
+    ...(date ? { date } : {}),
+    ...(plan ? { plan } : {}),
+    ...(ricetta ? { ricetta } : {}),
+    ...(pasto ? { pasto } : {}),
+    ...(nomePasto ? { nomePasto } : {}),
+  };
   // Un prodotto che non c'è si crea dalla ricerca, con il nome già scritto (RF-18).
   const create = () =>
     router.push({
@@ -233,24 +246,12 @@ export default function SearchScreen() {
       params: {
         name: query.trim(),
         from: 'cerca',
-        ...(slot ? { slot } : {}),
-        ...(date ? { date } : {}),
-        ...(plan ? { plan } : {}),
-        ...(ricetta ? { ricetta } : {}),
+        ...target,
       },
     });
 
   const open = (id: string) =>
-    router.push({
-      pathname: '/alimento/[id]',
-      params: {
-        id,
-        ...(slot ? { slot } : {}),
-        ...(date ? { date } : {}),
-        ...(plan ? { plan } : {}),
-        ...(ricetta ? { ricetta } : {}),
-      },
-    });
+    router.push({ pathname: '/alimento/[id]', params: { id, ...target } });
   const catalogVersion = info?.version;
 
   // Se la schermata ha visto il telefono senza alimenti, quando arrivano lo dice: l'avviso
@@ -389,8 +390,14 @@ export default function SearchScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      {pasto ? <Stack.Screen options={{ title: 'Aggiungi al pasto salvato' }} /> : null}
       <View style={styles.top}>
-        <SearchField value={query} onChangeText={setQuery} autoFocus />
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          autoFocus
+          label={pasto ? 'Cerca alimento o ricetta' : undefined}
+        />
       </View>
       <FlatList
         data={hits}

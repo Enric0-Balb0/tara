@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -23,18 +23,21 @@ import {
 } from '@/data/savedMealsStore';
 import { ingredientValues } from '@/data/recipesStore';
 import { useSession } from '@/data/SessionProvider';
-import { spokenItemName } from '@/domain/pantry';
+import { SAVED_MEAL_TEXT, spokenItemName } from '@/domain/pantry';
 import { entryPieceRule, fullAmountText, spokenAmount } from '@/domain/pieces';
 import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 /**
- * Un pasto salvato (RF-32): nome modificabile, voci con i grammi modificabili e rimovibili,
- * eliminazione con conferma. Le modifiche valgono per le registrazioni future: le voci già
- * nel diario restano come sono (snapshot).
+ * Un pasto salvato (RF-32): nome modificabile, voci con i grammi modificabili e rimovibili, voci
+ * nuove dalla ricerca, eliminazione con conferma. Le modifiche valgono per le registrazioni
+ * future: le voci già nel diario restano come sono (snapshot).
+ *
+ * Con `nuovo` il pasto è da creare (RF-33): `id` è già il suo, ma nel database nasce con la
+ * prima voce, quindi tornando indietro prima non resta un pasto vuoto.
  */
 export default function SavedMealScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, nuovo } = useLocalSearchParams<{ id: string; nuovo?: string }>();
   const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -43,6 +46,11 @@ export default function SavedMealScreen() {
   const userId = session?.user.id;
   // undefined: si sta leggendo; null: il pasto non c'è.
   const [savedName, setSavedName] = useState<string | null | undefined>(undefined);
+  // Letto almeno una volta: se poi sparisce è stato eliminato, non è da creare.
+  const [existed, setExisted] = useState(false);
+  const isNew = nuovo !== undefined && savedName === null && !existed;
+  // Il nome di un pasto nuovo si chiede dopo il primo tentativo, non mentre si inizia.
+  const [tried, setTried] = useState(false);
   const [name, setName] = useState('');
   const [items, setItems] = useState<SavedMealItem[]>([]);
   // Valori per 100 degli alimenti, per l'anteprima dei macro nel foglio dei grammi.
@@ -73,7 +81,10 @@ export default function SavedMealScreen() {
       setValues(read.values);
       setRecipeWeights(read.recipeWeights);
       // Il nome che si sta scrivendo non si sovrascrive rileggendo dopo una modifica delle voci.
-      if (meal) setName((current) => (current === '' ? meal.name : current));
+      if (meal) {
+        setExisted(true);
+        setName((current) => (current === '' ? meal.name : current));
+      }
     } catch (error: unknown) {
       console.error('Pasto salvato non letto', error);
       setSavedName(null);
@@ -106,7 +117,22 @@ export default function SavedMealScreen() {
   }
 
   const trimmed = name.trim();
+  const nameMissing = trimmed === '' && (!isNew || tried);
   const renamed = savedName != null && trimmed !== '' && trimmed !== savedName;
+
+  function addItem() {
+    if (id === undefined) return;
+    if (isNew && trimmed === '') {
+      setTried(true);
+      return;
+    }
+    // Senza, tornando dalla ricerca il nome riprenderebbe il fuoco e aprirebbe la tastiera.
+    Keyboard.dismiss();
+    router.push({
+      pathname: '/cerca',
+      params: { pasto: id, ...(isNew ? { nomePasto: trimmed } : {}) },
+    });
+  }
 
   function confirmDelete() {
     if (savedName == null) return;
@@ -163,10 +189,10 @@ export default function SavedMealScreen() {
           <Icon name="chevronLeft" color="text" />
         </PressableScale>
         <TaraText variant="section" accessibilityRole="header">
-          Pasto salvato
+          {isNew ? 'Nuovo pasto' : 'Pasto salvato'}
         </TaraText>
       </View>
-      {savedName === null ? (
+      {savedName === null && !isNew ? (
         <View style={styles.missing}>
           <TaraText variant="section">Pasto non trovato</TaraText>
           <Button label="Torna indietro" kind="secondary" onPress={() => router.back()} />
@@ -178,17 +204,19 @@ export default function SavedMealScreen() {
             keyboardShouldPersistTaps="handled"
             testID="pasto-salvato"
           >
+            {isNew ? <TaraText color="textSecondary">{SAVED_MEAL_TEXT}</TaraText> : null}
             <View style={styles.field}>
               <TextField
                 label="Nome"
                 value={name}
                 onChangeText={setName}
-                invalid={trimmed === ''}
+                invalid={nameMissing}
                 autoCapitalize="sentences"
+                autoFocus={isNew}
                 testID="campo-nome-pasto"
               />
-              {trimmed === '' ? (
-                <TaraText variant="caption" color="error">
+              {nameMissing ? (
+                <TaraText variant="caption" color="error" accessibilityLiveRegion="polite">
                   Scrivi il nome del pasto.
                 </TaraText>
               ) : null}
@@ -212,7 +240,11 @@ export default function SavedMealScreen() {
                 Alimenti e ricette
               </TaraText>
               {items.length === 0 ? (
-                <TaraText color="textSecondary">Il pasto è vuoto.</TaraText>
+                <TaraText color="textSecondary">
+                  {isNew
+                    ? 'Il pasto si salva con la prima voce che aggiungi.'
+                    : 'Il pasto è vuoto.'}
+                </TaraText>
               ) : null}
               {items.map((item) => {
                 return (
@@ -237,14 +269,25 @@ export default function SavedMealScreen() {
                   </View>
                 );
               })}
+              <View style={styles.add}>
+                <Button
+                  label="Aggiungi alimento o ricetta"
+                  kind={isNew ? 'primary' : 'secondary'}
+                  wrap
+                  onPress={addItem}
+                  testID="aggiungi-al-pasto"
+                />
+              </View>
             </View>
 
-            <Button
-              label="Elimina pasto salvato"
-              kind="quiet"
-              onPress={confirmDelete}
-              testID="elimina-pasto-salvato"
-            />
+            {isNew ? null : (
+              <Button
+                label="Elimina pasto salvato"
+                kind="quiet"
+                onPress={confirmDelete}
+                testID="elimina-pasto-salvato"
+              />
+            )}
           </ScrollView>
           {editing ? (
             <GramSheet
@@ -290,6 +333,7 @@ const styles = StyleSheet.create({
   },
   content: { padding: space.l, gap: space.l },
   field: { gap: space.xs },
+  add: { marginTop: space.s },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
