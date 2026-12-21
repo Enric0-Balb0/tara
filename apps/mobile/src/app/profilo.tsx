@@ -117,9 +117,9 @@ export default function ProfileScreen() {
           size={avatarSize.profile}
         />
         <View style={styles.identityText}>
-          {/* Un nome lungo va su due righe, non si taglia subito. */}
+          {/* Un nome lungo si rimpicciolisce, non si spezza a metà parola. */}
           {name === null ? null : (
-            <TaraText variant="title" numberOfLines={2}>
+            <TaraText variant="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
               {name}
             </TaraText>
           )}
