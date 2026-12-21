@@ -7,7 +7,13 @@
 
 import { NO_TARGET, sameTarget } from '@/domain/dayTypeForm';
 import { addDays, DEFAULT_MEAL_SLOTS, toLocalDate } from '@/domain/diary';
-import { EMPTY_PROFILE, mergeProfile, parseProfile, type Profile } from '@/domain/profile';
+import {
+  EMPTY_PROFILE,
+  mergeProfile,
+  parseProfile,
+  type Profile,
+  setupDone,
+} from '@/domain/profile';
 import { type MealCount, mealsFor } from '@/domain/profileForm';
 import type { MacroTargets } from '@/domain/targets';
 import { BACKFILL_DAYS, type WeightPoint } from '@/domain/weight';
@@ -52,15 +58,16 @@ async function writeProfile(
 }
 
 /**
- * "Salta": segna solo quando, così il questionario non torna. Un profilo che c'è già resta com'è;
- * uno di un altro telefono non ancora arrivato vince anche se è più vecchio (`IMPLICIT_AT`). Un
- * valore illeggibile invece va sostituito davvero, anche sul server.
+ * "Salta": segna solo quando, così il questionario non torna. Un profilo già compilato resta
+ * com'è, e un nome già scritto resta; uno di un altro telefono non ancora arrivato vince anche se
+ * è più vecchio (`IMPLICIT_AT`). Un valore illeggibile invece va sostituito davvero, anche sul
+ * server.
  */
 export async function skipSetup(db: SqlDatabase, userId: string, now: Date): Promise<void> {
   await db.withTransactionAsync(async () => {
     const stored = await storedProfile(db, userId);
-    if (parseProfile(stored) !== null) return;
-    const value = mergeProfile(null, { ...EMPTY_PROFILE, done_at: now.toISOString() });
+    if (setupDone(parseProfile(stored))) return;
+    const value = mergeProfile(stored, { done_at: now.toISOString() });
     await writeProfile(db, userId, value, stored === null ? IMPLICIT_AT : now.toISOString());
   });
 }
@@ -115,8 +122,7 @@ async function defaultMealsUnused(db: SqlDatabase, userId: string, now: Date): P
   const untouched =
     slots.length === DEFAULT_MEAL_SLOTS.length &&
     DEFAULT_MEAL_SLOTS.every(
-      ({ name, time }, index) =>
-        slots[index]?.name === name && slots[index]?.expectedTime === time,
+      ({ name, time }, index) => slots[index]?.name === name && slots[index]?.expectedTime === time,
     );
   if (!untouched || (await archivedMealSlots(db, userId)).length > 0) return false;
   return (await slotsInUse(db, userId)).size === 0;

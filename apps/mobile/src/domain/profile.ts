@@ -4,6 +4,8 @@
  * non è qui, è una pesata. Ogni campo può mancare: chi salta il questionario ha solo `done_at`.
  */
 
+import { oneOf, storedObject } from './storedJson';
+
 export type Goal = 'cut' | 'maintenance' | 'bulk';
 export type Sex = 'male' | 'female';
 /** Allenamenti a settimana. */
@@ -51,22 +53,6 @@ export const ACTIVITIES: readonly { key: Activity; label: string }[] = [
   { key: '6+', label: '6+' },
 ];
 
-/** L'oggetto JSON salvato, con tutti i suoi campi; null se manca o non è un oggetto. */
-function storedObject(text: string | null): Record<string, unknown> | null {
-  if (text === null) return null;
-  try {
-    const value: unknown = JSON.parse(text);
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-const oneOf = <T extends string>(options: readonly { key: T }[], value: unknown): T | null =>
-  options.find(({ key }) => key === value)?.key ?? null;
-
 const integer = (value: unknown): number | null =>
   typeof value === 'number' && Number.isInteger(value) ? value : null;
 
@@ -91,14 +77,22 @@ export function parseProfile(text: string | null): Profile | null {
 }
 
 /**
- * Il JSON da salvare: i campi del profilo sopra quelli già salvati. Un campo che questa versione
- * non conosce, scritto da una più nuova su un altro telefono, resta.
+ * Il JSON da salvare: i campi dati sopra quelli già salvati (null toglie il campo). Un campo che
+ * questa versione non conosce, scritto da una più nuova su un altro telefono, resta.
  */
-export function mergeProfile(stored: string | null, profile: Profile): string {
-  const merged: Record<string, unknown> = { ...storedObject(stored), ...profile };
+export function mergeProfile(stored: string | null, change: Partial<Profile>): string {
+  const merged: Record<string, unknown> = { ...storedObject(stored), ...change };
   return JSON.stringify(
     Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== null)),
   );
+}
+
+/**
+ * Se il questionario è stato finito o saltato. Un profilo con il solo nome, scritto da
+ * "Avatar e nome" prima del primo ripristino, non conta: il questionario deve ancora comparire.
+ */
+export function setupDone(profile: Profile | null): boolean {
+  return profile?.done_at != null;
 }
 
 export const birthYearFrom = (ageYears: number, year: number): number => year - ageYears;
