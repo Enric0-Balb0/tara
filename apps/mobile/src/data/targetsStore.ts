@@ -12,11 +12,13 @@ import {
 import { toLocalDate } from '@/domain/diary';
 import { newId } from '@/domain/ids';
 import { DEFAULT_DAY_TYPES, type MacroTargets, targetFor } from '@/domain/targets';
+import { resolveWeek, weekDaysOn, weekdayOf } from '@/domain/weekPlan';
 
 import { keepPlanFoods } from './planFoodsStore';
 import type { SqlDatabase } from './sql';
 import { defaultsAllowed } from './syncRestore';
 import { setWaterTarget, waterTarget } from './waterStore';
+import { readWeekPlan } from './weekPlanSetting';
 
 export interface DayType {
   id: string;
@@ -30,7 +32,8 @@ export interface DayTarget extends MacroTargets {
   validFrom: string;
 }
 
-async function activeTypes(db: SqlDatabase, userId: string): Promise<DayType[]> {
+/** I tipi di giornata dell'utente, il primo per primo; non crea quello predefinito. */
+export async function activeDayTypes(db: SqlDatabase, userId: string): Promise<DayType[]> {
   return db.getAllAsync<DayType>(
     `SELECT id, name, position FROM day_type
      WHERE user_id = ? AND deleted_at IS NULL ORDER BY position, id`,
@@ -48,7 +51,7 @@ export async function ensureDayTypes(
   userId: string,
   now: Date,
 ): Promise<DayType[]> {
-  const existing = await activeTypes(db, userId);
+  const existing = await activeDayTypes(db, userId);
   if (existing.length > 0) return existing;
   if (!(await defaultsAllowed(db, userId))) return [];
   // Una sola istruzione atomica, come per i pasti (diaryStore): niente doppioni, niente
@@ -68,7 +71,7 @@ export async function ensureDayTypes(
     ...rows.flat(),
     userId,
   );
-  return activeTypes(db, userId);
+  return activeDayTypes(db, userId);
 }
 
 export async function addDayType(
@@ -114,14 +117,17 @@ export async function renameDayType(
   );
 }
 
-/** Elimina un tipo; i giorni assegnati a lui tornano al primo tipo. L'ultimo non si elimina. */
+/**
+ * Elimina un tipo; i giorni assegnati a lui tornano a quello della settimana (RF-164) o al primo,
+ * e i giorni della settimana con lui al primo. L'ultimo non si elimina.
+ */
 export async function deleteDayType(
   db: SqlDatabase,
   userId: string,
   id: string,
   now: Date,
 ): Promise<void> {
-  const types = await activeTypes(db, userId);
+  const types = await activeDayTypes(db, userId);
   if (!types.some((type) => type.id === id)) return;
   if (types.length <= 1) throw new Error("Non si può eliminare l'ultimo tipo di giornata");
   await keepPlanFoods(db, userId);
@@ -134,8 +140,8 @@ export async function deleteDayType(
   );
 }
 
-/** Il tipo del giorno: quello assegnato, se esiste ancora, altrimenti il primo. */
-export async function dayTypeFor(
+/** Il tipo assegnato a una data (a mano, o fissato da `keepDayType`), se esiste ancora. */
+export async function assignedDayType(
   db: SqlDatabase,
   userId: string,
   date: string,
@@ -147,9 +153,37 @@ export async function dayTypeFor(
     userId,
     date,
   );
-  if (assigned) return assigned.day_type_id;
-  const [first] = await activeTypes(db, userId);
-  return first?.id;
+  return assigned?.day_type_id;
+}
+
+/**
+ * Il tipo di una data senza assegnazione: quello del suo giorno della settimana, se quel giorno
+ * la settimana era accesa (RF-164) e il tipo c'è ancora, altrimenti il primo.
+ */
+export async function usualDayType(
+  db: SqlDatabase,
+  userId: string,
+  date: string,
+): Promise<string | undefined> {
+  const types = await activeDayTypes(db, userId);
+  if (types.length === 0) return undefined;
+  const days = weekDaysOn(await readWeekPlan(db, userId), date);
+  return resolveWeek(
+    days,
+    types.map((type) => type.id),
+  )[weekdayOf(date)];
+}
+
+/**
+ * Il tipo del giorno, la regola unica dell'app: quello assegnato, altrimenti quello della
+ * settimana, altrimenti il primo. `monthSummary` la ripete in SQL (un test le confronta).
+ */
+export async function dayTypeFor(
+  db: SqlDatabase,
+  userId: string,
+  date: string,
+): Promise<string | undefined> {
+  return (await assignedDayType(db, userId, date)) ?? (await usualDayType(db, userId, date));
 }
 
 async function ownsType(db: SqlDatabase, userId: string, dayTypeId: string): Promise<boolean> {
@@ -172,15 +206,8 @@ export async function keepDayType(
   date: string,
   now: Date,
 ): Promise<void> {
-  const assigned = await db.getFirstAsync<{ id: string }>(
-    `SELECT p.id FROM day_plan AS p
-       JOIN day_type AS t ON t.id = p.day_type_id AND t.deleted_at IS NULL
-     WHERE p.user_id = ? AND p.date = ? AND p.deleted_at IS NULL`,
-    userId,
-    date,
-  );
-  if (assigned) return;
-  const current = await dayTypeFor(db, userId, date);
+  if ((await assignedDayType(db, userId, date)) !== undefined) return;
+  const current = await usualDayType(db, userId, date);
   if (current !== undefined) await setDayType(db, userId, date, current, now);
 }
 
@@ -325,7 +352,7 @@ export async function saveDayType(
 ): Promise<boolean> {
   let saved = false;
   await db.withTransactionAsync(async () => {
-    const type = (await activeTypes(db, userId)).find((candidate) => candidate.id === id);
+    const type = (await activeDayTypes(db, userId)).find((candidate) => candidate.id === id);
     if (type === undefined) return;
     const today = toLocalDate(now);
     const current: DayTypeValues = {
