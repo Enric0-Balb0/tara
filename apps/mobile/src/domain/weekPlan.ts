@@ -58,10 +58,10 @@ export function parseWeekPlan(text: string | null): WeekPlan {
   if (text === null) return NO_WEEK;
   try {
     const { versions, last } = JSON.parse(text) as { versions: unknown[]; last?: unknown };
+    // Una versione per data: con due vale l'ultima scritta.
+    const byDate = new Map(versions.map(parseVersion).map((version) => [version.from, version]));
     return {
-      versions: versions
-        .map(parseVersion)
-        .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)),
+      versions: [...byDate.values()].sort((a, b) => (a.from < b.from ? -1 : 1)),
       last: parseDays(last),
     };
   } catch {
@@ -108,11 +108,10 @@ export function mapWeekTypes(plan: WeekPlan, ids: ReadonlyMap<string, string>): 
   };
 }
 
-/** I tipi a cui punta la storia della settimana. */
+/** I tipi a cui punta la settimana: in tutta la storia e nei giorni ricordati da spenta. */
 export function weekTypes(plan: WeekPlan): Set<string> {
-  return new Set(
-    plan.versions.flatMap(({ days }) => days ?? []).filter((id): id is string => id !== null),
-  );
+  const days = [...plan.versions.map((version) => version.days), plan.last];
+  return new Set(days.flatMap((week) => week ?? []).filter((id) => id !== null));
 }
 
 /** Perché oggi non segue la settimana appena cambiata: il suo tipo è già fissato. */

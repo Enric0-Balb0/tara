@@ -43,6 +43,8 @@ describe('parseWeekPlan', () => {
     expect(parseWeekPlan(JSON.stringify(plan))).toEqual(plan);
     const shuffled = { ...plan, versions: [...plan.versions].reverse() };
     expect(parseWeekPlan(JSON.stringify(shuffled))).toEqual(plan);
+    const twice = { ...plan, versions: [{ from: '2026-12-10', days: ON_OFF }, ...plan.versions] };
+    expect(parseWeekPlan(JSON.stringify(twice))).toEqual(plan);
   });
 
   it.each([
@@ -150,9 +152,13 @@ describe('i tipi della settimana', () => {
     expect(mapped.last!.slice(0, 4)).toEqual(['srv-on', null, 'other', 'srv-on']);
   });
 
-  it('weekTypes dà i tipi usati nella storia, non quelli solo ricordati', () => {
-    const plan = { versions: [{ from: '2026-12-01', days: ON_OFF }], last: all('high') };
-    expect([...weekTypes(plan)].sort()).toEqual(['off', 'on']);
+  it('weekTypes dà i tipi usati nella storia e quelli ricordati', () => {
+    const versions = [
+      { from: '2026-12-01', days: ON_OFF },
+      { from: '2026-12-02', days: null },
+    ];
+    expect([...weekTypes({ versions, last: [null, 'high'] })].sort()).toEqual(['high', 'off', 'on']);
+    expect(weekTypes(NO_WEEK).size).toBe(0);
   });
 });
 
