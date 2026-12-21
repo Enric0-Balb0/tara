@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { macroColorChoice, setMacroColorChoice } from '@/data/macroColorsStore';
 import { useSession } from '@/data/SessionProvider';
+import { useSync } from '@/data/SyncProvider';
 
 import type { MacroToken } from './colors';
 import type { MacroColorChoice } from './macroColors';
@@ -50,6 +51,12 @@ export function MacroColorsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void controller.setUser(userId);
   }, [controller, userId]);
+
+  // Un giro di sync può aver portato i colori scelti su un altro telefono.
+  const { lastSuccessAt } = useSync().state;
+  useEffect(() => {
+    if (lastSuccessAt !== null) void controller.refresh();
+  }, [controller, lastSuccessAt]);
 
   const value = useMemo(
     () => ({
