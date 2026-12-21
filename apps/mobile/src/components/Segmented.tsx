@@ -69,6 +69,7 @@ export function Segmented<K extends string>({
             hitSlop={compact ? COMPACT_SLOP : undefined}
             style={[
               compact ? styles.compactOption : styles.option,
+              wrap ? styles.wrapOption : null,
               selected ? { backgroundColor: colors.action } : null,
             ]}
           >
@@ -93,6 +94,7 @@ const styles = StyleSheet.create({
   compactGroup: { borderWidth: 1, maxWidth: '100%', alignSelf: 'flex-start' },
   // Tra una riga di pillole e l'altra 8: i tocchi estesi a 44 si toccano senza coprirsi.
   wrapGroup: { flexWrap: 'wrap', rowGap: space.s },
+  wrapOption: { maxWidth: '100%' },
   // Larghezze uguali: senza minWidth 0 l'etichetta più lunga allarga la sua opzione.
   option: {
     flex: 1,
@@ -106,7 +108,6 @@ const styles = StyleSheet.create({
   },
   compactOption: {
     flexShrink: 1,
-    maxWidth: '100%',
     minWidth: touch.min,
     height: COMPACT_HEIGHT,
     // Concentrico al gruppo: il raggio esterno meno il margine.
