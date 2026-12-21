@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -10,10 +10,13 @@ import { TaraText } from '@/components/TaraText';
 import { useCatalog } from '@/data/CatalogProvider';
 import { describeCatalog } from '@/data/catalogStatus';
 import { measureSqlcipher } from '@/data/cipherBenchmarkPorts';
+import { useDatabase } from '@/data/DatabaseProvider';
+import { savedProfile } from '@/data/profileStore';
 import { signOutFailure } from '@/data/session';
 import { useSession } from '@/data/SessionProvider';
 import { useSync } from '@/data/SyncProvider';
 import { WIPE_PROMPT } from '@/domain/privacyPrompts';
+import { type Profile, profileSummary } from '@/domain/profile';
 import { CIQUAL_ATTRIBUTION } from '@/domain/sources';
 import { describeSync } from '@/domain/syncText';
 import { radius, space, touch } from '@/theme/layout';
@@ -23,13 +26,30 @@ export default function ProfileScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const catalog = useCatalog();
+  const db = useDatabase();
   const { session, signOut } = useSession();
+  const userId = session?.user.id;
+  const [profile, setProfile] = useState<Profile | null>(null);
   const sync = useSync();
   const syncText = describeSync(sync.state, new Date());
   const [measuring, setMeasuring] = useState(false);
   const [wiping, setWiping] = useState(false);
   const status = describeCatalog(catalog.info, catalog.last, catalog.syncing);
   const rowStyle = [styles.row, { backgroundColor: colors.surface, borderColor: colors.border }];
+
+  // Si rilegge tornando qui, per esempio dopo "Obiettivo e misure".
+  useFocusEffect(
+    useCallback(() => {
+      if (userId === undefined) return;
+      let active = true;
+      savedProfile(db, userId)
+        .then((saved) => active && setProfile(saved))
+        .catch((error: unknown) => console.error('Profilo non letto', error));
+      return () => {
+        active = false;
+      };
+    }, [db, userId]),
+  );
 
   // Un'uscita non riuscita lo dice, distinguendo la pulizia dall'uscita (session.ts).
   const reportSignOut = (error: unknown) => {
@@ -79,17 +99,24 @@ export default function ProfileScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.screen}
     >
-      <View style={styles.placeholder}>
-        <TaraText variant="section">Profilo</TaraText>
-        <TaraText color="textSecondary" style={styles.center}>
-          Tipi di giornata e target, fase della dieta, stack integratori e notifiche.
-        </TaraText>
-      </View>
-
       <View style={styles.section}>
         <TaraText variant="minimum" color="textSecondary">
           Dieta
         </TaraText>
+        <PressableScale
+          testID="obiettivo-e-misure"
+          onPress={() => router.push('/obiettivo-e-misure')}
+          accessibilityLabel={`Obiettivo e misure: ${profileSummary(profile)}`}
+          style={rowStyle}
+        >
+          <View style={styles.rowText}>
+            <TaraText>Obiettivo e misure</TaraText>
+            <TaraText variant="caption" color="textSecondary" numberOfLines={1}>
+              {profileSummary(profile)}
+            </TaraText>
+          </View>
+          <Icon name="chevronRight" color="textSecondary" />
+        </PressableScale>
         <PressableScale
           testID="colori-macro"
           onPress={() => router.push('/colori')}
@@ -209,8 +236,6 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   screen: { flexGrow: 1, padding: space.l },
-  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.s },
-  center: { textAlign: 'center' },
   rowText: { flex: 1, gap: space.xs, paddingVertical: space.s },
   section: { gap: space.s, marginTop: space.l },
   panel: {

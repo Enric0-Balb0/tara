@@ -13,7 +13,7 @@
 
 import { DEFAULT_DAY_TYPES, LEGACY_DAY_TYPES } from '@/domain/targets';
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase, SqlSyncReader } from './sql';
 import type { Change } from './syncApi';
 import { NATURAL_KEYS, queueRow, stampAbove } from './syncApply';
 import { syncKey } from './syncContract';
@@ -54,6 +54,15 @@ export function initialPullDone(db: SqlDatabase, userId: string): Promise<boolea
  */
 export async function defaultsAllowed(db: SqlDatabase, userId: string): Promise<boolean> {
   return (await initialPullDone(db, userId)) || stateIs(db, offlineKey(userId));
+}
+
+/** Come `initialPullDone`, ma sincrona: serve alla guardia di `_layout.tsx`. */
+export function initialPullDoneSync(db: SqlSyncReader, userId: string): boolean {
+  const row = db.getFirstSync<{ value: string }>(
+    'SELECT value FROM sync_state WHERE key = ?',
+    initialPullKey(userId),
+  );
+  return row?.value === '1';
 }
 
 /**

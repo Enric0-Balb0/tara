@@ -6,6 +6,7 @@ import { CatalogProvider } from '@/data/CatalogProvider';
 import { ConsentProvider, useConsent } from '@/data/ConsentProvider';
 import { consentGate } from '@/data/consentGate';
 import { DatabaseProvider } from '@/data/DatabaseProvider';
+import { FirstAccessProvider, useFirstAccess } from '@/data/FirstAccessProvider';
 import { SessionProvider, useSession } from '@/data/SessionProvider';
 import { SyncProvider } from '@/data/SyncProvider';
 import { FONT_FILES } from '@/theme/fonts';
@@ -34,7 +35,9 @@ export default function RootLayout() {
               <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
               {/* I colori dei macro scelti dall'utente valgono per tutte le schermate (RF-59). */}
               <MacroColorsProvider>
-                <Screens />
+                <FirstAccessProvider>
+                  <Screens />
+                </FirstAccessProvider>
               </MacroColorsProvider>
             </SyncProvider>
           </ConsentProvider>
@@ -47,7 +50,8 @@ export default function RootLayout() {
 /**
  * Tutta l'app è chiusa finché non si accede (RNF-04); da fuori si vede solo l'accesso. Dopo
  * l'accesso, senza un consenso valido ai dati di salute (RNF-09a) si vede solo il consenso,
- * e da lì "Scarica o elimina i dati": nessuna tab è raggiungibile. Sessione e consenso si
+ * e da lì "Scarica o elimina i dati": nessuna tab è raggiungibile. Poi, una volta sola e per
+ * chi non ha un target, il primo accesso guidato (RF-160). Sessione, consenso e primo accesso si
  * leggono in modo sincrono, quindi la prima schermata è già quella giusta.
  *
  * Quando la guardia cambia, la prima schermata di un gruppo la sceglie expo-router: i gruppi
@@ -58,7 +62,8 @@ function Screens() {
   const { colors } = useTheme();
   const { session } = useSession();
   const { needed } = useConsent();
-  const gate = consentGate(session !== null, needed);
+  const firstAccess = useFirstAccess();
+  const gate = consentGate(session !== null, needed, firstAccess.needed);
   return (
     <Stack
       screenOptions={{
@@ -72,6 +77,7 @@ function Screens() {
       <Stack.Protected guard={gate === 'app'}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="profilo" options={{ title: 'Profilo' }} />
+        <Stack.Screen name="obiettivo-e-misure" options={{ headerShown: false }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy e consensi' }} />
         <Stack.Screen name="sincronizzazione" options={{ title: 'Sincronizzazione' }} />
         <Stack.Screen name="pasti" options={{ headerShown: false }} />
@@ -83,6 +89,13 @@ function Screens() {
         <Stack.Screen name="ricetta" options={{ headerShown: false }} />
         <Stack.Screen name="pasto/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="design" options={{ title: 'Componenti' }} />
+      </Stack.Protected>
+      {/* Finito il questionario si apre Oggi, o il Piano per chi vuole ritoccare i target. */}
+      <Stack.Protected
+        guard={gate === 'primo-accesso'}
+        redirectTo={firstAccess.landing ?? undefined}
+      >
+        <Stack.Screen name="primo-accesso" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={gate === 'consenso'}>
         <Stack.Screen name="consenso" options={{ headerShown: false }} />

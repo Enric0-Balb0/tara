@@ -16,6 +16,7 @@ Questa sezione è lo stato vivo. La sezione successiva ("Dettaglio della F1 fino
   - **giro di sync:** pull tutto o niente in una transazione, reset ed epoch nuovo, token ricontrollato prima di ogni richiesta, pulizia dei tombstone che risparmia gli alimenti ancora usati, ricalcolo delle ricette con nuovo tentativo (#113);
   - **quando sincronizzare:** avvio, primo piano, 10 s dopo una modifica, con attese crescenti dopo un errore. Riga "Sincronizzazione" nel Profilo e schermata `/sincronizzazione` con le modifiche rifiutate. Senza consenso valido sul telefono, il giro invia solo le righe del consenso. Uscita con cancellazione protetta (#115);
   - **ripristino al primo avvio:** i predefiniti si creano dopo il primo pull (o dopo 90 s offline); unione per nome di pasti e tipi di giornata (#116).
+- **Primo accesso guidato (RF-160), sul branch `feat/F1-primo-accesso`:** tre schermate che propongono i target, e "Obiettivo e misure" nel Profilo. Da provare sull'emulatore: i flussi Maestro sono scritti (`primo-accesso.yaml`, e `accedi.yaml` che lo salta) ma non ancora eseguiti.
 - **E2e:** prima di ogni flusso `scripts/e2e.mjs` azzera l'account `+e2e@` (`DELETE /v1/me` e ricreazione dello stesso indirizzo confermato). Il 19/12 il giro completo è stato verde contro la produzione: 21 flussi su 21, compreso `ripristino`.
 - **Produzione:** la chiave `TARA_SUPABASE_SECRET_KEY` su Render era rifiutata da Supabase Auth (401), quindi la cancellazione dell'account si fermava a metà (503). Il 19/12 Enrico l'ha sostituita con la chiave `render_account_deletion`; ora funziona.
 - **Regole di lavoro con agenti e chat:** fisse dal 19/12, in `docs/processo.md`, sezione "Lavoro con agenti e chat" (#117).
@@ -36,7 +37,7 @@ Questa sezione è lo stato vivo. La sezione successiva ("Dettaglio della F1 fino
 - **`expo-router` fissato a `~58.0.35`** ed escluso dal controllo di `expo-doctor`: con 58.1.0 `useFocusEffect` non rigira quando cambia la callback. Il pin va tolto quando Expo corregge il problema.
 - **Seconda lettura dello stesso barcode:** lenta una volta il 12/12 sull'emulatore, immediata il 19/12 con l'APK release. Da ricontrollare sul telefono.
 - **Testo di "Esci e cancella":** dice ancora che i dati non si recuperano, mentre con la sync quelli già sul server tornano al prossimo accesso. Enrico ha scelto di lasciarlo così per ora.
-- **Versione dell'informativa:** 2026-12-19, alzata con l'ok di Enrico per la copia sul server e Google ML Kit (#124). L'app chiede di nuovo il consenso a chi aveva accettato la precedente; finché manca, la sync invia solo le righe del consenso.
+- **Versione dell'informativa:** 2026-12-20, alzata con l'ok di Enrico per obiettivo e misure del primo accesso (RF-160); la 2026-12-19 aveva aggiunto la copia sul server e Google ML Kit (#124). L'app chiede di nuovo il consenso a chi aveva accettato la precedente; finché manca, la sync invia solo le righe del consenso.
 - **Ruleset su `main`:** non ancora importato.
 
 ### Bloccato su Enrico

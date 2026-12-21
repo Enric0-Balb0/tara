@@ -249,30 +249,38 @@ export async function archiveMealSlot(
   id: string,
   now: Date,
 ): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    const counts = await db.getFirstAsync<{ mine: number; others: number }>(
-      `SELECT
-         (SELECT count(*) FROM meal_slot
-          WHERE id = ? AND user_id = ? AND deleted_at IS NULL AND archived_at IS NULL) AS mine,
-         (SELECT count(*) FROM meal_slot
-          WHERE id <> ? AND user_id = ? AND deleted_at IS NULL AND archived_at IS NULL) AS others`,
-      id,
-      userId,
-      id,
-      userId,
-    );
-    if (!counts || counts.mine === 0) {
-      throw new MealSlotError('missing', 'Il pasto non esiste più.');
-    }
-    if (counts.others === 0) throw new MealSlotError('last', 'Deve restare almeno un pasto.');
-    await db.runAsync(
-      'UPDATE meal_slot SET archived_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
-      now.toISOString(),
-      now.toISOString(),
-      id,
-      userId,
-    );
-  });
+  await db.withTransactionAsync(() => setAsideMealSlot(db, userId, id, now));
+}
+
+/** Come `archiveMealSlot`, dentro la transazione di chi la chiama. */
+export async function setAsideMealSlot(
+  db: SqlDatabase,
+  userId: string,
+  id: string,
+  now: Date,
+): Promise<void> {
+  const counts = await db.getFirstAsync<{ mine: number; others: number }>(
+    `SELECT
+       (SELECT count(*) FROM meal_slot
+        WHERE id = ? AND user_id = ? AND deleted_at IS NULL AND archived_at IS NULL) AS mine,
+       (SELECT count(*) FROM meal_slot
+        WHERE id <> ? AND user_id = ? AND deleted_at IS NULL AND archived_at IS NULL) AS others`,
+    id,
+    userId,
+    id,
+    userId,
+  );
+  if (!counts || counts.mine === 0) {
+    throw new MealSlotError('missing', 'Il pasto non esiste più.');
+  }
+  if (counts.others === 0) throw new MealSlotError('last', 'Deve restare almeno un pasto.');
+  await db.runAsync(
+    'UPDATE meal_slot SET archived_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+    now.toISOString(),
+    now.toISOString(),
+    id,
+    userId,
+  );
 }
 
 /** Riporta un pasto archiviato tra gli attivi, in coda. */

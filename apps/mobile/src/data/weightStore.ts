@@ -16,28 +16,37 @@ export async function setWeight(
   kg: number,
   now: Date,
 ): Promise<void> {
+  await db.withTransactionAsync(() => writeWeight(db, userId, date, kg, now));
+}
+
+/** Come `setWeight`, dentro la transazione di chi la chiama. */
+export async function writeWeight(
+  db: SqlDatabase,
+  userId: string,
+  date: string,
+  kg: number,
+  now: Date,
+): Promise<void> {
   const stamp = now.toISOString();
-  await db.withTransactionAsync(async () => {
-    const result = await db.runAsync(
-      `UPDATE weight_entry SET kg = ?, updated_at = ?
-       WHERE user_id = ? AND date = ? AND deleted_at IS NULL`,
-      kg,
-      stamp,
-      userId,
-      date,
-    );
-    if (result.changes > 0) return;
-    await db.runAsync(
-      `INSERT INTO weight_entry (id, user_id, date, kg, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      newId(now.getTime()),
-      userId,
-      date,
-      kg,
-      stamp,
-      stamp,
-    );
-  });
+  const result = await db.runAsync(
+    `UPDATE weight_entry SET kg = ?, updated_at = ?
+     WHERE user_id = ? AND date = ? AND deleted_at IS NULL`,
+    kg,
+    stamp,
+    userId,
+    date,
+  );
+  if (result.changes > 0) return;
+  await db.runAsync(
+    `INSERT INTO weight_entry (id, user_id, date, kg, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    newId(now.getTime()),
+    userId,
+    date,
+    kg,
+    stamp,
+    stamp,
+  );
 }
 
 /** Cancella la pesata del giorno; false se non c'era. */

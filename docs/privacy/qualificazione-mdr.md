@@ -1,6 +1,6 @@
 # Qualificazione come dispositivo medico (MDR)
 
-Ultima revisione: 02/12/2026
+Ultima revisione: 20/12/2026 (target proposti, RF-160)
 
 > Nota tecnica motivata, non un parere legale. Va riletta da un professionista prima della pubblicazione sugli store.
 
@@ -22,6 +22,7 @@ Tara aiuta un adulto che si allena a registrare quello che mangia e il proprio p
 | --- | --- | --- | --- |
 | Diario, totali, macro, acqua, peso (F1) | Nessuno | Registrazione di dati inseriti dall'utente | — |
 | Target per tipo di giornata, piano | Nessuno | Obiettivi scelti dall'utente | — |
+| Target proposti dalle misure (RF-160) | Basso | Stima con una formula pubblica su un obiettivo estetico o sportivo, confermata dall'utente | "Una stima, non una prescrizione"; nessun riferimento a malattie da trattare: l'unico è il rimando a un medico, che dice quando la stima non basta |
 | TDEE adattivo (RF-71) e suggerimenti di target (RF-56) | Basso | Stime e proposte su obiettivi sportivi | Mai finalità cliniche (obesità, diabete); l'utente conferma ogni cambio |
 | Micronutrienti rispetto ai LARN (RF-94) | Basso | Confronto con valori di riferimento per la popolazione | Presentarlo come confronto con un riferimento, non come valutazione di salute |
 | Avviso di possibile "carenza" o eccesso (RF-95) | **Medio** | "Carenza" richiama una condizione clinica | Testo neutro: "sotto il valore di riferimento LARN per la tua fascia", senza malattie né consigli terapeutici |

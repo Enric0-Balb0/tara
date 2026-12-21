@@ -24,10 +24,18 @@ export function syncConsent(
   return { userId, latest: userId === null ? null : read(userId) };
 }
 
-export type GateScreen = 'accesso' | 'consenso' | 'app';
+export type GateScreen = 'accesso' | 'consenso' | 'primo-accesso' | 'app';
 
-/** Cosa apre `_layout.tsx`: l'accesso, solo il consenso, oppure l'app. */
-export function consentGate(signedIn: boolean, needed: boolean): GateScreen {
+/**
+ * Cosa apre `_layout.tsx`: l'accesso, solo il consenso, il primo accesso guidato (RF-160),
+ * oppure l'app.
+ */
+export function consentGate(
+  signedIn: boolean,
+  needed: boolean,
+  firstAccess = false,
+): GateScreen {
   if (!signedIn) return 'accesso';
-  return needed ? 'consenso' : 'app';
+  if (needed) return 'consenso';
+  return firstAccess ? 'primo-accesso' : 'app';
 }

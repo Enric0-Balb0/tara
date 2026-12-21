@@ -46,7 +46,7 @@ tags:
     id: diario
 
 - tapOn: Profilo
-- assertVisible: Tipi di giornata e target, fase della dieta, stack integratori e notifiche.
+- assertVisible: Obiettivo e misure.*
 - assertVisible: Accesso come
 - back
 - assertVisible:

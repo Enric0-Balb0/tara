@@ -10,12 +10,12 @@ import type { SqlDatabase } from './sql';
 const KEY = 'plan_foods';
 
 /**
- * L'istante della scelta implicita (`keepPlanFoods`): il più vecchio possibile, così perde
+ * L'istante di una scelta implicita (`keepPlanFoods`, `skipSetup`): il più vecchio possibile, così perde
  * contro qualunque scelta vera, anche fatta prima su un altro telefono e non ancora arrivata. Il
  * contratto lo ammette (il server rifiuta solo gli istanti nel futuro e non purga mai
  * `user_setting`), e la coda di invio usa un istante suo.
  */
-const IMPLICIT_AT = '1970-01-01T00:00:00.000Z';
+export const IMPLICIT_AT = '1970-01-01T00:00:00.000Z';
 
 /** Le voci del piano dell'utente, anche di un pasto archiviato: torna quando si ripristina. */
 const PLAN_ITEMS = `SELECT 1 FROM plan_item AS p

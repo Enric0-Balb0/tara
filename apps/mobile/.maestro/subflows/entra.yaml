@@ -1,0 +1,51 @@
+# Accede e dà il consenso, fino al primo accesso guidato (RF-160) o a Oggi: lo usano accedi.yaml,
+# che poi salta il questionario, e primo-accesso.yaml, che lo compila. Si entra con un codice già
+# pronto, senza chiederne uno nuovo: "Ho già un codice".
+# Servono le variabili EMAIL e OTP: le passa scripts/e2e.mjs, che prima di ogni flusso
+# chiede a Supabase Auth un codice nuovo con la chiave segreta (API admin, nessuna email).
+# L'app non ha scorciatoie per i test.
+appId: com.enricobalbo.tara
+---
+- extendedWaitUntil:
+    visible: Accedi a Tara
+    timeout: 30000
+- tapOn:
+    id: campo-email
+- runFlow:
+    file: scrivi.yaml
+    env:
+      CAMPO: campo-email
+      TESTO: ${EMAIL}
+- hideKeyboard
+- tapOn: Ho già un codice
+- extendedWaitUntil:
+    visible:
+      id: campo-codice
+    timeout: 10000
+- tapOn:
+    id: campo-codice
+- runFlow:
+    file: scrivi.yaml
+    env:
+      CAMPO: campo-codice
+      TESTO: ${OTP}
+- hideKeyboard
+- tapOn: Verifica
+# Dopo l'accesso, al primo avvio (avvio.yaml pulisce lo stato) l'app chiede il consenso ai
+# dati di salute (RNF-09a): si spuntano le due caselle e si continua. Si aspetta la schermata
+# del consenso oppure Oggi, così il subflow resta verde anche con il consenso già dato.
+- extendedWaitUntil:
+    visible:
+      id: schermata-consenso|diario
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: schermata-consenso
+    commands:
+      - tapOn:
+          id: consenso-salute
+      - tapOn:
+          id: consenso-eta
+      - tapOn:
+          id: consenso-continua
