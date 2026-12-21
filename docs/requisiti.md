@@ -163,6 +163,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | RF-160 | Primo accesso guidato in tre schermate, saltabili: obiettivo (Cut, Mantenimento, Bulk) e nome facoltativo; sesso per il calcolo, età, altezza, peso, allenamenti a settimana e pasti al giorno; target proposti, da usare o da modificare nel Piano. Compare una volta sola, a chi non ha ancora un target, e solo dopo che il primo ripristino è riuscito: chi parte senza rete lo vede al primo avvio successivo. Si rifà dal Profilo, «Obiettivo e misure», dove si possono anche salvare solo le misure senza toccare i target (approvato da Enrico il 20/12/2026). | M | F1 |
 | RF-161 | Avatar: dodici soggetti disegnati (disco, bilanciere, manubrio, kettlebell, bilancia, peso, shaker, fiamma, pancake, uovo, banana, avocado) o le iniziali del nome, su sei fondi. Niente foto. Sta nel Profilo e in Oggi al posto dell'icona del Profilo; senza una scelta ci sono le iniziali, e senza nome l'icona. Il nome è quello del primo accesso (RF-160) e si cambia anche qui. Mai nell'immagine della giornata (RF-47). | S | F1 |
 | RF-162 | «Personalizza», dal Profilo: avatar e nome; tema come il telefono (predefinito), scuro o chiaro; colori dei macro (RF-59); in Oggi, obiettivi come «Registrato» (predefinito) o «Rimanente», riga dell'acqua nascosta o no (dati e obiettivo restano), e macro accanto alle kcal negli elenchi di alimenti (proteine, carboidrati o grassi). Un'anteprima con i componenti veri mostra subito l'effetto. Le scelte seguono l'account e si sincronizzano. | S | F1 |
+| RF-163 | Traguardi: conteggi che crescono e basta, mai serie che si azzerano, punti, confronti o notifiche, e mai premi per il peso, i chili persi o l'aver mangiato meno. Giornate registrate 1, 7, 30, 100, 365; giornate con il target di proteine 5, 25, 100; giornate con il target d'acqua 5, 25, 100; pesate 1, 10, 50, 200; ricette create 1, 5, 20; pasti salvati 1, 5. «Traguardi», dal Profilo, mostra il prossimo passo e quelli raggiunti con la data. Quando un gesto appena fatto ne raggiunge uno, Oggi lo dice in una riga che si chiude, una volta sola. Si spengono in «Personalizza» (accesi di base). | C | F1 |
 
 **Calcolo dei target proposti (RF-160).** È una stima fatta sul telefono, che l'utente conferma o cambia:
 
@@ -174,7 +175,15 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 
 **Dati del profilo (RF-160).** Nome, obiettivo, sesso, anno di nascita (ricavato dall'età), altezza e allenamenti stanno in una sola impostazione (`user_setting`, chiave `profile`); il peso è la pesata di oggi (RF-70). Chi salta ha solo la data. I pasti si cambiano solo al primo accesso, se sono ancora i predefiniti e nessuno è stato usato; quelli in meno si archiviano (RF-40).
 
-**Dati dell'aspetto (RF-161, RF-162).** Una sola impostazione (`user_setting`, chiave `appearance`) in JSON: `{avatar, avatar_color, theme, goals, hidden, column}`. Un valore sconosciuto vale il predefinito e un campo sconosciuto si conserva, così convivono versioni diverse dell'app. Il nome resta in `profile`: cambiarlo non fa saltare né tornare il primo accesso.
+**Dati dell'aspetto (RF-161, RF-162, RF-163).** Una sola impostazione (`user_setting`, chiave `appearance`) in JSON: `{avatar, avatar_color, theme, goals, hidden, column, achievements}`. Un valore sconosciuto vale il predefinito e un campo sconosciuto si conserva, così convivono versioni diverse dell'app. Il nome resta in `profile`: cambiarlo non fa saltare né tornare il primo accesso.
+
+**Come si contano i traguardi (RF-163).** Si ricavano ogni volta dai dati sul telefono: niente tabelle, niente server, e se si eliminano i dati tornano indietro.
+
+- Una giornata è registrata con almeno una voce, anche non di fila; un giorno futuro conta quando arriva.
+- Proteine: vale il target di quel giorno per il suo tipo (RF-53), con il totale come lo mostra Oggi. Se una voce non ha il valore il totale è un minimo: conta se basta. Senza target la giornata non conta.
+- Acqua: vale ciò che mostra Oggi, quindi anche nei giorni senza voci, con il tipo che Oggi dà a quel giorno e il target attuale di quel tipo (RF-61): cambiare il target dell'acqua può cambiare il conteggio.
+- La data è quella della giornata o della pesata che ha raggiunto la soglia; per ricette e pasti, il giorno in cui sono nati.
+- Oggi segnala solo la soglia superata grazie a righe scritte su questo telefono dopo l'ultimo controllo: mai ciò che c'era già, che arriva dal ripristino o da un altro telefono, o che dipende da un target cambiato. Il promemoria di ciò che è già stato detto resta sul telefono (`sync_state`).
 
 ### Acqua
 

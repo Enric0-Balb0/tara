@@ -149,6 +149,17 @@ export default function PersonalizeScreen() {
             onSelect={(column) => change({ column })}
           />
         </Group>
+
+        <Group title="Traguardi">
+          <SwitchCard
+            testID="mostra-traguardi"
+            title="Mostra i traguardi"
+            purpose="Quante giornate, pesate e ricette hai registrato: nel Profilo e, quando ne raggiungi uno, in Oggi."
+            note={appearance.achievements ? null : 'Sono solo nascosti: i conteggi vanno avanti.'}
+            on={appearance.achievements}
+            onChange={(achievements) => change({ achievements })}
+          />
+        </Group>
       </ScrollView>
     </View>
   );

@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
 import { showPrompt } from '@/components/showPrompt';
 import { TaraText } from '@/components/TaraText';
+import { achievementDates } from '@/data/achievementsStore';
 import { useCatalog } from '@/data/CatalogProvider';
 import { describeCatalog } from '@/data/catalogStatus';
 import { measureSqlcipher } from '@/data/cipherBenchmarkPorts';
@@ -16,7 +17,10 @@ import { savedProfile } from '@/data/profileStore';
 import { signOutFailure } from '@/data/session';
 import { useSession } from '@/data/SessionProvider';
 import { useSync } from '@/data/SyncProvider';
+import { reachedSummary } from '@/domain/achievements';
+import { toLocalDate } from '@/domain/diary';
 import { WIPE_PROMPT } from '@/domain/privacyPrompts';
+import { MISSING } from '@/domain/format';
 import { type Profile, profileSummary } from '@/domain/profile';
 import { CIQUAL_ATTRIBUTION } from '@/domain/sources';
 import { describeSync } from '@/domain/syncText';
@@ -33,6 +37,9 @@ export default function ProfileScreen() {
   const userId = session?.user.id;
   const { appearance, name, refresh: refreshAppearance } = useAppearance();
   const [profile, setProfile] = useState<Profile | null>(null);
+  // "7 di 20 raggiunti"; null finché non si è letto.
+  const [achievements, setAchievements] = useState<string | null>(null);
+  const showAchievements = appearance.achievements;
   const sync = useSync();
   const syncText = describeSync(sync.state, new Date());
   const [measuring, setMeasuring] = useState(false);
@@ -51,10 +58,15 @@ export default function ProfileScreen() {
       savedProfile(db, userId)
         .then((saved) => active && setProfile(saved))
         .catch((error: unknown) => console.error('Profilo non letto', error));
+      if (showAchievements) {
+        achievementDates(db, userId, toLocalDate(new Date()))
+          .then((dates) => active && setAchievements(reachedSummary(dates)))
+          .catch((error: unknown) => console.error('Traguardi non letti', error));
+      }
       return () => {
         active = false;
       };
-    }, [db, refreshAppearance, userId]),
+    }, [db, refreshAppearance, showAchievements, userId]),
   );
 
   // Un'uscita non riuscita lo dice, distinguendo la pulizia dall'uscita (session.ts).
@@ -169,6 +181,22 @@ export default function ProfileScreen() {
           </View>
           <Icon name="chevronRight" color="textSecondary" />
         </PressableScale>
+        {showAchievements ? (
+          <PressableScale
+            testID="traguardi"
+            onPress={() => router.push('/traguardi')}
+            accessibilityLabel={`Traguardi: ${achievements ?? 'lettura in corso'}`}
+            style={rowStyle}
+          >
+            <View style={styles.rowText}>
+              <TaraText>Traguardi</TaraText>
+              <TaraText variant="caption" color="textSecondary" numberOfLines={1}>
+                {achievements ?? MISSING}
+              </TaraText>
+            </View>
+            <Icon name="chevronRight" color="textSecondary" />
+          </PressableScale>
+        ) : null}
       </View>
 
       <View style={styles.section}>
