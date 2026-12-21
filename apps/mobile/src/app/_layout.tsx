@@ -10,13 +10,13 @@ import { FirstAccessProvider, useFirstAccess } from '@/data/FirstAccessProvider'
 import { SessionProvider, useSession } from '@/data/SessionProvider';
 import { SyncProvider } from '@/data/SyncProvider';
 import { FONT_FILES } from '@/theme/fonts';
+import { AppearanceProvider } from '@/theme/AppearanceProvider';
 import { MacroColorsProvider } from '@/theme/MacroColorsProvider';
 import { textStyles } from '@/theme/typography';
 import { useTheme } from '@/theme/useTheme';
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
-  const { scheme } = useTheme();
 
   // Un attimo all'avvio; se i caratteri non si caricano si usa quello di sistema.
   if (!fontsLoaded && !fontError) return null;
@@ -32,19 +32,28 @@ export default function RootLayout() {
           <ConsentProvider>
             {/* Sincronizzazione dell'utente dentro sessione e consenso (RNF-03). */}
             <SyncProvider>
-              <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-              {/* I colori dei macro scelti dall'utente valgono per tutte le schermate (RF-59). */}
-              <MacroColorsProvider>
-                <FirstAccessProvider>
-                  <Screens />
-                </FirstAccessProvider>
-              </MacroColorsProvider>
+              {/* Tema, avatar e colori dei macro scelti dall'utente, per tutte le schermate
+                  (RF-59, RF-161, RF-162). */}
+              <AppearanceProvider>
+                <MacroColorsProvider>
+                  <ThemedStatusBar />
+                  <FirstAccessProvider>
+                    <Screens />
+                  </FirstAccessProvider>
+                </MacroColorsProvider>
+              </AppearanceProvider>
             </SyncProvider>
           </ConsentProvider>
         </SessionProvider>
       </CatalogProvider>
     </DatabaseProvider>
   );
+}
+
+/** Le icone della barra di stato seguono il tema dell'app, non quello del telefono. */
+function ThemedStatusBar() {
+  const { scheme } = useTheme();
+  return <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />;
 }
 
 /**

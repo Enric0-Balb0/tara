@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AVATARS,
   AVATAR_COLOR_NAMES,
+  avatarName,
   DEFAULT_APPEARANCE,
   FOOD_COLUMNS,
   foodColumn,
@@ -113,6 +114,13 @@ describe('avatar', () => {
       expect(new Set(options.map(({ key }) => key)).size).toBe(count);
       expect(new Set(options.map(({ label }) => label)).size).toBe(count);
     }
+  });
+});
+
+describe('avatarName', () => {
+  it('dice il soggetto, o le iniziali', () => {
+    expect(avatarName('kettlebell')).toBe('Kettlebell');
+    expect(avatarName(null)).toBe('Iniziali');
   });
 });
 

@@ -1,0 +1,111 @@
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { Alert, Appearance as Phone } from 'react-native';
+
+import {
+  changeAppearance,
+  DEFAULT_PERSONALIZATION,
+  type Personalization,
+  renameProfile,
+  savedPersonalization,
+} from '@/data/appearanceStore';
+import { useDatabase } from '@/data/DatabaseProvider';
+import { useSession } from '@/data/SessionProvider';
+import { createSettingController } from '@/data/settingController';
+import { useSync } from '@/data/SyncProvider';
+import { type Appearance, type FoodColumn, foodColumn } from '@/domain/appearance';
+import { cleanName } from '@/domain/profile';
+
+interface AppearanceState extends Personalization {
+  /** Cambia una o più scelte: si vedono subito e si salvano. */
+  change: (patch: Partial<Appearance>) => void;
+  /** Cambia il nome del profilo (RF-160); vuoto lo toglie. */
+  rename: (name: string) => void;
+  /** Rilegge: il nome si cambia anche da "Obiettivo e misure". */
+  refresh: () => void;
+}
+
+/** Letto da `useTheme`: fuori dal provider (o prima dell'accesso) l'aspetto è il predefinito. */
+export const AppearanceContext = createContext<AppearanceState | null>(null);
+
+/**
+ * Avatar, nome, tema e aspetto di Oggi (RF-161, RF-162) per tutta l'app. La lettura è sincrona:
+ * la prima schermata ha già il tema scelto, senza passare da quello del telefono. Senza un
+ * account valgono i predefiniti. La logica sta in `settingController`.
+ */
+export function AppearanceProvider({ children }: { children: ReactNode }) {
+  const db = useDatabase();
+  const { session } = useSession();
+  const userId = session?.user.id;
+  const [value, setValue] = useState(DEFAULT_PERSONALIZATION);
+  const [controller] = useState(() =>
+    createSettingController<Personalization>({
+      empty: DEFAULT_PERSONALIZATION,
+      read: (user) => savedPersonalization(db, user),
+      onChange: setValue,
+      onError: (kind, error) => {
+        if (kind === 'read') {
+          console.error('Aspetto non letto', error);
+          return;
+        }
+        console.error('Aspetto non salvato', error);
+        Alert.alert('Modifica non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      },
+    }),
+  );
+
+  // Prima che lo schermo si disegni, non dopo: altrimenti si vedrebbe il tema sbagliato.
+  useLayoutEffect(() => {
+    void controller.setUser(userId);
+  }, [controller, userId]);
+
+  // Un giro di sync può aver portato le scelte fatte su un altro telefono.
+  const { lastSuccessAt } = useSync().state;
+  useEffect(() => {
+    if (lastSuccessAt !== null) void controller.refresh();
+  }, [controller, lastSuccessAt]);
+
+  // Anche a ciò che disegna Android: avvisi, foglio di condivisione e, dove segue l'app, tastiera.
+  const { theme } = value.appearance;
+  useEffect(() => {
+    Phone.setColorScheme(theme === 'system' ? 'auto' : theme);
+  }, [theme]);
+
+  // Stabili: chi le usa in un effetto non riparte a ogni scelta.
+  const actions = useMemo(
+    () => ({
+      change: (patch: Partial<Appearance>) =>
+        void controller.save(
+          (current) => ({ ...current, appearance: { ...current.appearance, ...patch } }),
+          (user) => changeAppearance(db, user, patch, new Date()),
+        ),
+      rename: (name: string) =>
+        void controller.save(
+          (current) => ({ ...current, name: cleanName(name) }),
+          (user) => renameProfile(db, user, name, new Date()),
+        ),
+      refresh: () => void controller.refresh(),
+    }),
+    [controller, db],
+  );
+  const state = useMemo(() => ({ ...value, ...actions }), [value, actions]);
+  return <AppearanceContext.Provider value={state}>{children}</AppearanceContext.Provider>;
+}
+
+export function useAppearance(): AppearanceState {
+  const state = useContext(AppearanceContext);
+  if (!state) throw new Error('useAppearance fuori da AppearanceProvider');
+  return state;
+}
+
+/** Il macro accanto alle kcal negli elenchi di alimenti (RF-162). */
+export function useFoodColumn(): FoodColumn {
+  return foodColumn(useAppearance().appearance.column);
+}

@@ -35,7 +35,8 @@ export const AVATAR_COLOR_NAMES = [
 export type AvatarColorId = (typeof AVATAR_COLOR_NAMES)[number]['key'];
 
 export const THEMES = [
-  { key: 'system', label: 'Come il telefono' },
+  // Tre scelte in riga: per esteso non ci starebbe.
+  { key: 'system', label: 'Telefono', spoken: 'Come il telefono' },
   { key: 'dark', label: 'Scuro' },
   { key: 'light', label: 'Chiaro' },
 ] as const;
@@ -124,6 +125,11 @@ export function schemeFor(
 ): 'dark' | 'light' {
   if (choice !== 'system') return choice;
   return system === 'light' ? 'light' : 'dark';
+}
+
+/** Il nome di un soggetto; null: le iniziali. */
+export function avatarName(avatar: AvatarId | null): string {
+  return AVATARS.find(({ key }) => key === avatar)?.label ?? 'Iniziali';
 }
 
 /** "EB" per "Enrico Balbo", "M" per "Marco"; null senza un nome da cui prenderle. */
