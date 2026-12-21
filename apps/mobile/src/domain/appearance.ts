@@ -68,6 +68,8 @@ export interface Appearance {
   /** Righe nascoste, comprese quelle che solo una versione più nuova conosce. */
   hidden: readonly string[];
   column: FoodColumn['key'];
+  /** "Mostra i traguardi" (RF-163): spento, né in Profilo né in Oggi. */
+  achievements: boolean;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -77,6 +79,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   goals: 'logged',
   hidden: [],
   column: 'protein',
+  achievements: true,
 };
 
 /** L'aspetto salvato: un JSON illeggibile, o un campo sconosciuto, vale il predefinito. */
@@ -91,6 +94,10 @@ export function parseAppearance(text: string | null): Appearance {
       ? stored.hidden.filter((row): row is string => typeof row === 'string')
       : DEFAULT_APPEARANCE.hidden,
     column: oneOf(FOOD_COLUMNS, stored.column) ?? DEFAULT_APPEARANCE.column,
+    achievements:
+      typeof stored.achievements === 'boolean'
+        ? stored.achievements
+        : DEFAULT_APPEARANCE.achievements,
   };
 }
 
