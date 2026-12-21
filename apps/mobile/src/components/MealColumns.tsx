@@ -1,14 +1,19 @@
 import { StyleSheet, View } from 'react-native';
 
 import { formatTotal, type Total } from '@/domain/diary';
+import { useFoodColumn } from '@/theme/AppearanceProvider';
 import { columns, space } from '@/theme/layout';
 
 import { TaraText } from './TaraText';
 import { useEntryColumns } from './useEntryColumns';
 
-/** "quantità · kcal · prot." sopra le colonne delle voci; le righe si leggono già per intero. */
+/**
+ * "quantità · kcal · prot." sopra le colonne delle voci, con il macro scelto in "Personalizza"
+ * (RF-162); le righe si leggono già per intero.
+ */
 export function MealLegend() {
   const entry = useEntryColumns();
+  const column = useFoodColumn();
   return (
     <View
       style={styles.legend}
@@ -32,9 +37,9 @@ export function MealLegend() {
       <TaraText
         variant="minimum"
         color="textSecondary"
-        style={[styles.number, { width: entry.protein }]}
+        style={[styles.number, { width: entry.macro }]}
       >
-        prot.
+        {column.short}
       </TaraText>
     </View>
   );
@@ -44,21 +49,23 @@ interface TotalsProps {
   /** Il nome del pasto, per il lettore dello schermo. */
   name: string;
   kcal: Total;
-  protein: Total;
+  /** Il totale del macro della seconda colonna. */
+  macro: Total;
 }
 
 /**
  * La riga dei totali di un pasto, nelle stesse colonne delle voci: "Totale" al posto del nome,
- * kcal e proteine sotto le loro.
+ * kcal e macro sotto i loro.
  */
-export function MealTotals({ name, kcal, protein }: TotalsProps) {
+export function MealTotals({ name, kcal, macro }: TotalsProps) {
   const entry = useEntryColumns();
+  const column = useFoodColumn();
   const kcalText = formatTotal(kcal, 'kcal');
-  const proteinText = formatTotal(protein, 'macro');
+  const macroText = formatTotal(macro, 'macro');
   return (
     <View
       accessible
-      accessibilityLabel={`Totale ${name}: ${kcalText} kcal, ${proteinText} grammi di proteine`}
+      accessibilityLabel={`Totale ${name}: ${kcalText} kcal, ${macroText} grammi di ${column.spoken}`}
       style={styles.totals}
     >
       <TaraText color="textSecondary" numberOfLines={1} style={styles.name}>
@@ -67,8 +74,8 @@ export function MealTotals({ name, kcal, protein }: TotalsProps) {
       <TaraText numberOfLines={1} style={[styles.number, { width: entry.kcal }]}>
         {kcalText}
       </TaraText>
-      <TaraText numberOfLines={1} style={[styles.number, { width: entry.protein }]}>
-        {proteinText}
+      <TaraText numberOfLines={1} style={[styles.number, { width: entry.macro }]}>
+        {macroText}
       </TaraText>
     </View>
   );

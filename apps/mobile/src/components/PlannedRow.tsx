@@ -2,6 +2,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { formatAmount } from '@/domain/format';
 import { type Amount, amountText, spokenAmount } from '@/domain/pieces';
+import type { FoodColumn } from '@/domain/appearance';
+import { useFoodColumn } from '@/theme/AppearanceProvider';
 import { columns, radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -15,21 +17,22 @@ export interface PlannedItem {
   amount: Amount;
   unit: 'g' | 'ml';
   kcal: number | null;
-  protein: number | null;
+  /** I grammi del macro scelto per la seconda colonna (`useFoodColumn`). */
+  macro: number | null;
   /** Conferma con la quantità del piano. */
   onConfirm: () => void;
   /** Apre il foglio per cambiare la quantità prima di confermare. */
   onEdit: () => void;
 }
 
-function texts({ name, amount, unit, kcal, protein }: PlannedItem) {
+function texts({ name, amount, unit, kcal, macro }: PlannedItem, column: FoodColumn) {
   const kcalText = formatAmount(kcal, 'kcal');
-  const proteinText = formatAmount(protein, 'macro');
+  const macroText = formatAmount(macro, 'macro');
   return {
     quantity: amountText(amount, unit),
     kcalText,
-    proteinText,
-    spoken: `${name}, previsto ${spokenAmount(amount, unit)}, ${kcalText} kcal, ${proteinText} grammi di proteine`,
+    macroText,
+    spoken: `${name}, previsto ${spokenAmount(amount, unit)}, ${kcalText} kcal, ${macroText} grammi di ${column.spoken}`,
   };
 }
 
@@ -39,7 +42,8 @@ function texts({ name, amount, unit, kcal, protein }: PlannedItem) {
  */
 export function PlannedRow({ item }: { item: PlannedItem }) {
   const { colors } = useTheme();
-  const { quantity, kcalText, proteinText, spoken } = texts(item);
+  const column = useFoodColumn();
+  const { quantity, kcalText, macroText, spoken } = texts(item, column);
   return (
     <View style={[styles.row, { borderColor: colors.borderStrong }]}>
       <PressableScale
@@ -53,7 +57,7 @@ export function PlannedRow({ item }: { item: PlannedItem }) {
         </TaraText>
         {/* Con il testo grande va su due righe invece di tagliare i numeri. */}
         <TaraText variant="caption" color="textSecondary" numberOfLines={2}>
-          previsto {quantity}, {kcalText} kcal, {proteinText} prot.
+          previsto {quantity}, {kcalText} kcal, {macroText} {column.short}
         </TaraText>
       </PressableScale>
       <PressableScale
@@ -69,12 +73,12 @@ export function PlannedRow({ item }: { item: PlannedItem }) {
 
 /**
  * Voce prevista dentro un pasto tutto da piano: la stessa griglia delle voci registrate (nome,
- * peso, kcal, proteine), attenuata, senza "Conferma" (c'è "Registra come da piano" sotto). Un
+ * peso, kcal, macro), attenuata, senza "Conferma" (c'è "Registra come da piano" sotto). Un
  * tocco apre il foglio per confermarla da sola, anche con un'altra quantità.
  */
 export function PlannedLine({ item }: { item: PlannedItem }) {
   const entry = useEntryColumns();
-  const { quantity, kcalText, proteinText, spoken } = texts(item);
+  const { quantity, kcalText, macroText, spoken } = texts(item, useFoodColumn());
   return (
     <PressableScale
       onPress={item.onEdit}
@@ -102,9 +106,9 @@ export function PlannedLine({ item }: { item: PlannedItem }) {
       <TaraText
         color="textSecondary"
         numberOfLines={1}
-        style={[styles.number, { width: entry.protein }]}
+        style={[styles.number, { width: entry.macro }]}
       >
-        {proteinText}
+        {macroText}
       </TaraText>
     </PressableScale>
   );

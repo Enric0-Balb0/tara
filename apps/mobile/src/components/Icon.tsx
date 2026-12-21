@@ -1,5 +1,6 @@
 import Svg, { Path } from 'react-native-svg';
 
+import { AVATAR_INK } from '@/theme/avatars';
 import type { ColorToken } from '@/theme/colors';
 import { useTheme } from '@/theme/useTheme';
 
@@ -35,7 +36,8 @@ export type IconName = keyof typeof ICONS;
 
 interface Props {
   name: IconName;
-  color: ColorToken;
+  /** Un token del tema, o il gesso degli avatar, uguale nei due temi. */
+  color: ColorToken | 'avatarInk';
   size?: number;
   /** Riempita del colore del tratto: per uno stato attivo, come il preferito. */
   filled?: boolean;
@@ -44,13 +46,14 @@ interface Props {
 /** Icona decorativa: chi la usa da sola dà un'etichetta accessibile al pulsante. */
 export function Icon({ name, color, size = 24, filled = false }: Props) {
   const { colors } = useTheme();
+  const stroke = color === 'avatarInk' ? AVATAR_INK : colors[color];
   return (
     <Svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill={filled ? colors[color] : 'none'}
-      stroke={colors[color]}
+      fill={filled ? stroke : 'none'}
+      stroke={stroke}
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"

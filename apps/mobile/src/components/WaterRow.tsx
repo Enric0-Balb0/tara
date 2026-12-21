@@ -1,13 +1,14 @@
 import { StyleSheet, View } from 'react-native';
 
 import { formatNumber } from '@/domain/format';
-import { waterFigures, waterText } from '@/domain/water';
-import { goals, space, touch, verticalSlop } from '@/theme/layout';
+import type { GoalDisplay } from '@/domain/appearance';
+import { waterGoal } from '@/domain/goalDisplay';
+import { space, touch, verticalSlop } from '@/theme/layout';
 import { textStyles } from '@/theme/typography';
 import { useTheme } from '@/theme/useTheme';
 
-import { GoalValue, useGoalColumns, WATER_KEY } from './DayGoals';
 import { GoalBar } from './GoalBar';
+import { GoalLine, WATER_KEY } from './GoalRow';
 import { PressableScale } from './PressableScale';
 import { TaraText } from './TaraText';
 
@@ -16,48 +17,58 @@ import { TaraText } from './TaraText';
 const PILL_HEIGHT = touch.min - space.s;
 const PILL_SLOP = verticalSlop(PILL_HEIGHT);
 
-interface Props {
+interface LineProps {
   /** Gli ml bevuti nel giorno mostrato. */
   ml: number;
   /** Il target dell'acqua del tipo di giornata, in ml; null se non impostato. */
   target: number | null;
-  increments: readonly number[];
-  /** I ml dell'ultima aggiunta del giorno, che "Annulla" toglie; null se non c'è. */
-  lastAdded: number | null;
-  onAdd: (ml: number) => void;
-  onUndo: () => void;
+  /** "Registrato" o "Rimanente" (RF-162). */
+  display: GoalDisplay;
   /** Il giorno mostrato: cambiandolo la barra salta al valore nuovo, senza passaggio. */
   day?: string;
 }
 
 /**
- * Acqua del giorno (RF-60), l'ultima riga della scheda degli obiettivi, come quelle dei macro:
- * "Acqua" nella colonna dei nomi, la barra sottile (solo con un target) e "1,25 / 3 l" nella
- * colonna dei valori, così la barra finisce dove finiscono le altre. Sotto, allineati a
- * destra, "Annulla +500", che dice cosa toglie, e una pillola per incremento.
+ * La riga "Acqua" senza pulsanti, come quelle dei macro: "Acqua" nella colonna dei nomi, la
+ * barra sottile (solo con un target) e "1,25 / 3 l" nella colonna dei valori, così la barra
+ * finisce dove finiscono le altre.
  */
-export function WaterRow({ ml, target, increments, lastAdded, onAdd, onUndo, day }: Props) {
-  const { colors } = useTheme();
-  const columns = useGoalColumns();
-  const figures = waterFigures(ml, target);
+export function WaterLine({ ml, target, display, day }: LineProps) {
+  const goal = waterGoal(display, ml, target);
   return (
-    <View testID="acqua" style={styles.stack}>
-      <View style={styles.row}>
-        <TaraText variant="bodyStrong" numberOfLines={1} style={{ width: columns.label }}>
+    <GoalLine
+      id={WATER_KEY}
+      name={
+        <TaraText variant="bodyStrong" numberOfLines={1}>
           Acqua
         </TaraText>
-        <View style={styles.bar}>
-          {target === null ? null : <GoalBar color="text" logged={ml} target={target} day={day} />}
-        </View>
-        <GoalValue
-          testID="acqua-totale"
-          accessibilityLabel={waterText(ml, target)}
-          width={columns.value}
-          onMeasure={columns.measure(WATER_KEY)}
-          value={figures.value}
-          rest={figures.rest}
-        />
-      </View>
+      }
+      bar={target === null ? null : <GoalBar color="text" logged={ml} target={target} day={day} />}
+      value={goal.value}
+      rest={goal.rest}
+      testID="acqua-totale"
+      accessibilityLabel={goal.spoken}
+    />
+  );
+}
+
+interface Props extends LineProps {
+  increments: readonly number[];
+  /** I ml dell'ultima aggiunta del giorno, che "Annulla" toglie; null se non c'è. */
+  lastAdded: number | null;
+  onAdd: (ml: number) => void;
+  onUndo: () => void;
+}
+
+/**
+ * Acqua del giorno (RF-60), l'ultima riga della scheda degli obiettivi. Sotto la riga, allineati
+ * a destra, "Annulla +500", che dice cosa toglie, e una pillola per incremento.
+ */
+export function WaterRow({ increments, lastAdded, onAdd, onUndo, ...line }: Props) {
+  const { colors } = useTheme();
+  return (
+    <View testID="acqua" style={styles.stack}>
+      <WaterLine {...line} />
       <View style={styles.actions}>
         {lastAdded === null ? null : (
           <PressableScale
@@ -93,15 +104,6 @@ export function WaterRow({ ml, target, increments, lastAdded, onAdd, onUndo, day
 
 const styles = StyleSheet.create({
   stack: { gap: space.s },
-  // Le stesse colonne dei macro (DayGoals): se il valore non ci sta va sotto, a destra.
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: goals.gap,
-    rowGap: space.xs,
-  },
-  bar: { flex: 1, minWidth: space.xxxl },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

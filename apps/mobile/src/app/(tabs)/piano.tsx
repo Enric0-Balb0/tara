@@ -40,6 +40,7 @@ import {
 import { entryAmount, isRecipeSnapshot, toLocalDate, totals } from '@/domain/diary';
 import { entryPieceRule } from '@/domain/pieces';
 import { radius, space, touch } from '@/theme/layout';
+import { useFoodColumn } from '@/theme/AppearanceProvider';
 import { useTheme } from '@/theme/useTheme';
 
 interface Loaded {
@@ -65,6 +66,7 @@ export default function PlanScreen() {
   const { session } = useSession();
   const userId = session?.user.id;
   const { colors } = useTheme();
+  const column = useFoodColumn();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   // In un ref per load: come dipendenza farebbe rileggere tutto a ogni cambio di tipo.
@@ -377,7 +379,7 @@ export default function PlanScreen() {
                         loaded.foods.enabled
                           ? {
                               kcal: sum.energy_kcal,
-                              protein: sum.protein_g,
+                              macro: sum[column.code],
                               onAdd: () =>
                                 router.push({
                                   pathname: '/cerca',
@@ -393,7 +395,7 @@ export default function PlanScreen() {
                                     piecesOnly
                                     unit={item.unit}
                                     kcal={entryAmount(item.snapshot, 'energy_kcal', item.quantity)}
-                                    protein={entryAmount(item.snapshot, 'protein_g', item.quantity)}
+                                    macro={entryAmount(item.snapshot, column.code, item.quantity)}
                                     onPress={() => setEditing(item)}
                                   />
                                 ),

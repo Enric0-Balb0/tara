@@ -19,7 +19,7 @@ interface Props {
   foods?: {
     entries: readonly { key: string; row: ReactNode }[];
     kcal: Total;
-    protein: Total;
+    macro: Total;
     onAdd: () => void;
   };
 }
@@ -55,7 +55,7 @@ export function PlanMeal({ name, time, testID, foods }: Props) {
             <View key={key}>{row}</View>
           ))}
           {foods.entries.length > 1 ? (
-            <MealTotals name={name} kcal={foods.kcal} protein={foods.protein} />
+            <MealTotals name={name} kcal={foods.kcal} macro={foods.macro} />
           ) : null}
           <PressableScale
             onPress={foods.onAdd}
