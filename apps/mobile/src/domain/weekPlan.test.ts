@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest';
+
+import { addDays, dayLabel } from './diary';
+import {
+  changeWeek,
+  mapWeekTypes,
+  NO_WEEK,
+  parseWeekPlan,
+  resolveWeek,
+  todayKeptText,
+  weekDaysOn,
+  WEEKDAYS,
+  weekdayOf,
+  type WeekDays,
+  weekTypes,
+} from './weekPlan';
+
+const all = (id: string): WeekDays => Array.from({ length: 7 }, () => id);
+const ON_OFF: WeekDays = ['on', 'off', 'on', 'off', 'on', 'off', 'off'];
+
+describe('weekdayOf', () => {
+  it('conta da lunedì, e coincide con il nome del giorno anche ai cambi d’ora e d’anno', () => {
+    expect(weekdayOf('2026-12-21')).toBe(0);
+    expect(weekdayOf('2026-12-27')).toBe(6);
+    for (const start of ['2026-03-23', '2026-10-19', '2026-12-28', '2028-02-26']) {
+      for (let index = 0; index < 14; index++) {
+        const date = addDays(start, index);
+        expect(dayLabel(date).split(' ')[0], date).toBe(WEEKDAYS[weekdayOf(date)]!.toLowerCase());
+      }
+    }
+  });
+});
+
+describe('parseWeekPlan', () => {
+  it('rilegge ciò che si salva, con le versioni in ordine di data', () => {
+    const plan = {
+      versions: [
+        { from: '2026-12-01', days: ON_OFF },
+        { from: '2026-12-10', days: null },
+      ],
+      last: ON_OFF,
+    };
+    expect(parseWeekPlan(JSON.stringify(plan))).toEqual(plan);
+    const shuffled = { ...plan, versions: [...plan.versions].reverse() };
+    expect(parseWeekPlan(JSON.stringify(shuffled))).toEqual(plan);
+  });
+
+  it.each([
+    ['manca', null],
+    ['non è JSON', '{oops'],
+    ['non è un oggetto', '"on"'],
+    ['è null', 'null'],
+    ['senza versioni', '{}'],
+    ['versioni non in elenco', '{"versions":{"from":"2026-12-01"}}'],
+    ['una versione che non è un oggetto', '{"versions":["2026-12-01"]}'],
+    ['una versione null', '{"versions":[null]}'],
+    ['senza data', '{"versions":[{"days":["on"]}]}'],
+    ['data rovinata', '{"versions":[{"from":"1/12/2026","days":["on"]}]}'],
+    ['giorni non in elenco', '{"versions":[{"from":"2026-12-01","days":"on"}]}'],
+  ])('illeggibile vale spenta: %s', (_what, value) => {
+    expect(parseWeekPlan(value)).toEqual(NO_WEEK);
+  });
+
+  it('un giorno che manca o non è un tipo resta senza tipo, e sono sempre sette', () => {
+    const plan = parseWeekPlan('{"versions":[{"from":"2026-12-01","days":["on",3,null]}],"last":7}');
+    expect(plan).toEqual({
+      versions: [{ from: '2026-12-01', days: ['on', null, null, null, null, null, null] }],
+      last: null,
+    });
+    const long = JSON.stringify({ versions: [{ from: '2026-12-01', days: [...all('on'), 'x'] }] });
+    expect(parseWeekPlan(long).versions[0]!.days).toHaveLength(7);
+  });
+});
+
+describe('changeWeek: la settimana ha una storia (RF-164)', () => {
+  it('vale da oggi in poi: i giorni prima restano con la regola di allora', () => {
+    const first = changeWeek(NO_WEEK, '2026-12-07', ON_OFF);
+    expect(weekDaysOn(first, '2026-12-06')).toBeNull();
+    expect(weekDaysOn(first, '2026-12-07')).toEqual(ON_OFF);
+    const second = changeWeek(first, '2026-12-16', all('off'));
+    expect(weekDaysOn(second, '2026-12-15')).toEqual(ON_OFF);
+    expect(weekDaysOn(second, '2026-12-16')).toEqual(all('off'));
+    const third = changeWeek(second, '2026-12-20', null);
+    expect(weekDaysOn(third, '2026-12-15')).toEqual(ON_OFF);
+    expect(weekDaysOn(third, '2026-12-19')).toEqual(all('off'));
+    expect(weekDaysOn(third, '2027-01-19')).toBeNull();
+  });
+
+  it('più modifiche nello stesso giorno correggono la stessa versione', () => {
+    let plan = changeWeek(NO_WEEK, '2026-12-07', ON_OFF);
+    plan = changeWeek(plan, '2026-12-16', all('off'));
+    plan = changeWeek(plan, '2026-12-16', all('on'));
+    expect(plan.versions.map((version) => version.from)).toEqual(['2026-12-07', '2026-12-16']);
+    // Tornata com'era: la versione di oggi non serve più.
+    expect(changeWeek(plan, '2026-12-16', ON_OFF).versions).toEqual([
+      { from: '2026-12-07', days: ON_OFF },
+    ]);
+  });
+
+  it('accesa e spenta lo stesso giorno non lascia storia, ma ricorda i giorni scelti', () => {
+    const on = changeWeek(NO_WEEK, '2026-12-07', ON_OFF);
+    const off = changeWeek(on, '2026-12-07', null);
+    expect(off).toEqual({ versions: [], last: ON_OFF });
+    // Spenta di nuovo: ciò che c'era prima resta.
+    expect(changeWeek(off, '2026-12-08', null)).toEqual(off);
+    expect(changeWeek(off, '2026-12-08', all('on')).last).toBeNull();
+  });
+
+  it('con l’orologio che era avanti, una versione futura non torna più', () => {
+    const ahead = changeWeek(NO_WEEK, '2027-01-07', ON_OFF);
+    expect(changeWeek(ahead, '2026-12-07', all('on')).versions).toEqual([
+      { from: '2026-12-07', days: all('on') },
+    ]);
+  });
+});
+
+describe('i tipi della settimana', () => {
+  it('un giorno senza tipo, o con uno che non c’è più, è del primo tipo', () => {
+    expect(resolveWeek(['on', null, 'gone', 'off', 'on', 'on', 'on'], ['off', 'on'])).toEqual([
+      'on',
+      'off',
+      'off',
+      'off',
+      'on',
+      'on',
+      'on',
+    ]);
+    expect(resolveWeek(null, ['off', 'on'])).toEqual(all('off'));
+  });
+
+  it('gli id si cambiano in tutta la storia e nei giorni ricordati', () => {
+    const plan = {
+      versions: [
+        { from: '2026-12-01', days: ON_OFF },
+        { from: '2026-12-10', days: null },
+      ],
+      last: ['on', null, 'other', 'on', 'on', 'on', 'on'],
+    };
+    const mapped = mapWeekTypes(plan, new Map([['on', 'srv-on']]));
+    expect(mapped.versions[0]!.days).toEqual([
+      'srv-on',
+      'off',
+      'srv-on',
+      'off',
+      'srv-on',
+      'off',
+      'off',
+    ]);
+    expect(mapped.versions[1]).toEqual({ from: '2026-12-10', days: null });
+    expect(mapped.last!.slice(0, 4)).toEqual(['srv-on', null, 'other', 'srv-on']);
+  });
+
+  it('weekTypes dà i tipi usati nella storia, non quelli solo ricordati', () => {
+    const plan = { versions: [{ from: '2026-12-01', days: ON_OFF }], last: all('high') };
+    expect([...weekTypes(plan)].sort()).toEqual(['off', 'on']);
+  });
+});
+
+describe('todayKeptText', () => {
+  it('dice che oggi resta com’è, e perché solo se ci sono voci', () => {
+    expect(todayKeptText('OFF', true)).toBe(
+      'Oggi resta OFF: hai già registrato qualcosa. Puoi cambiarlo in Oggi.',
+    );
+    expect(todayKeptText('OFF', false)).toBe('Oggi resta OFF. Puoi cambiarlo in Oggi.');
+  });
+});

@@ -1,0 +1,122 @@
+/**
+ * Tipi di giornata nei giorni della settimana (RF-164): facoltativa e spenta di base. Come i
+ * target ha una storia, ogni versione vale da una data: cambiarla o spegnerla vale da oggi, e i
+ * giorni prima restano con la regola di allora. Il tipo scelto a mano per un giorno vince sempre.
+ */
+
+/** I giorni della settimana, lunedì primo. */
+export const WEEKDAYS: readonly string[] = [
+  'Lunedì',
+  'Martedì',
+  'Mercoledì',
+  'Giovedì',
+  'Venerdì',
+  'Sabato',
+  'Domenica',
+];
+
+/** Il tipo di ogni giorno, da lunedì a domenica; null = nessuno, vale il primo tipo. */
+export type WeekDays = readonly (string | null)[];
+
+export interface WeekVersion {
+  /** Il primo giorno in cui vale, "AAAA-MM-GG". */
+  from: string;
+  /** null = spenta. */
+  days: WeekDays | null;
+}
+
+export interface WeekPlan {
+  /** In ordine di data, una per giorno. Prima della prima, la settimana è spenta. */
+  versions: readonly WeekVersion[];
+  /** Con la settimana spenta, i giorni com'erano: riaccesa, riparte da qui. */
+  last: WeekDays | null;
+}
+
+export const NO_WEEK: WeekPlan = { versions: [], last: null };
+
+/** Il giorno della settimana di una data "AAAA-MM-GG", da 0 (lunedì) a 6. In UTC: niente ora legale. */
+export function weekdayOf(date: string): number {
+  const [year = 1970, month = 1, day = 1] = date.split('-').map(Number);
+  return (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
+}
+
+const parseDays = (value: unknown): WeekDays | null =>
+  Array.isArray(value)
+    ? WEEKDAYS.map((_, index) => (typeof value[index] === 'string' ? value[index] : null))
+    : null;
+
+function parseVersion(value: unknown): WeekVersion {
+  const { from, days } = value as { from?: unknown; days?: unknown };
+  if (typeof from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(from)) throw new Error('from');
+  const parsed = parseDays(days);
+  if (parsed === null && days !== null) throw new Error('days');
+  return { from, days: parsed };
+}
+
+/** La settimana salvata (JSON); illeggibile vale spenta. */
+export function parseWeekPlan(text: string | null): WeekPlan {
+  if (text === null) return NO_WEEK;
+  try {
+    const { versions, last } = JSON.parse(text) as { versions: unknown[]; last?: unknown };
+    return {
+      versions: versions
+        .map(parseVersion)
+        .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)),
+      last: parseDays(last),
+    };
+  } catch {
+    return NO_WEEK;
+  }
+}
+
+/** I giorni della settimana in vigore in una data; null se quel giorno era spenta. */
+export function weekDaysOn(plan: WeekPlan, date: string): WeekDays | null {
+  return plan.versions.findLast((version) => version.from <= date)?.days ?? null;
+}
+
+const sameDays = (a: WeekDays | null, b: WeekDays | null) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * La settimana cambiata da `today` in poi (null = spenta). Più modifiche nello stesso giorno
+ * correggono la stessa versione, e una versione uguale a quella prima non si scrive: la storia
+ * resta corta senza cambiare i giorni passati.
+ */
+export function changeWeek(plan: WeekPlan, today: string, days: WeekDays | null): WeekPlan {
+  const past = plan.versions.filter((version) => version.from < today);
+  const versions = sameDays(past.at(-1)?.days ?? null, days)
+    ? past
+    : [...past, { from: today, days }];
+  return { versions, last: days === null ? (weekDaysOn(plan, today) ?? plan.last) : null };
+}
+
+/** I giorni come valgono con i tipi che ci sono: senza tipo, o con uno eliminato, il primo. */
+export function resolveWeek(days: WeekDays | null, typeIds: readonly string[]): string[] {
+  return WEEKDAYS.map((_, index) => {
+    const id = days?.[index];
+    return id != null && typeIds.includes(id) ? id : typeIds[0]!;
+  });
+}
+
+/** La stessa settimana con gli id dei tipi cambiati, in tutta la storia. */
+export function mapWeekTypes(plan: WeekPlan, ids: ReadonlyMap<string, string>): WeekPlan {
+  const mapped = (days: WeekDays | null) =>
+    days && days.map((id) => (id === null ? null : (ids.get(id) ?? id)));
+  return {
+    versions: plan.versions.map(({ from, days }) => ({ from, days: mapped(days) })),
+    last: mapped(plan.last),
+  };
+}
+
+/** I tipi a cui punta la storia della settimana. */
+export function weekTypes(plan: WeekPlan): Set<string> {
+  return new Set(
+    plan.versions.flatMap(({ days }) => days ?? []).filter((id): id is string => id !== null),
+  );
+}
+
+/** Perché oggi non segue la settimana appena cambiata: il suo tipo è già fissato. */
+export function todayKeptText(typeName: string, hasEntries: boolean): string {
+  const why = hasEntries ? ': hai già registrato qualcosa' : '';
+  return `Oggi resta ${typeName}${why}. Puoi cambiarlo in Oggi.`;
+}
