@@ -13,9 +13,9 @@ import { startDraft } from '@/data/recipeDraft';
 import { type RecipeListItem, recipes } from '@/data/recipesStore';
 import { type SavedMealSummary, savedMeals } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
-import { foodCountLabel } from '@/domain/diary';
 import { formatAmount } from '@/domain/format';
 import { amountFor } from '@/domain/label';
+import { savedMealContentLabel } from '@/domain/pantry';
 import { recipeSizeText } from '@/domain/recipeSummary';
 import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -116,7 +116,7 @@ export default function PantryScreen() {
         renderItem={({ item, section }) => {
           if (section.key === 'pasti') {
             const meal = item as SavedMealSummary;
-            const count = foodCountLabel(meal.itemCount);
+            const count = savedMealContentLabel(meal);
             return (
               <PressableScale
                 onPress={() => router.push({ pathname: '/pasto/[id]', params: { id: meal.id } })}

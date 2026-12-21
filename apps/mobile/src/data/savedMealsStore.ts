@@ -6,16 +6,18 @@
 
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { newId } from '@/domain/ids';
+import type { SavedMealContent } from '@/domain/pantry';
 import { type Amount, type Pieces, piecesOf } from '@/domain/pieces';
 
 import { getFood } from './catalogStore';
 import { addEntry, entriesForDay } from './diaryStore';
 import type { SqlDatabase } from './sql';
 
-export interface SavedMealSummary {
+export interface SavedMealSummary extends SavedMealContent {
   id: string;
   name: string;
-  itemCount: number;
+  /** Di tutto il pasto; null se manca il valore di una voce, che non vale zero (principio 2). */
+  kcal: number | null;
 }
 
 export interface SavedMealItemInput {
@@ -32,6 +34,8 @@ export interface SavedMealItem extends SavedMealItemInput {
   id: string;
   pieces: Pieces | null;
   position: number;
+  /** La voce è una ricetta e non un singolo alimento. */
+  isRecipe: boolean;
 }
 
 /** Il pasto salvato dalle voci non eliminate di un pasto del diario; null se non ce ne sono. */
@@ -101,15 +105,24 @@ export async function createSavedMeal(
   return id;
 }
 
-/** I pasti salvati in ordine alfabetico, con quante voci hanno. */
+/**
+ * I pasti salvati in ordine alfabetico, con quanti alimenti e quante ricette hanno e le kcal
+ * con i valori di adesso. Un alimento eliminato non si registra, quindi il totale manca.
+ */
 export async function savedMeals(db: SqlDatabase, userId: string): Promise<SavedMealSummary[]> {
   return db.getAllAsync<SavedMealSummary>(
-    `SELECT m.id, m.name,
-            (SELECT COUNT(*) FROM saved_meal_item AS i
-             WHERE i.saved_meal_id = m.id AND i.user_id = m.user_id AND i.deleted_at IS NULL
-            ) AS itemCount
+    `SELECT m.id, m.name, COUNT(i.id) - COUNT(r.food_id) AS foodCount,
+            COUNT(r.food_id) AS recipeCount,
+            CASE WHEN COUNT(i.id) = COUNT(v.amount_per_100)
+              THEN SUM(v.amount_per_100 * i.quantity / 100) END AS kcal
      FROM saved_meal AS m
+       LEFT JOIN saved_meal_item AS i ON i.saved_meal_id = m.id AND i.user_id = m.user_id
+         AND i.deleted_at IS NULL
+       LEFT JOIN recipe AS r ON r.food_id = i.food_id
+       LEFT JOIN food AS f ON f.id = i.food_id AND f.deleted_at IS NULL
+       LEFT JOIN nutrient_value AS v ON v.food_id = f.id AND v.nutrient_code = 'energy_kcal'
      WHERE m.user_id = ? AND m.deleted_at IS NULL
+     GROUP BY m.id
      ORDER BY m.name COLLATE NOCASE, m.id`,
     userId,
   );
@@ -122,10 +135,15 @@ export async function savedMealItems(
   savedMealId: string,
 ): Promise<SavedMealItem[]> {
   const rows = await db.getAllAsync<
-    Omit<SavedMealItem, 'pieces'> & { pieces: number | null; piece_name: string | null }
+    Omit<SavedMealItem, 'pieces' | 'isRecipe'> & {
+      pieces: number | null;
+      piece_name: string | null;
+      is_recipe: number;
+    }
   >(
     `SELECT i.id, i.food_id AS foodId, i.food_name AS foodName, i.food_state AS foodState,
-            i.quantity, i.pieces, i.piece_name, i.unit, i.position
+            i.quantity, i.pieces, i.piece_name, i.unit, i.position,
+            EXISTS (SELECT 1 FROM recipe AS r WHERE r.food_id = i.food_id) AS is_recipe
      FROM saved_meal_item AS i
        JOIN saved_meal AS m ON m.id = i.saved_meal_id AND m.user_id = i.user_id
          AND m.deleted_at IS NULL
@@ -134,9 +152,10 @@ export async function savedMealItems(
     savedMealId,
     userId,
   );
-  return rows.map(({ piece_name: name, ...row }) => ({
+  return rows.map(({ piece_name: name, is_recipe: isRecipe, ...row }) => ({
     ...row,
     pieces: piecesOf(row.pieces, name),
+    isRecipe: isRecipe === 1,
   }));
 }
 

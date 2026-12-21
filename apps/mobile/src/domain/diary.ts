@@ -99,11 +99,6 @@ export function shortDayLabel(date: string): string {
   return `${parsed.getUTCDate()} ${(MONTHS[parsed.getUTCMonth()] ?? '').slice(0, 3)}`;
 }
 
-/** "1 alimento", "3 alimenti": quanti alimenti ha un pasto salvato. */
-export function foodCountLabel(count: number): string {
-  return count === 1 ? '1 alimento' : `${count} alimenti`;
-}
-
 /**
  * Nome proposto per un pasto salvato (RF-30): «Pranzo del 21 novembre», senza il giorno della
  * settimana. Con l'elisione dell'italiano: «dell'8 marzo», «dell'11 aprile», «del 1° maggio».

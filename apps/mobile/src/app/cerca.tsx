@@ -34,7 +34,8 @@ import {
   unavailableFoodIds,
 } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
-import { foodCountLabel, toLocalDate } from '@/domain/diary';
+import { toLocalDate } from '@/domain/diary';
+import { savedMealContentLabel } from '@/domain/pantry';
 import { type Amount, amountText, entryPieceRule } from '@/domain/pieces';
 import { catalogReadyNotice, downloadProgress, searchStatus } from '@/domain/searchStatus';
 import { radius, space, touch } from '@/theme/layout';
@@ -196,8 +197,8 @@ export default function SearchScreen() {
         now: new Date(),
       });
       if (logged === 0) {
-        // Niente scritto (alimenti spariti nel frattempo): il foglio resta aperto.
-        Alert.alert('Pasto non registrato', 'Gli alimenti di questo pasto non ci sono più.');
+        // Niente scritto (voci sparite nel frattempo): il foglio resta aperto.
+        Alert.alert('Pasto non registrato', 'Le voci di questo pasto non ci sono più.');
         return;
       }
       const skipped = openMeal.items.length - logged;
@@ -205,8 +206,8 @@ export default function SearchScreen() {
         Alert.alert(
           'Pasto registrato',
           skipped === 1
-            ? '1 alimento non c’è più e non è stato registrato.'
-            : `${skipped} alimenti non ci sono più e non sono stati registrati.`,
+            ? '1 voce non c’è più e non è stata registrata.'
+            : `${skipped} voci non ci sono più e non sono state registrate.`,
         );
       }
       setOpenMeal(null);
@@ -320,15 +321,15 @@ export default function SearchScreen() {
               <PressableScale
                 key={`m-${meal.id}`}
                 onPress={() => void openSavedMeal(meal)}
-                accessibilityLabel={`${meal.name}, pasto salvato, ${foodCountLabel(meal.itemCount)}`}
+                accessibilityLabel={`${meal.name}, pasto salvato, ${savedMealContentLabel(meal)}`}
                 style={styles.mealRow}
               >
-                <TaraText numberOfLines={1} style={styles.mealName}>
-                  {meal.name}
-                </TaraText>
-                <TaraText variant="caption" color="textSecondary">
-                  {foodCountLabel(meal.itemCount)}
-                </TaraText>
+                <View style={styles.mealText}>
+                  <TaraText numberOfLines={1}>{meal.name}</TaraText>
+                  <TaraText variant="minimum" color="textSecondary">
+                    {savedMealContentLabel(meal)}
+                  </TaraText>
+                </View>
                 <Icon name="chevronRight" color="textSecondary" />
               </PressableScale>
             ))}
@@ -568,8 +569,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.s,
     paddingHorizontal: space.l,
+    paddingVertical: space.xs,
   },
-  mealName: { flex: 1 },
+  mealText: { flex: 1 },
   quickTitle: { paddingHorizontal: space.l, paddingBottom: space.xs },
   retry: {
     minHeight: touch.min,

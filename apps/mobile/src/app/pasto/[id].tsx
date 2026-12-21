@@ -7,7 +7,7 @@ import { Button } from '@/components/Button';
 import { GramSheet } from '@/components/GramSheet';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
-import { StateTag } from '@/components/StateTag';
+import { SavedMealItemName } from '@/components/SavedMealItemName';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { usePieceRules } from '@/components/usePieceRules';
@@ -23,6 +23,7 @@ import {
 } from '@/data/savedMealsStore';
 import { ingredientValues } from '@/data/recipesStore';
 import { useSession } from '@/data/SessionProvider';
+import { spokenItemName } from '@/domain/pantry';
 import { entryPieceRule, fullAmountText, spokenAmount } from '@/domain/pieces';
 import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -140,7 +141,7 @@ export default function SavedMealScreen() {
         onPress: () => {
           void write(
             (owner) => removeSavedMealItem(db, owner, item.id, new Date()),
-            'Alimento non rimosso',
+            'Voce non tolta',
           );
         },
       },
@@ -208,25 +209,20 @@ export default function SavedMealScreen() {
 
             <View style={styles.field}>
               <TaraText variant="bodyStrong" accessibilityRole="header">
-                Alimenti
+                Alimenti e ricette
               </TaraText>
               {items.length === 0 ? (
-                <TaraText color="textSecondary">Il pasto non ha più alimenti.</TaraText>
+                <TaraText color="textSecondary">Il pasto è vuoto.</TaraText>
               ) : null}
               {items.map((item) => {
                 return (
                   <View key={item.id} style={[styles.item, { borderBottomColor: colors.border }]}>
                     <PressableScale
                       onPress={() => setEditing(item)}
-                      accessibilityLabel={`${item.foodName}, ${spokenAmount(item, item.unit)}. Modifica`}
+                      accessibilityLabel={`${spokenItemName(item)}, ${spokenAmount(item, item.unit)}. Modifica`}
                       style={styles.itemMain}
                     >
-                      <View style={styles.itemName}>
-                        <TaraText numberOfLines={2} style={styles.itemText}>
-                          {item.foodName}
-                        </TaraText>
-                        <StateTag state={item.foodState} />
-                      </View>
+                      <SavedMealItemName item={item} />
                       <TaraText variant="bodyStrong" style={styles.itemAmount}>
                         {fullAmountText(item, item.unit)}
                       </TaraText>
@@ -307,8 +303,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.m,
   },
-  itemName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.s },
-  itemText: { flexShrink: 1 },
   itemAmount: { flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
   remove: {
     width: touch.min,

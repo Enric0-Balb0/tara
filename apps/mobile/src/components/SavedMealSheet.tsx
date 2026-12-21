@@ -9,6 +9,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { SavedMealItem } from '@/data/savedMealsStore';
+import { contentOf, savedMealContentLabel, spokenItemName } from '@/domain/pantry';
 import { type Amount, fullAmountText, spokenAmount } from '@/domain/pieces';
 import { radius, space, touch } from '@/theme/layout';
 import { curves, durations } from '@/theme/motion';
@@ -16,7 +17,7 @@ import { useTheme } from '@/theme/useTheme';
 
 import { Button } from './Button';
 import { PressableScale } from './PressableScale';
-import { StateTag } from './StateTag';
+import { SavedMealItemName } from './SavedMealItemName';
 import { TaraText } from './TaraText';
 
 interface Props {
@@ -86,12 +87,19 @@ export function SavedMealSheet({
         ]}
       >
         <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
-        <TaraText variant="section" accessibilityRole="header" numberOfLines={2}>
-          Registra «{name}»
-        </TaraText>
+        <View>
+          <TaraText variant="section" accessibilityRole="header" numberOfLines={2}>
+            Registra «{name}»
+          </TaraText>
+          {items.length > 0 ? (
+            <TaraText variant="caption" color="textSecondary">
+              {savedMealContentLabel(contentOf(items))}
+            </TaraText>
+          ) : null}
+        </View>
         <ScrollView style={styles.list}>
           {items.length === 0 ? (
-            <TaraText color="textSecondary">Il pasto salvato non ha più alimenti.</TaraText>
+            <TaraText color="textSecondary">Il pasto salvato è vuoto.</TaraText>
           ) : null}
           {items.map((item) => {
             const amount = amounts[item.id] ?? item;
@@ -101,14 +109,10 @@ export function SavedMealSheet({
                 <View
                   key={item.id}
                   accessible
-                  accessibilityLabel={`${item.foodName}, non c’è più e non verrà registrato`}
+                  accessibilityLabel={`${spokenItemName(item)}, non c’è più: questa voce non verrà registrata`}
                   style={[styles.item, { borderBottomColor: colors.border }]}
                 >
-                  <View style={styles.itemName}>
-                    <TaraText numberOfLines={2} color="textSecondary" style={styles.itemText}>
-                      {item.foodName}
-                    </TaraText>
-                  </View>
+                  <SavedMealItemName item={item} missing />
                   <TaraText variant="caption" color="review">
                     non c’è più
                   </TaraText>
@@ -119,15 +123,10 @@ export function SavedMealSheet({
               <PressableScale
                 key={item.id}
                 onPress={() => onEditItem(item)}
-                accessibilityLabel={`${item.foodName}, ${spokenAmount(amount, item.unit)}. Modifica`}
+                accessibilityLabel={`${spokenItemName(item)}, ${spokenAmount(amount, item.unit)}. Modifica`}
                 style={[styles.item, { borderBottomColor: colors.border }]}
               >
-                <View style={styles.itemName}>
-                  <TaraText numberOfLines={2} style={styles.itemText}>
-                    {item.foodName}
-                  </TaraText>
-                  <StateTag state={item.foodState} />
-                </View>
+                <SavedMealItemName item={item} />
                 <TaraText variant="bodyStrong" style={styles.itemAmount}>
                   {fullAmountText(amount, item.unit)}
                 </TaraText>
@@ -136,7 +135,7 @@ export function SavedMealSheet({
           })}
         </ScrollView>
         {items.length > 0 && available === 0 ? (
-          <TaraText color="review">Gli alimenti di questo pasto non ci sono più.</TaraText>
+          <TaraText color="review">Le voci di questo pasto non ci sono più.</TaraText>
         ) : null}
         <Button
           label={`Registra a ${mealName}`}
@@ -175,7 +174,5 @@ const styles = StyleSheet.create({
     gap: space.m,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  itemName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.s },
-  itemText: { flexShrink: 1 },
   itemAmount: { flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
 });
