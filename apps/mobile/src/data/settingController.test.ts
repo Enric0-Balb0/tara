@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createSettingController } from './settingController';
+import { createSettingController, SAVE_DELAY_MS } from './settingController';
 
 const A = 'utente-a';
 const B = 'utente-b';
@@ -34,8 +34,93 @@ function setup(saved: Record<string, Prefs> = {}) {
         store.set(userId, { ...store.get(userId), ...patch });
       },
     );
-  return { controller, store, state, errors, onChange, read, change };
+  const write = vi.fn<(userId: string, avatar: string) => void>();
+  /** Come il nome che si sta scrivendo. */
+  const type = (avatar: string) =>
+    controller.saveLater(
+      (current) => ({ ...current, avatar }),
+      async (userId) => {
+        write(userId, avatar);
+        if (state.broken) {
+          state.broken = false;
+          throw new Error('disco pieno');
+        }
+        store.set(userId, { ...store.get(userId), avatar });
+      },
+    );
+  return { controller, store, state, errors, onChange, read, change, type, write };
 }
+
+describe('testo che si sta scrivendo', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('si vede subito e si salva una volta, quando si smette', async () => {
+    const { controller, type, write } = setup({ [A]: {} });
+    void controller.setUser(A);
+    for (const text of ['M', 'Ma', 'Mar']) {
+      type(text);
+      expect(controller.value()).toEqual({ avatar: text });
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS - 1);
+    }
+    expect(write).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(write.mock.calls).toEqual([[A, 'Mar']]);
+  });
+
+  it('lasciando il campo, la schermata o l’app si salva subito, e una volta sola', async () => {
+    const { controller, store, type, write } = setup({ [A]: {} });
+    void controller.setUser(A);
+    type('Marco');
+    await controller.flush();
+    expect(store.get(A)).toEqual({ avatar: 'Marco' });
+    await controller.flush();
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it('una rilettura nell’attesa salva prima il testo, e non lo copre', async () => {
+    const { controller, store, type } = setup({ [A]: { avatar: 'prima' } });
+    void controller.setUser(A);
+    type('Marco');
+    await controller.refresh();
+    expect(controller.value()).toEqual({ avatar: 'Marco' });
+    expect(store.get(A)).toEqual({ avatar: 'Marco' });
+  });
+
+  it('se cambia l’account il testo va a chi l’ha scritto', async () => {
+    const { controller, store, type } = setup({ [A]: {}, [B]: { avatar: 'suo' } });
+    void controller.setUser(A);
+    type('Marco');
+    void controller.setUser(B);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(store.get(A)).toEqual({ avatar: 'Marco' });
+    expect(store.get(B)).toEqual({ avatar: 'suo' });
+    expect(controller.value()).toEqual({ avatar: 'suo' });
+  });
+
+  it('un’altra scelta fallita nell’attesa non cancella il testo; se fallisce lui si rilegge', async () => {
+    const { controller, state, change, type, errors } = setup({ [A]: { avatar: 'prima' } });
+    void controller.setUser(A);
+    state.broken = true;
+    const chosen = change({ theme: 'dark' });
+    type('Marco');
+    await chosen;
+    expect(controller.value()).toMatchObject({ avatar: 'Marco' });
+    state.broken = true;
+    await controller.flush();
+    expect(errors).toEqual(['write', 'write']);
+    expect(controller.value()).toEqual({ avatar: 'prima' });
+  });
+
+  it('senza utente non scrive', async () => {
+    const { controller, type, write } = setup();
+    type('Marco');
+    await controller.flush();
+    expect(write).not.toHaveBeenCalled();
+    expect(controller.value()).toEqual({});
+  });
+});
 
 describe('controller di una impostazione', () => {
   it('con una lettura sincrona il valore c’è subito, senza passare dai predefiniti dopo', () => {

@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Alert, Appearance as Phone } from 'react-native';
+import { Alert, Appearance as Phone, AppState } from 'react-native';
 
 import {
   changeAppearance,
@@ -20,20 +20,34 @@ import { useDatabase } from '@/data/DatabaseProvider';
 import { useSession } from '@/data/SessionProvider';
 import { createSettingController } from '@/data/settingController';
 import { useSync } from '@/data/SyncProvider';
-import { type Appearance, type FoodColumn, foodColumn } from '@/domain/appearance';
+import {
+  type Appearance,
+  DEFAULT_APPEARANCE,
+  type FoodColumn,
+  foodColumn,
+  type ThemeChoice,
+} from '@/domain/appearance';
 import { cleanName } from '@/domain/profile';
 
 interface AppearanceState extends Personalization {
   /** Cambia una o più scelte: si vedono subito e si salvano. */
   change: (patch: Partial<Appearance>) => void;
-  /** Cambia il nome del profilo (RF-160); vuoto lo toglie. */
+  /** Cambia il nome del profilo (RF-160), mentre si scrive; vuoto lo toglie. */
   rename: (name: string) => void;
+  /** Salva adesso il nome che si sta scrivendo: si lascia il campo o la schermata. */
+  saveName: () => void;
   /** Rilegge: il nome si cambia anche da "Obiettivo e misure". */
   refresh: () => void;
 }
 
-/** Letto da `useTheme`: fuori dal provider (o prima dell'accesso) l'aspetto è il predefinito. */
-export const AppearanceContext = createContext<AppearanceState | null>(null);
+const AppearanceContext = createContext<AppearanceState | null>(null);
+
+/**
+ * Il solo tema, letto da `useTheme` in ogni componente: a parte, perché un nome che si sta
+ * scrivendo o un'altra scelta non devono ridisegnare tutta l'app. Fuori dal provider (o prima
+ * dell'accesso) è il predefinito.
+ */
+export const ThemeChoiceContext = createContext<ThemeChoice>(DEFAULT_APPEARANCE.theme);
 
 /**
  * Avatar, nome, tema e aspetto di Oggi (RF-161, RF-162) per tutta l'app. La lettura è sincrona:
@@ -72,6 +86,14 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     if (lastSuccessAt !== null) void controller.refresh();
   }, [controller, lastSuccessAt]);
 
+  // Dal secondo piano Android può chiudere l'app: il nome in attesa si salva prima.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void controller.flush();
+    });
+    return () => subscription.remove();
+  }, [controller]);
+
   // Anche a ciò che disegna Android: avvisi, foglio di condivisione e, dove segue l'app, tastiera.
   const { theme } = value.appearance;
   useEffect(() => {
@@ -87,16 +109,21 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
           (user) => changeAppearance(db, user, patch, new Date()),
         ),
       rename: (name: string) =>
-        void controller.save(
+        controller.saveLater(
           (current) => ({ ...current, name: cleanName(name) }),
           (user) => renameProfile(db, user, name, new Date()),
         ),
+      saveName: () => void controller.flush(),
       refresh: () => void controller.refresh(),
     }),
     [controller, db],
   );
   const state = useMemo(() => ({ ...value, ...actions }), [value, actions]);
-  return <AppearanceContext.Provider value={state}>{children}</AppearanceContext.Provider>;
+  return (
+    <ThemeChoiceContext.Provider value={theme}>
+      <AppearanceContext.Provider value={state}>{children}</AppearanceContext.Provider>
+    </ThemeChoiceContext.Provider>
+  );
 }
 
 export function useAppearance(): AppearanceState {

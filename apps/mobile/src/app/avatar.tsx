@@ -1,4 +1,5 @@
-import { type ReactNode, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { type ReactNode, useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,10 +39,13 @@ const SUBJECTS: readonly { key: AvatarId | null; id: string }[] = [
 export default function AvatarScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { appearance, name, change, rename } = useAppearance();
+  const { appearance, name, change, rename, saveName } = useAppearance();
   const { avatar, avatar_color: color } = appearance;
-  // Ciò che si sta scrivendo, spazi compresi; il nome salvato è già ripulito.
-  const [text, setText] = useState(name ?? '');
+  // Ciò che si sta scrivendo, spazi compresi; null con il campo non in uso, che allora mostra il
+  // nome salvato, anche se arriva da un altro telefono.
+  const [text, setText] = useState<string | null>(null);
+  // Uscendo dalla schermata il nome si salva subito, senza aspettare.
+  useFocusEffect(useCallback(() => saveName, [saveName]));
   const colorName = AVATAR_COLOR_NAMES.find(({ key }) => key === color)?.label;
 
   return (
@@ -60,10 +64,15 @@ export default function AvatarScreen() {
           <TextField
             label="Nome (facoltativo)"
             testID="campo-nome"
-            value={text}
+            value={text ?? name ?? ''}
+            onFocus={() => setText(name ?? '')}
             onChangeText={(next) => {
               setText(next);
               rename(next);
+            }}
+            onBlur={() => {
+              saveName();
+              setText(null);
             }}
             maxLength={MAX_NAME}
             autoCapitalize="words"

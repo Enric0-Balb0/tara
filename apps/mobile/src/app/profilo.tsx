@@ -38,6 +38,8 @@ export default function ProfileScreen() {
   const [measuring, setMeasuring] = useState(false);
   const [wiping, setWiping] = useState(false);
   const status = describeCatalog(catalog.info, catalog.last, catalog.syncing);
+  // Il nome è quello dell'aspetto: appena cambiato in "Avatar e nome" può non essere ancora scritto.
+  const summary = profileSummary(profile && { ...profile, name });
   const rowStyle = [styles.row, { backgroundColor: colors.surface, borderColor: colors.border }];
 
   // Si rilegge tornando qui, per esempio dopo "Obiettivo e misure".
@@ -136,13 +138,13 @@ export default function ProfileScreen() {
         <PressableScale
           testID="obiettivo-e-misure"
           onPress={() => router.push('/obiettivo-e-misure')}
-          accessibilityLabel={`Obiettivo e misure: ${profileSummary(profile)}`}
+          accessibilityLabel={`Obiettivo e misure: ${summary}`}
           style={rowStyle}
         >
           <View style={styles.rowText}>
             <TaraText>Obiettivo e misure</TaraText>
             <TaraText variant="caption" color="textSecondary" numberOfLines={1}>
-              {profileSummary(profile)}
+              {summary}
             </TaraText>
           </View>
           <Icon name="chevronRight" color="textSecondary" />

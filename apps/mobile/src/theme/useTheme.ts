@@ -4,7 +4,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { schemeFor } from '@/domain/appearance';
 
-import { AppearanceContext } from './AppearanceProvider';
+import { ThemeChoiceContext } from './AppearanceProvider';
 import type { ColorToken, Scheme } from './colors';
 import { themeColors } from './macroColors';
 import { MacroColorsContext } from './MacroColorsProvider';
@@ -26,7 +26,7 @@ export const SchemeContext = createContext<Scheme | null>(null);
  */
 export function useTheme(): Theme {
   const system = useColorScheme();
-  const chosen = useContext(AppearanceContext)?.appearance.theme ?? 'system';
+  const chosen = useContext(ThemeChoiceContext);
   const scheme = useContext(SchemeContext) ?? schemeFor(chosen, system);
   const choice = useContext(MacroColorsContext)?.choice;
   const palette = useMemo(() => themeColors(scheme, choice ?? {}), [scheme, choice]);
