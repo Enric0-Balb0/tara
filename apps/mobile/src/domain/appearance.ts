@@ -94,14 +94,6 @@ export function parseAppearance(text: string | null): Appearance {
   };
 }
 
-/**
- * Il JSON da salvare: solo i campi cambiati, sopra quelli già salvati. Ciò che questa versione
- * non conosce, scritto da una più nuova su un altro telefono, resta.
- */
-export function mergeAppearance(stored: string | null, change: Partial<Appearance>): string {
-  return JSON.stringify({ ...storedObject(stored), ...change });
-}
-
 export const isShown = (hidden: readonly string[], row: HideableRow): boolean =>
   !hidden.includes(row);
 

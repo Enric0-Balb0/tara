@@ -4,13 +4,13 @@
  * ed eliminazione li coprono già.
  */
 
-import { type Appearance, mergeAppearance, parseAppearance } from '@/domain/appearance';
-import { cleanName, mergeProfile, parseProfile } from '@/domain/profile';
+import { type Appearance, parseAppearance } from '@/domain/appearance';
+import { cleanName, parseProfile } from '@/domain/profile';
 
 import { IMPLICIT_AT } from './planFoodsStore';
 import { PROFILE_KEY } from './profileStore';
 import type { SqlDatabase, SqlSyncReader } from './sql';
-import { initialPullDone } from './syncRestore';
+import { initialPullKey } from './syncRestore';
 
 export const APPEARANCE_KEY = 'appearance';
 
@@ -45,34 +45,52 @@ export function savedPersonalization(db: SqlSyncReader, userId: string): Persona
   };
 }
 
+/** Solo campi semplici: un oggetto annidato `json_patch` lo unirebbe invece di sostituirlo. */
+type FlatChange = Readonly<
+  Record<string, string | number | boolean | null | readonly string[] | undefined>
+>;
+
 /**
- * Cambia un'impostazione che è un oggetto JSON. La riga si scrive intera e vince la più recente:
- * prima del primo ripristino quella vera può essere ancora sul server, quindi si tiene l'istante
- * che c'è, o il più vecchio possibile (`IMPLICIT_AT`), e se arriva quella del server vince lei.
+ * Cambia alcuni campi di un'impostazione che è un oggetto JSON (null toglie il campo): quelli che
+ * questa versione non conosce, scritti da una più nuova su un altro telefono, restano; un valore
+ * illeggibile si sostituisce.
+ *
+ * È una sola istruzione, senza leggere prima: così aspetta chi sta scrivendo (`busy_timeout`)
+ * invece di fallire subito, e il ripristino non può finire tra la lettura e la scrittura. La riga
+ * si scrive intera e vince la più recente: prima del primo ripristino quella vera può essere
+ * ancora sul server, quindi si tiene l'istante che c'è, o il più vecchio possibile
+ * (`IMPLICIT_AT`), e se arriva quella del server vince lei.
  */
 async function changeSetting(
   db: SqlDatabase,
   userId: string,
   key: string,
-  change: (stored: string | null) => string,
+  change: FlatChange,
   now: Date,
 ): Promise<void> {
-  const restored = await initialPullDone(db, userId);
-  await db.withTransactionAsync(async () => {
-    const row = await db.getFirstAsync<{ value: string; updated_at: string }>(
-      'SELECT value, updated_at FROM user_setting WHERE user_id = ? AND key = ?',
-      userId,
-      key,
-    );
-    await db.runAsync(
-      `INSERT INTO user_setting (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-      userId,
-      key,
-      change(row?.value ?? null),
-      restored ? now.toISOString() : (row?.updated_at ?? IMPLICIT_AT),
-    );
-  });
+  // La modifica si passa due volte: in `excluded.value` i null sono già spariti, e "torna alle
+  // iniziali" non toglierebbe niente.
+  const patch = JSON.stringify(change);
+  await db.runAsync(
+    `INSERT INTO user_setting (user_id, key, value, updated_at)
+     VALUES (?, ?, json_patch('{}', ?),
+       CASE WHEN EXISTS (SELECT 1 FROM sync_state WHERE key = ? AND value = '1') THEN ? ELSE ? END)
+     ON CONFLICT (user_id, key) DO UPDATE SET
+       value = json_patch(
+         CASE WHEN NOT json_valid(user_setting.value) THEN '{}'
+              WHEN json_type(user_setting.value) = 'object' THEN user_setting.value
+              ELSE '{}' END, ?),
+       updated_at = CASE WHEN EXISTS (SELECT 1 FROM sync_state WHERE key = ? AND value = '1')
+                         THEN excluded.updated_at ELSE user_setting.updated_at END`,
+    userId,
+    key,
+    patch,
+    initialPullKey(userId),
+    now.toISOString(),
+    IMPLICIT_AT,
+    patch,
+    initialPullKey(userId),
+  );
 }
 
 /** Salva le sole scelte cambiate, sopra quelle già salvate. */
@@ -82,13 +100,7 @@ export function changeAppearance(
   change: Partial<Appearance>,
   now: Date,
 ): Promise<void> {
-  return changeSetting(
-    db,
-    userId,
-    APPEARANCE_KEY,
-    (stored) => mergeAppearance(stored, change),
-    now,
-  );
+  return changeSetting(db, userId, APPEARANCE_KEY, change, now);
 }
 
 /**
@@ -101,6 +113,5 @@ export function renameProfile(
   name: string,
   now: Date,
 ): Promise<void> {
-  const change = { name: cleanName(name) };
-  return changeSetting(db, userId, PROFILE_KEY, (stored) => mergeProfile(stored, change), now);
+  return changeSetting(db, userId, PROFILE_KEY, { name: cleanName(name) }, now);
 }

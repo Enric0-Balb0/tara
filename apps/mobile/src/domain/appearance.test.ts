@@ -9,7 +9,6 @@ import {
   foodColumn,
   initials,
   isShown,
-  mergeAppearance,
   parseAppearance,
   schemeFor,
   withRow,
@@ -50,26 +49,6 @@ describe('parseAppearance (RF-162)', () => {
     const { hidden } = parseAppearance('{"hidden":["fiber",3,"water"]}');
     expect(hidden).toEqual(['fiber', 'water']);
     expect(withRow(hidden, 'water', true)).toEqual(['fiber']);
-  });
-});
-
-describe('mergeAppearance', () => {
-  it('cambia solo i campi toccati e tiene quelli sconosciuti', () => {
-    const stored = '{"theme":"amoled","achievements":false,"column":"fat"}';
-    expect(JSON.parse(mergeAppearance(stored, { goals: 'remaining' }))).toEqual({
-      theme: 'amoled',
-      achievements: false,
-      column: 'fat',
-      goals: 'remaining',
-    });
-  });
-
-  it('tornare alle iniziali si salva, così arriva anche agli altri telefoni', () => {
-    expect(mergeAppearance('{"avatar":"uovo"}', { avatar: null })).toBe('{"avatar":null}');
-  });
-
-  it('un JSON illeggibile si sostituisce', () => {
-    expect(mergeAppearance('boh', { theme: 'dark' })).toBe('{"theme":"dark"}');
   });
 });
 

@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_APPEARANCE } from '@/domain/appearance';
+import { type Appearance, DEFAULT_APPEARANCE } from '@/domain/appearance';
+import { mergeProfile } from '@/domain/profile';
+import { storedObject } from '@/domain/storedJson';
 
 import {
   changeAppearance,
@@ -17,6 +19,7 @@ import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import { applyRows, withApplying } from './syncApply';
 import { runSync } from './syncEngine';
+import { ackQueued, deviceId } from './syncOutbox';
 import { fakeServer } from './testing/fakeSyncServer';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
@@ -128,6 +131,77 @@ describe('aspetto (RF-161, RF-162)', () => {
   });
 });
 
+// Le due fusioni devono dare lo stesso oggetto: `json_patch` nel database e quella in TypeScript.
+// Un campo null e uno che manca si leggono uguali, quindi si confrontano senza i null.
+describe('una sola istruzione, con json_patch', () => {
+  const STORED = [
+    null,
+    '{}',
+    'boh',
+    '',
+    '[1]',
+    'null',
+    '3',
+    '"testo"',
+    '{"avatar":"uovo","theme":"dark","hidden":["water","fiber"]}',
+    '{"avatar":null,"column":"fat","extra":null}',
+    '{"font":{"size":2,"tail":null,"deep":{"a":[1,null]}},"list":[{"b":null}],"theme":"light"}',
+    '{"name":"Zoë \\"Z\\" 💪 \\u00e8","goal":"cut","done_at":"ieri","altro":{"a":1}}',
+  ];
+  const known = (object: Record<string, unknown> | null) =>
+    Object.fromEntries(Object.entries(object ?? {}).filter(([, value]) => value !== null));
+  const start = async (key: string, text: string | null) => {
+    await db.runAsync('DELETE FROM user_setting');
+    if (text !== null) await put(key, text);
+  };
+
+  it.each<Partial<Appearance>>([
+    { avatar: null },
+    { avatar: 'banana', avatar_color: 'notte' },
+    { hidden: [] },
+    { hidden: ['water'], theme: 'system' },
+  ])('l’aspetto: %j', async (change) => {
+    for (const text of STORED) {
+      await start('appearance', text);
+      await changeAppearance(db, USER, change, NOW);
+      const saved = storedObject((await stored('appearance'))!.value);
+      expect(saved).not.toBeNull();
+      expect(known(saved), String(text)).toEqual(known({ ...storedObject(text), ...change }));
+    }
+  });
+
+  it.each(['Marco', '', 'L’"altro" 💪'])('il nome: «%s»', async (name) => {
+    for (const text of STORED) {
+      await start('profile', text);
+      await renameProfile(db, USER, name, NOW);
+      const saved = storedObject((await stored('profile'))!.value);
+      expect(saved).not.toBeNull();
+      const merged = storedObject(mergeProfile(text, { name: name || null }));
+      expect(known(saved), String(text)).toEqual(known(merged));
+    }
+  });
+
+  it('non apre transazioni, e non disturba quella della sync', async () => {
+    const open = vi.spyOn(db, 'withTransactionAsync');
+    await renameProfile(db, USER, 'Marco', NOW);
+    await changeAppearance(db, USER, { theme: 'dark' }, NOW);
+    expect(open).not.toHaveBeenCalled();
+    await deviceId(db);
+    const queued = await db.getAllAsync<{ rowKey: string; queuedAt: string }>(
+      'SELECT row_key AS rowKey, queued_at AS queuedAt FROM sync_outbox',
+    );
+    await Promise.all([
+      ackQueued(
+        db,
+        USER,
+        queued.map((entry) => ({ table: 'user_setting', ...entry })),
+      ),
+      renameProfile(db, USER, 'Marco Rossi', later(1)),
+    ]);
+    expect(savedPersonalization(db, USER).name).toBe('Marco Rossi');
+  });
+});
+
 describe('nome', () => {
   it('cambia solo il nome: misure, data del questionario e campi sconosciuti restano', async () => {
     const profile = { goal: 'cut', activity: 'nuova', target_kg: 75, done_at: 'ieri' };
@@ -171,6 +245,7 @@ describe('prima del primo ripristino', () => {
     await renameProfile(db, USER, 'Marco', later(1));
     await changeAppearance(db, USER, { theme: 'dark' }, NOW);
     expect((await stored('profile'))?.updated_at).toBe(IMPLICIT_AT);
+    expect((await stored('appearance'))?.updated_at).toBe(IMPLICIT_AT);
     await arrive('profile', '{"name":"Enrico","goal":"bulk","done_at":"ieri"}');
     await arrive('appearance', '{"avatar":"disco"}');
     expect((await savedProfile(db, USER))?.goal).toBe('bulk');
@@ -178,6 +253,19 @@ describe('prima del primo ripristino', () => {
       name: 'Enrico',
       appearance: { avatar: 'disco', theme: 'system' },
     });
+  });
+
+  // Il primo pull può finire mentre si scrive: conta com'è `sync_state` nella stessa istruzione.
+  it('una riga già salvata tiene il suo istante, e dopo il ripristino prende quello di adesso', async () => {
+    await put('appearance', '{"theme":"dark"}');
+    await changeAppearance(db, USER, { avatar: 'uovo' }, later(5));
+    expect((await stored('appearance'))?.updated_at).toBe(NOW.toISOString());
+    await markRestored(db, OTHER);
+    await changeAppearance(db, USER, { avatar: 'uovo' }, later(5));
+    expect((await stored('appearance'))?.updated_at).toBe(NOW.toISOString());
+    await markRestored(db, USER);
+    await changeAppearance(db, USER, { avatar: 'banana' }, later(6));
+    expect((await stored('appearance'))?.updated_at).toBe(later(6).toISOString());
   });
 
   it('se il server non ha niente, restano', async () => {
