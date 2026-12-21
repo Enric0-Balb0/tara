@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { addDays } from '@/domain/diary';
 
 import { addEntry, type EntryFood, ensureMealSlots } from './diaryStore';
+import { exportPersonalData, wipePersonalData } from './privacyStore';
 import { copyEntries } from './quickStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
+import { resyncKey } from './syncOutbox';
+import { runSync } from './syncEngine';
 import {
   addDayType,
   dayTypeFor,
@@ -15,6 +18,7 @@ import {
   setDayType,
 } from './targetsStore';
 import { trainingAndRest } from './testing/dayTypes';
+import { fakeServer } from './testing/fakeSyncServer';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
 import { readWeekPlan } from './weekPlanSetting';
@@ -232,6 +236,45 @@ describe('oggi già iniziato', () => {
     expect(await typeOn(TODAY)).toBe(off);
     await setDayType(db, USER, TODAY, on, MONDAY);
     expect((await weekPlan(db, USER, MONDAY)).today).toEqual({ typeId: on, hasEntries: false });
+  });
+});
+
+describe('la riga è un’impostazione come le altre (RNF-03, RNF-09)', () => {
+  const sync = (server: ReturnType<typeof fakeServer>, now = MONDAY) =>
+    runSync(db, {
+      userId: USER,
+      getToken: async () => 'tok',
+      apiUrl: 'http://api.test',
+      now: () => now,
+      fetch: server.fetch,
+    });
+
+  it('parte con la sincronizzazione, a ogni modifica, e resta dopo un pull completo', async () => {
+    const server = fakeServer();
+    await restOnTuesdayAndSunday();
+    expect(await sync(server)).toMatchObject({ kind: 'ok', pending: 0, rejected: 0 });
+    expect(server.live('user_setting')).toMatchObject([
+      { key: 'week_plan', value: await storedValue() },
+    ]);
+    await setWeekEnabled(db, USER, false, at(1));
+    // Pull completo, come dopo tombstone purgati: toglie ciò che il server non ha.
+    await db.runAsync('INSERT INTO sync_state (key, value) VALUES (?, ?)', resyncKey(USER), '1');
+    const value = await storedValue();
+    expect(await sync(server, at(60))).toMatchObject({ kind: 'ok', pending: 0 });
+    expect(server.live('user_setting')).toMatchObject([{ value }]);
+    expect(await storedValue()).toBe(value);
+  });
+
+  it('è nell’export, e se ne va con la pulizia del telefono e dell’account', async () => {
+    await restOnTuesdayAndSunday();
+    const { tables } = await exportPersonalData(db, USER, MONDAY);
+    expect(tables.user_setting).toMatchObject([{ key: 'week_plan', value: await storedValue() }]);
+    expect(tables.day_type?.map((row) => row.id)).toEqual(expect.arrayContaining([on, off]));
+    await wipePersonalData(db, USER);
+    expect(await storedValue()).toBeUndefined();
+    expect(
+      await db.getFirstAsync("SELECT 1 FROM sync_outbox WHERE table_name = 'user_setting'"),
+    ).toBeNull();
   });
 });
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, dayLabel } from './diary';
 import {
   changeWeek,
+  deleteDayTypeText,
   mapWeekTypes,
   NO_WEEK,
   parseWeekPlan,
@@ -64,7 +65,9 @@ describe('parseWeekPlan', () => {
   });
 
   it('un giorno che manca o non è un tipo resta senza tipo, e sono sempre sette', () => {
-    const plan = parseWeekPlan('{"versions":[{"from":"2026-12-01","days":["on",3,null]}],"last":7}');
+    const plan = parseWeekPlan(
+      '{"versions":[{"from":"2026-12-01","days":["on",3,null]}],"last":7}',
+    );
     expect(plan).toEqual({
       versions: [{ from: '2026-12-01', days: ['on', null, null, null, null, null, null] }],
       last: null,
@@ -157,8 +160,34 @@ describe('i tipi della settimana', () => {
       { from: '2026-12-01', days: ON_OFF },
       { from: '2026-12-02', days: null },
     ];
-    expect([...weekTypes({ versions, last: [null, 'high'] })].sort()).toEqual(['high', 'off', 'on']);
+    expect([...weekTypes({ versions, last: [null, 'high'] })].sort()).toEqual([
+      'high',
+      'off',
+      'on',
+    ]);
     expect(weekTypes(NO_WEEK).size).toBe(0);
+  });
+});
+
+describe('deleteDayTypeText', () => {
+  const base = { name: 'High', fallback: 'ON', withFoods: false, weekOn: false };
+
+  it('senza settimana dice a quale tipo passano i giorni', () => {
+    expect(deleteDayTypeText(base)).toBe(
+      "I giorni segnati come High passano a ON, con i suoi target. Le voci del diario restano com'erano.",
+    );
+    expect(deleteDayTypeText({ ...base, withFoods: true })).toContain(
+      'con i suoi target e il suo piano.',
+    );
+    expect(deleteDayTypeText({ ...base, fallback: undefined })).toBe(
+      "Le voci del diario restano com'erano.",
+    );
+  });
+
+  it('con la settimana dice anche che cosa succede ai suoi giorni', () => {
+    expect(deleteDayTypeText({ ...base, weekOn: true })).toBe(
+      "Nei giorni della settimana High diventa ON, con i suoi target. Le date segnate come High seguono la settimana. Le voci del diario restano com'erano.",
+    );
   });
 });
 

@@ -119,3 +119,21 @@ export function todayKeptText(typeName: string, hasEntries: boolean): string {
   const why = hasEntries ? ': hai già registrato qualcosa' : '';
   return `Oggi resta ${typeName}${why}. Puoi cambiarlo in Oggi.`;
 }
+
+/** Che cosa succede eliminando un tipo di giornata, per la conferma. */
+export function deleteDayTypeText(input: {
+  name: string;
+  /** Il primo tipo che resta. */
+  fallback: string | undefined;
+  /** Con "Alimenti nel piano" acceso cambia anche il piano. */
+  withFoods: boolean;
+  weekOn: boolean;
+}): string {
+  const { name, fallback, withFoods, weekOn } = input;
+  const kept = "Le voci del diario restano com'erano.";
+  if (fallback === undefined) return kept;
+  const targets = `con i suoi target${withFoods ? ' e il suo piano' : ''}`;
+  return weekOn
+    ? `Nei giorni della settimana ${name} diventa ${fallback}, ${targets}. Le date segnate come ${name} seguono la settimana. ${kept}`
+    : `I giorni segnati come ${name} passano a ${fallback}, ${targets}. ${kept}`;
+}

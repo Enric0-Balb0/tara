@@ -1061,7 +1061,10 @@ describe('weekly day types at the first pull (RF-164)', () => {
   const TRAINING = `srv-${USER}-type-0`;
   const REST = `srv-${USER}-type-1`;
   /** Lunedì 7 dicembre: la settimana dei test comincia dopo il giro di sync (NOW). */
-  const WEEK = Array.from({ length: 7 }, (_, index) => `2026-12-${String(7 + index).padStart(2, '0')}`);
+  const WEEK = Array.from(
+    { length: 7 },
+    (_, index) => `2026-12-${String(7 + index).padStart(2, '0')}`,
+  );
   const LATER = new Date('2026-12-05T11:00:00.000Z');
   const EARLIER = '2026-12-05T08:00:00.000Z';
 
@@ -1097,7 +1100,11 @@ describe('weekly day types at the first pull (RF-164)', () => {
     await setWeekDay(db, USER, 2, local.rest, NOW);
     const before = await storedWeek();
 
-    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', pending: 0, rejected: 0 });
+    expect(await runSync(db, context(server))).toMatchObject({
+      kind: 'ok',
+      pending: 0,
+      rejected: 0,
+    });
 
     const after = (await storedWeek())!;
     expect(after.value).not.toContain(local.training);
@@ -1138,7 +1145,11 @@ describe('weekly day types at the first pull (RF-164)', () => {
     server.put('user_setting', serverWeek(week, LATER.toISOString()));
     await offlineWeek();
 
-    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', pending: 0, rejected: 0 });
+    expect(await runSync(db, context(server))).toMatchObject({
+      kind: 'ok',
+      pending: 0,
+      rejected: 0,
+    });
 
     expect(await typesOfWeek()).toEqual(week);
     expect(server.live('user_setting')).toEqual([serverWeek(week, LATER.toISOString())]);
