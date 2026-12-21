@@ -2,6 +2,9 @@
  * Tipi di giornata nei giorni della settimana (RF-164): facoltativa e spenta di base. Come i
  * target ha una storia, ogni versione vale da una data: cambiarla o spegnerla vale da oggi, e i
  * giorni prima restano con la regola di allora. Il tipo scelto a mano per un giorno vince sempre.
+ *
+ * I campi che questa versione non conosce, della settimana e di ogni sua versione, restano
+ * com'erano: può averli scritti un'app più recente su un altro telefono.
  */
 
 /** I giorni della settimana, lunedì primo. */
@@ -50,17 +53,19 @@ function parseVersion(value: unknown): WeekVersion {
   if (typeof from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(from)) throw new Error('from');
   const parsed = parseDays(days);
   if (parsed === null && days !== null) throw new Error('days');
-  return { from, days: parsed };
+  return { ...(value as object), from, days: parsed };
 }
 
 /** La settimana salvata (JSON); illeggibile vale spenta. */
 export function parseWeekPlan(text: string | null): WeekPlan {
   if (text === null) return NO_WEEK;
   try {
-    const { versions, last } = JSON.parse(text) as { versions: unknown[]; last?: unknown };
+    const stored = JSON.parse(text) as { versions: unknown[]; last?: unknown };
+    const { versions, last } = stored;
     // Una versione per data: con due vale l'ultima scritta.
     const byDate = new Map(versions.map(parseVersion).map((version) => [version.from, version]));
     return {
+      ...stored,
       versions: [...byDate.values()].sort((a, b) => (a.from < b.from ? -1 : 1)),
       last: parseDays(last),
     };
@@ -84,10 +89,15 @@ const sameDays = (a: WeekDays | null, b: WeekDays | null) =>
  */
 export function changeWeek(plan: WeekPlan, today: string, days: WeekDays | null): WeekPlan {
   const past = plan.versions.filter((version) => version.from < today);
-  const versions = sameDays(past.at(-1)?.days ?? null, days)
-    ? past
-    : [...past, { from: today, days }];
-  return { versions, last: days === null ? (weekDaysOn(plan, today) ?? plan.last) : null };
+  const current = plan.versions.find((version) => version.from === today);
+  // Con campi che non conosciamo la versione di oggi dice qualcosa in più: non si toglie.
+  const known = Object.keys(current ?? {}).every((key) => key === 'from' || key === 'days');
+  const versions =
+    known && sameDays(past.at(-1)?.days ?? null, days)
+      ? past
+      : [...past, { ...current, from: today, days }];
+  const last = days === null ? (weekDaysOn(plan, today) ?? plan.last) : null;
+  return { ...plan, versions, last };
 }
 
 /** I giorni come valgono con i tipi che ci sono: senza tipo, o con uno eliminato, il primo. */
@@ -103,7 +113,8 @@ export function mapWeekTypes(plan: WeekPlan, ids: ReadonlyMap<string, string>): 
   const mapped = (days: WeekDays | null) =>
     days && days.map((id) => (id === null ? null : (ids.get(id) ?? id)));
   return {
-    versions: plan.versions.map(({ from, days }) => ({ from, days: mapped(days) })),
+    ...plan,
+    versions: plan.versions.map((version) => ({ ...version, days: mapped(version.days) })),
     last: mapped(plan.last),
   };
 }
@@ -127,13 +138,19 @@ export function deleteDayTypeText(input: {
   fallback: string | undefined;
   /** Con "Alimenti nel piano" acceso cambia anche il piano. */
   withFoods: boolean;
-  weekOn: boolean;
+  /** La settimana: accesa, spenta ma usata in passato, o mai usata. */
+  week: 'on' | 'past' | 'never';
 }): string {
-  const { name, fallback, withFoods, weekOn } = input;
+  const { name, fallback, withFoods, week } = input;
   const kept = "Le voci del diario restano com'erano.";
   if (fallback === undefined) return kept;
   const targets = `con i suoi target${withFoods ? ' e il suo piano' : ''}`;
-  return weekOn
-    ? `Nei giorni della settimana ${name} diventa ${fallback}, ${targets}. Le date segnate come ${name} seguono la settimana. ${kept}`
-    : `I giorni segnati come ${name} passano a ${fallback}, ${targets}. ${kept}`;
+  if (week === 'on') {
+    return `Nei giorni della settimana ${name} diventa ${fallback}, ${targets}. Le date segnate come ${name} seguono la settimana. ${kept}`;
+  }
+  const then =
+    week === 'past'
+      ? '; quelli di quando usavi i giorni della settimana seguono la settimana di allora'
+      : '';
+  return `I giorni segnati come ${name} passano a ${fallback}, ${targets}${then}. ${kept}`;
 }

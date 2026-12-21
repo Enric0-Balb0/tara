@@ -13,6 +13,8 @@ import { readWeekPlan, writeWeekPlan } from './weekPlanSetting';
 
 export interface WeekPlanView {
   enabled: boolean;
+  /** Accesa adesso o in passato: qualche giorno la segue. */
+  used: boolean;
   /** Il tipo di ogni giorno, da lunedì a domenica; spenta, quelli con cui si riaccende. */
   days: string[];
   /** Oggi ha un tipo suo, diverso da quello che gli darebbe la settimana; null se lo segue. */
@@ -31,6 +33,7 @@ export async function weekPlan(db: SqlDatabase, userId: string, now: Date): Prom
   const kept = assigned !== undefined && assigned !== (await usualDayType(db, userId, date));
   return {
     enabled: current !== null,
+    used: plan.versions.some((version) => version.days !== null),
     days:
       types.length === 0
         ? []

@@ -21,7 +21,7 @@ import { trainingAndRest } from './testing/dayTypes';
 import { fakeServer } from './testing/fakeSyncServer';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
-import { readWeekPlan } from './weekPlanSetting';
+import { readWeekPlan, remapWeekPlan } from './weekPlanSetting';
 import { setWeekDay, setWeekEnabled, weekPlan } from './weekPlanStore';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';
@@ -92,6 +92,7 @@ describe('tipi di giornata nei giorni della settimana (RF-164)', () => {
   it('spenta di base: ogni giorno è del primo tipo, e non si scrive niente', async () => {
     expect(await weekPlan(db, USER, MONDAY)).toEqual({
       enabled: false,
+      used: false,
       days: Array.from({ length: 7 }, () => on),
       today: null,
     });
@@ -104,6 +105,7 @@ describe('tipi di giornata nei giorni della settimana (RF-164)', () => {
     await restOnTuesdayAndSunday();
     expect(await weekPlan(db, USER, MONDAY)).toEqual({
       enabled: true,
+      used: true,
       days: [on, off, on, on, on, on, off],
       today: null,
     });
@@ -138,12 +140,14 @@ describe('tipi di giornata nei giorni della settimana (RF-164)', () => {
     expect(await Promise.all(dates.map(typeOn))).toEqual(before);
     expect(await typeOn(addDays(TODAY, 16))).toBe(off);
     expect(await typeOn(addDays(TODAY, 23))).toBe(on);
+    // Spenta, ma i giorni di allora la seguono ancora: serve all'avviso di eliminazione.
+    expect(await weekPlan(db, USER, at(21))).toMatchObject({ enabled: false, used: true });
   });
 
   it('riaccesa, riparte dai giorni di prima', async () => {
     await restOnTuesdayAndSunday();
     await setWeekEnabled(db, USER, false, MONDAY);
-    expect(await weekPlan(db, USER, MONDAY)).toMatchObject({ enabled: false });
+    expect(await weekPlan(db, USER, MONDAY)).toMatchObject({ enabled: false, used: false });
     expect(await typeOn('2026-12-22')).toBe(on);
     await setWeekEnabled(db, USER, true, at(3));
     expect((await weekPlan(db, USER, at(3))).days).toEqual([on, off, on, on, on, on, off]);
@@ -203,6 +207,30 @@ describe('tipi di giornata nei giorni della settimana (RF-164)', () => {
   it('senza tipi (prima del ripristino) non scrive niente', async () => {
     await setWeekEnabled(db, OTHER, true, MONDAY);
     expect(await db.getFirstAsync('SELECT 1 FROM user_setting')).toBeNull();
+  });
+});
+
+describe('campi scritti da una versione futura', () => {
+  it('restano dopo una modifica e dopo il cambio degli id al ripristino', async () => {
+    const days = Array.from({ length: 7 }, () => on);
+    await store(
+      JSON.stringify({
+        v: 2,
+        versions: [{ from: '2026-12-01', days, note: 'x' }],
+        cycle: { n: 4 },
+      }),
+    );
+    await setWeekDay(db, USER, 1, off, MONDAY);
+    expect(await remapWeekPlan(db, USER, new Map([[off, 'srv-off']]))).toBe(true);
+    expect(JSON.parse((await storedValue())!)).toEqual({
+      v: 2,
+      cycle: { n: 4 },
+      versions: [
+        { from: '2026-12-01', days, note: 'x' },
+        { from: TODAY, days: [on, 'srv-off', on, on, on, on, on] },
+      ],
+      last: null,
+    });
   });
 });
 

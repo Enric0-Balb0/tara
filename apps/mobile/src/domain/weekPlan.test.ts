@@ -64,6 +64,40 @@ describe('parseWeekPlan', () => {
     expect(parseWeekPlan(value)).toEqual(NO_WEEK);
   });
 
+  it('conserva i campi di una versione futura dell’app, anche cambiando giorni e id', () => {
+    const stored = {
+      v: 2,
+      cycle: { n: 4 },
+      versions: [
+        { from: '2026-12-01', days: ON_OFF, note: 'x' },
+        { from: '2026-12-10', days: all('off'), cycle: 3 },
+      ],
+    };
+    const plan = parseWeekPlan(JSON.stringify(stored));
+    expect(plan).toEqual({ ...stored, last: null });
+
+    expect(mapWeekTypes(plan, new Map([['off', 'srv']]))).toMatchObject({
+      v: 2,
+      cycle: { n: 4 },
+      versions: [{ note: 'x' }, { cycle: 3, days: all('srv') }],
+    });
+    // Un giorno nuovo ha la sua versione; lo stesso giorno corretto tiene i campi della sua.
+    const later = changeWeek(plan, '2026-12-12', all('on'));
+    expect(later).toEqual({
+      ...stored,
+      versions: [...stored.versions, { from: '2026-12-12', days: all('on') }],
+      last: null,
+    });
+    const sameDay = changeWeek(plan, '2026-12-10', all('on'));
+    expect(sameDay.versions[1]).toEqual({ from: '2026-12-10', days: all('on'), cycle: 3 });
+    // Anche se i giorni tornano quelli di prima: la versione dice qualcosa in più.
+    expect(changeWeek(plan, '2026-12-10', ON_OFF).versions[1]).toEqual({
+      from: '2026-12-10',
+      days: ON_OFF,
+      cycle: 3,
+    });
+  });
+
   it('un giorno che manca o non è un tipo resta senza tipo, e sono sempre sette', () => {
     const plan = parseWeekPlan(
       '{"versions":[{"from":"2026-12-01","days":["on",3,null]}],"last":7}',
@@ -170,7 +204,7 @@ describe('i tipi della settimana', () => {
 });
 
 describe('deleteDayTypeText', () => {
-  const base = { name: 'High', fallback: 'ON', withFoods: false, weekOn: false };
+  const base = { name: 'High', fallback: 'ON', withFoods: false, week: 'never' as const };
 
   it('senza settimana dice a quale tipo passano i giorni', () => {
     expect(deleteDayTypeText(base)).toBe(
@@ -185,8 +219,14 @@ describe('deleteDayTypeText', () => {
   });
 
   it('con la settimana dice anche che cosa succede ai suoi giorni', () => {
-    expect(deleteDayTypeText({ ...base, weekOn: true })).toBe(
+    expect(deleteDayTypeText({ ...base, week: 'on' })).toBe(
       "Nei giorni della settimana High diventa ON, con i suoi target. Le date segnate come High seguono la settimana. Le voci del diario restano com'erano.",
+    );
+  });
+
+  it('con la settimana spenta ma usata in passato, i giorni di allora seguono quella', () => {
+    expect(deleteDayTypeText({ ...base, week: 'past' })).toBe(
+      "I giorni segnati come High passano a ON, con i suoi target; quelli di quando usavi i giorni della settimana seguono la settimana di allora. Le voci del diario restano com'erano.",
     );
   });
 });

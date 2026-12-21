@@ -217,7 +217,7 @@ export default function PlanScreen() {
         name: type.name,
         fallback: fallback?.name,
         withFoods: foods.enabled,
-        weekOn: week.enabled,
+        week: week.enabled ? 'on' : week.used ? 'past' : 'never',
       }),
       [
         { text: 'Annulla', style: 'cancel' },
