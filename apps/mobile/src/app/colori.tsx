@@ -1,7 +1,7 @@
-import { useRouter } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackHeader } from '@/components/BackHeader';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
@@ -46,7 +46,6 @@ function capitalize(text: string): string {
  * campioni mostrano il colore del tema attuale, già corretto se non si leggeva.
  */
 export default function MacroColorsScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, scheme } = useTheme();
   const { choice, choose, reset } = useMacroColors();
@@ -61,19 +60,7 @@ export default function MacroColorsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <View style={styles.topBar}>
-        <PressableScale
-          onPress={() => router.back()}
-          accessibilityLabel="Indietro"
-          testID="colori-indietro"
-          style={styles.iconButton}
-        >
-          <Icon name="chevronLeft" color="text" />
-        </PressableScale>
-        <TaraText variant="section" accessibilityRole="header">
-          Colori dei macro
-        </TaraText>
-      </View>
+      <BackHeader title="Colori dei macro" testID="colori-indietro" />
       {/* La ScrollView occupa lo spazio che resta: in fondo lo spazio sicuro della barra dei
           gesti più quello del tema, così l'ultimo pulsante non finisce sotto la barra. */}
       <ScrollView
@@ -139,13 +126,6 @@ export default function MacroColorsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  iconButton: {
-    width: touch.min,
-    height: touch.min,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: { padding: space.l, gap: space.s },
   card: {
     borderRadius: radius.button,

@@ -90,6 +90,8 @@ function Screens() {
         <Stack.Screen name="privacy" options={{ title: 'Privacy e consensi' }} />
         <Stack.Screen name="sincronizzazione" options={{ title: 'Sincronizzazione' }} />
         <Stack.Screen name="pasti" options={{ headerShown: false }} />
+        <Stack.Screen name="avatar" options={{ headerShown: false }} />
+        <Stack.Screen name="personalizza" options={{ headerShown: false }} />
         <Stack.Screen name="colori" options={{ headerShown: false }} />
         <Stack.Screen name="cerca" options={{ title: 'Cerca un alimento' }} />
         <Stack.Screen name="alimento/[id]" options={{ headerShown: false }} />

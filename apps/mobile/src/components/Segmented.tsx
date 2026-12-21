@@ -12,12 +12,13 @@ import { TaraText } from './TaraText';
 const COMPACT_HEIGHT = touch.min - space.s;
 const COMPACT_SLOP = verticalSlop(COMPACT_HEIGHT);
 
-interface Props {
+interface Props<K extends string> {
   /** Nome del gruppo per il lettore dello schermo, es. "Pasto". */
   label: string;
-  options: readonly { key: string; label: string }[];
+  /** `spoken`: per il lettore dello schermo, se il testo è abbreviato. */
+  options: readonly { key: K; label: string; spoken?: string }[];
   selectedKey: string | undefined;
-  onSelect: (key: string) => void;
+  onSelect: (key: K) => void;
   /**
    * Pillole larghe quanto il loro testo, con il bordo, per stare accanto a un titolo (il tipo
    * di giornata nell'intestazione di Oggi). Senza, opzioni a larghezze uguali a tutta riga.
@@ -30,7 +31,13 @@ interface Props {
  * selettore crudo/cotto del foglio dei grammi. Un'opzione nascosta a destra non si
  * scoprirebbe, quindi niente scorrimento.
  */
-export function Segmented({ label, options, selectedKey, onSelect, compact = false }: Props) {
+export function Segmented<K extends string>({
+  label,
+  options,
+  selectedKey,
+  onSelect,
+  compact = false,
+}: Props<K>) {
   const { colors } = useTheme();
   return (
     <View
@@ -49,7 +56,7 @@ export function Segmented({ label, options, selectedKey, onSelect, compact = fal
             key={option.key}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
-            accessibilityLabel={option.label}
+            accessibilityLabel={option.spoken ?? option.label}
             onPress={() => onSelect(option.key)}
             hitSlop={compact ? COMPACT_SLOP : undefined}
             style={[
