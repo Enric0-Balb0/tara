@@ -6,6 +6,8 @@
 
 import type { AvatarColorId, AvatarId } from '@/domain/appearance';
 
+import { box, circle, DRAWING_GRID, slot } from './shapes';
+
 /** `main` il gesso, `shade` la sua mezza tinta, `cut` il fondo che si vede attraverso. */
 export type AvatarTone = 'main' | 'shade' | 'cut';
 
@@ -21,7 +23,7 @@ export interface AvatarDrawing {
 }
 
 /** Il lato della griglia dei disegni: il disco la riempie, il soggetto sta nei 34 al centro. */
-export const AVATAR_GRID = 48;
+export const AVATAR_GRID = DRAWING_GRID;
 
 /** Il gesso: i soggetti e le iniziali, su ogni fondo. */
 export const AVATAR_INK = '#F6F1E7';
@@ -42,26 +44,6 @@ export const AVATAR_COLORS: Record<AvatarColorId, { fill: string; shade: string 
 const main = (d: string): AvatarShape => ({ d, tone: 'main' });
 const shade = (d: string): AvatarShape => ({ d, tone: 'shade' });
 const cut = (d: string): AvatarShape => ({ d, tone: 'cut' });
-
-const circle = (cx: number, cy: number, r: number): string =>
-  `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
-
-/** Un rettangolo con gli angoli tondi. */
-const box = (x: number, y: number, width: number, height: number, r: number): string =>
-  `M${x + r} ${y}h${width - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${height - 2 * r}` +
-  `a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - width}a${r} ${r} 0 0 1 ${-r} ${-r}` +
-  `v${2 * r - height}a${r} ${r} 0 0 1 ${r} ${-r}z`;
-
-const polar = (angle: number, r: number): string => {
-  const radians = (angle * Math.PI) / 180;
-  const at = (value: number) => Number((AVATAR_GRID / 2 + value).toFixed(2));
-  return `${at(r * Math.cos(radians))} ${at(r * Math.sin(radians))}`;
-};
-
-/** Una maniglia del disco: un arco spesso attorno al centro, tra due angoli. */
-const slot = (from: number, to: number, inner: number, outer: number): string =>
-  `M${polar(from, outer)}A${outer} ${outer} 0 0 1 ${polar(to, outer)}` +
-  `L${polar(to, inner)}A${inner} ${inner} 0 0 0 ${polar(from, inner)}z`;
 
 export const AVATAR_DRAWINGS: Record<AvatarId, AvatarDrawing> = {
   // Il disco da bilanciere, di fronte: tre maniglie e il foro.
