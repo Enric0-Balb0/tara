@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+import { AchievementNotice } from '@/components/AchievementNotice';
 import { ProfileAvatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { CalendarSheet } from '@/components/CalendarSheet';
@@ -28,6 +29,7 @@ import { Segmented } from '@/components/Segmented';
 import { shareDayImage } from '@/components/shareDayImage';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { useAchievementNotice } from '@/components/useAchievementNotice';
 import { usePieceRules } from '@/components/usePieceRules';
 import { WaterRow } from '@/components/WaterRow';
 import { monthSummary } from '@/data/calendarStore';
@@ -103,6 +105,12 @@ export default function TodayScreen() {
   // "Personalizza" (RF-162): registrato o rimanente, righe in vista, macro accanto alle kcal.
   const { appearance, refresh: refreshAppearance } = useAppearance();
   const column = useFoodColumn();
+  // Un traguardo raggiunto con il gesto appena fatto (RF-163), detto una volta sola.
+  const {
+    milestones,
+    check: checkAchievements,
+    dismiss: closeAchievement,
+  } = useAchievementNotice(userId, appearance.achievements);
   const [today, setToday] = useState(() => toLocalDate(new Date()));
   const [date, setDate] = useState(today);
   const [slots, setSlots] = useState<MealSlot[]>([]);
@@ -226,10 +234,11 @@ export default function TodayScreen() {
       setWater({ ml: dayWater, last: dayLast, target: dayWaterTarget, increments: steps });
       setPlan(dayPlan);
       setPending(dayPending);
+      checkAchievements([date, toLocalDate(new Date())]);
     } catch (error: unknown) {
       console.error('Diario non letto', error);
     }
-  }, [db, userId, date]);
+  }, [db, userId, date, checkAchievements]);
 
   const loadRef = useRef(load);
   useEffect(() => {
@@ -389,6 +398,7 @@ export default function TodayScreen() {
         AccessibilityInfo.announceForAccessibility(`Pasto salvato: ${name}`);
       }
       setSavingMeal(null);
+      checkAchievements([date, toLocalDate(new Date())]);
     } catch (error: unknown) {
       console.error('Pasto non salvato', error);
       Alert.alert('Pasto non salvato', 'Il telefono non è riuscito a salvarlo. Riprova.');
@@ -672,6 +682,16 @@ export default function TodayScreen() {
           );
         })}
       </ScrollView>
+
+      <AchievementNotice
+        milestones={milestones}
+        hidden={hidden || savingMeal !== null}
+        onOpen={() => {
+          closeAchievement();
+          router.push('/traguardi');
+        }}
+        onClose={closeAchievement}
+      />
 
       {/* L'immagine da condividere: montata ma fuori schermo e nascosta a chi legge lo schermo. */}
       <View
