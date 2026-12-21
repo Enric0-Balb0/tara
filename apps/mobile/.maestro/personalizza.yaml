@@ -1,0 +1,274 @@
+# Personalizza (RF-161, RF-162; serve il backend per l'accesso e il primo download): con un
+# target e 200 g di albume a pranzo scelgo nome e avatar, tema chiaro, "Rimanente", niente acqua e
+# i carboidrati accanto alle kcal; in Oggi vedo l'effetto, che resta dopo un riavvio. Alla fine
+# rimetto tutto com'era, così gli altri flussi trovano l'aspetto di sempre.
+appId: com.enricobalbo.tara
+name: Personalizza
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+
+# Un target di kcal e proteine: senza, "Rimanente" non avrebbe da cosa togliere.
+- tapOn:
+    id: tab-piano
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: piano
+    timeout: 10000
+- tapOn:
+    id: tipo-0-kcal
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: tipo-0-kcal
+      TESTO: '2800'
+- tapOn:
+    id: tipo-0-protein_g
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: tipo-0-protein_g
+      TESTO: '240'
+- hideKeyboard
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Salva Ogni giorno
+- tapOn:
+    id: tab-oggi
+    retryTapIfNoChange: true
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: '0 kcal di 2800, mancano 2800'
+- assertVisible:
+    id: acqua
+
+# Una voce a pranzo: di base accanto alle kcal ci sono le proteine.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 90000
+- tapOn:
+    text: "Albume d'uovo"
+    index: 0
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- tapOn:
+    id: tasto-2
+- tapOn:
+    id: tasto-0
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 200 grammi
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'
+
+# Nome e avatar, dalla cima del Profilo.
+- tapOn: Profilo
+- tapOn:
+    id: avatar-profilo
+- extendedWaitUntil:
+    visible:
+      id: avatar-indietro
+    timeout: 10000
+- assertVisible:
+    id: avatar-scelto
+    text: Iniziali
+- tapOn:
+    id: campo-nome
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-nome
+      TESTO: Marco Rossi
+- hideKeyboard
+- takeScreenshot: screenshots/avatar-iniziali
+- scrollUntilVisible:
+    element:
+      id: avatar-kettlebell
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: avatar-kettlebell
+- assertVisible:
+    id: avatar-scelto
+    text: Kettlebell
+- scrollUntilVisible:
+    element:
+      id: fondo-prugna
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: fondo-prugna
+- assertVisible:
+    id: fondo-scelto
+    text: Prugna
+- takeScreenshot: screenshots/avatar-scelto
+- tapOn:
+    id: avatar-indietro
+- extendedWaitUntil:
+    visible: Marco Rossi, avatar e nome
+    timeout: 10000
+- takeScreenshot: screenshots/profilo-avatar
+
+# Tema, obiettivi, righe e colonna: l'anteprima cambia a ogni scelta.
+- tapOn:
+    id: personalizza
+- extendedWaitUntil:
+    visible:
+      id: personalizza-indietro
+    timeout: 10000
+- assertVisible: 'Avatar e nome: Marco Rossi · Kettlebell'
+- assertVisible: 'Anteprima di Oggi. Proteine 49 di 240 grammi. Acqua .* grammi di proteine'
+- takeScreenshot: screenshots/personalizza-predefinito
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Chiaro
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Sempre chiaro, anche se il telefono è scuro.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Rimanente
+- scrollUntilVisible:
+    element:
+      id: mostra-acqua
+    direction: DOWN
+    centerElement: true
+- assertVisible:
+    id: mostra-acqua
+    checked: true
+- tapOn:
+    id: mostra-acqua
+- assertVisible:
+    id: mostra-acqua
+    checked: false
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Carboidrati
+# Su uno schermo basso l'anteprima scorre con le scelte: vedi.yaml la riporta in vista.
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Anteprima di Oggi. Proteine 191 grammi rimasti di 240. Riso .* grammi di carboidrati'
+- takeScreenshot: screenshots/personalizza-scelto
+
+# In Oggi, e ancora dopo un riavvio: le scelte arrivano dal database.
+- runFlow: subflows/riavvia.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: '2704 kcal rimaste di 2800, registrate 96'
+- assertVisible: 'Proteine 218 grammi rimasti di 240'
+- assertNotVisible:
+    id: acqua
+- takeScreenshot: screenshots/oggi-personalizzato
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, .* grammi di carboidrati'
+
+# Tutto com'era.
+- tapOn: Profilo
+- tapOn:
+    id: personalizza
+- extendedWaitUntil:
+    visible:
+      id: personalizza-indietro
+    timeout: 10000
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Come il telefono
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Registrato
+- scrollUntilVisible:
+    element:
+      id: mostra-acqua
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: mostra-acqua
+- assertVisible:
+    id: mostra-acqua
+    checked: true
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Proteine
+- scrollUntilVisible:
+    element:
+      id: avatar-e-nome
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: avatar-e-nome
+- extendedWaitUntil:
+    visible:
+      id: avatar-indietro
+    timeout: 10000
+- tapOn:
+    id: campo-nome
+- eraseText: 40
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: avatar-iniziali
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: avatar-iniziali
+- scrollUntilVisible:
+    element:
+      id: fondo-ghisa
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: fondo-ghisa
+- tapOn:
+    id: avatar-indietro
+- extendedWaitUntil:
+    visible: 'Avatar e nome: Iniziali'
+    timeout: 10000
+- tapOn:
+    id: personalizza-indietro
+- extendedWaitUntil:
+    visible: Scegli avatar e nome
+    timeout: 10000
+- back
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: '96 kcal di 2800, mancano 2704'
+- assertVisible:
+    id: acqua

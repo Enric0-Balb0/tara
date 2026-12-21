@@ -64,7 +64,7 @@ export default function PersonalizeScreen() {
         </View>
       ) : null}
       <ScrollView
-        testID="personalizza"
+        testID="personalizza-scelte"
         style={styles.screen}
         contentContainerStyle={[styles.content, { paddingBottom: space.xxxl + insets.bottom }]}
       >
