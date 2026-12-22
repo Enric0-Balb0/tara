@@ -19,13 +19,20 @@ export interface SqlDatabase {
   /**
    * Solo le query fatte su `txn` stanno nella transazione. In expo-sqlite `txn` è una
    * connessione nuova: le pragma della connessione principale (es. `foreign_keys`) lì
-   * non valgono, quindi l'SQL della transazione non deve dipenderne.
+   * non valgono, quindi l'SQL della transazione non deve dipenderne. Nel compito si scrive solo
+   * con `txn`: una scrittura sul database principale aspetterebbe questa e fallirebbe.
    */
   withExclusiveTransactionAsync(task: (txn: SqlDatabase) => Promise<void>): Promise<void>;
   /**
    * Transazione sulla connessione principale, con le sue pragma (foreign_keys e
    * busy_timeout). Per scritture brevi di più istruzioni: una query fatta altrove mentre è
    * aperta ci finisce dentro, quindi il compito deve restare corto.
+   *
+   * Una alla volta, in coda con le esclusive: se altrove ce n'è una aperta questa la aspetta.
+   * Per questo il compito, di una normale o di un'esclusiva, non deve chiamare niente che apra
+   * un'altra transazione su questo database: resterebbero in attesa per sempre tutte e due, e
+   * anche le successive. Ciò che serve dentro un'altra transazione sta in una funzione a parte
+   * che non la apre (come `writeWeight` per `setWeight`).
    */
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 }

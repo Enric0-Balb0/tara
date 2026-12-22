@@ -2,13 +2,15 @@
  * Il database dell'app con la transazione esclusiva che conosce la chiave (RNF-15).
  * `withExclusiveTransactionAsync` di expo-sqlite apre una connessione nativa nuova e non le
  * passa nessuna chiave: sul database cifrato fallirebbe. Qui la connessione nuova la apre
- * chi chiama (`openConnection`) e riceve `PRAGMA key` come prima istruzione. Il resto va
- * al database principale così com'è.
+ * chi chiama (`openConnection`) e riceve `PRAGMA key` come prima istruzione. Anche le
+ * transazioni normali passano da qui, in coda con quelle esclusive (`transactions.ts`). Il resto
+ * va al database principale così com'è.
  *
  * Solo tipi strutturali: il modulo non importa expo-sqlite, così gira anche nei test in Node.
  */
 
 import type { SqlDatabase, SqlValue } from './sql';
+import { runTransaction, taskQueue } from './transactions';
 
 /** Una connessione aperta per una transazione esclusiva (in expo-sqlite, `useNewConnection`). */
 export interface KeyedConnection {
@@ -21,8 +23,7 @@ export interface KeyedConnection {
 }
 
 /** La parte del `SQLiteDatabase` di expo-sqlite che si delega così com'è. */
-export type KeyedSource = Omit<KeyedConnection, 'closeAsync'> &
-  Pick<SqlDatabase, 'withTransactionAsync'>;
+export type KeyedSource = Omit<KeyedConnection, 'closeAsync'>;
 
 export interface KeyedDatabaseOptions {
   /** `keyPragma(key)` di `dbKey.ts`; null per il database in chiaro. */
@@ -55,45 +56,43 @@ function transactionView(conn: KeyedConnection): SqlDatabase {
 
 /**
  * Avvolge il database dell'app. La transazione esclusiva ha la semantica di expo-sqlite
- * (connessione nuova, quindi foreign_keys spento: vedi `sql.ts`): chiave, `busy_timeout`,
- * `BEGIN`, compito, `COMMIT`; se qualcosa fallisce `ROLLBACK` e l'errore originale. La
- * connessione si chiude sempre.
+ * (connessione nuova, quindi foreign_keys spento: vedi `sql.ts`): chiave, `busy_timeout`, poi
+ * `runTransaction`. La connessione si chiude sempre.
+ *
+ * Tutte le transazioni, normali ed esclusive, stanno in una coda sola: ne è aperta una alla
+ * volta. Aspettare in coda e non dentro SQLite lascia libera la connessione principale: mentre
+ * si salva il catalogo le schermate leggono, anche se un salvataggio è in attesa. La coda vale
+ * per questo oggetto, quindi per ogni database se ne usa uno solo alla volta.
  */
 export function keyedDatabase(db: KeyedSource, options: KeyedDatabaseOptions): SqlDatabase {
   const { keyPragma, openConnection } = options;
+  const inQueue = taskQueue();
   return {
     execAsync: (source) => db.execAsync(source),
     runAsync: (source, ...params) => db.runAsync(source, ...params),
     getAllAsync: (source, ...params) => db.getAllAsync(source, ...params),
     getFirstAsync: (source, ...params) => db.getFirstAsync(source, ...params),
     getFirstSync: (source, ...params) => db.getFirstSync(source, ...params),
-    withTransactionAsync: (task) => db.withTransactionAsync(task),
-    async withExclusiveTransactionAsync(task) {
-      const conn = await openConnection();
-      let failure: { error: unknown } | null = null;
-      try {
-        if (keyPragma !== null) await conn.execAsync(keyPragma);
-        // Come la connessione principale (`schema.ts`): aspetta un blocco invece di fallire.
-        await conn.execAsync(BUSY_TIMEOUT_PRAGMA);
-        await conn.execAsync('BEGIN');
-        await task(transactionView(conn));
-        await conn.execAsync('COMMIT');
-      } catch (error) {
-        failure = { error };
+    withTransactionAsync: (task) => inQueue(() => runTransaction(db, task)),
+    withExclusiveTransactionAsync: (task) =>
+      inQueue(async () => {
+        const conn = await openConnection();
+        let failure: { error: unknown } | null = null;
         try {
-          await conn.execAsync('ROLLBACK');
-        } catch {
-          // SQLite può aver già annullato la transazione (o non averla aperta): conta
-          // l'errore originale.
+          if (keyPragma !== null) await conn.execAsync(keyPragma);
+          // Come la connessione principale (`schema.ts`): aspetta un blocco invece di fallire.
+          await conn.execAsync(BUSY_TIMEOUT_PRAGMA);
+          await runTransaction(conn, () => task(transactionView(conn)));
+        } catch (error) {
+          failure = { error };
         }
-      }
-      try {
-        await conn.closeAsync();
-      } catch (error) {
-        // Un errore di chiusura non copre quello del compito.
-        if (failure === null) throw error;
-      }
-      if (failure !== null) throw failure.error;
-    },
+        try {
+          await conn.closeAsync();
+        } catch (error) {
+          // Un errore di chiusura non copre quello del compito.
+          if (failure === null) throw error;
+        }
+        if (failure !== null) throw failure.error;
+      }),
   };
 }
