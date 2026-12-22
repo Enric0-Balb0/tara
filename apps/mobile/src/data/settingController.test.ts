@@ -152,6 +152,30 @@ describe('controller di una impostazione', () => {
     expect(onChange).toHaveBeenLastCalledWith({ theme: 'light' });
   });
 
+  it('dopo la prima schermata rilegge senza fermarla', async () => {
+    const read = vi.fn(() => 'primo');
+    const reread = vi.fn(async () => 'riletto');
+    const shown: string[] = [];
+    const controller = createSettingController<string>({
+      empty: 'vuoto',
+      read,
+      reread,
+      onChange: (value) => shown.push(value),
+      onError: vi.fn(),
+    });
+    void controller.setUser(A);
+    expect(controller.value()).toBe('primo');
+    await controller.refresh();
+    expect(controller.value()).toBe('riletto');
+    // Anche dopo una scrittura fallita.
+    await controller.save(
+      () => 'scelto',
+      () => Promise.reject(new Error('occupato')),
+    );
+    expect(shown).toEqual(['vuoto', 'primo', 'riletto', 'scelto', 'riletto']);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it('uscendo si torna ai predefiniti', () => {
     const { controller } = setup({ [A]: { theme: 'light' } });
     void controller.setUser(A);

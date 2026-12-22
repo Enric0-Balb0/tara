@@ -14,6 +14,7 @@ import {
   DEFAULT_PERSONALIZATION,
   type Personalization,
   renameProfile,
+  rereadPersonalization,
   savedPersonalization,
 } from '@/data/appearanceStore';
 import { useDatabase } from '@/data/DatabaseProvider';
@@ -50,8 +51,8 @@ const AppearanceContext = createContext<AppearanceState | null>(null);
 export const ThemeChoiceContext = createContext<ThemeChoice>(DEFAULT_APPEARANCE.theme);
 
 /**
- * Avatar, nome, tema e aspetto di Oggi (RF-161, RF-162) per tutta l'app. La lettura è sincrona:
- * la prima schermata ha già il tema scelto, senza passare da quello del telefono. Senza un
+ * Avatar, nome, tema e aspetto di Oggi (RF-161, RF-162) per tutta l'app. La prima lettura è
+ * sincrona: la prima schermata ha già il tema scelto, senza passare da quello del telefono. Senza un
  * account valgono i predefiniti. La logica sta in `settingController`.
  */
 export function AppearanceProvider({ children }: { children: ReactNode }) {
@@ -63,6 +64,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     createSettingController<Personalization>({
       empty: DEFAULT_PERSONALIZATION,
       read: (user) => savedPersonalization(db, user),
+      reread: (user) => rereadPersonalization(db, user),
       onChange: setValue,
       onError: (kind, error) => {
         if (kind === 'read') {

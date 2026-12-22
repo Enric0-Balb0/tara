@@ -21,6 +21,11 @@ export interface SettingDeps<T> {
   empty: T;
   /** Se risponde subito, senza promessa, il valore è già giusto alla prima schermata. */
   read: (userId: string) => T | Promise<T>;
+  /**
+   * Come si rilegge dopo, se `read` è sincrona. Una lettura sincrona ferma l'app finché il
+   * database non è libero, e mentre un'altra scrittura aspetta il suo turno sono secondi.
+   */
+  reread?: (userId: string) => Promise<T>;
   /** Il valore da mostrare è cambiato. */
   onChange: (value: T) => void;
   onError: (kind: 'read' | 'write', error: unknown) => void;
@@ -63,11 +68,11 @@ export function createSettingController<T>(deps: SettingDeps<T>): SettingControl
   }
 
   /** Legge il valore salvato e lo mostra, se nel frattempo niente l'ha reso vecchio. */
-  async function load(user: string): Promise<void> {
+  async function load(user: string, read = deps.reread ?? deps.read): Promise<void> {
     const gen = generation;
     const touch = touches;
     try {
-      const reading = deps.read(user);
+      const reading = read(user);
       const saved = reading instanceof Promise ? await reading : reading;
       const current = gen === generation && touch === touches;
       // Dopo ogni giro di sync si rilegge: lo stesso valore non deve ridisegnare l'app.
@@ -120,7 +125,7 @@ export function createSettingController<T>(deps: SettingDeps<T>): SettingControl
       generation += 1;
       if (next !== userId) show(deps.empty);
       userId = next;
-      return next === undefined ? Promise.resolve() : load(next);
+      return next === undefined ? Promise.resolve() : load(next, deps.read);
     },
     async refresh() {
       const gen = generation;

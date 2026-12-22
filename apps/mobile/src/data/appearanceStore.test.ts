@@ -8,6 +8,7 @@ import {
   changeAppearance,
   DEFAULT_PERSONALIZATION,
   renameProfile,
+  rereadPersonalization,
   savedPersonalization,
 } from './appearanceStore';
 import { grantConsent, revokeConsent } from './consentStore';
@@ -304,6 +305,7 @@ describe('prima del primo ripristino', () => {
       name: 'Enrico',
       appearance: { avatar: 'disco', theme: 'system' },
     });
+    expect(await rereadPersonalization(db, USER)).toEqual(savedPersonalization(db, USER));
   });
 
   // Il primo pull può finire mentre si scrive: conta com'è `sync_state` nella stessa istruzione.

@@ -26,23 +26,34 @@ export const DEFAULT_PERSONALIZATION: Personalization = {
   appearance: parseAppearance(null),
 };
 
+interface SavedRow {
+  profile: string | null;
+  appearance: string | null;
+}
+
+const SAVED = `SELECT (SELECT value FROM user_setting WHERE user_id = ? AND key = ?) AS profile,
+                      (SELECT value FROM user_setting WHERE user_id = ? AND key = ?) AS appearance`;
+const savedParams = (userId: string) => [userId, PROFILE_KEY, userId, APPEARANCE_KEY];
+
+const fromSaved = (row: SavedRow | null): Personalization => ({
+  name: parseProfile(row?.profile ?? null)?.name ?? null,
+  appearance: parseAppearance(row?.appearance ?? null),
+});
+
 /**
  * Nome e scelte salvate. Sincrona come il consenso: il tema decide già la prima schermata, e
  * leggerlo dopo farebbe lampeggiare quello sbagliato.
  */
 export function savedPersonalization(db: SqlSyncReader, userId: string): Personalization {
-  const row = db.getFirstSync<{ profile: string | null; appearance: string | null }>(
-    `SELECT (SELECT value FROM user_setting WHERE user_id = ? AND key = ?) AS profile,
-            (SELECT value FROM user_setting WHERE user_id = ? AND key = ?) AS appearance`,
-    userId,
-    PROFILE_KEY,
-    userId,
-    APPEARANCE_KEY,
-  );
-  return {
-    name: parseProfile(row?.profile ?? null)?.name ?? null,
-    appearance: parseAppearance(row?.appearance ?? null),
-  };
+  return fromSaved(db.getFirstSync<SavedRow>(SAVED, ...savedParams(userId)));
+}
+
+/** Come `savedPersonalization`, senza fermare l'app: per rileggere quando si vede già qualcosa. */
+export async function rereadPersonalization(
+  db: SqlDatabase,
+  userId: string,
+): Promise<Personalization> {
+  return fromSaved(await db.getFirstAsync<SavedRow>(SAVED, ...savedParams(userId)));
 }
 
 /** Solo campi semplici: un oggetto annidato `json_patch` lo unirebbe invece di sostituirlo. */
