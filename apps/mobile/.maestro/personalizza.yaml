@@ -47,7 +47,7 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: '0 kcal di 2800, mancano 2800'
+      ELEMENTO: '0 kcal di 2800, rimaste 2800'
 - assertVisible:
     id: acqua
 
@@ -148,7 +148,7 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: Sempre chiaro, anche se il telefono è scuro.
+      ELEMENTO: Sempre chiaro, qualunque sia il tema del dispositivo.
 - runFlow:
     file: subflows/tocca.yaml
     env:
@@ -207,7 +207,7 @@ tags:
 - runFlow:
     file: subflows/tocca.yaml
     env:
-      ELEMENTO: Come il telefono
+      ELEMENTO: Tema di sistema
 - runFlow:
     file: subflows/tocca.yaml
     env:
@@ -269,6 +269,6 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: '96 kcal di 2800, mancano 2704'
+      ELEMENTO: '96 kcal di 2800, rimaste 2704'
 - assertVisible:
     id: acqua

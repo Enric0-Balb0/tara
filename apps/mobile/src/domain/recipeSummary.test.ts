@@ -139,11 +139,11 @@ describe('gramSheetCaption', () => {
 
   it('per una ricetta sono del totale, e mancano se mancano', () => {
     expect(gramSheetCaption(per100, 'g', 240)).toEqual({
-      text: 'tutta la ricetta, 240 g: 245 kcal, 27,1 g di proteine',
-      spoken: 'tutta la ricetta, 240 grammi: 245 kcal, 27,1 grammi di proteine',
+      text: 'ricetta intera, 240 g: 245 kcal, 27,1 g di proteine',
+      spoken: 'ricetta intera, 240 grammi: 245 kcal, 27,1 grammi di proteine',
     });
     expect(gramSheetCaption({ energy_kcal: 102 }, 'g', 240)?.text).toBe(
-      'tutta la ricetta, 240 g: 245 kcal, – g di proteine',
+      'ricetta intera, 240 g: 245 kcal, – g di proteine',
     );
   });
 
@@ -165,7 +165,7 @@ describe('testi per il lettore dello schermo', () => {
         amounts: { energy_kcal: 61.2, protein_g: 6.6, carbs_g: null, fat_g: 0.9 },
       }),
     ).toBe(
-      '1 porzione di 4, 60 grammi: 61 kcal, proteine 6,6 grammi, carboidrati valore mancante, grassi 0,9 grammi',
+      '1 porzione su 4, 60 grammi: 61 kcal, proteine 6,6 grammi, carboidrati valore mancante, grassi 0,9 grammi',
     );
     expect(spokenKcal(null)).toBe('calorie: valore mancante');
     expect(spokenGrams(0.04, 'salt')).toBe('0,04 grammi');
@@ -173,7 +173,7 @@ describe('testi per il lettore dello schermo', () => {
 
   it('legge le quote delle calorie', () => {
     expect(spokenShares({ protein_g: 45, carbs_g: 42, fat_g: 13 })).toBe(
-      'Da dove vengono le calorie: proteine 45%, carboidrati 42%, grassi 13%',
+      'Distribuzione delle calorie: proteine 45%, carboidrati 42%, grassi 13%',
     );
   });
 });

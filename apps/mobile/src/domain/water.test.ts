@@ -29,14 +29,16 @@ describe('formatLitres', () => {
 });
 
 describe('waterText', () => {
-  it('con il target dice "1,25 di 3 l", anche a zero', () => {
-    expect(waterText(1250, 3000)).toBe('1,25 di 3 l');
-    expect(waterText(0, 3000)).toBe('0 di 3 l');
+  it('con il target dice "1,25 di 3 litri", anche a zero', () => {
+    expect(waterText(1250, 3000)).toBe('1,25 di 3 litri');
+    expect(waterText(0, 3000)).toBe('0 di 3 litri');
   });
 
   it('senza target dice solo i litri', () => {
-    expect(waterText(1250, null)).toBe('1,25 l');
-    expect(waterText(0, null)).toBe('0 l');
+    expect(waterText(1250, null)).toBe('1,25 litri');
+    expect(waterText(0, null)).toBe('0 litri');
+    expect(waterText(1000, null)).toBe('1 litro');
+    expect(waterText(500, 1000)).toBe('0,5 di 1 litro');
   });
 });
 
@@ -129,6 +131,6 @@ describe('waterFigures', () => {
   });
 
   it('il lettore dello schermo dice i litri senza decimali in più', () => {
-    expect(waterText(1000, 3000)).toBe('1 di 3 l');
+    expect(waterText(1000, 3000)).toBe('1 di 3 litri');
   });
 });

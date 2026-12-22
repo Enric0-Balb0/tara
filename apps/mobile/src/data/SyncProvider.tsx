@@ -139,7 +139,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       onGone: async (message) => {
         try {
           await signOutRef.current({ wipe: true });
-          Alert.alert(message, 'I tuoi dati sono stati cancellati da questo telefono.');
+          Alert.alert(message, 'I tuoi dati sono stati cancellati dal dispositivo.');
         } catch (error) {
           console.error('Uscita dopo un account eliminato non riuscita', error);
           const { title, message: detail } = signOutFailure(error);

@@ -5,8 +5,8 @@
  */
 import type { PrepareOutcome } from './dbEncryption';
 
-export const ENCRYPTED_LABEL = 'Dati sul telefono: cifrati';
-export const PLAINTEXT_LABEL = 'Dati sul telefono: non ancora cifrati (riprovo al prossimo avvio)';
+export const ENCRYPTED_LABEL = 'Dati sul dispositivo: cifrati';
+export const PLAINTEXT_LABEL = 'Dati sul dispositivo: non ancora cifrati (nuovo tentativo al prossimo avvio)';
 
 /**
  * La riga di stato. Solo il ripiego apre il database in chiaro; negli altri esiti, anche con
@@ -20,9 +20,9 @@ export function encryptionStatusLabel(outcome: PrepareOutcome): string {
 export function bootNotice(outcome: PrepareOutcome): { title: string; message: string } | null {
   if (outcome !== 'key-lost') return null;
   return {
-    title: 'Non riesco ad aprire i dati di prima',
+    title: 'Impossibile aprire i dati precedenti',
     message:
-      'I dati cifrati su questo telefono non si aprono più. Il vecchio file resta da parte, ' +
-      'Tara riparte da vuoto.',
+      'I dati cifrati sul dispositivo non sono più leggibili. Il vecchio file viene conservato, ' +
+      'ma Tara riparte senza dati.',
   };
 }

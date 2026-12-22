@@ -54,7 +54,7 @@ tags:
     visible:
       id: calendario-mese
     timeout: 10000
-- assertVisible: '.*, oggi, voci registrate, nessun target'
+- assertVisible: '.*, oggi, registrazioni presenti, nessun target'
 - assertVisible: '.*: 96 kcal, 1 pasto'
 - takeScreenshot: screenshots/calendario
 
@@ -80,9 +80,9 @@ tags:
 - tapOn:
     id: mese-precedente
 - extendedWaitUntil:
-    notVisible: '.*, oggi, voci registrate, nessun target'
+    notVisible: '.*, oggi, registrazioni presenti, nessun target'
     timeout: 10000
-- assertVisible: '.* 15 .*, niente di registrato'
+- assertVisible: '.* 15 .*, nessuna registrazione'
 - tapOn:
     id: 'giorno-.*-15'
 - extendedWaitUntil:

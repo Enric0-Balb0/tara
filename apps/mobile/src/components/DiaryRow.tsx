@@ -53,7 +53,7 @@ export function DiaryRow({
     <PressableScale
       onPress={onPress}
       accessibilityLabel={spoken}
-      accessibilityHint="Modifica o elimina la voce"
+      accessibilityHint="Modifica o rimuove l’alimento"
       style={styles.row}
     >
       <View style={styles.name}>

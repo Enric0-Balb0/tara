@@ -10,7 +10,7 @@ describe('rifiuto del consenso', () => {
       ['Esci e cancella i dati', 'signOutAndWipe'],
     ]);
     // Solo il telefono: i dati sincronizzati restano, e senza consenso il resto si perde.
-    expect(REFUSE_PROMPT.message).toMatch(/non ancora sincronizzati si perdono/);
+    expect(REFUSE_PROMPT.message).toMatch(/non ancora sincronizzati vanno persi/);
     expect(REFUSE_PROMPT.message).toMatch(/restano nel tuo account finché non lo elimini/);
     expect(REFUSE_PROMPT.message).not.toMatch(/per sempre/);
     // Android mostra al massimo tre pulsanti in un Alert.
@@ -21,7 +21,7 @@ describe('rifiuto del consenso', () => {
 describe('Esci e cancella dal Profilo', () => {
   it('dice che i dati restano nell’account e come eliminarli davvero', () => {
     expect(WIPE_PROMPT.message).toBe(
-      'I tuoi dati spariscono da questo telefono, ma restano nel tuo account: li ritrovi quando rientri. Per cancellarli del tutto usa «Elimina l’account».',
+      'I tuoi dati vengono cancellati dal dispositivo, ma restano nel tuo account e tornano disponibili al prossimo accesso. Per eliminarli definitivamente usa «Elimina l’account».',
     );
     expect(WIPE_PROMPT.buttons.map(({ text, action }) => [text, action])).toEqual([
       ['Annulla', 'cancel'],
@@ -33,7 +33,7 @@ describe('Esci e cancella dal Profilo', () => {
 describe('revoca del consenso', () => {
   it('dice dove restano i dati e che dopo si possono scaricare o si può eliminare l’account', () => {
     expect(REVOKE_PROMPT.message).toBe(
-      'Senza consenso Tara si ferma finché non lo dai di nuovo. I tuoi dati restano su questo telefono e sul server: dalla schermata successiva puoi scaricarli o eliminare l’account.',
+      'Senza consenso non puoi usare Tara finché non lo fornisci di nuovo. I tuoi dati restano sul dispositivo e sul server: dalla schermata successiva puoi scaricarli o eliminare l’account.',
     );
     expect(REVOKE_PROMPT.buttons.map(({ text, action }) => [text, action])).toEqual([
       ['Annulla', 'cancel'],

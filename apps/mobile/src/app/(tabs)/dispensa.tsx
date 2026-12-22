@@ -141,7 +141,7 @@ export default function PantryScreen() {
             </View>
             {selected === 'foods' ? (
               <Button
-                label="Aggiungi dal catalogo"
+                label="Cerca e aggiungi"
                 onPress={() => router.push({ pathname: '/cerca', params: { dispensa: '1' } })}
                 testID="aggiungi-dal-catalogo"
               />
@@ -157,7 +157,7 @@ export default function PantryScreen() {
           pantry === undefined ? undefined : (
             <TaraText color="textSecondary" style={styles.empty}>
               {pantry === null
-                ? 'Il telefono non è riuscito a leggere la Dispensa: riprova tornando qui.'
+                ? 'Impossibile caricare la Dispensa. Riapri la schermata per riprovare.'
                 : section.empty}
             </TaraText>
           )
@@ -187,8 +187,8 @@ function PantryRow({ item }: { item: Item }) {
         name={meal.name}
         detail={content}
         value={kcal}
-        basis="kcal in tutto"
-        spoken={`${meal.name}, pasto salvato, ${content}${kcal === null ? '' : `, ${kcal} kcal in tutto`}`}
+        basis="kcal totali"
+        spoken={`${meal.name}, pasto salvato, ${content}${kcal === null ? '' : `, ${kcal} kcal totali`}`}
         onPress={() => router.push({ pathname: '/pasto/[id]', params: { id: meal.id } })}
       />
     );
@@ -205,8 +205,8 @@ function PantryRow({ item }: { item: Item }) {
         name={recipe.name}
         detail={size.text}
         value={kcal}
-        basis="kcal in tutto"
-        spoken={`${recipe.name}, ricetta, ${kcal} kcal in tutto, ${size.spoken}`}
+        basis="kcal totali"
+        spoken={`${recipe.name}, ricetta, ${kcal} kcal totali, ${size.spoken}`}
         onPress={() => open(recipe.id)}
       />
     );

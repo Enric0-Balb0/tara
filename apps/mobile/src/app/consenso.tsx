@@ -81,12 +81,11 @@ export default function ConsentScreen() {
           I tuoi dati
         </TaraText>
         <TaraText>
-          Tara tiene il tuo diario, il peso, l’acqua, i tuoi obiettivi e le misure che scegli di
-          dare: sesso, età, altezza e allenamenti.
+          Tara conserva il tuo diario, il peso, l’acqua, i tuoi obiettivi e i dati che scegli di fornire: sesso, età, altezza e allenamenti.
         </TaraText>
-        <TaraText>Sono dati sulla tua salute: li usiamo solo per far funzionare l’app.</TaraText>
+        <TaraText>Sono dati relativi alla tua salute, usati solo per il funzionamento dell’app.</TaraText>
         <TaraText>
-          Stanno sul tuo telefono e, con la sincronizzazione, su server nell’Unione europea.
+          Sono conservati sul tuo dispositivo e, con la sincronizzazione, su server nell’Unione europea.
         </TaraText>
         <View style={styles.link}>
           <Button
@@ -118,7 +117,7 @@ export default function ConsentScreen() {
         <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.error}>
           <Icon name="alert" color="error" size={20} />
           <TaraText color="error" style={styles.errorText}>
-            Non sono riuscito a salvare il consenso. Riprova.
+            Impossibile salvare il consenso. Riprova.
           </TaraText>
         </View>
       ) : null}

@@ -107,7 +107,7 @@ export default function SavedMealScreen() {
       await change(userId, id);
     } catch (error: unknown) {
       console.error(failed, error);
-      Alert.alert(failed, 'Il telefono non è riuscito a salvare. Riprova.');
+      Alert.alert(failed, 'Riprova.');
       return false;
     } finally {
       busy.current = false;
@@ -138,7 +138,7 @@ export default function SavedMealScreen() {
     if (savedName == null) return;
     Alert.alert(
       `Eliminare «${savedName}»?`,
-      'Le voci già nel diario restano, con i valori di quando le hai registrate.',
+      'Le registrazioni già nel diario restano, con i valori originali.',
       [
         { text: 'Annulla', style: 'cancel' },
         {
@@ -147,7 +147,7 @@ export default function SavedMealScreen() {
           onPress: () => {
             void write(
               (owner, mealId) => deleteSavedMeal(db, owner, mealId, new Date()),
-              'Pasto non eliminato',
+              'Impossibile eliminare il pasto salvato',
             ).then((done) => {
               if (done) router.back();
             });
@@ -159,15 +159,15 @@ export default function SavedMealScreen() {
 
   // Togliere una voce non si annulla: si chiede conferma. Il doppio tocco è già coperto da `busy`.
   function confirmRemove(item: SavedMealItem) {
-    Alert.alert(`Togliere «${item.foodName}» dal pasto?`, 'La voce non si può recuperare.', [
+    Alert.alert(`Rimuovere «${item.foodName}» dal pasto salvato?`, 'L’operazione non può essere annullata.', [
       { text: 'Annulla', style: 'cancel' },
       {
-        text: 'Togli',
+        text: 'Rimuovi',
         style: 'destructive',
         onPress: () => {
           void write(
             (owner) => removeSavedMealItem(db, owner, item.id, new Date()),
-            'Voce non tolta',
+            'Impossibile rimuovere l’alimento',
           );
         },
       },
@@ -189,12 +189,12 @@ export default function SavedMealScreen() {
           <Icon name="chevronLeft" color="text" />
         </PressableScale>
         <TaraText variant="section" accessibilityRole="header">
-          {isNew ? 'Nuovo pasto' : 'Pasto salvato'}
+          {isNew ? 'Nuovo pasto salvato' : 'Pasto salvato'}
         </TaraText>
       </View>
       {savedName === null && !isNew ? (
         <View style={styles.missing}>
-          <TaraText variant="section">Pasto non trovato</TaraText>
+          <TaraText variant="section">Pasto salvato non trovato</TaraText>
           <Button label="Torna indietro" kind="secondary" onPress={() => router.back()} />
         </View>
       ) : savedName === undefined ? null : (
@@ -217,7 +217,7 @@ export default function SavedMealScreen() {
               />
               {nameMissing ? (
                 <TaraText variant="caption" color="error" accessibilityLiveRegion="polite">
-                  Scrivi il nome del pasto.
+                  Inserisci il nome del pasto salvato.
                 </TaraText>
               ) : null}
               {renamed ? (
@@ -228,7 +228,7 @@ export default function SavedMealScreen() {
                   onPress={() =>
                     void write(
                       (owner, mealId) => renameSavedMeal(db, owner, mealId, trimmed, new Date()),
-                      'Nome non salvato',
+                      'Impossibile salvare il nome',
                     )
                   }
                 />
@@ -242,8 +242,8 @@ export default function SavedMealScreen() {
               {items.length === 0 ? (
                 <TaraText color="textSecondary">
                   {isNew
-                    ? 'Il pasto si salva con la prima voce che aggiungi.'
-                    : 'Il pasto è vuoto.'}
+                    ? 'Il pasto viene salvato quando aggiungi il primo alimento.'
+                    : 'Nessun alimento'}
                 </TaraText>
               ) : null}
               {items.map((item) => {
@@ -261,7 +261,7 @@ export default function SavedMealScreen() {
                     </PressableScale>
                     <PressableScale
                       onPress={() => confirmRemove(item)}
-                      accessibilityLabel={`Rimuovi ${item.foodName} dal pasto`}
+                      accessibilityLabel={`Rimuovi ${item.foodName} dal pasto salvato`}
                       style={styles.remove}
                     >
                       <Icon name="close" color="textSecondary" />
@@ -307,7 +307,7 @@ export default function SavedMealScreen() {
                 const item = editing;
                 void write(
                   (owner) => updateSavedMealItem(db, owner, item.id, amount, new Date()),
-                  'Quantità non salvata',
+                  'Impossibile salvare la quantità',
                 ).then((done) => {
                   if (done) setEditing(null);
                 });

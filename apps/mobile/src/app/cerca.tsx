@@ -168,7 +168,7 @@ export default function SearchScreen() {
       ]);
       const mealName = slots.find((candidate) => candidate.id === slot)?.name;
       if (mealName === undefined) {
-        Alert.alert('Pasto non trovato', 'Il pasto di Oggi non c’è più. Torna indietro e riprova.');
+        Alert.alert('Impossibile aprire il pasto salvato', 'Il pasto scelto in Oggi non è più disponibile. Torna indietro e riprova.');
         return;
       }
       const foodIds = items.map((item) => item.foodId);
@@ -188,7 +188,7 @@ export default function SearchScreen() {
       });
     } catch (error: unknown) {
       console.error('Pasto salvato non letto', error);
-      Alert.alert('Pasto non aperto', 'Il telefono non è riuscito a leggerlo. Riprova.');
+      Alert.alert('Impossibile aprire il pasto salvato', 'Riprova.');
     } finally {
       opening.current = false;
     }
@@ -211,7 +211,7 @@ export default function SearchScreen() {
       });
       if (logged === 0) {
         // Niente scritto (voci sparite nel frattempo): il foglio resta aperto.
-        Alert.alert('Pasto non registrato', 'Le voci di questo pasto non ci sono più.');
+        Alert.alert('Impossibile registrare il pasto salvato', 'Gli alimenti che contiene non sono più disponibili.');
         return;
       }
       const skipped = openMeal.items.length - logged;
@@ -219,8 +219,8 @@ export default function SearchScreen() {
         Alert.alert(
           'Pasto registrato',
           skipped === 1
-            ? '1 voce non c’è più e non è stata registrata.'
-            : `${skipped} voci non ci sono più e non sono state registrate.`,
+            ? '1 alimento non è più disponibile e non è stato registrato.'
+            : `${skipped} alimenti non sono più disponibili e non sono stati registrati.`,
         );
       }
       setOpenMeal(null);
@@ -228,10 +228,10 @@ export default function SearchScreen() {
     } catch (error: unknown) {
       console.error('Pasto salvato non registrato', error);
       Alert.alert(
-        'Pasto non registrato',
+        'Impossibile registrare il pasto salvato',
         error instanceof Error && error.message.startsWith('Pasto non trovato')
-          ? 'Il pasto di Oggi non c’è più. Torna indietro e riprova.'
-          : 'Il telefono non è riuscito a registrarlo. Riprova.',
+          ? 'Il pasto scelto in Oggi non è più disponibile. Torna indietro e riprova.'
+          : 'Riprova.',
       );
     } finally {
       loggingNow.current = false;

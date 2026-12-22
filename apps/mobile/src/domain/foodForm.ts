@@ -31,16 +31,16 @@ export const LABEL_FIELDS: readonly LabelField[] = [
 
 /** Senza questi l'alimento non si può registrare (RF-12): le kcal possono venire dai kJ. */
 const REQUIRED: Readonly<Record<string, string>> = {
-  energy_kcal: 'Servono le kcal',
-  fat_g: 'Servono i grassi',
-  carbs_g: 'Servono i carboidrati',
-  protein_g: 'Servono le proteine',
+  energy_kcal: 'Inserisci le kcal',
+  fat_g: 'Inserisci i grassi',
+  carbs_g: 'Inserisci i carboidrati',
+  protein_g: 'Inserisci le proteine',
 };
 
 /** Il "di cui" e il suo totale, per il messaggio. */
 const PART_OF_NAMES: Readonly<Record<string, string>> = {
-  fat_g: 'Più dei grassi',
-  carbs_g: 'Più dei carboidrati',
+  fat_g: 'Supera i grassi',
+  carbs_g: 'Supera i carboidrati',
 };
 
 /** Le righe in grammi che, insieme, non possono superare 100 g in 100 g. */
@@ -105,13 +105,13 @@ export function readFoodForm(name: string, texts: FoodTexts): FoodForm {
   const errors: Record<string, string> = {};
   const values: Record<string, number> = {};
   const derived: string[] = [];
-  if (name.trim() === '') errors.name = 'Scrivi il nome';
+  if (name.trim() === '') errors.name = 'Inserisci il nome';
 
   for (const field of LABEL_FIELDS) {
     const value = parseLabelValue(texts[field.code] ?? '');
     const max = MAX[field.code] ?? MAX_GRAMS;
     if (value === undefined || (value !== null && value > max)) {
-      errors[field.code] = 'Numero non valido';
+      errors[field.code] = 'Valore non valido';
     } else if (value !== null) values[field.code] = value;
   }
 
@@ -134,12 +134,12 @@ export function readFoodForm(name: string, texts: FoodTexts): FoodForm {
     const part = values[field.code];
     const whole = field.partOf ? values[field.partOf] : undefined;
     if (field.partOf && part !== undefined && whole !== undefined && part > whole) {
-      errors[field.code] = PART_OF_NAMES[field.partOf] ?? 'Più del totale';
+      errors[field.code] = PART_OF_NAMES[field.partOf] ?? 'Supera il totale';
     }
   }
 
   const mass = MASS_CODES.reduce((sum, code) => sum + (values[code] ?? 0), 0);
-  if (mass > MAX_GRAMS) errors.total = 'Più di 100 g di nutrienti in 100 g: ricontrolla i valori';
+  if (mass > MAX_GRAMS) errors.total = 'La somma dei nutrienti supera 100 g. Controlla i valori.';
 
   // RF-16: le etichette UE riportano il sale, il sodio si ricava.
   if (values.salt_g !== undefined) {
@@ -169,10 +169,10 @@ export function kcalCheckText(
   });
   const numbers = `${formatNumber(kcal, 0)} dichiarate, ${formatNumber(check.expectedKcal, 0)} calcolate.`;
   return check.ok
-    ? { ok: true, text: `Le calorie tornano con i macro: ${numbers}` }
+    ? { ok: true, text: `Calorie coerenti con i macronutrienti: ${numbers}` }
     : {
         ok: false,
-        text: `Le calorie non tornano con i macro: ${numbers} Ricontrolla l'etichetta.`,
+        text: `Calorie non coerenti con i macronutrienti: ${numbers} Controlla l’etichetta.`,
       };
 }
 
@@ -188,11 +188,11 @@ export function readServing(nameText: string, gramsText: string): ServingForm {
   const name = nameText.trim();
   const grams = parseLabelValue(gramsText);
   if (grams === undefined || (grams !== null && grams <= 0)) {
-    return { ok: false, serving: null, errors: { grams: 'Scrivi un numero maggiore di zero.' } };
+    return { ok: false, serving: null, errors: { grams: 'Inserisci un numero maggiore di zero.' } };
   }
   if (grams === null) {
     if (name === '') return { ok: true, serving: null, errors: {} };
-    return { ok: false, serving: null, errors: { grams: 'Servono i grammi della porzione.' } };
+    return { ok: false, serving: null, errors: { grams: 'Inserisci i grammi della porzione.' } };
   }
   return { ok: true, serving: { grams, name: name === '' ? null : name }, errors: {} };
 }

@@ -51,12 +51,12 @@ tags:
     env:
       ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'
 
-# Salva come pasto: il nome proposto è "Pranzo del <giorno> <mese>" (o "dell'8", "dell'11"),
+# Crea pasto salvato: il nome proposto è "Pranzo del <giorno> <mese>" (o "dell'8", "dell'11"),
 # lo cambio.
 - runFlow:
     file: subflows/tocca.yaml
     env:
-      ELEMENTO: 'Salva come pasto: Pranzo'
+      ELEMENTO: 'Crea pasto salvato: Pranzo'
 - extendedWaitUntil:
     visible:
       id: campo-nome-pasto
@@ -129,7 +129,7 @@ tags:
     retryTapIfNoChange: true
 - tapOn: Pasti
 - extendedWaitUntil:
-    visible: 'Pranzo leggero, pasto salvato, 1 alimento, 96 kcal in tutto'
+    visible: 'Pranzo leggero, pasto salvato, 1 alimento, 96 kcal totali'
     timeout: 10000
 - takeScreenshot: screenshots/dispensa-pasti-salvati
 - tapOn: 'Pranzo leggero, pasto salvato, 1 alimento, .*'
@@ -141,9 +141,9 @@ tags:
 - takeScreenshot: screenshots/pasto-salvato
 
 # Togliere una voce chiede conferma: con "Annulla" l'albume resta nel pasto.
-- tapOn: "Rimuovi Albume d'uovo dal pasto"
+- tapOn: "Rimuovi Albume d'uovo dal pasto salvato"
 - extendedWaitUntil:
-    visible: "Togliere «Albume d'uovo» dal pasto?"
+    visible: "Rimuovere «Albume d'uovo» dal pasto salvato?"
     timeout: 10000
 - tapOn: Annulla
 - assertVisible: "Albume d'uovo, 200 grammi. Modifica"
@@ -151,7 +151,7 @@ tags:
 # Una ricetta da mettere nel pasto: Pancake, 200 g di albume, una porzione.
 - tapOn: Indietro
 - extendedWaitUntil:
-    visible: Nuovo pasto
+    visible: Nuovo pasto salvato
     timeout: 10000
 - tapOn: Ricette
 - tapOn: Nuova ricetta
@@ -198,21 +198,21 @@ tags:
 - tapOn:
     id: salva-ricetta
 - extendedWaitUntil:
-    visible: 'Pancake, ricetta, .* kcal in tutto, 200 grammi'
+    visible: 'Pancake, ricetta, .* kcal totali, 200 grammi'
     timeout: 10000
 
 # Un pasto nuovo chiede il nome; tornando indietro senza voci non resta niente.
 - tapOn: Pasti
-- tapOn: Nuovo pasto
+- tapOn: Nuovo pasto salvato
 - extendedWaitUntil:
     visible:
       id: campo-nome-pasto
     timeout: 10000
-- assertVisible: Alimenti e ricette che mangi insieme, da registrare con un tocco.
+- assertVisible: Gruppi di alimenti e ricette da registrare insieme.
 - hideKeyboard
 - tapOn:
     id: aggiungi-al-pasto
-- assertVisible: Scrivi il nome del pasto.
+- assertVisible: Inserisci il nome del pasto salvato.
 - tapOn:
     id: campo-nome-pasto
 - runFlow:
@@ -223,13 +223,13 @@ tags:
 - hideKeyboard
 - tapOn: Indietro
 - extendedWaitUntil:
-    visible: Nuovo pasto
+    visible: Nuovo pasto salvato
     timeout: 10000
 - assertVisible: 'Pranzo leggero, pasto salvato, 1 alimento, .*'
 - assertNotVisible: 'Vuoto, pasto salvato, .*'
 
 # "Colazione tipo": il primo alimento lo salva.
-- tapOn: Nuovo pasto
+- tapOn: Nuovo pasto salvato
 - extendedWaitUntil:
     visible:
       id: campo-nome-pasto
@@ -287,7 +287,7 @@ tags:
       CAMPO: campo-ricerca
       TESTO: pancake
 - extendedWaitUntil:
-    visible: 'Pancake, ricetta, .*kcal e .* in tutto, 200 grammi'
+    visible: 'Pancake, ricetta, .*kcal e .* totali, 200 grammi'
     timeout: 10000
 - tapOn:
     text: 'Pancake, ricetta, .*kcal e .*'
@@ -316,7 +316,7 @@ tags:
 # In Dispensa si vede che cosa contiene, con le kcal di tutto il pasto.
 - tapOn: Indietro
 - extendedWaitUntil:
-    visible: 'Colazione tipo, pasto salvato, 1 alimento e 1 ricetta, 120 kcal in tutto'
+    visible: 'Colazione tipo, pasto salvato, 1 alimento e 1 ricetta, 120 kcal totali'
     timeout: 10000
 - takeScreenshot: screenshots/dispensa-pasto-con-ricetta
 

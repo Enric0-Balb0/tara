@@ -170,7 +170,7 @@ tags:
       id: pasto-ripristina-0
     direction: DOWN
     centerElement: true
-- assertVisible: Archiviati
+- assertVisible: Pasti archiviati
 - takeScreenshot: screenshots/pasti-archiviati
 - tapOn:
     id: pasto-ripristina-0

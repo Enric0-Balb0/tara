@@ -63,7 +63,7 @@ tags:
       CAMPO: campo-salt_g
       TESTO: '0.13'
 - scrollUntilVisible:
-    element: 'Le calorie tornano con i macro: 63 dichiarate, 62 calcolate.'
+    element: 'Calorie coerenti con i macronutrienti: 63 dichiarate, 62 calcolate.'
     direction: DOWN
 - takeScreenshot: screenshots/nuovo-alimento
 - runFlow:
@@ -76,7 +76,7 @@ tags:
     env:
       CAMPO: campo-porzione-grammi
       TESTO: '170'
-- tapOn: Salva nel mio catalogo
+- tapOn: Salva nella Dispensa
 - extendedWaitUntil:
     visible: Latte e formaggi
     timeout: 10000
@@ -151,7 +151,7 @@ tags:
     env:
       CAMPO: campo-protein_g
       TESTO: '35'
-- tapOn: Salva nel mio catalogo
+- tapOn: Salva nella Dispensa
 - extendedWaitUntil:
     visible: 'Fonte: Inserito a mano'
     timeout: 10000

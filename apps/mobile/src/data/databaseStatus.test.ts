@@ -18,7 +18,7 @@ describe('encryptionStatusLabel', () => {
   it('nel ripiego in chiaro dice che si riprova al prossimo avvio', () => {
     expect(encryptionStatusLabel('plaintext-fallback')).toBe(PLAINTEXT_LABEL);
     expect(PLAINTEXT_LABEL).toBe(
-      'Dati sul telefono: non ancora cifrati (riprovo al prossimo avvio)',
+      'Dati sul dispositivo: non ancora cifrati (nuovo tentativo al prossimo avvio)',
     );
   });
 });
@@ -26,8 +26,8 @@ describe('encryptionStatusLabel', () => {
 describe('bootNotice', () => {
   it('con la chiave persa avvisa che il vecchio file resta da parte e si riparte da vuoto', () => {
     const notice = bootNotice('key-lost');
-    expect(notice?.message).toMatch(/da parte/);
-    expect(notice?.message).toMatch(/da vuoto/);
+    expect(notice?.message).toMatch(/viene conservato/);
+    expect(notice?.message).toMatch(/senza dati/);
   });
 
   it.each<PrepareOutcome>(['fresh', 'encrypted', 'migrated', 'plaintext-fallback'])(

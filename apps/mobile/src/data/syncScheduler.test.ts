@@ -534,7 +534,7 @@ describe('signOutProtectingChanges', () => {
   }
 
   it('sign-out with wipe and pending changes tries a round first and then asks', async () => {
-    const message = 'ask: 3 modifiche non sono ancora sul server. Se esci adesso le perdi.';
+    const message = 'ask: 3 modifiche non sono ancora sul server. Uscendo ora andranno perse.';
     const { promise, calls } = flow([3, 3, 3], ['retry', 'leave']);
     await promise;
     expect(calls).toEqual([
@@ -571,7 +571,7 @@ describe('signOutProtectingChanges', () => {
     const { promise, calls } = flow([1, 1], ['leave']);
     await promise;
     expect(calls).toContain(
-      'ask: 1 modifica non è ancora sul server. Se esci adesso la perdi.',
+      'ask: 1 modifica non è ancora sul server. Uscendo ora andrà persa.',
     );
   });
 

@@ -25,7 +25,7 @@ export type OffProvenance = 'open_food_facts' | 'manual';
 /** Il testo con cui un campo è stato precompilato e da dove viene. */
 export type FieldBaseline = Readonly<Record<string, { text: string; provenance: OffProvenance }>>;
 
-export const MISSING_VALUES_NOTICE = "Open Food Facts non ha tutti i valori: copiali dall'etichetta";
+export const MISSING_VALUES_NOTICE = "Dati di Open Food Facts incompleti. Completa con i valori dell’etichetta.";
 
 const MACROS = ['energy_kcal', 'protein_g', 'carbs_g', 'fat_g'];
 const KNOWN_CODES = new Set(LABEL_FIELDS.map((field) => field.code).concat('sodium_mg'));

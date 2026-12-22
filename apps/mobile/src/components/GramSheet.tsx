@@ -343,12 +343,12 @@ function OpenSheet({
                 ) : (
                   <PressableScale
                     onPress={() => setAskingWeight(true)}
-                    accessibilityLabel={`${pieceWeightText(weight, unit).replace(/ (g|ml)$/, ` ${unitWord}`)}, cambia`}
+                    accessibilityLabel={`${pieceWeightText(weight, unit).replace(/ (g|ml)$/, ` ${unitWord}`)}, modifica`}
                     testID="cambia-pezzo"
                     style={styles.pieceWeight}
                   >
                     <TaraText variant="caption" style={styles.link}>
-                      {pieceWeightText(weight, unit)}, cambia
+                      {pieceWeightText(weight, unit)}, modifica
                     </TaraText>
                   </PressableScale>
                 )}
@@ -419,11 +419,11 @@ function OpenSheet({
           {onDelete ? (
             <PressableScale
               onPress={onDelete}
-              accessibilityLabel="Elimina dal diario"
+              accessibilityLabel="Rimuovi alimento"
               style={[styles.action, { borderColor: colors.error, borderWidth: 1 }]}
             >
               <TaraText variant="bodyStrong" color="error" style={styles.actionLabel}>
-                Elimina
+                Rimuovi
               </TaraText>
             </PressableScale>
           ) : null}

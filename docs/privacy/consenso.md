@@ -4,7 +4,7 @@ Versione dell'informativa: 2026-12-22 (`CURRENT_POLICY_VERSION` in `apps/mobile/
 
 ## Quando compare
 
-Dopo l'accesso, prima di qualsiasi altra schermata, se l'utente non ha un consenso valido: nessun consenso, consenso revocato o dato a una versione diversa dell'informativa (`needsConsent`). Finché manca, nessuna tab è raggiungibile: dalla schermata del consenso si può solo acconsentire, uscire o aprire "Scarica o elimina i dati".
+Dopo l'accesso, prima di qualsiasi altra schermata, se l'utente non ha un consenso valido: nessun consenso, consenso revocato o dato a una versione diversa dell'informativa (`needsConsent`). Finché manca, nessuna tab è raggiungibile: dalla schermata del consenso si può solo acconsentire, uscire o aprire "Scarica o elimina i tuoi dati".
 
 Con più righe vale quella attiva per la versione corrente, in qualunque ordine siano arrivate (`latestConsent`): su un telefono nuovo i consensi vecchi arrivano dal server dopo quello appena dato, e non devono prenderne il posto. La revoca segna tutte le righe attive che il telefono conosce e vale anche per quelle date prima su un altro telefono e non ancora arrivate: una riga con una revoca successiva non conta. L'altro telefono si ferma quando riceve la revoca, non prima. Il confronto usa le ore dei telefoni; `created_at` di un consenso nuovo non viene mai prima dell'ultima revoca nota, `granted_at` resta l'ora letta sul telefono.
 
@@ -19,11 +19,11 @@ Limiti noti con più telefoni:
 
 Testo:
 
-> Tara tiene il tuo diario, il peso, l'acqua, i tuoi obiettivi e le misure che scegli di dare: sesso, età, altezza e allenamenti.
+> Tara conserva il tuo diario, il peso, l'acqua, i tuoi obiettivi e i dati che scegli di fornire: sesso, età, altezza e allenamenti.
 >
-> Sono dati sulla tua salute: li usiamo solo per far funzionare l'app.
+> Sono dati relativi alla tua salute, usati solo per il funzionamento dell'app.
 >
-> Stanno sul tuo telefono e, con la sincronizzazione, su server nell'Unione europea.
+> Sono conservati sul tuo dispositivo e, con la sincronizzazione, su server nell'Unione europea.
 
 Link "Leggi l'informativa": apre `docs/privacy/informativa.md` sul repository GitHub (branch `main`), finché non c'è un URL stabile.
 
@@ -32,25 +32,25 @@ Due caselle, entrambe obbligatorie e mai già selezionate:
 1. "Acconsento al trattamento dei miei dati di salute per usare Tara"
 2. "Ho almeno 18 anni"
 
-"Continua" è attivo solo con entrambe le caselle. "Rifiuto" chiede conferma ("Senza consenso non puoi usare Tara") con tre pulsanti: "Annulla"; "Esci", che esce dall'account e lascia i dati sul telefono; "Esci e cancella i dati", che esce e cancella dal telefono tutti i dati dell'utente, consensi compresi. L'avviso dice che quelli non ancora sincronizzati si perdono e che gli altri restano nell'account finché non lo si elimina. Senza consenso il Profilo non è raggiungibile: la pulizia del telefono si offre qui.
+"Continua" è attivo solo con entrambe le caselle. "Rifiuto" chiede conferma ("Il consenso è necessario per usare Tara") con tre pulsanti: "Annulla"; "Esci", che esce dall'account e lascia i dati sul telefono; "Esci e cancella i dati", che esce e cancella dal telefono tutti i dati dell'utente, consensi compresi. L'avviso dice che quelli non ancora sincronizzati si perdono e che gli altri restano nell'account finché non lo si elimina. Senza consenso il Profilo non è raggiungibile: la pulizia del telefono si offre qui.
 
 "Scarica o elimina i tuoi dati", sotto "Rifiuto", apre la schermata descritta qui sotto. C'è sempre, anche prima del primo consenso: l'account esiste già dal primo accesso.
 
 ## Dopo il consenso: obiettivo e misure
 
-Al primo accesso, dopo il consenso, Tara chiede obiettivo, sesso, età, altezza, peso, allenamenti a settimana e pasti al giorno per proporre i target (RF-160). Il nome è facoltativo. Sono dati di salute coperti da questo stesso consenso, perché servono alla stessa finalità: far funzionare l'app. Non sono obbligatori: "Salta, imposto io" apre l'app senza darli, e si registra solo la data in cui si è saltato. Dal 20/12/2026 sono nell'informativa, quindi il consenso si chiede di nuovo a tutti.
+Al primo accesso, dopo il consenso, Tara chiede obiettivo, sesso, età, altezza, peso, allenamenti a settimana e pasti al giorno per proporre i target (RF-160). Il nome è facoltativo. Sono dati di salute coperti da questo stesso consenso, perché servono alla stessa finalità: far funzionare l'app. Non sono obbligatori: "Salta" apre l'app senza darli, e si registra solo la data in cui si è saltato. Dal 20/12/2026 sono nell'informativa, quindi il consenso si chiede di nuovo a tutti.
 
-## Schermata "Scarica o elimina i dati"
+## Schermata "Scarica o elimina i tuoi dati"
 
 Si raggiunge solo senza un consenso valido (`i-tuoi-dati.tsx`); con il consenso le stesse azioni sono in Profilo → Privacy e consensi. Non mostra il diario né altri dati di salute.
 
 Testo:
 
-> Per scaricare i tuoi dati o eliminare l'account non serve dare il consenso.
+> Il consenso non è necessario per scaricare i tuoi dati o eliminare l'account.
 >
-> I dati che stanno su questo telefono restano qui; quelli sincronizzati restano sul server finché non elimini l'account.
+> I dati presenti su questo dispositivo restano qui; quelli sincronizzati restano sul server finché non elimini l'account.
 >
-> Il file che scarichi contiene solo i dati di questo telefono. Se hai appena fatto l'accesso, possono mancare quelli che stanno sul server: se elimini l'account, li perdi.
+> Il file scaricato contiene solo i dati di questo dispositivo. Subito dopo l'accesso possono mancare quelli presenti sul server: se elimini l'account, vanno persi.
 
 Due azioni, le stesse di Privacy e consensi:
 

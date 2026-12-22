@@ -166,7 +166,7 @@ function OpenSheet({ dayKey, title, startKg, picker, onConfirm, onDelete, onClos
             <TaraText
               variant="readout"
               color={kg === null ? 'textSecondary' : 'text'}
-              accessibilityLabel={shown === '' ? 'Nessun peso' : `${shown} chili`}
+              accessibilityLabel={shown === '' ? 'Nessun peso inserito' : `${shown} chili`}
               accessibilityLiveRegion="polite"
               adjustsFontSizeToFit
               numberOfLines={1}
@@ -183,7 +183,7 @@ function OpenSheet({ dayKey, title, startKg, picker, onConfirm, onDelete, onClos
             Tra 20 e 400 kg, con un decimale
           </TaraText>
           <TaraText variant="minimum" color="textSecondary">
-            Al mattino, a digiuno, dopo il bagno.
+            Consigliato al mattino, a digiuno, dopo il bagno.
           </TaraText>
         </View>
 

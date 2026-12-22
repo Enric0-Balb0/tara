@@ -47,10 +47,10 @@ onFlowComplete:
     text: Cerca un alimento
     waitToSettleTimeoutMs: 1000
 - extendedWaitUntil:
-    visible: 'Il server si sta svegliando: tentativo 6 di 6\.'
+    visible: 'Connessione al server in corso… Tentativo 6 di 6\.'
     timeout: 120000
 - extendedWaitUntil:
-    visible: 'Gli alimenti si scaricano con la connessione: collegati e riprova.'
+    visible: 'Alimenti non ancora scaricati. Controlla la connessione e riprova.'
     timeout: 120000
 - runFlow:
     file: subflows/scrivi.yaml
@@ -61,10 +61,10 @@ onFlowComplete:
 - tapOn:
     text: Riprova
     waitToSettleTimeoutMs: 1000
-- assertVisible: Gli alimenti si stanno scaricando.
+- assertVisible: Download degli alimenti in corso…
 # La fase in parole: il server non risponde ancora, l'app riprova.
 - extendedWaitUntil:
-    visible: 'Il server si sta svegliando: tentativo \d di \d\.'
+    visible: 'Connessione al server in corso… Tentativo \d di \d\.'
     timeout: 30000
 - assertVisible:
     id: avanzamento-alimenti
@@ -74,6 +74,6 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Albume d'uovo in polvere"
     timeout: 120000
-- assertVisible: 'Alimenti pronti: \d+\.'
-- assertNotVisible: Gli alimenti si stanno scaricando.
+- assertVisible: 'Alimenti disponibili: \d+\.'
+- assertNotVisible: Download degli alimenti in corso…
 - takeScreenshot: screenshots/primo-download-pronti

@@ -55,7 +55,7 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: 'I macro fanno 2790 kcal: tornano con le calorie.'
+      ELEMENTO: 'Calorie dai macronutrienti: 2790 kcal, coerenti con il target.'
 - runFlow:
     file: subflows/tocca.yaml
     env:
@@ -70,7 +70,7 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: '0 kcal di 2800, mancano 2800'
+      ELEMENTO: '0 kcal di 2800, rimaste 2800'
 - assertVisible: 'Proteine 0 di 240 grammi'
 - runFlow:
     file: subflows/tocca.yaml
@@ -101,7 +101,7 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: '96 kcal di 2800, mancano 2704'
+      ELEMENTO: '96 kcal di 2800, rimaste 2704'
 - assertVisible: 'Proteine 22 di 240 grammi'
 - takeScreenshot: screenshots/oggi-obiettivi
 
@@ -116,7 +116,7 @@ tags:
 - runFlow:
     file: subflows/tocca.yaml
     env:
-      ELEMENTO: Aggiungi un altro tipo di giornata
+      ELEMENTO: Aggiungi tipo di giornata
 - scrollUntilVisible:
     element:
       id: tipo-1-nome
@@ -155,4 +155,4 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: '96 kcal di 2800, mancano 2704'
+      ELEMENTO: '96 kcal di 2800, rimaste 2704'

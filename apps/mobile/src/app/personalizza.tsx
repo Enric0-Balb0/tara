@@ -30,14 +30,14 @@ const DOT = space.m;
 const PINNED_MIN_HEIGHT = 640;
 
 const THEME_NOTES: Record<Appearance['theme'], string> = {
-  system: 'Chiaro o scuro come il telefono.',
-  dark: 'Sempre scuro, anche se il telefono è chiaro.',
-  light: 'Sempre chiaro, anche se il telefono è scuro.',
+  system: 'Chiaro o scuro in base alle impostazioni del dispositivo.',
+  dark: 'Sempre scuro, qualunque sia il tema del dispositivo.',
+  light: 'Sempre chiaro, qualunque sia il tema del dispositivo.',
 };
 
 const GOAL_NOTES: Record<Appearance['goals'], string> = {
-  logged: 'Quanto hai registrato e il target, es. 49 / 240.',
-  remaining: 'Quanto manca al target, es. 191 g rimasti. Oltre il target, di quanto: +12 g.',
+  logged: 'Valore registrato e target, ad esempio 49 / 240.',
+  remaining: 'Differenza rispetto al target, ad esempio 191 g rimasti, oppure +12 g se superato.',
 };
 
 /**
@@ -93,10 +93,10 @@ export default function PersonalizeScreen() {
           <PressableScale
             testID="colori-macro"
             onPress={() => router.push('/colori')}
-            accessibilityLabel="Colori dei macro"
+            accessibilityLabel="Colori dei macronutrienti"
             style={rowStyle}
           >
-            <TaraText style={styles.rowLabel}>Colori dei macro</TaraText>
+            <TaraText style={styles.rowLabel}>Colori dei macronutrienti</TaraText>
             <View style={styles.dots}>
               {MACRO_TOKENS.map((macro) => (
                 <View key={macro} style={[styles.dot, { backgroundColor: colors[macro] }]} />
@@ -115,32 +115,32 @@ export default function PersonalizeScreen() {
           />
         </Group>
 
-        <Group title="Oggi, obiettivi" note={GOAL_NOTES[appearance.goals]}>
+        <Group title="Target in Oggi" note={GOAL_NOTES[appearance.goals]}>
           <Segmented
-            label="Obiettivi in Oggi"
+            label="Target in Oggi"
             options={GOAL_DISPLAYS}
             selectedKey={appearance.goals}
             onSelect={(goals) => change({ goals })}
           />
         </Group>
 
-        <Group title="Oggi, righe da mostrare">
+        <Group title="Righe visibili in Oggi">
           <SwitchCard
             testID="mostra-acqua"
             title="Acqua"
-            purpose="La riga dell’acqua sotto gli obiettivi, con i pulsanti per aggiungerla."
-            note={water ? null : 'È solo nascosta: acqua registrata e obiettivo restano.'}
+            purpose="Riga dell’acqua sotto i target, con i pulsanti per registrarla."
+            note={water ? null : 'La riga è nascosta: acqua registrata e target restano salvati.'}
             on={water}
             onChange={(shown) => change({ hidden: withRow(appearance.hidden, 'water', shown) })}
           />
           <TaraText variant="caption" color="textSecondary">
-            Kcal, proteine, carboidrati e grassi ci sono sempre.
+            Kcal, proteine, carboidrati e grassi sono sempre visibili.
           </TaraText>
         </Group>
 
         <Group
           title="Seconda colonna degli alimenti"
-          note="Il valore accanto alle kcal, in Oggi e nel Piano."
+          note="Valore mostrato accanto alle kcal in Oggi e nel Piano."
         >
           <Segmented
             label="Seconda colonna degli alimenti"
@@ -154,8 +154,8 @@ export default function PersonalizeScreen() {
           <SwitchCard
             testID="mostra-traguardi"
             title="Mostra i traguardi"
-            purpose="Quante giornate, pesate e ricette hai registrato: nel Profilo e, quando ne raggiungi uno, in Oggi."
-            note={appearance.achievements ? null : 'Sono solo nascosti: i conteggi vanno avanti.'}
+            purpose="Traguardi per giornate, pesate e ricette: nel Profilo e, quando ne raggiungi uno, anche in Oggi."
+            note={appearance.achievements ? null : 'I traguardi sono nascosti, ma i conteggi continuano ad aggiornarsi.'}
             on={appearance.achievements}
             onChange={(achievements) => change({ achievements })}
           />

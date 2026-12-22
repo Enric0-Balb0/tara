@@ -100,8 +100,8 @@ describe('profileSummary', () => {
     expect(profileSummary(FULL)).toBe('Marco · Cut');
     expect(profileSummary({ ...FULL, name: null })).toBe('Cut');
     expect(profileSummary({ ...EMPTY_PROFILE, done_at: 'x' })).toBe(
-      'Calcola i target dalle tue misure',
+      'Dati per il calcolo dei target',
     );
-    expect(profileSummary(null)).toBe('Calcola i target dalle tue misure');
+    expect(profileSummary(null)).toBe('Dati per il calcolo dei target');
   });
 });

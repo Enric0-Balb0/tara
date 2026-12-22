@@ -88,7 +88,7 @@ export function GoalStep({ form, onChange, missing }: StepProps & { missing: boo
   return (
     <>
       <TextField
-        label="Come ti chiami (facoltativo)"
+        label="Nome (facoltativo)"
         testID="campo-nome"
         value={form.name}
         onChangeText={(name) => onChange({ name })}
@@ -104,11 +104,11 @@ export function GoalStep({ form, onChange, missing }: StepProps & { missing: boo
           accessibilityElementsHidden
           importantForAccessibility="no"
         >
-          Il tuo obiettivo
+          Obiettivo
         </TaraText>
         <View
           accessibilityRole="radiogroup"
-          accessibilityLabel="Il tuo obiettivo"
+          accessibilityLabel="Obiettivo"
           style={styles.group}
         >
           {GOALS.map(({ key, label, description }) => {
@@ -158,7 +158,7 @@ export function MeasuresStep({ form, onChange, errors, recentWeight, askMeals }:
   return (
     <>
       <Choice
-        label="Per il calcolo"
+        label="Sesso usato per il calcolo"
         options={SEXES}
         selected={form.sex}
         onSelect={(sex) => onChange({ sex })}
@@ -266,7 +266,7 @@ export function ProposalStep({
     <>
       {dayTypes.length > 1 ? (
         <Choice
-          label="A quale giornata li vuoi dare?"
+          label="Tipo di giornata per i nuovi target"
           options={dayTypes.map(({ id, name }) => ({ key: id, label: name }))}
           selected={dayType.id}
           onSelect={onDayType}
@@ -317,11 +317,11 @@ export function ProposalStep({
       </View>
       {current !== null ? (
         <TaraText variant="caption" color="textSecondary" testID="target-di-adesso">
-          {current} I nuovi valgono da oggi.
+          {current} I nuovi target valgono da oggi.
         </TaraText>
       ) : null}
       <TaraText variant="caption" color="textSecondary">
-        In gravidanza, in allattamento o con una malattia, chiedi a un medico.
+        In caso di gravidanza, allattamento o malattia, consulta un medico.
       </TaraText>
       {meals !== null ? (
         <View

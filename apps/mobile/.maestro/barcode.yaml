@@ -76,7 +76,7 @@ tags:
     id: campo-barcode
 - assertTrue: ${maestro.copiedText === '3017620422003'}
 - takeScreenshot: screenshots/barcode-form
-- tapOn: Salva nel mio catalogo
+- tapOn: Salva nella Dispensa
 - extendedWaitUntil:
     visible: 'Fonte: Open Food Facts'
     timeout: 15000

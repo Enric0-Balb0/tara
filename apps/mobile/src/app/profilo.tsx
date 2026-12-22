@@ -91,7 +91,7 @@ export default function ProfileScreen() {
 
   // Uscire toglie solo la sessione: il catalogo sul telefono resta per il prossimo accesso.
   const confirmSignOut = () =>
-    Alert.alert('Vuoi uscire?', 'Per rientrare ti servirà un nuovo codice via email.', [
+    Alert.alert('Uscire dall’account?', 'Per accedere di nuovo servirà un altro codice via email.', [
       { text: 'Annulla', style: 'cancel' },
       { text: 'Esci', style: 'destructive', onPress: leave(false) },
     ]);
@@ -121,7 +121,7 @@ export default function ProfileScreen() {
         testID="avatar-profilo"
         onPress={() => router.push('/avatar')}
         accessibilityLabel={name === null ? 'Scegli avatar e nome' : `${name}, avatar e nome`}
-        accessibilityHint="Cambia l’avatar e il nome"
+        accessibilityHint="Modifica l’avatar e il nome"
         style={styles.identity}
       >
         <Avatar
@@ -138,23 +138,23 @@ export default function ProfileScreen() {
             </TaraText>
           )}
           <TaraText color="textSecondary">
-            {name === null ? 'Scegli avatar e nome' : 'Cambia avatar e nome'}
+            {name === null ? 'Scegli avatar e nome' : 'Modifica avatar e nome'}
           </TaraText>
         </View>
       </PressableScale>
 
       <View style={styles.section}>
         <TaraText variant="minimum" color="textSecondary">
-          Dieta
+          Alimentazione
         </TaraText>
         <PressableScale
           testID="obiettivo-e-misure"
           onPress={() => router.push('/obiettivo-e-misure')}
-          accessibilityLabel={`Obiettivo e misure: ${summary}`}
+          accessibilityLabel={`Obiettivo e dati personali: ${summary}`}
           style={rowStyle}
         >
           <View style={styles.rowText}>
-            <TaraText>Obiettivo e misure</TaraText>
+            <TaraText>Obiettivo e dati personali</TaraText>
             <TaraText variant="caption" color="textSecondary" numberOfLines={1}>
               {summary}
             </TaraText>
@@ -170,13 +170,13 @@ export default function ProfileScreen() {
         <PressableScale
           testID="personalizza"
           onPress={() => router.push('/personalizza')}
-          accessibilityLabel="Personalizza: tema, colori e che cosa mostra Oggi"
+          accessibilityLabel="Personalizza: tema, colori e contenuti di Oggi"
           style={rowStyle}
         >
           <View style={styles.rowText}>
             <TaraText>Personalizza</TaraText>
             <TaraText variant="caption" color="textSecondary" numberOfLines={1}>
-              Tema, colori e che cosa mostra Oggi
+              Tema, colori e contenuti di Oggi
             </TaraText>
           </View>
           <Icon name="chevronRight" color="textSecondary" />
@@ -185,7 +185,7 @@ export default function ProfileScreen() {
           <PressableScale
             testID="traguardi"
             onPress={() => router.push('/traguardi')}
-            accessibilityLabel={`Traguardi: ${achievements ?? 'lettura in corso'}`}
+            accessibilityLabel={`Traguardi: ${achievements ?? 'caricamento in corso'}`}
             style={rowStyle}
           >
             <View style={styles.rowText}>
@@ -205,11 +205,11 @@ export default function ProfileScreen() {
         </TaraText>
         <View
           accessible
-          accessibilityLabel={`Accesso come ${session?.user.email ?? 'utente senza email'}`}
+          accessibilityLabel={`Connesso come ${session?.user.email ?? 'utente senza email'}`}
           style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}
         >
           <TaraText variant="caption" color="textSecondary">
-            Accesso come
+            Connesso come
           </TaraText>
           <TaraText variant="bodyStrong" numberOfLines={1}>
             {session?.user.email ?? '–'}
@@ -241,7 +241,7 @@ export default function ProfileScreen() {
         <Button kind="secondary" label="Esci" onPress={confirmSignOut} />
         <Button
           kind="quiet"
-          label="Esci e cancella i dati da questo telefono"
+          label="Esci e cancella i dati dal dispositivo"
           onPress={confirmWipe}
           loading={wiping}
         />
@@ -258,7 +258,7 @@ export default function ProfileScreen() {
           Fonti dei dati
         </TaraText>
         <TaraText variant="caption" color="textSecondary">
-          Valori nutrizionali dei generici: {CIQUAL_ATTRIBUTION}
+          Valori nutrizionali degli alimenti generici: {CIQUAL_ATTRIBUTION}
         </TaraText>
       </View>
 

@@ -1,6 +1,6 @@
 # Ripristino (RNF-03, spec 6.8 e 6.13; serve il backend): una voce a Pranzo, il Profilo fino a
-# "Tutto salvato", "Esci e cancella i dati da questo telefono" e di nuovo dentro. Oggi aspetta
-# il primo pull ("Recupero i tuoi dati…") e mostra la stessa voce e cinque pasti, non dieci:
+# "Dati aggiornati", "Esci e cancella i dati dal dispositivo" e di nuovo dentro. Oggi aspetta
+# il primo pull ("Recupero dei dati in corso…") e mostra la stessa voce e cinque pasti, non dieci:
 # un doppione per nome si chiamerebbe "Pranzo (2)".
 # Il secondo accesso vuole un codice nuovo (un codice vale una volta): lo dà scripts/e2e.mjs su
 # OTP_URL, letto da scripts/nuovo-codice.js. Niente pulizia alla fine: scripts/e2e.mjs azzera
@@ -55,7 +55,7 @@ tags:
     env:
       ELEMENTO: "Albume d'uovo, 137 grammi, .*"
 
-# Profilo: "Sincronizza ora", poi la riga fino a "Tutto salvato".
+# Profilo: "Sincronizza ora", poi la riga fino a "Dati aggiornati".
 - tapOn: Profilo
 - scrollUntilVisible:
     element:
@@ -72,7 +72,7 @@ tags:
 - takeScreenshot: screenshots/ripristino-sincronizzazione
 - back
 - extendedWaitUntil:
-    visible: "Sincronizzazione: Tutto salvato.*"
+    visible: "Sincronizzazione: Dati aggiornati.*"
     timeout: 60000
 - takeScreenshot: screenshots/ripristino-profilo
 
@@ -80,9 +80,9 @@ tags:
 - runFlow:
     file: subflows/tocca.yaml
     env:
-      ELEMENTO: Esci e cancella i dati da questo telefono
+      ELEMENTO: Esci e cancella i dati dal dispositivo
 - extendedWaitUntil:
-    visible: I tuoi dati spariscono da questo telefono, ma restano nel tuo account.*
+    visible: I tuoi dati vengono cancellati dal dispositivo, ma restano nel tuo account.*
     timeout: 10000
 - tapOn: Esci e cancella
 - extendedWaitUntil:

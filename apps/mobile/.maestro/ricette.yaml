@@ -28,7 +28,7 @@ tags:
       id: campo-nome-ricetta
     timeout: 10000
 - assertVisible: Nuova ricetta
-- assertVisible: Alimenti con i loro grammi, uniti in un piatto solo.
+- assertVisible: Piatti con più ingredienti e valori nutrizionali calcolati.
 - tapOn:
     id: campo-nome-ricetta
 - runFlow:
@@ -111,24 +111,24 @@ tags:
     element:
       id: porzione-ricetta
     direction: DOWN
-- assertVisible: '1 porzione di 4, 60 grammi: .*'
+- assertVisible: '1 porzione su 4, 60 grammi: .*'
 - takeScreenshot: screenshots/ricetta-editor
 - tapOn:
     id: salva-ricetta
 
 # La ricetta compare nella Dispensa, con il totale e le porzioni.
 - extendedWaitUntil:
-    visible: 'Pancake, ricetta, .* kcal in tutto, 4 porzioni da 60 grammi'
+    visible: 'Pancake, ricetta, .* kcal totali, 4 porzioni da 60 grammi'
     timeout: 10000
 - takeScreenshot: screenshots/dispensa-ricette
 
 # La scheda: tutta la ricetta, una porzione, il resto con un tocco; poi gli ingredienti.
 - tapOn: 'Pancake, ricetta, .*'
 - extendedWaitUntil:
-    visible: Tutta la ricetta
+    visible: Ricetta intera
     timeout: 10000
-- assertVisible: 'Da dove vengono le calorie: proteine .*%, carboidrati .*%, grassi .*%'
-- assertVisible: '1 porzione di 4, 60 grammi: .* kcal, proteine .*, carboidrati .*, grassi .*'
+- assertVisible: 'Distribuzione delle calorie: proteine .*%, carboidrati .*%, grassi .*%'
+- assertVisible: '1 porzione su 4, 60 grammi: .* kcal, proteine .*, carboidrati .*, grassi .*'
 - assertNotVisible: 'Sale .*'
 - tapOn:
     id: altri-valori
@@ -137,7 +137,7 @@ tags:
 - assertNotVisible: per 100 g
 - takeScreenshot: screenshots/scheda-ricetta
 - scrollUntilVisible:
-    element: Peso degli ingredienti a crudo
+    element: Quantità prima della preparazione
     direction: DOWN
 - assertVisible: "Albume d'uovo"
 - assertVisible: 200 g
@@ -159,7 +159,7 @@ tags:
       TESTO: pancake
 # Anche tra i risultati una ricetta mostra il totale, non i valori per 100 g.
 - extendedWaitUntil:
-    visible: 'Pancake, ricetta, .*kcal e .* in tutto, 240 grammi'
+    visible: 'Pancake, ricetta, .*kcal e .* totali, 240 grammi'
     timeout: 10000
 - tapOn:
     text: 'Pancake, .*kcal e .*'
@@ -168,7 +168,7 @@ tags:
     visible: Aggiungi a Pranzo
     timeout: 10000
 - tapOn: Aggiungi a Pranzo
-- assertVisible: 'tutta la ricetta, 240 grammi: .*'
+- assertVisible: 'ricetta intera, 240 grammi: .*'
 - assertVisible: '1 porzione · 60 grammi'
 - assertVisible: '2 porzioni · 120 grammi'
 - assertVisible: 'Tutta · 240 grammi'
@@ -232,10 +232,10 @@ tags:
 # Si torna alla scheda, che si rilegge: una porzione ora pesa 340 / 4 = 85 g e ci sono tre
 # ingredienti.
 - extendedWaitUntil:
-    visible: '1 porzione di 4, 85 grammi: .*'
+    visible: '1 porzione su 4, 85 grammi: .*'
     timeout: 10000
 - scrollUntilVisible:
-    element: Peso degli ingredienti a crudo
+    element: Quantità prima della preparazione
     direction: DOWN
 - assertVisible: 100 g
 - assertVisible: 200 g

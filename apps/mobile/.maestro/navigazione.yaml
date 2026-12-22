@@ -20,25 +20,25 @@ tags:
     retryTapIfNoChange: true
 # Un account nuovo ha un solo tipo di giornata, e i pasti si vedono già qui.
 - assertVisible: Ogni giorno
-- assertVisible: Aggiungi un altro tipo di giornata
+- assertVisible: Aggiungi tipo di giornata
 - takeScreenshot: screenshots/piano
 
 # Le tab per id, ritoccando se lo schermo non cambia: a volte il primo tocco si perde.
 - tapOn:
     id: tab-dispensa
     retryTapIfNoChange: true
-- assertVisible: Aggiungi dal catalogo
+- assertVisible: Cerca e aggiungi
 - assertVisible: Nuovo alimento
 # Il Profilo si apre da ogni scheda.
 - assertVisible: Profilo
 - takeScreenshot: screenshots/dispensa-vuota
 # Anche vuote, le sezioni dicono che cosa contengono e hanno il loro pulsante.
 - tapOn: Ricette
-- assertVisible: Alimenti con i loro grammi, uniti in un piatto solo.
+- assertVisible: Piatti con più ingredienti e valori nutrizionali calcolati.
 - assertVisible: Nuova ricetta
 - tapOn: Pasti
-- assertVisible: Alimenti e ricette che mangi insieme, da registrare con un tocco.
-- assertVisible: Nuovo pasto
+- assertVisible: Gruppi di alimenti e ricette da registrare insieme.
+- assertVisible: Nuovo pasto salvato
 - takeScreenshot: screenshots/dispensa-pasti-vuota
 
 # Le tab per id, ritoccando se lo schermo non cambia: a volte il primo tocco si perde.
@@ -59,8 +59,8 @@ tags:
 - tapOn: Profilo
 # In cima avatar e nome, o l'invito a sceglierli.
 - assertVisible: '.*avatar e nome'
-- assertVisible: Obiettivo e misure.*
-- assertVisible: Accesso come.*
+- assertVisible: Obiettivo e dati personali.*
+- assertVisible: Connesso come.*
 # "Personalizza" con la sua intestazione, e ritorno.
 - tapOn:
     id: personalizza
@@ -71,7 +71,7 @@ tags:
 - takeScreenshot: screenshots/personalizza
 - tapOn:
     id: personalizza-indietro
-- assertVisible: Accesso come.*
+- assertVisible: Connesso come.*
 - back
 - assertVisible:
     id: diario

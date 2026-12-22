@@ -520,7 +520,7 @@ describe('vincolo meal_slot_name_once', () => {
     await addMealSlot(db, USER, 'Merenda', null, NOW);
     expect(await rejection(restoreMealSlot(db, USER, merenda.id, NOW))).toMatchObject({
       code: 'duplicate',
-      message: 'Esiste già un pasto attivo con questo nome: rinominalo, poi ripristina.',
+      message: 'Esiste già un pasto attivo con questo nome. Rinominalo prima di ripristinare questo.',
     });
   });
 });

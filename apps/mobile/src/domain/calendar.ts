@@ -103,10 +103,10 @@ export function calendarDayLabel(
   // Non ancora letto: niente da dire sul giorno.
   if (day === undefined) return label;
   const mark = calendarMark(day);
-  if (mark.kind === 'none') return date > today ? label : `${label}, niente di registrato`;
-  if (mark.kind === 'dot') return `${label}, voci registrate, nessun target`;
+  if (mark.kind === 'none') return date > today ? label : `${label}, nessuna registrazione`;
+  if (mark.kind === 'dot') return `${label}, registrazioni presenti, nessun target`;
   const percent = Math.round((day.kcal.amount / (day.targetKcal ?? 1)) * 100);
-  return `${label}, ${day.kcal.incomplete ? 'almeno ' : ''}${percent}% delle calorie`;
+  return `${label}, ${day.kcal.incomplete ? 'almeno ' : ''}${percent}% del target di calorie`;
 }
 
 /** Il riepilogo del giorno scelto, sotto la griglia: "**1590** / 2790 kcal" e "4 pasti". */
@@ -120,7 +120,7 @@ export function calendarSummary(day: CalendarDay): {
   const target = day.targetKcal === null ? null : formatAmount(day.targetKcal, 'kcal');
   const spokenTarget = target === null ? '' : ` di ${target}`;
   const meals =
-    day.meals === 0 ? 'niente di registrato' : day.meals === 1 ? '1 pasto' : `${day.meals} pasti`;
+    day.meals === 0 ? 'nessuna registrazione' : day.meals === 1 ? '1 pasto' : `${day.meals} pasti`;
   return {
     ...goalFigures(logged, target, 'kcal', 'omit'),
     meals,

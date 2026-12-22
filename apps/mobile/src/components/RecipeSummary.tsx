@@ -58,7 +58,7 @@ export function RecipeSummary({ per100, size }: Props) {
     >
       <View style={styles.between}>
         <TaraText variant="section" accessibilityRole="header">
-          Tutta la ricetta
+          Ricetta intera
         </TaraText>
         <TaraText
           variant="caption"

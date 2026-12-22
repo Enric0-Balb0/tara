@@ -160,14 +160,14 @@ describe('buildDayImage', () => {
     expect(mixed.sources).toEqual([
       CIQUAL_ATTRIBUTION,
       '© Open Food Facts contributors, ODbL',
-      'Inserito a mano',
-      'Calcolato da ricette',
+      'Valori inseriti a mano',
+      'Valori calcolati da ricette',
     ]);
     const manualOnly = buildDayImage({
       ...base,
       entries: [entry('a', 'A', 1, 'manual')],
     });
-    expect(manualOnly.sources).toEqual(['Inserito a mano']);
+    expect(manualOnly.sources).toEqual(['Valori inseriti a mano']);
   });
 
   it('does not mention recipes for a value derived from another one', () => {
@@ -176,7 +176,7 @@ describe('buildDayImage', () => {
       ...base,
       entries: [{ ...typed, snapshot: { ...typed.snapshot, sodium_mg: value(52, 'estimated') } }],
     });
-    expect(image.sources).toEqual(['Inserito a mano']);
+    expect(image.sources).toEqual(['Valori inseriti a mano']);
   });
 
   it('cannot be shared on an empty day', () => {

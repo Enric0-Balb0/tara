@@ -26,18 +26,18 @@ export function downloadProgress(progress: CatalogProgress | null): {
 } {
   if (progress === null || (progress.phase === 'connecting' && progress.attempt <= 1)) {
     return {
-      detail: 'Mi collego al server: se era fermo, si sveglia in circa un minuto.',
+      detail: 'Connessione al server in corso… Può richiedere circa un minuto.',
       fraction: null,
     };
   }
   if (progress.phase === 'connecting') {
     return {
-      detail: `Il server si sta svegliando: tentativo ${progress.attempt} di ${progress.attempts}.`,
+      detail: `Connessione al server in corso… Tentativo ${progress.attempt} di ${progress.attempts}.`,
       fraction: null,
     };
   }
   if (progress.phase === 'saving') {
-    return { detail: 'Salvo gli alimenti sul telefono.', fraction: null };
+    return { detail: 'Salvataggio degli alimenti in corso…', fraction: null };
   }
   const { receivedBytes, totalBytes } = progress;
   // Con la compressione il totale dichiarato può essere più piccolo di quanto arriva:
@@ -46,7 +46,7 @@ export function downloadProgress(progress: CatalogProgress | null): {
     totalBytes !== null && totalBytes > 0 && receivedBytes <= totalBytes ? totalBytes : null;
   const fraction = total === null ? null : receivedBytes / total;
   if (receivedBytes < FIRST_DATA_BYTES) {
-    return { detail: 'Il server risponde: ricevo gli alimenti.', fraction };
+    return { detail: 'Connessione riuscita. Ricezione dei dati in corso…', fraction };
   }
   return {
     detail:
@@ -59,7 +59,7 @@ export function downloadProgress(progress: CatalogProgress | null): {
 
 /** L'avviso quando il primo download finisce. */
 export function catalogReadyNotice(foodCount: number): string {
-  return `Alimenti pronti: ${formatNumber(foodCount, 0)}.`;
+  return `Alimenti disponibili: ${formatNumber(foodCount, 0)}.`;
 }
 
 export type SearchStatusKind =
@@ -89,15 +89,15 @@ export function searchStatus({
     return syncing
       ? {
           kind: 'downloading',
-          message: 'Gli alimenti si stanno scaricando.',
+          message: 'Download degli alimenti in corso…',
         }
       : {
           kind: 'offline',
-          message: 'Gli alimenti si scaricano con la connessione: collegati e riprova.',
+          message: 'Alimenti non ancora scaricati. Controlla la connessione e riprova.',
         };
   }
   if (searchKey(query).length < MIN_QUERY_LENGTH) {
-    return { kind: 'hint', message: 'Scrivi almeno due lettere, per esempio «albume».' };
+    return { kind: 'hint', message: 'Inserisci almeno due lettere, ad esempio «albume».' };
   }
   // I risultati di una ricerca precedente non dicono niente su questa: niente messaggi
   // finché non arrivano, così "Nessun alimento" non lampeggia mentre si digita.

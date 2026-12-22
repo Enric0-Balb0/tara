@@ -121,13 +121,13 @@ async function signOutNow(options: {
 /** Titolo e testo dell'avviso per un'uscita non riuscita. */
 export function signOutFailure(error: unknown): { title: string; message: string } {
   if (error instanceof SignOutError && error.step === 'wipe') {
-    return { title: 'Non sono riuscito a cancellare i dati', message: 'Non sei uscito. Riprova.' };
+    return { title: 'Impossibile cancellare i dati', message: 'L’uscita non è stata completata. Riprova.' };
   }
   if (error instanceof SignOutError && error.wiped) {
     return {
       title: 'Uscita non riuscita',
-      message: 'I dati sono stati cancellati, ma non sono riuscito a farti uscire: riprova.',
+      message: 'I dati sono stati cancellati, ma l’uscita non è stata completata. Riprova.',
     };
   }
-  return { title: 'Uscita non riuscita', message: 'Non sono riuscito a farti uscire: riprova.' };
+  return { title: 'Uscita non riuscita', message: 'Riprova.' };
 }

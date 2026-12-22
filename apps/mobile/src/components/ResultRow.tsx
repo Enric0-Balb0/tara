@@ -45,9 +45,9 @@ export function ResultRow({
   const weight = formatAmount(grams, 'grams');
   const isRecipe = recipeWeightG !== null;
   const label = isRecipe ? 'ricetta' : stateLabel(state, cooking);
-  const whole = isRecipe ? `tutta la ricetta · ${weight} g` : null;
+  const whole = isRecipe ? `ricetta intera · ${weight} g` : null;
   const detail = [brand, cooking, whole].filter((text) => text !== null).join(' · ');
-  const basis = isRecipe ? `in tutto, ${weight} grammi` : 'per 100 grammi';
+  const basis = isRecipe ? `per la ricetta intera, ${weight} grammi` : 'per 100 grammi';
   return (
     <PressableScale
       onPress={onPress}

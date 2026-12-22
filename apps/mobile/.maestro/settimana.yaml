@@ -27,10 +27,10 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: Aggiungi un altro tipo di giornata
+      ELEMENTO: Aggiungi tipo di giornata
 - assertNotVisible:
     id: giorni-della-settimana
-- tapOn: Aggiungi un altro tipo di giornata
+- tapOn: Aggiungi tipo di giornata
 - scrollUntilVisible:
     element:
       id: tipo-1-nome

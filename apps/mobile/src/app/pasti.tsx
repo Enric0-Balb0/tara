@@ -88,7 +88,7 @@ export default function MealSlotsScreen() {
     if (error instanceof MealSlotError) Alert.alert(title, error.message);
     else {
       console.error(title, error);
-      Alert.alert(title, 'Il telefono non è riuscito a salvarlo. Riprova.');
+      Alert.alert(title, 'Riprova.');
     }
   }
 
@@ -125,7 +125,7 @@ export default function MealSlotsScreen() {
       } catch (error: unknown) {
         console.error('Pasti non letti', error);
       }
-      if (failure !== undefined) fail('Pasto non salvato', failure);
+      if (failure !== undefined) fail('Impossibile salvare il pasto', failure);
     };
     queue.current = queue.current.then(step);
     return queue.current;
@@ -154,10 +154,10 @@ export default function MealSlotsScreen() {
   }
 
   const move = (slot: MealSlot, direction: 'up' | 'down') =>
-    act(() => moveMealSlot(db, userId ?? '', slot.id, direction, new Date()), 'Pasto non spostato');
+    act(() => moveMealSlot(db, userId ?? '', slot.id, direction, new Date()), 'Impossibile spostare il pasto');
 
   function confirmDelete(slot: MealSlot) {
-    Alert.alert(`Eliminare «${slot.name}»?`, 'Il pasto sparisce da Oggi, Piano e ricerca.', [
+    Alert.alert(`Eliminare «${slot.name}»?`, 'Il pasto viene rimosso da Oggi, Piano e ricerca.', [
       { text: 'Annulla', style: 'cancel' },
       {
         text: 'Elimina',
@@ -165,24 +165,24 @@ export default function MealSlotsScreen() {
         onPress: () =>
           void act(
             () => deleteMealSlot(db, userId ?? '', slot.id, new Date()),
-            'Pasto non eliminato',
+            'Impossibile eliminare il pasto',
           ),
       },
     ]);
   }
 
   const archive = (slot: MealSlot) =>
-    act(() => archiveMealSlot(db, userId ?? '', slot.id, new Date()), 'Pasto non archiviato');
+    act(() => archiveMealSlot(db, userId ?? '', slot.id, new Date()), 'Impossibile archiviare il pasto');
 
   const restore = (slot: MealSlot) =>
-    act(() => restoreMealSlot(db, userId ?? '', slot.id, new Date()), 'Pasto non ripristinato');
+    act(() => restoreMealSlot(db, userId ?? '', slot.id, new Date()), 'Impossibile ripristinare il pasto');
 
   const add = () =>
     act(async () => {
       await addMealSlot(db, userId ?? '', newName, normalizeTime(newTime), new Date());
       setNewName('');
       setNewTime('');
-    }, 'Pasto non aggiunto');
+    }, 'Impossibile aggiungere il pasto');
 
   const cardColors = { backgroundColor: colors.surface, borderColor: colors.border };
 
@@ -218,7 +218,7 @@ export default function MealSlotsScreen() {
         testID="pasti"
       >
         <TaraText color="textSecondary">
-          L’orario, se c’è, serve a proporre il pasto giusto quando registri un alimento.
+          L’orario è facoltativo e determina la posizione del pasto e quale viene proposto quando registri un alimento.
         </TaraText>
         {slots.map((slot, index) => {
           const draft = drafts[slot.id];
@@ -258,7 +258,7 @@ export default function MealSlotsScreen() {
                 <PressableScale
                   onPress={() => void move(slot, 'up')}
                   disabled={busy || index === 0}
-                  accessibilityLabel={`Sposta su ${slot.name}`}
+                  accessibilityLabel={`Sposta ${slot.name} in alto`}
                   testID={`pasto-su-${index}`}
                   style={styles.iconButton}
                 >
@@ -267,7 +267,7 @@ export default function MealSlotsScreen() {
                 <PressableScale
                   onPress={() => void move(slot, 'down')}
                   disabled={busy || index === slots.length - 1}
-                  accessibilityLabel={`Sposta giù ${slot.name}`}
+                  accessibilityLabel={`Sposta ${slot.name} in basso`}
                   testID={`pasto-giu-${index}`}
                   style={styles.iconButton}
                 >
@@ -279,7 +279,7 @@ export default function MealSlotsScreen() {
                   accessibilityLabel={`Archivia ${slot.name}`}
                   accessibilityHint={
                     used
-                      ? 'Ha voci nel diario o nel piano: lo nascondo dai pasti futuri, i giorni passati restano.'
+                      ? 'Il pasto è usato nel diario o nel piano: non comparirà nei giorni futuri, quelli passati restano invariati.'
                       : undefined
                   }
                   testID={`pasto-archivia-${index}`}
@@ -336,7 +336,7 @@ export default function MealSlotsScreen() {
             </View>
             <Button
               kind="secondary"
-              label="Aggiungi un pasto"
+              label="Aggiungi pasto"
               onPress={() => void add()}
               disabled={newName.trim() === ''}
               loading={busy}
@@ -347,7 +347,7 @@ export default function MealSlotsScreen() {
         {archived.length > 0 ? (
           <View style={styles.archived}>
             <TaraText variant="minimum" color="textSecondary">
-              Archiviati
+              Pasti archiviati
             </TaraText>
             {archived.map((slot, index) => (
               <View key={slot.id} style={[styles.card, styles.row, cardColors]}>

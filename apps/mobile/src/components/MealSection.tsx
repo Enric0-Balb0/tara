@@ -75,7 +75,7 @@ export function MealSection({
         <PressableScale
           onPress={onToggle}
           accessibilityLabel={`${name}, ${progress ?? ''}, ${formatTotal(kcal, 'kcal')} kcal`}
-          accessibilityHint="Mostra le voci del pasto"
+          accessibilityHint="Mostra gli alimenti del pasto"
           style={[
             styles.collapsed,
             { backgroundColor: colors.surface, borderColor: colors.border },
@@ -144,10 +144,10 @@ export function MealSection({
     planned.length > 1 && onConfirmAll ? (
       <PressableScale
         onPress={onConfirmAll}
-        accessibilityLabel={`Registra ${name} come da piano`}
+        accessibilityLabel={`Conferma tutto: ${name}`}
         style={[styles.confirmAll, { backgroundColor: colors.raised }]}
       >
-        <TaraText variant="bodyStrong">Registra come da piano</TaraText>
+        <TaraText variant="bodyStrong">Conferma tutto</TaraText>
       </PressableScale>
     ) : null;
 
@@ -157,7 +157,7 @@ export function MealSection({
       {onToggle ? (
         <PressableScale
           onPress={onToggle}
-          accessibilityHint="Chiude il pasto in una riga"
+          accessibilityHint="Nasconde gli alimenti del pasto"
           style={styles.header}
         >
           {title}
@@ -224,11 +224,11 @@ export function MealSection({
         {onSave ? (
           <PressableScale
             onPress={onSave}
-            accessibilityLabel={`Salva come pasto: ${name}`}
+            accessibilityLabel={`Crea pasto salvato: ${name}`}
             testID={`salva-pasto-${name.toLowerCase()}`}
             style={styles.action}
           >
-            <TaraText color="textSecondary">Salva come pasto</TaraText>
+            <TaraText color="textSecondary">Crea pasto salvato</TaraText>
           </PressableScale>
         ) : null}
         <View style={styles.footerEnd}>{addButton}</View>

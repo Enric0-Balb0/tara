@@ -25,7 +25,7 @@ const DOT = space.xxxl;
 /** "Proteine: viola, selezionato": il nome della tinta, la correzione e la scelta. */
 function swatchLabel(macro: MacroToken, swatch: MacroSwatch): string {
   const name = swatch.id === null ? `${swatch.name} predefinito` : swatch.name;
-  const corrected = swatch.corrected ? ', corretto per la leggibilità' : '';
+  const corrected = swatch.corrected ? ', adattato per la leggibilità' : '';
   const selected = swatch.selected ? ', selezionato' : '';
   return `${MACRO_LABELS[macro]}: ${name}${corrected}${selected}`;
 }
@@ -33,7 +33,7 @@ function swatchLabel(macro: MacroToken, swatch: MacroSwatch): string {
 /** Sotto il nome del macro: la tinta scelta, e se il colore è stato corretto. */
 function swatchCaption(swatch: MacroSwatch): string {
   const name = swatch.id === null ? `Predefinito, ${swatch.name}` : capitalize(swatch.name);
-  return swatch.corrected ? `${name}, corretto per la leggibilità` : name;
+  return swatch.corrected ? `${name}, adattato per la leggibilità` : name;
 }
 
 function capitalize(text: string): string {
@@ -53,14 +53,14 @@ export default function MacroColorsScreen() {
   const cardColors = { backgroundColor: colors.surface, borderColor: colors.border };
 
   const confirmReset = () =>
-    Alert.alert('Ripristinare i colori predefiniti?', 'Tutti i macro tornano ai loro colori.', [
+    Alert.alert('Ripristinare i colori predefiniti?', 'I colori personalizzati di tutti i macronutrienti vengono rimossi.', [
       { text: 'Annulla', style: 'cancel' },
       { text: 'Ripristina', style: 'destructive', onPress: reset },
     ]);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <BackHeader title="Colori dei macro" testID="colori-indietro" />
+      <BackHeader title="Colori dei macronutrienti" testID="colori-indietro" />
       {/* La ScrollView occupa lo spazio che resta: in fondo lo spazio sicuro della barra dei
           gesti più quello del tema, così l'ultimo pulsante non finisce sotto la barra. */}
       <ScrollView
@@ -69,7 +69,7 @@ export default function MacroColorsScreen() {
         testID="colori"
       >
         <TaraText color="textSecondary">
-          Il colore scelto vale in tutta l’app, nel tema chiaro e in quello scuro.
+          I colori si applicano a tutta l’app, nel tema chiaro e in quello scuro.
         </TaraText>
         {MACRO_TOKENS.map((macro) => {
           const swatches = macroSwatches(scheme, macro, choice);

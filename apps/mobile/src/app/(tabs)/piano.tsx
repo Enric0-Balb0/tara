@@ -159,8 +159,8 @@ export default function PlanScreen() {
       const reloaded = await load();
       if (!saved) {
         Alert.alert(
-          'Target non salvato',
-          'Questo tipo di giornata non c’è più: controlla quelli arrivati con la sincronizzazione e riprova.',
+          'Impossibile salvare il tipo di giornata',
+          'Il tipo di giornata non è più disponibile. Controlla quelli ricevuti con la sincronizzazione e riprova.',
         );
       } else if (reloaded) {
         setDrafts((current) => ({
@@ -170,7 +170,7 @@ export default function PlanScreen() {
       }
     } catch (error: unknown) {
       console.error('Target non salvato', error);
-      Alert.alert('Target non salvato', 'Il telefono non è riuscito a salvarlo. Riprova.');
+      Alert.alert('Impossibile salvare il tipo di giornata', 'Riprova.');
     } finally {
       writing.current = false;
       setSaving(false);
@@ -184,7 +184,7 @@ export default function PlanScreen() {
       await setPlanFoods(db, userId, enabled, new Date());
     } catch (error: unknown) {
       console.error('Alimenti nel piano non salvati', error);
-      Alert.alert('Modifica non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      Alert.alert('Impossibile salvare la modifica', 'Riprova.');
     } finally {
       writing.current = false;
     }
@@ -201,7 +201,7 @@ export default function PlanScreen() {
         await write(userId);
       } catch (error: unknown) {
         console.error('Giorni della settimana non salvati', error);
-        Alert.alert('Modifica non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+        Alert.alert('Impossibile salvare la modifica', 'Riprova.');
       }
       await load();
     });
@@ -212,7 +212,7 @@ export default function PlanScreen() {
     // Al suo posto vale il primo tipo che resta.
     const fallback = types.find((candidate) => candidate.id !== type.id);
     Alert.alert(
-      `Eliminare ${type.name}?`,
+      `Eliminare «${type.name}»?`,
       deleteDayTypeText({
         name: type.name,
         fallback: fallback?.name,
@@ -239,7 +239,7 @@ export default function PlanScreen() {
       await setWaterIncrements(db, userId, values, new Date());
     } catch (error: unknown) {
       console.error('Incrementi non salvati', error);
-      Alert.alert('Incrementi non salvati', 'Il telefono non è riuscito a salvarli. Riprova.');
+      Alert.alert('Impossibile salvare i pulsanti dell’acqua', 'Riprova.');
       return;
     }
     await load();
@@ -262,7 +262,7 @@ export default function PlanScreen() {
       await change(userId);
     } catch (error: unknown) {
       console.error('Piano non salvato', error);
-      Alert.alert('Modifica non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      Alert.alert('Impossibile salvare la modifica', 'Riprova.');
       return;
     }
     setEditing(null);
@@ -321,7 +321,7 @@ export default function PlanScreen() {
                     {type.name}
                   </TaraText>
                   <TaraText variant="caption" color="textSecondary">
-                    vale da oggi
+                    modifiche valide da oggi
                   </TaraText>
                 </View>
                 <DayTypeCard
@@ -349,13 +349,12 @@ export default function PlanScreen() {
                 >
                   <Icon name="plus" color="textSecondary" size={18} />
                   <TaraText variant="bodyStrong" color="textSecondary">
-                    Aggiungi un altro tipo di giornata
+                    Aggiungi tipo di giornata
                   </TaraText>
                 </PressableScale>
                 {several ? null : (
                   <TaraText variant="caption" color="textSecondary">
-                    Per esempio Allenamento e Riposo, ognuno con i suoi target e, se vuoi, i suoi
-                    giorni della settimana.
+                    Ad esempio Allenamento e Riposo, con target e giorni della settimana diversi.
                   </TaraText>
                 )}
               </View>
@@ -401,7 +400,7 @@ export default function PlanScreen() {
                   />
                   {several && loaded.foods.enabled ? (
                     <TaraText variant="caption" color="textSecondary">
-                      Gli alimenti sono quelli di {type.name}.
+                      Alimenti previsti per {type.name}.
                     </TaraText>
                   ) : null}
                 </View>
@@ -461,7 +460,7 @@ export default function PlanScreen() {
                   style={[styles.addMeal, { borderColor: colors.border }]}
                 >
                   <Icon name="plus" color="text" size={18} />
-                  <TaraText variant="bodyStrong">Aggiungi un pasto</TaraText>
+                  <TaraText variant="bodyStrong">Aggiungi pasto</TaraText>
                 </PressableScale>
               </View>
             ) : null}
@@ -479,7 +478,7 @@ export default function PlanScreen() {
             ) : (
               // Primo avvio: i tipi arrivano con il ripristino, o si creano se non arriva.
               <TaraText color="textSecondary">
-                Qui trovi target e pasti appena i tuoi dati sono pronti.
+                Caricamento di target e pasti in corso…
               </TaraText>
             )}
           </ScrollView>

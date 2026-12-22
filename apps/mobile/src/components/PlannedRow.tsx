@@ -49,7 +49,7 @@ export function PlannedRow({ item }: { item: PlannedItem }) {
       <PressableScale
         onPress={item.onEdit}
         accessibilityLabel={spoken}
-        accessibilityHint="Cambia la quantità prima di confermare"
+        accessibilityHint="Modifica la quantità prima della conferma"
         style={styles.text}
       >
         <TaraText color="textSecondary" numberOfLines={1}>
@@ -83,7 +83,7 @@ export function PlannedLine({ item }: { item: PlannedItem }) {
     <PressableScale
       onPress={item.onEdit}
       accessibilityLabel={spoken}
-      accessibilityHint="Conferma la voce, anche con un’altra quantità"
+      accessibilityHint="Conferma l’alimento, anche con una quantità diversa"
       style={styles.line}
     >
       <TaraText color="textSecondary" numberOfLines={1} style={styles.name}>

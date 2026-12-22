@@ -106,7 +106,7 @@ tags:
     file: subflows/tocca.yaml
     env:
       ELEMENTO: 'Albume d''uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine'
-- tapOn: Elimina dal diario
+- tapOn: Rimuovi alimento
 - extendedWaitUntil:
     notVisible: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"
     timeout: 10000

@@ -10,7 +10,7 @@ describe('searchStatus', () => {
       searchStatus({ query: 'albume', results: null, catalogSize: 0, syncing: true }),
     ).toEqual({
       kind: 'downloading',
-      message: 'Gli alimenti si stanno scaricando.',
+      message: 'Download degli alimenti in corso…',
     });
   });
 
@@ -24,12 +24,12 @@ describe('searchStatus', () => {
       }),
     ).toEqual({
       kind: 'offline',
-      message: 'Gli alimenti si scaricano con la connessione: collegati e riprova.',
+      message: 'Alimenti non ancora scaricati. Controlla la connessione e riprova.',
     });
   });
 
   it('chiede almeno due lettere', () => {
-    const hint = { kind: 'hint', message: 'Scrivi almeno due lettere, per esempio «albume».' };
+    const hint = { kind: 'hint', message: 'Inserisci almeno due lettere, ad esempio «albume».' };
     expect(searchStatus({ ...base, query: '', results: null })).toEqual(hint);
     expect(searchStatus({ ...base, query: ' a ', results: { query: ' a ', count: 0 } })).toEqual(
       hint,
@@ -65,7 +65,7 @@ describe('searchStatus', () => {
 describe('downloadProgress', () => {
   it('prima di sapere qualcosa avvisa che il server può dormire', () => {
     const expected = {
-      detail: 'Mi collego al server: se era fermo, si sveglia in circa un minuto.',
+      detail: 'Connessione al server in corso… Può richiedere circa un minuto.',
       fraction: null,
     };
     expect(downloadProgress(null)).toEqual(expected);
@@ -74,7 +74,7 @@ describe('downloadProgress', () => {
 
   it('dai tentativi successivi dice quale tentativo è, senza inventare una percentuale', () => {
     expect(downloadProgress({ phase: 'connecting', attempt: 3, attempts: 6 })).toEqual({
-      detail: 'Il server si sta svegliando: tentativo 3 di 6.',
+      detail: 'Connessione al server in corso… Tentativo 3 di 6.',
       fraction: null,
     });
   });
@@ -103,15 +103,15 @@ describe('downloadProgress', () => {
   it('appena il server risponde, prima dei primi dati', () => {
     expect(
       downloadProgress({ phase: 'downloading', receivedBytes: 20_000, totalBytes: 5_000_000 }),
-    ).toEqual({ detail: 'Il server risponde: ricevo gli alimenti.', fraction: 0.004 });
+    ).toEqual({ detail: 'Connessione riuscita. Ricezione dei dati in corso…', fraction: 0.004 });
     expect(
       downloadProgress({ phase: 'downloading', receivedBytes: 0, totalBytes: null }),
-    ).toEqual({ detail: 'Il server risponde: ricevo gli alimenti.', fraction: null });
+    ).toEqual({ detail: 'Connessione riuscita. Ricezione dei dati in corso…', fraction: null });
   });
 
   it('mentre salva sul telefono', () => {
     expect(downloadProgress({ phase: 'saving' })).toEqual({
-      detail: 'Salvo gli alimenti sul telefono.',
+      detail: 'Salvataggio degli alimenti in corso…',
       fraction: null,
     });
   });
@@ -119,6 +119,6 @@ describe('downloadProgress', () => {
 
 describe('catalogReadyNotice', () => {
   it('dice quanti alimenti sono pronti, senza separatore delle migliaia', () => {
-    expect(catalogReadyNotice(3484)).toBe('Alimenti pronti: 3484.');
+    expect(catalogReadyNotice(3484)).toBe('Alimenti disponibili: 3484.');
   });
 });

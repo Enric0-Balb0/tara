@@ -87,7 +87,7 @@ export function DayTotals({
       </View>
       {incomplete ? (
         <TaraText variant="caption" color="textSecondary">
-          ≥: alcune voci non hanno questo valore, il totale è un minimo.
+          ≥ indica un totale parziale: il valore manca in alcuni alimenti.
         </TaraText>
       ) : null}
     </View>

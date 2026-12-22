@@ -28,7 +28,7 @@ const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 function cleanName(name: string): string {
   const clean = name.trim();
-  if (clean === '') throw new MealSlotError('name', 'Il pasto ha bisogno di un nome.');
+  if (clean === '') throw new MealSlotError('name', 'Inserisci il nome del pasto.');
   return clean;
 }
 
@@ -160,7 +160,7 @@ async function update(
     id,
     userId,
   );
-  if (result.changes === 0) throw new MealSlotError('missing', 'Il pasto non esiste più.');
+  if (result.changes === 0) throw new MealSlotError('missing', 'Il pasto non è più disponibile.');
 }
 
 export async function renameMealSlot(
@@ -208,7 +208,7 @@ export async function moveMealSlot(
       userId,
     );
     const index = slots.findIndex((slot) => slot.id === id);
-    if (index < 0) throw new MealSlotError('missing', 'Il pasto non esiste più.');
+    if (index < 0) throw new MealSlotError('missing', 'Il pasto non è più disponibile.');
     const neighbour = slots[direction === 'up' ? index - 1 : index + 1];
     const current = slots[index];
     if (neighbour === undefined || current === undefined) return;
@@ -264,16 +264,16 @@ export async function deleteMealSlot(
       userId,
     );
     if (!counts || counts.mine === 0) {
-      throw new MealSlotError('missing', 'Il pasto non esiste più.');
+      throw new MealSlotError('missing', 'Il pasto non è più disponibile.');
     }
     if (counts.used > 0) {
       throw new MealSlotError(
         'in_use',
-        'Il pasto ha voci nel diario o nel piano: non si può eliminare.',
+        'Il pasto contiene alimenti nel diario o nel piano e non può essere eliminato.',
       );
     }
     if (counts.others === 0) {
-      throw new MealSlotError('last', 'Deve restare almeno un pasto.');
+      throw new MealSlotError('last', 'È necessario almeno un pasto.');
     }
     await txn.runAsync(
       'UPDATE meal_slot SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
@@ -333,9 +333,9 @@ export async function setAsideMealSlot(
     userId,
   );
   if (!counts || counts.mine === 0) {
-    throw new MealSlotError('missing', 'Il pasto non esiste più.');
+    throw new MealSlotError('missing', 'Il pasto non è più disponibile.');
   }
-  if (counts.others === 0) throw new MealSlotError('last', 'Deve restare almeno un pasto.');
+  if (counts.others === 0) throw new MealSlotError('last', 'È necessario almeno un pasto.');
   await db.runAsync(
     'UPDATE meal_slot SET archived_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
     now.toISOString(),
@@ -365,7 +365,7 @@ export async function restoreMealSlot(
       userId,
       slot.name,
       id,
-      'Esiste già un pasto attivo con questo nome: rinominalo, poi ripristina.',
+      'Esiste già un pasto attivo con questo nome. Rinominalo prima di ripristinare questo.',
     );
     await txn.runAsync(
       `UPDATE meal_slot SET archived_at = NULL, updated_at = ?,
