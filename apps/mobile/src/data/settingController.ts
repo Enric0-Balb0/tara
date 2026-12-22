@@ -9,7 +9,9 @@
  * - Le scritture vanno in coda, nell'ordine dei tocchi. Se una fallisce, dopo l'ultima si
  *   rilegge ciò che è salvato davvero, a meno che nel frattempo l'utente non scelga ancora.
  * - Un testo che si sta scrivendo (`saveLater`) si vede subito e si salva quando ci si ferma, o
- *   prima con `flush`. Rileggere o cambiare account lo salva prima: non si perde mai.
+ *   prima con `flush`. Rileggere o passare a un altro account lo salva prima. Uscendo invece si
+ *   scarta: chi esce ha già lasciato la schermata, quindi l'ha salvato, e se i dati sono stati
+ *   appena cancellati non deve tornarne un pezzo.
  */
 
 /** Quanto si aspetta dopo l'ultimo tasto prima di salvare un testo. */
@@ -115,7 +117,11 @@ export function createSettingController<T>(deps: SettingDeps<T>): SettingControl
 
   return {
     setUser(next) {
-      void flush();
+      if (next !== undefined) void flush();
+      else if (waiting !== null) {
+        clearTimeout(waiting.timer);
+        waiting = null;
+      }
       generation += 1;
       if (next !== userId) show(deps.empty);
       userId = next;
@@ -123,7 +129,13 @@ export function createSettingController<T>(deps: SettingDeps<T>): SettingControl
     },
     async refresh() {
       const gen = generation;
-      await flush();
+      let touch: number;
+      // Chi sceglie ancora mentre si aspetta va salvato prima, o la rilettura mostrerebbe il
+      // valore di prima.
+      do {
+        touch = touches;
+        await flush();
+      } while (gen === generation && touch !== touches);
       if (userId !== undefined && gen === generation) await load(userId);
     },
     save(change, write) {

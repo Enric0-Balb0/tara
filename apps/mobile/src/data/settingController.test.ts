@@ -88,6 +88,30 @@ describe('testo che si sta scrivendo', () => {
     expect(store.get(A)).toEqual({ avatar: 'Marco' });
   });
 
+  it('una rilettura non rimette il testo di prima se intanto si scrive ancora', async () => {
+    const { controller, store, type } = setup({ [A]: { theme: 'chiaro' } });
+    void controller.setUser(A);
+    type('Enrico');
+    const reading = controller.refresh();
+    type('Enrico B');
+    store.set(A, { ...store.get(A), theme: 'scuro' });
+    await reading;
+    expect(store.get(A)).toEqual({ theme: 'scuro', avatar: 'Enrico B' });
+    expect(controller.value()).toEqual({ theme: 'scuro', avatar: 'Enrico B' });
+  });
+
+  it('uscendo si scarta: dopo una pulizia non torna sul telefono', async () => {
+    const { controller, store, type, write } = setup({ [A]: {} });
+    void controller.setUser(A);
+    type('Enrico');
+    store.delete(A);
+    void controller.setUser(undefined);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 2);
+    await controller.flush();
+    expect(write).not.toHaveBeenCalled();
+    expect(store.has(A)).toBe(false);
+  });
+
   it('se cambia l’account il testo va a chi l’ha scritto', async () => {
     const { controller, store, type } = setup({ [A]: {}, [B]: { avatar: 'suo' } });
     void controller.setUser(A);
