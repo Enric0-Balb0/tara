@@ -189,7 +189,7 @@ Tutti gli endpoint usano `ActiveUser` (401 senza token, 410 con l'account elimin
   - `reset: true` se `since` è più vecchio dell'ultimo tombstone purgato (6.7) o se `epoch` non è quello del telefono (ripristino da backup, 6.11): il telefono fa la risincronizzazione completa.
 - **`GET /v1/me/export`**: il formato `tara-export` versione 1 del telefono, costruito dalle tabelle del server (6.9).
 - Codici in più:
-  - 403 `Consenso mancante` (6.9); un push con righe di dati rifiutato così salva comunque le sue righe di consenso (una revoca, soprattutto) e nessuna riga di dati;
+  - 403 `Consenso mancante` (6.9); un push con righe di dati rifiutato così salva comunque le sue righe di consenso (una revoca, soprattutto) e nessuna riga di dati; quello del pull porta in `changes` le sole righe `consent_record` dell'utente, senza `next` né `epoch`;
   - 426 `Aggiorna l'app` se `schema_version` è sotto il minimo che il server accetta.
 - **[scelta]** Compatibilità: il backend va online prima di ogni build del telefono, quindi conosce sempre almeno le colonne del telefono. Le colonne nuove sul server sono facoltative con un default, quelle tolte seguono le regole delle migrazioni di `processo.md`.
 - `GET /v1/me` resta il punto che crea `app_user`. Il push lo crea solo se manca e l'id non è in `account_deletion`, con la stessa istruzione che blocca la riga (6.5).
@@ -294,11 +294,16 @@ La scelta implicita di `plan_foods` (gli alimenti nel piano accesi per chi li av
 
 ### 6.9 Consenso ed export lato server (audit Task 4 e 7)
 
-- `consent_record` si sincronizza come le altre tabelle, ma il server accetta solo righe nuove e, su quelle esistenti, il passaggio di `revoked_at` da nullo a valorizzato. Tutto il resto è `rejected`.
+- `consent_record` si sincronizza come le altre tabelle, ma il server accetta solo righe nuove e, su quelle esistenti, il passaggio di `revoked_at` da nullo a valorizzato, o da un istante a uno più recente. Tutto il resto è `rejected`, anche un `revoked_at` precedente o di nuovo nullo. **Aggiunta del 22/12/2026:** la revoca più recente serve quando un telefono revoca una riga che un altro ha già revocato prima di dare un consenso nuovo: vale anche per quel consenso, quindi deve arrivare a tutti.
 - **[scelta]** Il server rifiuta con 403 `Consenso mancante` push e pull di dati di salute se l'utente non ha un consenso `health_data` attivo. Il telefono invia le righe di consenso per prime, in una richiesta a parte che il server accetta sempre: così un telefono che ha appena acconsentito offline non si blocca, e una revoca arriva al server anche se poi i dati vengono rifiutati.
+- **Revoca verso gli altri telefoni (aggiunta del 22/12/2026) [scelta].** Se la revoca chiude tutte le righe, gli altri telefoni ricevono 403 e senza altro non saprebbero perché. Il 403 del pull porta quindi tutte le righe `consent_record` dell'utente, anche quelle già viste o dello stesso dispositivo, e nient'altro.
+  - Resta un 403 e non una pagina con meno righe: dopo un `reset` o uno scarto il telefono prende la pagina come lo stato completo e toglierebbe tutto ciò che manca, e al primo giro segnerebbe il ripristino come fatto. Un'app più vecchia ignora il corpo e si comporta come prima.
+  - Il telefono applica quelle righe e si ferma con `consent`: cursore, `epoch` e segno del primo pull non cambiano. Se il 403 arriva già all'invio, chiede le righe con un pull.
+  - Dopo ogni giro l'app rilegge il consenso: se è stato revocato torna alla schermata del consenso.
+  - Al primo giro (6.8), dopo il pull il telefono ricontrolla il consenso prima di inviare il resto della coda.
 - Export e cancellazione restano sempre permessi.
 - **[scelta]** Su un telefono nuovo la schermata del consenso compare di nuovo, prima del ripristino: il consenso resta una scelta fatta su quel telefono, con la sua `app_version`. Il server ne avrà due righe, ed è corretto.
-- **Revoca (D4, deciso):** la sync si ferma (403 `Consenso mancante` a push e pull) e i dati già sul server restano intatti finché l'utente non riconcede il consenso o elimina l'account; l'app propone già export ed eliminazione. Nessun job di cancellazione. Va fatta rileggere al professionista dell'informativa (F5).
+- **Revoca (D4, deciso):** la sync si ferma (403 `Consenso mancante` a push e pull, che porta solo le righe di consenso) e i dati già sul server restano intatti finché l'utente non riconcede il consenso o elimina l'account; l'app propone già export ed eliminazione. Nessun job di cancellazione. Va fatta rileggere al professionista dell'informativa (F5).
 - **`GET /v1/me/export`**:
   - stesso formato del telefono (`format: tara-export`, `version: 1`, `tables` con i nomi del telefono);
   - senza tombstone né colonne del server, `nutrients` dentro `food`;

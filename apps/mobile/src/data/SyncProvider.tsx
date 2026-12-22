@@ -81,7 +81,7 @@ function askUnsent(message: string): Promise<'retry' | 'leave' | 'stay'> {
 export function SyncProvider({ children }: { children: ReactNode }) {
   const db = useDatabase();
   const { session, signOut, setWipeGuard } = useSession();
-  const { latest, needed } = useConsent();
+  const { latest, needed, refresh: refreshConsent } = useConsent();
   const userId = session?.user.id ?? null;
   const [state, setState] = useState<SyncState>(IDLE);
   const scheduler = useRef<SyncScheduler | null>(null);
@@ -123,7 +123,17 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         await startup.current;
         // Senza consenso su questo telefono solo le righe di consenso (spec 6.9): il consenso
         // si legge dal database a ogni giro, la stessa fonte di `ConsentProvider`.
-        return syncWithConsent(db, { userId, getToken, apiUrl: API_URL, now: () => new Date() });
+        try {
+          return await syncWithConsent(db, {
+            userId,
+            getToken,
+            apiUrl: API_URL,
+            now: () => new Date(),
+          });
+        } finally {
+          // Una revoca fatta su un altro telefono riporta subito alla schermata del consenso.
+          refreshConsent();
+        }
       },
       status: () => syncStatus(db, userId),
       onGone: async (message) => {
@@ -153,7 +163,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       scheduler.current = null;
       setState(IDLE);
     };
-  }, [db, userId, setWipeGuard]);
+  }, [db, userId, setWipeGuard, refreshConsent]);
 
   // Consenso di nuovo attivo (dato adesso o mai revocato): dopo un 403 si riparte.
   useEffect(() => {

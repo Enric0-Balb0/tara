@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CURRENT_POLICY_VERSION } from '@/domain/consent';
+import { CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
 
-import { grantConsent, revokeConsent } from './consentStore';
+import { grantConsent, latestConsent, revokeConsent } from './consentStore';
 import { createFood, deleteFood } from './foodsStore';
 import {
   createRecipe,
@@ -668,6 +668,158 @@ describe('syncWithConsent', () => {
     expect(server.live('weight_entry')).toHaveLength(1);
     // Dove si è revocato si resta fermi finché non lo si ridà lì.
     expect(await sync(db, 11)).toMatchObject({ reason: 'consent' });
+  });
+
+  describe('with more than one phone', () => {
+    const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+    let server: Server;
+    let other: SqlDatabase;
+    const sync = (phone: SqlDatabase, minutes: number) =>
+      syncWithConsent(phone, context(server, { now: () => at(minutes) }));
+    const asksConsent = (phone: SqlDatabase) =>
+      needsConsent(latestConsent(phone, USER), CURRENT_POLICY_VERSION);
+    const stateOf = async (phone: SqlDatabase, key: string) =>
+      (
+        await phone.getFirstAsync<{ value: string }>(
+          'SELECT value FROM sync_state WHERE key = ?',
+          key,
+        )
+      )?.value ?? null;
+    const weightsOn = (phone: SqlDatabase) =>
+      phone.getAllAsync('SELECT id FROM weight_entry WHERE user_id = ?', USER);
+
+    beforeEach(async () => {
+      server = fakeServer({ consent: true });
+      other = openTestDatabase();
+      await initDatabase(other);
+    });
+
+    /** Due telefoni allineati, ognuno con il suo consenso e con quello dell'altro. */
+    const bothConsented = async () => {
+      await grantConsent(db, USER, at(0), '1.0.0');
+      expect(await sync(db, 1)).toMatchObject({ kind: 'ok' });
+      await grantConsent(other, USER, at(2), '1.0.0');
+      expect(await sync(other, 3)).toMatchObject({ kind: 'ok' });
+      expect(await sync(db, 4)).toMatchObject({ kind: 'ok' });
+    };
+
+    it('a revocation of rows already revoked elsewhere stops the phone that consented again', async () => {
+      await bothConsented();
+      await revokeConsent(db, USER, at(5));
+      await sync(db, 6);
+      await grantConsent(db, USER, at(7), '1.0.0');
+      expect(await sync(db, 8)).toMatchObject({ kind: 'ok' });
+
+      // Il secondo telefono non sa né della revoca né del consenso nuovo.
+      await revokeConsent(other, USER, at(9));
+      expect(await sync(other, 10)).toMatchObject({ reason: 'consent' });
+      expect(await rejectedCount(other, USER)).toBe(0);
+
+      await sync(db, 11);
+      expect(asksConsent(db)).toBe(true);
+    });
+
+    it('sends no data in the first round when its pull brings a revocation', async () => {
+      await grantConsent(db, USER, at(0), '1.0.0');
+      expect(await sync(db, 1)).toMatchObject({ kind: 'ok' });
+      await grantConsent(other, USER, at(2), '1.0.0');
+      await setWeight(other, USER, '2026-12-05', 80, at(2));
+      await revokeConsent(db, USER, at(3));
+      expect(await sync(db, 4)).toMatchObject({ reason: 'consent' });
+
+      expect(await sync(other, 5)).toEqual({ kind: 'failed', reason: 'consent' });
+      expect(asksConsent(other)).toBe(true);
+      expect(server.pushes().flatMap((push) => push.body!.changes.map((c) => c.table))).toEqual(
+        server.pushes().map(() => 'consent_record'),
+      );
+      expect(await pendingCount(other, USER)).toBeGreaterThan(0);
+
+      // Con un consenso nuovo quello che era rimasto in coda parte.
+      await grantConsent(other, USER, at(6), '1.0.0');
+      expect(await sync(other, 7)).toMatchObject({ kind: 'ok', pending: 0 });
+      expect(server.live('weight_entry')).toHaveLength(1);
+    });
+
+    it.each([
+      ['with nothing to send', false],
+      ['with changes to send, refused before the pull', true],
+    ])('learns that every consent was revoked, %s', async (_, pending) => {
+      await bothConsented();
+      await setWeight(other, USER, '2026-12-04', 81, at(4));
+      expect(await sync(other, 5)).toMatchObject({ kind: 'ok', pending: 0 });
+      const cursor = await stateOf(other, `cursor:${USER}`);
+      await revokeConsent(db, USER, at(6));
+      await sync(db, 7);
+      if (pending) await setWeight(other, USER, '2026-12-05', 80, at(8));
+      const before = await weightsOn(other);
+
+      expect(await sync(other, 9)).toEqual({ kind: 'failed', reason: 'consent' });
+      expect(asksConsent(other)).toBe(true);
+      expect(await stateOf(other, `cursor:${USER}`)).toBe(cursor);
+      expect(await weightsOn(other)).toEqual(before);
+      expect(await pendingCount(other, USER)).toBe(pending ? 1 : 0);
+      expect(server.live('weight_entry')).toHaveLength(1);
+
+      await grantConsent(other, USER, at(10), '1.0.0');
+      expect(await sync(other, 11)).toMatchObject({ kind: 'ok', pending: 0 });
+      expect(server.live('weight_entry')).toHaveLength(pending ? 2 : 1);
+    });
+
+    it('a refused full pull removes nothing from the phone and is asked again', async () => {
+      await bothConsented();
+      await setWeight(other, USER, '2026-12-04', 81, at(4));
+      expect(await sync(other, 5)).toMatchObject({ kind: 'ok' });
+      await other.runAsync("INSERT INTO sync_state (key, value) VALUES (?, 'x')", resyncKey(USER));
+      await revokeConsent(db, USER, at(6));
+      await sync(db, 7);
+
+      expect(await sync(other, 8)).toMatchObject({ reason: 'consent' });
+      expect(asksConsent(other)).toBe(true);
+      expect(await weightsOn(other)).toHaveLength(1);
+      expect(await stateOf(other, resyncKey(USER))).toBe('x');
+    });
+
+    it('a revocation between consent and first pull leaves the restore to do', async () => {
+      await grantConsent(db, USER, at(0), '1.0.0');
+      await setWeight(db, USER, '2026-12-04', 81, at(0));
+      expect(await sync(db, 1)).toMatchObject({ kind: 'ok' });
+      await grantConsent(other, USER, at(2), '1.0.0');
+      server.state.intercept = (request) => {
+        if (request.path !== '/v1/sync/pull') return undefined;
+        server.state.intercept = undefined;
+        // Il primo telefono, che ha ricevuto anche questo consenso, revoca tutto adesso.
+        for (const row of server.live('consent_record')) {
+          const stamp = at(3).toISOString();
+          server.put('consent_record', { ...row, revoked_at: stamp, updated_at: stamp });
+        }
+        return undefined;
+      };
+
+      expect(await sync(other, 4)).toMatchObject({ reason: 'consent' });
+      expect(asksConsent(other)).toBe(true);
+      expect(await stateOf(other, `initial_pull_done:${USER}`)).toBeNull();
+
+      await grantConsent(other, USER, at(5), '1.0.0');
+      expect(await sync(other, 6)).toMatchObject({ kind: 'ok' });
+      expect(await weightsOn(other)).toHaveLength(1);
+    });
+
+    it('writes nothing when the user signs out during the refused pull', async () => {
+      await bothConsented();
+      await revokeConsent(db, USER, at(5));
+      await sync(db, 6);
+      let signedIn = true;
+      server.state.intercept = () => {
+        signedIn = false;
+        return undefined;
+      };
+      const getToken = async () => (signedIn ? 'tok' : null);
+      expect(await syncWithConsent(other, context(server, { getToken }))).toEqual({
+        kind: 'failed',
+        reason: 'consent',
+      });
+      expect(asksConsent(other)).toBe(false);
+    });
   });
 
   it('returns the failure of the consent push', async () => {

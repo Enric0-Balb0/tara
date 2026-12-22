@@ -35,9 +35,14 @@ const liveSlotName = (row: Record<string, unknown>) =>
  * Il server finto, in memoria: il push salva ogni riga con un `server_seq` nuovo, il pull le
  * restituisce in ordine di `server_seq` e toglie l'eco dopo il taglio della pagina, come il
  * backend. Come il backend rifiuta un pasto attivo con il nome di un altro pasto attivo
- * (`unique:meal_slot_name_once`). `intercept` può rispondere al posto suo a una richiesta.
+ * (`unique:meal_slot_name_once`), e di un consenso già registrato accetta solo la revoca, o una
+ * revoca più recente (`consent_append_only`). Con `consent`, sempre come il backend, senza un
+ * consenso attivo risponde 403 ai dati, e quello del pull porta le sole righe di consenso.
+ * `intercept` può rispondere al posto suo a una richiesta.
  */
-export function fakeServer(options: { pageSize?: number; reject?: Set<string> } = {}) {
+export function fakeServer(
+  options: { pageSize?: number; reject?: Set<string>; consent?: boolean } = {},
+) {
   const state = {
     epoch: EPOCH,
     purgedSeq: 0,
@@ -70,10 +75,39 @@ export function fakeServer(options: { pageSize?: number; reject?: Set<string> } 
     );
   };
 
+  const consents = () =>
+    [...state.rows.values()]
+      .filter((stored) => stored.table === 'consent_record')
+      .sort((a, b) => a.seq - b.seq);
+  const refusesData = () =>
+    options.consent === true &&
+    !consents().some(({ row }) => (row.revoked_at ?? null) === null && row.deleted_at === null);
+
+  /** L'esito di una riga di consenso che il server ha già; null se la revoca si accetta. */
+  const knownConsent = (row: Record<string, unknown>) => {
+    const known = state.rows.get(`consent_record|${String(row.id)}`)?.row;
+    if (!known) return null;
+    const changed = Object.keys(row).filter(
+      (column) => column !== 'updated_at' && row[column] !== known[column],
+    );
+    if (changed.length === 0) return { status: 'stale', reason: null, row: known };
+    const later =
+      row.revoked_at !== null &&
+      (known.revoked_at === null || String(row.revoked_at) > String(known.revoked_at));
+    return changed.join() === 'revoked_at' && later
+      ? null
+      : { status: 'rejected', reason: 'consent_append_only', row: null };
+  };
+
   const push = (body: PushBody) => {
+    if (body.changes.some(({ table }) => table !== 'consent_record') && refusesData()) {
+      return json({ detail: 'Consenso mancante' }, 403);
+    }
     const results: PushResult[] = body.changes.map((change) => {
       const column = keyColumn(change.table);
       const key = String(change.row[column]);
+      const known = change.table === 'consent_record' ? knownConsent(change.row) : null;
+      if (known) return { table: change.table, key: { [column]: key }, ...known };
       const reason =
         (options.reject?.has(key) ?? false)
           ? 'check:test'
@@ -93,6 +127,10 @@ export function fakeServer(options: { pageSize?: number; reject?: Set<string> } 
   };
 
   const pull = (query: URLSearchParams) => {
+    if (refusesData()) {
+      const changes = consents().map(({ table, row }) => ({ table, row }));
+      return json({ detail: 'Consenso mancante', changes }, 403);
+    }
     const since = Number(query.get('since'));
     const limit = Math.min(Number(query.get('limit')), options.pageSize ?? 500);
     const epoch = query.get('epoch') ?? '';

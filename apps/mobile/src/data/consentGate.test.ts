@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
 
-import { consentGate, type GateScreen, syncConsent } from './consentGate';
-import { grantConsent, latestConsent } from './consentStore';
+import { consentGate, type GateScreen, refreshConsent, syncConsent } from './consentGate';
+import { grantConsent, latestConsent, revokeConsent } from './consentStore';
 import { wipePersonalData } from './privacyStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
@@ -69,6 +69,32 @@ describe('prima schermata di ogni gruppo di _layout.tsx', () => {
     expect(screensOf('app')).not.toContain('i-tuoi-dati');
     expect(screensOf('primo-accesso')).toEqual(['primo-accesso']);
     expect(screensOf('accesso')).toEqual(['accesso']);
+  });
+});
+
+describe('refreshConsent', () => {
+  it('una revoca arrivata con la sincronizzazione riporta alla schermata del consenso', async () => {
+    await grantConsent(db, A, NOW, null);
+    const before = syncConsent({ userId: null, latest: null }, A, read);
+    expect(screen(before)).toBe('app');
+    await revokeConsent(db, A, NOW);
+    expect(screen(refreshConsent(before, read))).toBe('consenso');
+  });
+
+  it('se il consenso è lo stesso tiene lo stesso stato: un giro fermo non si riavvia da solo', async () => {
+    await grantConsent(db, A, NOW, null);
+    const given = syncConsent({ userId: null, latest: null }, A, read);
+    expect(refreshConsent(given, read)).toBe(given);
+    const none = { userId: B, latest: null };
+    expect(refreshConsent(none, read)).toBe(none);
+  });
+
+  it('senza utente non legge niente', () => {
+    const out = { userId: null, latest: null };
+    const fail = () => {
+      throw new Error('lettura');
+    };
+    expect(refreshConsent(out, fail)).toBe(out);
   });
 });
 

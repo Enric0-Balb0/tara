@@ -3,7 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useMemo, useSta
 
 import { type ConsentRow, CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
 
-import { syncConsent } from './consentGate';
+import { refreshConsent, syncConsent } from './consentGate';
 import { grantConsent, latestConsent, revokeConsent } from './consentStore';
 import { useDatabase } from './DatabaseProvider';
 import { useSession } from './SessionProvider';
@@ -15,6 +15,8 @@ interface ConsentState {
   needed: boolean;
   grant: () => Promise<void>;
   revoke: () => Promise<void>;
+  /** Rilegge il consenso: la sincronizzazione può aver portato una revoca fatta altrove. */
+  refresh: () => void;
 }
 
 const ConsentContext = createContext<ConsentState | null>(null);
@@ -23,7 +25,7 @@ const ConsentContext = createContext<ConsentState | null>(null);
  * Consenso ai dati di salute dell'utente che ha fatto l'accesso (RNF-09a). Si legge in modo
  * sincrono, come la sessione: la guardia di `_layout.tsx` sa subito se aprire l'app o la
  * schermata del consenso, senza mostrare Oggi per un istante. Si rilegge quando cambia
- * l'utente e dopo ogni consenso o revoca.
+ * l'utente, dopo ogni consenso o revoca e alla fine di ogni giro di sincronizzazione.
  */
 export function ConsentProvider({ children }: { children: ReactNode }) {
   const db = useDatabase();
@@ -52,9 +54,17 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
     setState({ userId, latest: read(userId) });
   }, [db, read, userId]);
 
+  const refresh = useCallback(() => setState((shown) => refreshConsent(shown, read)), [read]);
+
   const value = useMemo(
-    () => ({ latest, needed: needsConsent(latest, CURRENT_POLICY_VERSION), grant, revoke }),
-    [latest, grant, revoke],
+    () => ({
+      latest,
+      needed: needsConsent(latest, CURRENT_POLICY_VERSION),
+      grant,
+      revoke,
+      refresh,
+    }),
+    [latest, grant, revoke, refresh],
   );
   return <ConsentContext.Provider value={value}>{children}</ConsentContext.Provider>;
 }
