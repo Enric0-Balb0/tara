@@ -5,6 +5,7 @@ import { addDays, toLocalDate, totals } from '@/domain/diary';
 
 import { achievementDates, newMilestones, stillReached } from './achievementsStore';
 import { changeAppearance, savedPersonalization } from './appearanceStore';
+import { grantConsent } from './consentStore';
 import {
   addEntry,
   deleteEntry,
@@ -521,6 +522,7 @@ describe('stillReached', () => {
 
 describe('"Mostra i traguardi"', () => {
   it('è acceso di base e si spegne per l’utente', async () => {
+    await grantConsent(db, USER, NOW, null);
     expect(savedPersonalization(db, USER).appearance.achievements).toBe(true);
     await changeAppearance(db, USER, { achievements: false }, NOW);
     expect(savedPersonalization(db, USER).appearance.achievements).toBe(false);
