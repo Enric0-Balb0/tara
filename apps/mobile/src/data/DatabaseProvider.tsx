@@ -37,6 +37,7 @@ import { DB_NAME, type PrepareOutcome, prepareDatabase } from './dbEncryption';
 import { dbEncryptionPorts } from './dbEncryptionPorts';
 import type { SqlDatabase } from './sql';
 import { AUTH_STORAGE_KEY, authStorage } from './supabase';
+import { type WriteGate, writeGate } from './writeGate';
 
 /** Un avvio per volta in tutto il processo (vedi `createBoot`). */
 const boot = createBoot({
@@ -59,7 +60,7 @@ function connectionOpener(raw: SQLiteDatabase): () => Promise<SQLiteDatabase> {
   return () => openDatabaseAsync(DB_NAME, { ...raw.options, useNewConnection: true });
 }
 
-const DatabaseContext = createContext<SqlDatabase | null>(null);
+const WriteGateContext = createContext<WriteGate | null>(null);
 const DatabaseStatusContext = createContext<DatabaseStatus | null>(null);
 
 /**
@@ -154,8 +155,11 @@ function KeyedDatabase({ dbKey, children }: { dbKey: string | null; children: Re
   // Stabile finché il database è lo stesso: i provider lo usano nelle dipendenze degli effetti.
   // Il passaggio senza cast è la prova che expo-sqlite soddisfa KeyedSource (vedi anche
   // keyedDatabase.test.ts).
-  const db = useMemo(() => appDatabase(raw, dbKey, connectionOpener(raw)), [raw, dbKey]);
-  return <DatabaseContext.Provider value={db}>{children}</DatabaseContext.Provider>;
+  const gate = useMemo(
+    () => writeGate(appDatabase(raw, dbKey, connectionOpener(raw))),
+    [raw, dbKey],
+  );
+  return <WriteGateContext.Provider value={gate}>{children}</WriteGateContext.Provider>;
 }
 
 function BootFailure({ onRetry }: { onRetry: () => void }) {
@@ -184,11 +188,19 @@ function BootFailure({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Il database dell'app; va usato dentro `DatabaseProvider`. */
+/**
+ * Il database dell'app; va usato dentro `DatabaseProvider`. Mentre i dati si cancellano le
+ * scritture sono rifiutate con `WritesClosedError` (`writeGate.ts`).
+ */
 export function useDatabase(): SqlDatabase {
-  const db = useContext(DatabaseContext);
-  if (db === null) throw new Error('useDatabase va usato dentro DatabaseProvider');
-  return db;
+  return useWriteGate().db;
+}
+
+/** Il cancello delle scritture: solo per la sessione e il catalogo, il resto usa `useDatabase`. */
+export function useWriteGate(): WriteGate {
+  const gate = useContext(WriteGateContext);
+  if (gate === null) throw new Error('useDatabase va usato dentro DatabaseProvider');
+  return gate;
 }
 
 /** L'esito dell'avvio del database; va usato dentro `DatabaseProvider`. */

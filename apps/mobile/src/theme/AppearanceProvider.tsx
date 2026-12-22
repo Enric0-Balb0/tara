@@ -21,6 +21,7 @@ import { useDatabase } from '@/data/DatabaseProvider';
 import { useSession } from '@/data/SessionProvider';
 import { createSettingController } from '@/data/settingController';
 import { useSync } from '@/data/SyncProvider';
+import { WritesClosedError } from '@/data/writeGate';
 import {
   type Appearance,
   DEFAULT_APPEARANCE,
@@ -71,6 +72,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
           console.error('Aspetto non letto', error);
           return;
         }
+        // Il nome in attesa si salva da solo: mentre si cancella tutto non c'è niente da dire.
+        if (error instanceof WritesClosedError) return;
         console.error('Aspetto non salvato', error);
         Alert.alert('Modifica non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
       },

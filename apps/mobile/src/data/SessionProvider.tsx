@@ -12,7 +12,7 @@ import {
 
 import { API_URL } from '@/config';
 
-import { useDatabase } from './DatabaseProvider';
+import { useWriteGate } from './DatabaseProvider';
 import { clearAsideDatabases } from './dbEncryption';
 import { asideDatabasesPorts } from './dbEncryptionPorts';
 import { registerMe } from './me';
@@ -58,7 +58,7 @@ const SessionContext = createContext<SessionState | null>(null);
  * nemmeno per un istante.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const db = useDatabase();
+  const gate = useWriteGate();
   const [session, setSession] = useState<Session | null>(() =>
     readStoredSession(authStorage.peek(AUTH_STORAGE_KEY)),
   );
@@ -67,10 +67,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Niente chiamate a supabase.auth dentro il listener: supabase-js le blocca finché
     // il listener non ha finito.
     const { data } = supabase.auth.onAuthStateChange((event, changed) => {
+      // Prima delle schermate: dopo un accesso le loro prime scritture devono passare.
+      gate.authChanged(event, changed !== null);
       setSession((current) => nextSession(current, event, changed));
     });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [gate]);
 
   const userId = session?.user.id ?? null;
   const wipeGuard = useRef<Exclusive | null>(null);
@@ -83,8 +85,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         wipe,
         userId,
         exclusive: wipeGuard.current ?? undefined,
+        refuseWrites: gate.closeWhile,
         wipeData: async (id) => {
-          await wipePersonalData(db, id);
+          await wipePersonalData(gate.direct, id);
           // Anche i database messi da parte dalla cifratura (RNF-15): possono avere dati.
           await clearAsideDatabases(asideDatabasesPorts);
         },
@@ -97,7 +100,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           await supabase.auth.signOut({ scope: 'local' });
         },
       }),
-    [db, userId],
+    [gate, userId],
   );
 
   const value = useMemo(
