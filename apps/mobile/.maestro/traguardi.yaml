@@ -104,6 +104,7 @@ tags:
 - tapOn:
     id: tab-dispensa
     retryTapIfNoChange: true
+- tapOn: Ricette
 - tapOn:
     id: nuova-ricetta
 - extendedWaitUntil:
