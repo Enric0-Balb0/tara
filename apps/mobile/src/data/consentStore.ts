@@ -48,16 +48,24 @@ export async function revokeConsent(db: SqlDatabase, userId: string, now: Date):
 }
 
 /**
- * L'ultimo consenso dell'utente, o null. Sincrona, come la sessione: la guardia di
- * `_layout.tsx` decide al primo render, senza mostrare Oggi per un istante a chi non ha
- * ancora acconsentito. L'ultimo è l'ultimo inserito (rowid), non quello con l'ora più recente:
- * con l'orologio del telefono spostato indietro un consenso nuovo vale lo stesso.
+ * Il consenso che conta per l'utente, o null: uno attivo per questa versione dell'informativa, se
+ * c'è, altrimenti l'ultimo. Sincrona, come la sessione: la guardia di `_layout.tsx` decide al
+ * primo render, senza mostrare Oggi per un istante a chi non ha ancora acconsentito.
+ *
+ * L'ultimo è l'ultimo inserito (rowid), non quello con l'ora più recente: con l'orologio del
+ * telefono spostato indietro un consenso nuovo vale lo stesso. Da solo non basta: su un telefono
+ * nuovo il ripristino inserisce i consensi vecchi dopo quello appena dato.
  */
-export function latestConsent(db: SqlSyncReader, userId: string): ConsentRow | null {
+export function latestConsent(
+  db: SqlSyncReader,
+  userId: string,
+  policyVersion: string = CURRENT_POLICY_VERSION,
+): ConsentRow | null {
   return db.getFirstSync<ConsentRow>(
     `SELECT * FROM consent_record
      WHERE user_id = ? AND purpose = 'health_data' AND deleted_at IS NULL
-     ORDER BY rowid DESC LIMIT 1`,
+     ORDER BY (policy_version = ? AND revoked_at IS NULL) DESC, rowid DESC LIMIT 1`,
     userId,
+    policyVersion,
   );
 }

@@ -6,6 +6,8 @@ Versione dell'informativa: 2026-12-22 (`CURRENT_POLICY_VERSION` in `apps/mobile/
 
 Dopo l'accesso, prima di qualsiasi altra schermata, se l'utente non ha un consenso valido: nessun consenso, consenso revocato o dato a una versione diversa dell'informativa (`needsConsent`). Finché manca, nessuna tab è raggiungibile: dalla schermata del consenso si può solo acconsentire, uscire o aprire "Scarica o elimina i dati".
 
+Con più righe vale quella attiva per la versione corrente, in qualunque ordine siano arrivate (`latestConsent`): su un telefono nuovo i consensi vecchi arrivano dal server dopo quello appena dato, e non devono prenderne il posto. La revoca segna tutte le righe attive, anche quelle date su un altro telefono.
+
 ## Schermata "I tuoi dati"
 
 Testo:

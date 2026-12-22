@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CURRENT_POLICY_VERSION } from '@/domain/consent';
+
 import { grantConsent, revokeConsent } from './consentStore';
 import { createFood, deleteFood } from './foodsStore';
 import {
@@ -612,6 +614,33 @@ describe('syncWithConsent', () => {
     });
     expect(server.pulls()).toEqual([]);
     expect(await weights()).toEqual([]);
+  });
+
+  it.each([
+    ['an older policy', { policy_version: '2026-11-28', revoked_at: null }],
+    ['a revoked consent', { revoked_at: '2026-12-01T10:00:00.000Z' }],
+  ])('keeps syncing on a new phone when the restore brings %s', async (_, old) => {
+    const server = fakeServer();
+    server.put('consent_record', {
+      id: 'c-old',
+      user_id: USER,
+      purpose: 'health_data',
+      policy_version: CURRENT_POLICY_VERSION,
+      app_version: '1.0.0',
+      age_confirmed: true,
+      granted_at: '2026-12-01T09:00:00.000Z',
+      created_at: '2026-12-01T09:00:00.000Z',
+      updated_at: '2026-12-01T10:00:00.000Z',
+      deleted_at: null,
+      ...old,
+    });
+    await grantConsent(db, USER, NOW, '1.0.0');
+    expect(await syncWithConsent(db, context(server))).toMatchObject({ kind: 'ok' });
+    expect(await db.getAllAsync('SELECT id FROM consent_record')).toHaveLength(2);
+
+    await setWeight(db, USER, '2026-12-05', 80, NOW);
+    expect(await syncWithConsent(db, context(server))).toMatchObject({ kind: 'ok', pending: 0 });
+    expect(server.live('weight_entry')).toHaveLength(1);
   });
 
   it('returns the failure of the consent push', async () => {

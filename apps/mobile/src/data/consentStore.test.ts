@@ -90,6 +90,59 @@ describe('consenso ai dati di salute', () => {
     expect(needsConsent(row, CURRENT_POLICY_VERSION)).toBe(false);
   });
 
+  describe('righe arrivate dal server dopo il consenso dato qui', () => {
+    const arrived = (id: string, version: string, revokedAt: string | null) =>
+      db.runAsync(
+        `INSERT INTO consent_record (id, user_id, purpose, policy_version, age_confirmed,
+           granted_at, revoked_at, created_at, updated_at)
+         VALUES (?, ?, 'health_data', ?, 1, ?, ?, ?, ?)`,
+        id,
+        USER,
+        version,
+        later(-60).toISOString(),
+        revokedAt,
+        later(-60).toISOString(),
+        revokedAt ?? later(-60).toISOString(),
+      );
+    const valid = () => !needsConsent(latestConsent(db, USER), CURRENT_POLICY_VERSION);
+
+    it("un consenso per un'informativa vecchia non prende il posto di quello valido", async () => {
+      await grantConsent(db, USER, NOW, null);
+      await arrived('c-old', '2026-11-28', null);
+      expect(latestConsent(db, USER)?.granted_at).toBe(NOW.toISOString());
+      expect(valid()).toBe(true);
+    });
+
+    it('nemmeno uno già revocato, ma la revoca di quello valido sì', async () => {
+      await grantConsent(db, USER, NOW, null);
+      await arrived('c-revoked', CURRENT_POLICY_VERSION, later(-30).toISOString());
+      expect(valid()).toBe(true);
+      // La revoca fatta su un altro telefono arriva sulla riga stessa.
+      await db.runAsync(
+        "UPDATE consent_record SET revoked_at = ? WHERE id <> 'c-revoked'",
+        later(5).toISOString(),
+      );
+      expect(valid()).toBe(false);
+    });
+
+    it('una revoca fatta qui li ferma tutti', async () => {
+      await grantConsent(db, USER, NOW, null);
+      await arrived('c-other', CURRENT_POLICY_VERSION, null);
+      await arrived('c-old', '2026-11-28', null);
+      await revokeConsent(db, USER, later(5));
+      expect(valid()).toBe(false);
+      expect(latestConsent(db, USER)?.revoked_at).toBe(later(5).toISOString());
+    });
+  });
+
+  it('per una versione diversa vale il consenso dato a quella', async () => {
+    await grantConsent(db, USER, NOW, null);
+    expect(needsConsent(latestConsent(db, USER, 'nuova'), 'nuova')).toBe(true);
+    await db.runAsync("UPDATE consent_record SET policy_version = 'nuova'");
+    await grantConsent(db, USER, later(1), null);
+    expect(latestConsent(db, USER, 'nuova')?.granted_at).toBe(NOW.toISOString());
+  });
+
   it("l'utente B non vede né revoca il consenso di A", async () => {
     await grantConsent(db, USER, NOW, null);
     expect(latestConsent(db, OTHER)).toBeNull();
