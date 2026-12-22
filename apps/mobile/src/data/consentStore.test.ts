@@ -125,6 +125,27 @@ describe('consenso ai dati di salute', () => {
       expect(valid()).toBe(false);
     });
 
+    it('una revoca vale anche per il consenso che chi revocava non aveva ancora ricevuto', async () => {
+      await grantConsent(db, USER, NOW, null);
+      await arrived('c-other', CURRENT_POLICY_VERSION, later(5).toISOString());
+      expect(valid()).toBe(false);
+      await grantConsent(db, USER, later(10), null);
+      expect(valid()).toBe(true);
+    });
+
+    it('un consenso nuovo viene dopo la revoca nota, anche con un orologio indietro', async () => {
+      await grantConsent(db, USER, NOW, null);
+      await arrived('c-other', CURRENT_POLICY_VERSION, later(24 * 60).toISOString());
+      expect(valid()).toBe(false);
+      await grantConsent(db, USER, later(1), null);
+      expect(valid()).toBe(true);
+      // La prova resta l'ora letta sul telefono.
+      expect(latestConsent(db, USER)?.granted_at).toBe(later(1).toISOString());
+      // Una revoca di un altro utente non c'entra.
+      await grantConsent(db, OTHER, later(2), null);
+      expect(latestConsent(db, OTHER)?.created_at).toBe(later(2).toISOString());
+    });
+
     it('una revoca fatta qui li ferma tutti', async () => {
       await grantConsent(db, USER, NOW, null);
       await arrived('c-other', CURRENT_POLICY_VERSION, null);

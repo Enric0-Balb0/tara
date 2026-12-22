@@ -643,6 +643,33 @@ describe('syncWithConsent', () => {
     expect(server.live('weight_entry')).toHaveLength(1);
   });
 
+  it('stops every phone after a revocation that did not know their consent', async () => {
+    const server = fakeServer();
+    const other = openTestDatabase();
+    await initDatabase(other);
+    const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+    const sync = (phone: SqlDatabase, minutes: number) =>
+      syncWithConsent(phone, context(server, { now: () => at(minutes) }));
+    await grantConsent(db, USER, at(0), '1.0.0');
+    expect(await sync(db, 1)).toMatchObject({ kind: 'ok' });
+    await grantConsent(other, USER, at(2), '1.0.0');
+    expect(await sync(other, 3)).toMatchObject({ kind: 'ok' });
+
+    // Il primo telefono non ha ancora ricevuto il consenso dato sul secondo.
+    await revokeConsent(db, USER, at(4));
+    expect(await sync(db, 5)).toMatchObject({ reason: 'consent' });
+    await sync(other, 6);
+    await setWeight(other, USER, '2026-12-05', 80, at(7));
+    expect(await sync(other, 8)).toMatchObject({ reason: 'consent' });
+    expect(server.live('weight_entry')).toEqual([]);
+
+    await grantConsent(other, USER, at(9), '1.0.0');
+    expect(await sync(other, 10)).toMatchObject({ kind: 'ok', pending: 0 });
+    expect(server.live('weight_entry')).toHaveLength(1);
+    // Dove si è revocato si resta fermi finché non lo si ridà lì.
+    expect(await sync(db, 11)).toMatchObject({ reason: 'consent' });
+  });
+
   it('returns the failure of the consent push', async () => {
     const server = fakeServer();
     await grantConsent(db, USER, NOW, '1.0.0');
