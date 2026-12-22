@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TRACK_KEYS, trackProgress } from '@/domain/achievements';
 import { addDays, toLocalDate, totals } from '@/domain/diary';
@@ -521,6 +521,8 @@ describe('newMilestones: il segnale in Oggi', () => {
     const tomorrow = addDays(TODAY, 1);
     const morning = later(20 * 60);
 
+    afterEach(() => vi.unstubAllEnvs());
+
     it('non dice niente finché non arriva, poi una volta sola, qualunque cosa si faccia intanto', async () => {
       for (const date of dayRange('2026-12-01', 6)) await log(date, WHEY, 10);
       await check(NOW);
@@ -551,6 +553,59 @@ describe('newMilestones: il segnale in Oggi', () => {
       await settle('');
       expect(await check(morning, [tomorrow])).toEqual([]);
     });
+
+    it('vale anche se intanto si va verso est', async () => {
+      vi.stubEnv('TZ', 'America/New_York');
+      for (const date of dayRange('2026-12-01', 6)) await log(date, WHEY, 10);
+      await check(NOW);
+      // Le 20 del 20 dicembre a New York: a Roma è già il 21.
+      const evening = new Date('2026-12-21T01:00:00.000Z');
+      await log(tomorrow, WHEY, 10, evening);
+      await setWeight(db, USER, TODAY, 82, evening);
+      expect(await check(new Date('2026-12-21T01:01:00.000Z'))).toEqual([
+        { track: 'weight', step: 1 },
+      ]);
+      vi.stubEnv('TZ', 'Europe/Rome');
+      expect(await check(new Date('2026-12-21T12:00:00.000Z'), [tomorrow])).toEqual([
+        { track: 'diary', step: 7 },
+      ]);
+    });
+
+    it('andando verso ovest, un giorno indietro, non si riparte da zero', async () => {
+      vi.stubEnv('TZ', 'Europe/Rome');
+      for (const date of dayRange('2026-12-01', 6)) await log(date, WHEY, 10);
+      await check(NOW);
+      // L'una di notte del 21 dicembre a Roma: a New York è ancora il 20.
+      const night = (minutes: number) => new Date(Date.UTC(2026, 11, 21, 0, minutes));
+      await setWeight(db, USER, tomorrow, 82, night(0));
+      expect(await check(night(1), [tomorrow])).toEqual([{ track: 'weight', step: 1 }]);
+      vi.stubEnv('TZ', 'America/New_York');
+      await log(TODAY, WHEY, 10, night(2));
+      expect(await check(night(3))).toEqual([{ track: 'diary', step: 7 }]);
+    });
+  });
+
+  it('un orologio rimasto avanti non fa tacere quello che viene dopo', async () => {
+    for (const date of dayRange('2026-12-01', 6)) await log(date, WHEY, 10);
+    await check(NOW);
+    const ahead = 31 * 24 * 60;
+    const wrongDay = toLocalDate(later(ahead));
+    await setWeight(db, USER, wrongDay, 82, later(ahead));
+    expect(await check(later(ahead + 1), [wrongDay])).toEqual([{ track: 'weight', step: 1 }]);
+    // Con l'ora di nuovo giusta si riparte in silenzio, e dal gesto dopo si dice.
+    expect(await check(later(1))).toEqual([]);
+    await log(TODAY, WHEY, 10, later(2));
+    expect(await check(later(3))).toEqual([{ track: 'diary', step: 7 }]);
+  });
+
+  it('un orologio rimasto indietro non fa ripetere quello già detto', async () => {
+    for (const date of dayRange('2026-12-01', 6)) await log(date, WHEY, 10);
+    await check(NOW);
+    await log('2026-12-07', WHEY, 10, later(1));
+    expect(await check(later(2), ['2026-12-07'])).toEqual([{ track: 'diary', step: 7 }]);
+    expect(await check(later(-17 * 24 * 60), ['2026-12-03'])).toEqual([]);
+    await log(TODAY, WHEY, 10, later(3));
+    expect(await check(later(4))).toEqual([]);
   });
 
   it('prima del ripristino e del primo accesso tace, e quello che trova dopo è già passato', async () => {

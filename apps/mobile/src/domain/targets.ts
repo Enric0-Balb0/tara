@@ -87,7 +87,9 @@ export function remaining(target: number | null, logged: number): number | null 
  * che si vede e non mezzo grammo in più. Zero o meno: raggiunto.
  */
 export function roundedLeft(target: number, logged: number): number {
-  return Math.round(target - logged);
+  // toPrecision toglie l'errore binario, che cambia con l'ordine in cui si è sommato: a mezzo
+  // grammo esatto il database e Oggi direbbero due cose diverse.
+  return Math.round(Number((target - logged).toPrecision(12)));
 }
 
 /** "mancano 1350" o "oltre di 20"; null senza target. */

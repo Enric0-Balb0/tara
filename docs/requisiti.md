@@ -183,7 +183,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 - Proteine: vale il target di quel giorno per il suo tipo (RF-53), raggiunto quando "Rimanente" scrive 0, cioè quando manca meno di mezzo grammo. Se una voce non ha il valore il totale è un minimo: conta se basta. Senza target la giornata non conta.
 - Acqua: vale ciò che mostra Oggi, ai 10 ml come si scrivono i litri (sei bicchieri da 333 ml fanno 2 l), quindi anche nei giorni senza voci, con il tipo che Oggi dà a quel giorno e il target attuale di quel tipo (RF-61): cambiare il target dell'acqua può cambiare il conteggio.
 - La data è quella della giornata o della pesata che ha raggiunto la soglia; per ricette e pasti, il giorno in cui sono nati.
-- Oggi segnala solo la soglia superata grazie a righe nate su questo telefono e guardate per la prima volta: scritte dopo l'ultimo controllo, o di un giorno preparato prima che nel frattempo è arrivato. Mai ciò che c'era già, che arriva dal ripristino o da un altro telefono (nemmeno se poi si corregge qui), o che dipende da un target cambiato. Il promemoria di ciò che è già stato detto resta sul telefono (`sync_state`).
+- Oggi segnala solo la soglia superata grazie a righe nate su questo telefono e guardate per la prima volta: scritte dopo l'ultimo controllo, o di un giorno preparato prima che nel frattempo è arrivato. Mai ciò che c'era già, che arriva dal ripristino o da un altro telefono, o che dipende da un target o da un tipo di giornata cambiato. Limite accettato: una riga di un altro telefono corretta qui conta come di qui dopo l'invio. Il promemoria di ciò che è già stato detto resta sul telefono (`sync_state`).
 
 ### Acqua
 

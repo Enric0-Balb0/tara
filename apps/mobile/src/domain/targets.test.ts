@@ -10,6 +10,7 @@ import {
   parseTargetInput,
   remaining,
   remainingText,
+  roundedLeft,
   targetFor,
 } from './targets';
 
@@ -90,6 +91,16 @@ describe('remaining', () => {
     expect(remainingText(-20, 'kcal')).toBe('oltre di 20');
     expect(remainingText(12.25, 'macro')).toBe('mancano 12,3');
     expect(remainingText(null, 'kcal')).toBeNull();
+  });
+});
+
+describe('roundedLeft', () => {
+  it('a mezzo grammo esatto non dipende da come si è sommato', () => {
+    // La stessa giornata: 150 g sommati dal database e da Oggi, in ordine diverso.
+    for (const logged of [150, 150.00000000000003, 149.99999999999997]) {
+      expect(roundedLeft(150.5, logged)).toBe(1);
+    }
+    expect(roundedLeft(150.5, 150.1)).toBe(0);
   });
 });
 

@@ -198,7 +198,10 @@ export async function stillReached(
 
 /** Fin dove si è già detto: l'istante dell'ultimo controllo e la soglia per famiglia. */
 interface Told {
+  /** L'ultimo controllo che ha trovato righe nuove. */
   at: string;
+  /** Il giorno sul telefono in quel momento: ricavato dopo da `at`, cambierebbe con il fuso. */
+  day: string;
   steps: Partial<Record<TrackKey, number>>;
 }
 
@@ -212,8 +215,12 @@ async function readTold(db: SqlDatabase, userId: string): Promise<Told | null> {
   if (!row) return null;
   try {
     const told = JSON.parse(row.value) as Partial<Told> | null;
-    const valid = typeof told?.at === 'string' && typeof told.steps === 'object';
-    return valid && told.steps !== null ? (told as Told) : null;
+    const valid =
+      typeof told?.at === 'string' &&
+      typeof told.day === 'string' &&
+      typeof told.steps === 'object' &&
+      told.steps !== null;
+    return valid ? (told as Told) : null;
   } catch {
     return null;
   }
@@ -233,7 +240,7 @@ const passed = (track: TrackKey, dates: readonly string[]): number =>
 /**
  * Se la riga è di questo telefono: l'ultima scrittura nota è sua, oppure non è mai partita ed è
  * ancora in coda. Quelle arrivate con la sincronizzazione hanno l'origine vuota (`applyRows`), e
- * correggerle qui non le rende nuove.
+ * correggerle qui non le rende nuove finché la correzione non è partita: poi l'origine è questa.
  */
 const ownRow = (table: string, alias: string) => `coalesce(
   (SELECT o.origin_device IS (SELECT value FROM sync_state WHERE key = 'device_id')
@@ -258,17 +265,16 @@ interface News {
 }
 
 /**
- * Le novità dopo `since`. Per le giornate guarda solo `dates`: una giornata conta se senza le
- * righe nuove di qui non ci sarebbe.
+ * Le novità dopo l'ultimo controllo. Per le giornate guarda solo `dates`: una giornata conta se
+ * senza le righe nuove di qui non ci sarebbe.
  */
 async function newsSince(
   db: SqlDatabase,
   userId: string,
   dates: readonly string[],
-  since: string,
+  { at: since, day: lastDay }: Told,
 ): Promise<News> {
   const units: News['units'] = {};
-  const lastDay = toLocalDate(new Date(since));
   const days = JSON.stringify(dates);
   const isNew = (row: CheckedRow) => row.unseen !== 0 && row.own !== 0;
   const entries = await db.getAllAsync<CheckedRow & { born: number }>(
@@ -349,18 +355,25 @@ export async function newMilestones(
   const today = toLocalDate(now);
   const told = await readTold(db, userId);
   const at = now.toISOString();
-  if (told === null) {
+  // Si parte in silenzio anche se l'ultimo controllo è nel futuro: l'orologio era avanti, e fino
+  // ad allora niente risulterebbe nuovo. Un giorno in più può venire da un viaggio verso ovest.
+  if (told === null || told.day > addDays(today, 1)) {
     // Si comincia dopo il primo accesso guidato: la pesata che scrive non è un traguardo da dire.
     if (firstAccessNeeded(db, userId)) return [];
     const all = await achievementDates(db, userId, today);
-    const steps = Object.fromEntries(TRACK_KEYS.map((track) => [track, passed(track, all[track])]));
-    await writeTold(db, userId, { at, steps });
+    const steps = Object.fromEntries(
+      TRACK_KEYS.map((track) => [
+        track,
+        Math.max(told?.steps[track] ?? 0, passed(track, all[track])),
+      ]),
+    );
+    await writeTold(db, userId, { at, day: today, steps });
     return [];
   }
   const days = new Set(dates.filter((date) => date <= today));
-  let next = addDays(toLocalDate(new Date(told.at)), 1);
+  let next = addDays(told.day, 1);
   for (; next <= today; next = addDays(next, 1)) days.add(next);
-  const news = await newsSince(db, userId, [...days], told.at);
+  const news = await newsSince(db, userId, [...days], told);
   const found: Milestone[] = [];
   const steps = { ...told.steps };
   for (const track of TRACK_KEYS) {
@@ -372,6 +385,6 @@ export async function newMilestones(
     steps[track] = step;
     if (dated.length - units < step) found.push({ track, step });
   }
-  if (news.any) await writeTold(db, userId, { at, steps });
+  if (news.any) await writeTold(db, userId, { at, day: today, steps });
   return found;
 }
