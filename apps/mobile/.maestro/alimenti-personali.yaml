@@ -78,7 +78,7 @@ tags:
       TESTO: '170'
 - tapOn: Salva nel mio catalogo
 - extendedWaitUntil:
-    visible: I tuoi alimenti
+    visible: Latte e formaggi
     timeout: 10000
 - assertVisible: 'Skyr bianco, Milbona, 63 kcal per 100 grammi'
 - takeScreenshot: screenshots/dispensa

@@ -22,6 +22,7 @@ import {
   slotsInUse,
 } from '@/data/mealSlotsStore';
 import { useSession } from '@/data/SessionProvider';
+import { parseMealTime } from '@/domain/mealTime';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -30,12 +31,10 @@ interface Draft {
   time?: string;
 }
 
-/** "7:30" o "7.30" diventano "07:30"; il resto passa com'è e lo giudica l'archivio. */
+/** L'orario come lo salva l'archivio; ciò che non è un orario passa com'è e lo rifiuta lui. */
 function normalizeTime(text: string): string | null {
-  const clean = text.trim();
-  if (clean === '') return null;
-  const match = /^(\d{1,2})[:.](\d{2})$/.exec(clean);
-  return match ? `${(match[1] ?? '').padStart(2, '0')}:${match[2] ?? ''}` : clean;
+  const time = parseMealTime(text);
+  return time === undefined ? text.trim() : time;
 }
 
 /**

@@ -28,10 +28,10 @@ export const PANTRY_SECTIONS: readonly {
   {
     key: 'foods',
     tab: 'Alimenti',
-    title: 'I tuoi alimenti',
-    text: "I prodotti che inserisci tu: copi l'etichetta una volta, poi li cerchi come gli altri.",
+    title: 'Alimenti',
+    text: 'Gli alimenti che usi più spesso, dal catalogo o inseriti da te.',
     add: 'Nuovo alimento',
-    empty: 'Nessun alimento, per ora.',
+    empty: 'Nessun alimento nella Dispensa.',
   },
   {
     key: 'recipes',

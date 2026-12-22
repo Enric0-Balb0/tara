@@ -48,17 +48,19 @@ import { useTheme } from '@/theme/useTheme';
  * Con `ricetta=1` si scelgono gli ingredienti di una ricetta (RF-20): la ricetta in modifica e
  * quelle che la contengono non si offrono, per non chiudere un giro. Con `pasto` si sceglie una
  * voce di quel pasto salvato (RF-33), alimento o ricetta: `nomePasto` c'è se è ancora da creare.
+ * Con `dispensa=1` si sceglie un alimento da tenere nella Dispensa, senza registrarlo.
  */
 export default function SearchScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { slot, date, plan, ricetta, pasto, nomePasto } = useLocalSearchParams<{
+  const { slot, date, plan, ricetta, pasto, nomePasto, dispensa } = useLocalSearchParams<{
     slot?: string;
     date?: string;
     plan?: string;
     ricetta?: string;
     pasto?: string;
     nomePasto?: string;
+    dispensa?: string;
   }>();
   const db = useDatabase();
   const { info, syncing, progress, refresh } = useCatalog();
@@ -120,8 +122,12 @@ export default function SearchScreen() {
     };
   }, [db, ricetta]);
   const hits = useMemo(
-    () => (results?.hits ?? []).filter((hit) => !excluded.has(hit.id)),
-    [results, excluded],
+    () =>
+      (results?.hits ?? []).filter(
+        // Le ricette sono già in Dispensa, nella loro sezione.
+        (hit) => !excluded.has(hit.id) && !(dispensa && hit.recipeWeightG !== null),
+      ),
+    [results, excluded, dispensa],
   );
 
   useFocusEffect(
@@ -238,6 +244,7 @@ export default function SearchScreen() {
     ...(ricetta ? { ricetta } : {}),
     ...(pasto ? { pasto } : {}),
     ...(nomePasto ? { nomePasto } : {}),
+    ...(dispensa ? { dispensa } : {}),
   };
   // Un prodotto che non c'è si crea dalla ricerca, con il nome già scritto (RF-18).
   const create = () =>
@@ -309,7 +316,7 @@ export default function SearchScreen() {
     status?.kind === 'downloading' && status.message ? (
       <Download headline={status.message} {...downloadProgress(progress)} />
     ) : status?.kind === 'hint' &&
-      (quick.favorites.length > 0 ||
+      ((quick.favorites.length > 0 && !dispensa) ||
         quick.recent.length > 0 ||
         (canLogMeals && savedMeals.length > 0)) ? (
       <View style={styles.quick}>
@@ -336,10 +343,10 @@ export default function SearchScreen() {
             ))}
           </View>
         ) : null}
-        {quick.favorites.length > 0 ? (
+        {quick.favorites.length > 0 && !dispensa ? (
           <View>
             <TaraText variant="bodyStrong" accessibilityRole="header" style={styles.quickTitle}>
-              Preferiti
+              Accesso rapido
             </TaraText>
             {quick.favorites
               .filter((food) => !excluded.has(food.foodId))
@@ -391,6 +398,7 @@ export default function SearchScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {pasto ? <Stack.Screen options={{ title: 'Aggiungi al pasto salvato' }} /> : null}
+      {dispensa ? <Stack.Screen options={{ title: 'Aggiungi alla Dispensa' }} /> : null}
       <View style={styles.top}>
         <SearchField
           value={query}

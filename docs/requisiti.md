@@ -36,7 +36,7 @@ L'app sostituisce la versione gratuita di FatSecret per il tracciamento della di
 | Slot pasto | Posizione nella giornata (pasto 1…n), con numero e nomi configurabili. |
 | Piano | Per ogni tipo di giornata, i pasti con alimenti e grammi decisi dall'utente o dal suo coach; il diario del giorno parte da qui. |
 | Voce prevista | Voce del piano non ancora confermata nel diario; diventa registrata con un tocco. |
-| Dispensa | Gli alimenti personali dell'utente, con ricette e pasti salvati. |
+| Dispensa | Gli alimenti che l'utente ha inserito o aggiunto dal catalogo, divisi per categoria, con ricette e pasti salvati. |
 | Tipo di giornata | Profilo di target nutrizionali e di attività: ON, OFF, High o altri definiti dall'utente. |
 | Fase della dieta | Periodo con obiettivo e tasso di variazione del peso: bulk, cut, mantenimento, reverse, mini-cut, diet break. |
 | Stack integratori | Integratori in uso, ciascuno con dose, momento della giornata e giorni di assunzione. |
@@ -55,10 +55,10 @@ Un nuovo prodotto entra nel catalogo da barcode, foto dell'etichetta o inserimen
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
 | RF-01 | Catalogo di alimenti generici importato da CIQUAL 2025 con nomi in italiano; USDA FoodData Central si aggiunge quando manca un generico usato davvero. | M | F0 |
-| RF-02 | Prodotti di marca con nome, marca, categoria, barcode, unità base (g o ml), porzione dichiarata e alimento generico di riferimento. Fatti: nome, marca, unità, porzione (grammi o ml e nome facoltativo, che nel foglio della quantità è il peso di un pezzo, RF-41, e la scorciatoia «1 vasetto · 150 g»); restano da fare la categoria (RF-05) e il generico di riferimento (RF-17). | M | F1 |
+| RF-02 | Prodotti di marca con nome, marca, categoria, barcode, unità base (g o ml), porzione dichiarata e alimento generico di riferimento. Fatti: nome, marca, unità, porzione (grammi o ml e nome facoltativo, che nel foglio della quantità è il peso di un pezzo, RF-41, e la scorciatoia «1 vasetto · 150 g»); la categoria è quella di RF-05; resta da fare il generico di riferimento (RF-17). | M | F1 |
 | RF-03 | Valori nutrizionali salvati per 100 g o 100 ml, un record per nutriente con provenienza e confidenza. | M | F0 |
 | RF-04 | Varianti crudo e cotto come alimenti distinti, etichettate nella ricerca; il crudo è la variante predefinita. Un alimento personale nuovo, a mano o dal barcode, si pesa così com'è (n.a.) e il form non chiede lo stato: la variante cotta di un prodotto è un altro alimento; uno già salvato come crudo o cotto tiene il suo stato anche dopo una modifica. Si registra l'alimento scelto nella ricerca: aggiungendolo a un pasto non si cambia tra crudo e cotto, che restano due risultati, prima il crudo (deciso da Enrico il 19/12/2026 dopo la prova sul telefono). | M | F1 |
-| RF-05 | Categoria scelta da una tassonomia fissa, non testo libero. | M | F1 |
+| RF-05 | Categoria scelta da una tassonomia fissa, non testo libero. Fatta sul telefono per la Dispensa: quindici categorie, ricavate dal nome dell'alimento e modificabili dalla sua scheda (la scelta si sincronizza); sui 3484 alimenti del catalogo coincide con il gruppo ufficiale di CIQUAL nell'89% dei casi, e gran parte del resto sono piatti composti (23/12/2026, segnalazione di Enrico dalla prova sul telefono). | M | F1 |
 | RF-06 | Correzione di qualsiasi valore; la correzione resta nel catalogo personale e prevale sulla fonte esterna. | M | F1 |
 | RF-07 | Ricerca con in testa le marche usate di recente, poi l'alimento generico. | M | F1 |
 | RF-08 | Densità opzionale per convertire grammi e millilitri. | C | F1 |
@@ -94,7 +94,7 @@ Sono due cose diverse, dette con le stesse parole in tutta l'app (chiesto da Enr
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
 | RF-20 | Creazione di una ricetta con nome e ingredienti, ciascuno con grammatura a crudo e riferito a un prodotto specifico del catalogo (marca inclusa). | M | F1 |
-| RF-21 | Resa per numero di porzioni (es. pancake1 = 4 pancake) o per peso finale da cotto (es. teglia di meal prep). | M | F1 |
+| RF-21 | Resa per numero di porzioni (es. pancake1 = 4 pancake) o per peso finale (es. teglia di meal prep), da cotta se la ricetta si cuoce. | M | F1 |
 | RF-22 | Valori della ricetta calcolati dagli ingredienti: una correzione su un ingrediente aggiorna la ricetta. | M | F1 |
 | RF-23 | Aggiornamento del peso da cotto prima di registrare, perché ogni preparazione cala in modo diverso. | S | F1 |
 | RF-24 | Duplica e modifica: pancake2 nasce da pancake1 cambiando un ingrediente. | M | F1 |
@@ -124,11 +124,11 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
-| RF-40 | Voci organizzate per data e slot pasto; numero e nomi degli slot configurabili. Un pasto con voci non si elimina: si archivia (sparisce dai pasti futuri e Oggi lo mostra solo nei giorni in cui ha voci) e si ripristina. I nomi dei pasti attivi sono unici. I pasti si gestiscono dal Piano: aggiunta, nome, orario, ordine, archivio e ripristino; la voce del Profilo che portava alla stessa schermata non c'è più (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). | M | F1 |
+| RF-40 | Voci organizzate per data e slot pasto; numero e nomi degli slot configurabili. Un pasto con voci non si elimina: si archivia (sparisce dai pasti futuri e Oggi lo mostra solo nei giorni in cui ha voci) e si ripristina. I nomi dei pasti attivi sono unici. I pasti si gestiscono dal Piano: aggiunta, nome, orario, ordine, archivio e ripristino; un pasto con un orario si mette da solo prima del primo che viene più tardi, l'ordine si cambia anche a mano, e l'orario si scrive anche con le sole ore («22»); la voce del Profilo che portava alla stessa schermata non c'è più (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). | M | F1 |
 | RF-41 | Quantità in grammi o ml con tastierino numerico in primo piano, o a pezzi: una scelta «Grammi / Pezzi» uguale per ogni alimento, con il nome del pezzo accanto al numero («2 uova», plurale italiano) e i decimali («1,5 uova»), nel diario, nel piano, nei pasti salvati e negli ingredienti delle ricette (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). Il peso di un pezzo si chiede la prima volta e si ricorda. Di una ricetta a porzioni il pezzo è la porzione, calcolata; per ogni ricetta anche la scorciatoia «Tutta» con il peso intero. Regole sotto la tabella. | M | F1 |
 | RF-42 | Quantità proposta = ultima usata per quell'alimento nello stesso slot. | M | F1 |
 | RF-43 | Snapshot dei valori nutrizionali al momento della registrazione: modifiche successive ad alimenti o ricette non alterano il passato. | M | F1 |
-| RF-44 | Preferiti, recenti, copia di un pasto da un altro giorno, copia di una giornata intera. | M | F1 |
+| RF-44 | Preferiti (per un alimento del catalogo: «Aggiungi alla Dispensa», che lo mostra anche lì), recenti, copia di un pasto da un altro giorno, copia di una giornata intera. | M | F1 |
 | RF-45 | Riepilogo di kcal e macro consumati, target e residuo, per pasto e per giornata. | M | F1 |
 | RF-46 | Inserimento testuale rapido ("riso 80 pollo 200 olio 10") con parser deterministico sul catalogo personale; voci ambigue risolte con una scelta. | S | F2 |
 | RF-47 | Immagine della giornata da condividere, nello stile dell'app e non più come etichetta (deciso da Enrico il 19/12/2026 dopo la prova sul telefono): data e tipo di giornata, kcal, macro e acqua contro i target con le barre, una scheda per pasto con kcal, proteine e voci con la quantità in grammi o a pezzi (RF-41), attribuzione delle fonti per intero. Sempre nel tema chiaro, senza dati personali. Fatto: su main con #103 il 13/12; il PNG passa da `cache/tara-share`, che si cancella all'uscita. | S | F1 |

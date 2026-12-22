@@ -27,7 +27,10 @@ tags:
 - tapOn:
     id: tab-dispensa
     retryTapIfNoChange: true
+- assertVisible: Aggiungi dal catalogo
 - assertVisible: Nuovo alimento
+# Il Profilo si apre da ogni scheda.
+- assertVisible: Profilo
 - takeScreenshot: screenshots/dispensa-vuota
 # Anche vuote, le sezioni dicono che cosa contengono e hanno il loro pulsante.
 - tapOn: Ricette

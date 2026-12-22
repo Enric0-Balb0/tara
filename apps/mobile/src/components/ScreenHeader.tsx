@@ -1,10 +1,12 @@
+import { Link } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { space, touch } from '@/theme/layout';
+import { avatarSize, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
+import { ProfileAvatar } from './Avatar';
 import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { TaraText } from './TaraText';
@@ -14,8 +16,10 @@ interface Props {
   title: string;
   /** Sotto il titolo, in secondario: la data in Oggi. */
   subtitle?: string;
-  /** A destra del titolo: pulsanti da 44 (frecce dei giorni, profilo). */
+  /** A destra del titolo, prima del Profilo che c'è sempre: pulsanti da 44 (frecce dei giorni). */
   actions?: ReactNode;
+  /** Accanto al sottotitolo: "Torna a oggi" quando in Oggi si guarda un altro giorno. */
+  note?: ReactNode;
   /** A destra del sottotitolo: il selettore del tipo di giornata in Oggi. */
   aside?: ReactNode;
   /** Il contenuto sotto è scorso: una linea sottile separa l'intestazione da ciò che passa sotto. */
@@ -37,6 +41,7 @@ export function ScreenHeader({
   title,
   subtitle,
   actions,
+  note,
   aside,
   scrolled = false,
   onPressTitle,
@@ -88,7 +93,14 @@ export function ScreenHeader({
         ) : (
           titleText
         )}
-        {actions ? <View style={styles.actions}>{actions}</View> : null}
+        <View style={styles.actions}>
+          {actions}
+          <Link href="/profilo" asChild>
+            <PressableScale accessibilityLabel="Profilo" style={styles.profile}>
+              <ProfileAvatar size={avatarSize.header} />
+            </PressableScale>
+          </Link>
+        </View>
       </View>
       {subtitle !== undefined || aside ? (
         <View style={styles.subtitleRow}>
@@ -112,6 +124,7 @@ export function ScreenHeader({
           ) : (
             subtitleText
           )}
+          {note}
           {aside ? <View style={styles.aside}>{aside}</View> : null}
         </View>
       ) : null}
@@ -130,6 +143,12 @@ const styles = StyleSheet.create({
   titleButton: { flex: 1, minWidth: 0, minHeight: touch.min, justifyContent: 'center' },
   // Le icone hanno margini propri dentro i 44: l'ultima si allinea al bordo del contenuto.
   actions: { flexDirection: 'row', alignItems: 'center', marginRight: -space.s },
+  profile: {
+    width: touch.min,
+    height: touch.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   subtitleRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
