@@ -24,6 +24,10 @@ interface Props<K extends string> {
    * di giornata nell'intestazione di Oggi). Senza, opzioni a larghezze uguali a tutta riga.
    */
   compact?: boolean;
+  /** Con `compact`: le pillole che non stanno in riga vanno a capo invece di stringersi. */
+  wrap?: boolean;
+  /** Prefisso dei testID delle opzioni (es. "settimana-1" dà "settimana-1-0"), per Maestro. */
+  testID?: string;
 }
 
 /**
@@ -37,6 +41,8 @@ export function Segmented<K extends string>({
   selectedKey,
   onSelect,
   compact = false,
+  wrap = false,
+  testID,
 }: Props<K>) {
   const { colors } = useTheme();
   return (
@@ -47,13 +53,15 @@ export function Segmented<K extends string>({
         styles.group,
         { backgroundColor: colors.surface },
         compact ? [styles.compactGroup, { borderColor: colors.border }] : null,
+        wrap ? styles.wrapGroup : null,
       ]}
     >
-      {options.map((option) => {
+      {options.map((option, index) => {
         const selected = option.key === selectedKey;
         return (
           <PressableScale
             key={option.key}
+            testID={testID && `${testID}-${index}`}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
             accessibilityLabel={option.spoken ?? option.label}
@@ -61,6 +69,7 @@ export function Segmented<K extends string>({
             hitSlop={compact ? COMPACT_SLOP : undefined}
             style={[
               compact ? styles.compactOption : styles.option,
+              wrap ? styles.wrapOption : null,
               selected ? { backgroundColor: colors.action } : null,
             ]}
           >
@@ -83,6 +92,9 @@ export function Segmented<K extends string>({
 const styles = StyleSheet.create({
   group: { flexDirection: 'row', borderRadius: radius.key, padding: space.xs, gap: space.xs },
   compactGroup: { borderWidth: 1, maxWidth: '100%', alignSelf: 'flex-start' },
+  // Tra una riga di pillole e l'altra 8: i tocchi estesi a 44 si toccano senza coprirsi.
+  wrapGroup: { flexWrap: 'wrap', rowGap: space.s },
+  wrapOption: { maxWidth: '100%' },
   // Larghezze uguali: senza minWidth 0 l'etichetta più lunga allarga la sua opzione.
   option: {
     flex: 1,

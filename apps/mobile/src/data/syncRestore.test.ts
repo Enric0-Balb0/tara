@@ -23,6 +23,7 @@ import {
   addDayType,
   type DayType,
   dayTypeFor,
+  deleteDayType,
   ensureDayTypes,
   keepDayType,
   renameDayType,
@@ -33,6 +34,7 @@ import { legacyDayTypes, trainingAndRest } from './testing/dayTypes';
 import { type FakeServer, fakeServer } from './testing/fakeSyncServer';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { setWaterTarget } from './waterStore';
+import { setWeekDay, setWeekEnabled } from './weekPlanStore';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';
 const OTHER = '0195f1a2-0000-7000-8000-000000000002';
@@ -1052,6 +1054,219 @@ describe('settleDayTypes', () => {
     expect(await db.getAllAsync('SELECT id, position FROM day_type')).toEqual([
       { id: 'srv-type', position: 4 },
     ]);
+  });
+});
+
+describe('weekly day types at the first pull (RF-164)', () => {
+  const TRAINING = `srv-${USER}-type-0`;
+  const REST = `srv-${USER}-type-1`;
+  /** Lunedì 7 dicembre: la settimana dei test comincia dopo il giro di sync (NOW). */
+  const WEEK = Array.from(
+    { length: 7 },
+    (_, index) => `2026-12-${String(7 + index).padStart(2, '0')}`,
+  );
+  const LATER = new Date('2026-12-05T11:00:00.000Z');
+  const EARLIER = '2026-12-05T08:00:00.000Z';
+
+  const typesOfWeek = (phone = db) =>
+    Promise.all(WEEK.map((date) => dayTypeFor(phone, USER, date)));
+
+  const serverWeek = (days: (string | null)[], updatedAt: string) => ({
+    user_id: USER,
+    key: 'week_plan',
+    value: JSON.stringify({ versions: [{ from: '2026-11-02', days }], last: null }),
+    updated_at: updatedAt,
+  });
+
+  const storedWeek = (phone = db) =>
+    phone.getFirstAsync<{ value: string; updated_at: string }>(
+      "SELECT value, updated_at FROM user_setting WHERE user_id = ? AND key = 'week_plan'",
+      USER,
+    );
+
+  /** Un telefono senza rete, con Allenamento e Riposo suoi e Riposo il martedì. */
+  async function offlineWeek(at = NOW) {
+    const { slots } = await offlineDefaults();
+    const [training, rest] = await trainingAndRest(db, USER, at);
+    await setWeekEnabled(db, USER, true, at);
+    await setWeekDay(db, USER, 1, rest!.id, at);
+    return { slots, training: training!.id, rest: rest!.id };
+  }
+
+  it('moves the ids inside the week to the types of the server, in every version', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    const local = await offlineWeek(new Date('2026-12-01T10:00:00.000Z'));
+    await setWeekDay(db, USER, 2, local.rest, NOW);
+    const before = await storedWeek();
+
+    expect(await runSync(db, context(server))).toMatchObject({
+      kind: 'ok',
+      pending: 0,
+      rejected: 0,
+    });
+
+    const after = (await storedWeek())!;
+    expect(after.value).not.toContain(local.training);
+    expect(after.value).not.toContain(local.rest);
+    // Non diventa più recente: contro una riga più nuova deve perdere ancora.
+    expect(after.updated_at).toBe(before!.updated_at);
+    expect(await typesOfWeek()).toEqual([
+      TRAINING,
+      REST,
+      REST,
+      TRAINING,
+      TRAINING,
+      TRAINING,
+      TRAINING,
+    ]);
+    // Mercoledì 2, nella versione di prima.
+    expect(await dayTypeFor(db, USER, '2026-12-01')).toBe(REST);
+    expect(await dayTypeFor(db, USER, '2026-12-02')).toBe(TRAINING);
+    expect(server.live('user_setting')).toEqual([expect.objectContaining({ value: after.value })]);
+  });
+
+  it('keeps the ids remembered while the week is off', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    await offlineWeek();
+    await setWeekEnabled(db, USER, false, NOW);
+
+    await runSync(db, context(server));
+    await setWeekEnabled(db, USER, true, LATER);
+
+    expect((await typesOfWeek())[1]).toBe(REST);
+  });
+
+  it('a newer week of the server wins over an older one of the phone', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    const week = [REST, TRAINING, TRAINING, REST, TRAINING, TRAINING, REST];
+    server.put('user_setting', serverWeek(week, LATER.toISOString()));
+    await offlineWeek();
+
+    expect(await runSync(db, context(server))).toMatchObject({
+      kind: 'ok',
+      pending: 0,
+      rejected: 0,
+    });
+
+    expect(await typesOfWeek()).toEqual(week);
+    expect(server.live('user_setting')).toEqual([serverWeek(week, LATER.toISOString())]);
+  });
+
+  it('an older week of the server gives way to the one set on the phone', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    server.put('user_setting', serverWeek([REST, REST, REST, REST, REST, REST, REST], EARLIER));
+    await offlineWeek();
+
+    await runSync(db, context(server));
+
+    expect(await typesOfWeek()).toEqual([
+      TRAINING,
+      REST,
+      TRAINING,
+      TRAINING,
+      TRAINING,
+      TRAINING,
+      TRAINING,
+    ]);
+  });
+
+  it('two phones: the second, set up offline, and the first agree at the end', async () => {
+    const server = fakeServer();
+    const first = db;
+    const second = openTestDatabase();
+    await initDatabase(second);
+
+    // Primo telefono: i tipi e la settimana arrivano sul server.
+    await runSync(first, context(server));
+    const [training, rest] = await trainingAndRest(first, USER, new Date(EARLIER));
+    await setWeekEnabled(first, USER, true, new Date(EARLIER));
+    await setWeekDay(first, USER, 6, rest!.id, new Date(EARLIER));
+    await runSync(first, context(server));
+
+    // Secondo: parte senza rete, con gli stessi nomi e id diversi, e una settimana più nuova.
+    db = second;
+    const local = await offlineWeek();
+    expect(local.rest).not.toBe(rest!.id);
+    expect(await runSync(second, context(server))).toMatchObject({ kind: 'ok', rejected: 0 });
+    expect(await runSync(first, context(server))).toMatchObject({ kind: 'ok', rejected: 0 });
+
+    const expected = [0, 1, 2, 3, 4, 5, 6].map((day) => (day === 1 ? rest!.id : training!.id));
+    expect(await typesOfWeek(second)).toEqual(expected);
+    expect(await typesOfWeek(first)).toEqual(expected);
+    expect(await storedWeek(first)).toEqual(await storedWeek(second));
+    expect(server.live('day_type')).toHaveLength(2);
+
+    // Da qui in poi una modifica sul primo arriva al secondo, e l'eliminazione di un tipo pure.
+    await setWeekDay(first, USER, 4, rest!.id, LATER);
+    await runSync(first, context(server));
+    await runSync(second, context(server));
+    expect((await typesOfWeek(second))[4]).toBe(rest!.id);
+    await deleteDayType(first, USER, rest!.id, LATER);
+    await runSync(first, context(server));
+    await runSync(second, context(server));
+    expect(await typesOfWeek(second)).toEqual(WEEK.map(() => training!.id));
+  });
+
+  it('a new phone gets the week with the restore', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    const week = [REST, TRAINING, null, REST, TRAINING, TRAINING, REST];
+    server.put('user_setting', serverWeek(week, T1));
+
+    await runSync(db, context(server));
+
+    expect(await typesOfWeek()).toEqual(week.map((id) => id ?? TRAINING));
+    // Un secondo giro non rimanda niente.
+    const sent = server.pushes().length;
+    await runSync(db, context(server));
+    expect(server.pushes()).toHaveLength(sent);
+  });
+
+  it('keeps a default the week uses, unless the week of the server wins', async () => {
+    for (const [updatedAt, names] of [
+      [EARLIER, ['Allenamento', 'Riposo', 'Ogni giorno', 'High']],
+      [LATER.toISOString(), ['Allenamento', 'Riposo', 'High']],
+    ] as const) {
+      db = openTestDatabase();
+      await initDatabase(db);
+      const server = fakeServer();
+      serverWithDefaults(server);
+      server.put('user_setting', serverWeek([REST, REST, REST, REST, REST, REST, REST], updatedAt));
+      const { types } = await offlineDefaults();
+      const high = await addDayType(db, USER, 'High', NOW);
+      await setWeekEnabled(db, USER, true, NOW);
+      await setWeekDay(db, USER, 5, high.id, NOW);
+
+      expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', rejected: 0 });
+
+      expect((await ensureDayTypes(db, USER, NOW)).map((type) => type.name)).toEqual(names);
+      expect((await typesOfWeek())[0]).toBe(names.length === 4 ? types[0]!.id : REST);
+    }
+  });
+
+  it('leaves an unreadable week alone and the week of another user untouched', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    const local = await offlineWeek();
+    const other = JSON.stringify({ versions: [{ from: '2026-12-01', days: [local.rest] }] });
+    await db.runAsync(
+      `INSERT INTO user_setting (user_id, key, value, updated_at) VALUES (?, 'week_plan', ?, ?)`,
+      OTHER,
+      other,
+      T1,
+    );
+    await db.runAsync("UPDATE user_setting SET value = '{oops' WHERE user_id = ?", USER);
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok' });
+
+    expect((await storedWeek())?.value).toBe('{oops');
+    expect(
+      await db.getFirstAsync('SELECT value FROM user_setting WHERE user_id = ?', OTHER),
+    ).toEqual({ value: other });
   });
 });
 

@@ -148,6 +148,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | RF-50 | Target di kcal, proteine, carboidrati e grassi per tipo di giornata (es. OFF, ON Upper, ON Lower, High), con nomi e numero di tipi liberi; fibre opzionali. Un account nuovo parte con un solo tipo, «Ogni giorno»; gli altri si aggiungono a mano nel Piano e, finché il tipo è uno, il selettore non compare né lì né in Oggi. Chi ha già i suoi tipi li tiene (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). | M | F1 |
 | RF-51 | Assegnazione manuale del tipo di giornata a ogni data. | M | F1 |
 | RF-52 | Ciclo ricorrente configurabile di tipi di giornata (es. un High ogni N giorni di allenamento), con modifica dei singoli giorni. | S | F1 |
+| RF-164 | Tipi di giornata assegnati ai giorni della settimana (es. ON il lunedì, OFF la domenica), facoltativo e spento di base, con almeno due tipi: ogni giorno nuovo del diario parte con il tipo del suo giorno. La scelta a mano in Oggi vince sempre per quel giorno. Cambiare o spegnere la settimana vale da oggi: i giorni passati, anche vuoti, restano com'erano (come RF-53) e un giorno già iniziato tiene il suo tipo. Il ciclo ogni N giorni resta in RF-52 (chiesto da Enrico il 21/12/2026). | S | F1 |
 | RF-53 | Storico dei target: cambiare un target non riscrive le giornate passate. | M | F1 |
 | RF-54 | Fasi della dieta (bulk, cut, mantenimento, reverse, mini-cut, diet break) con date, peso obiettivo e tasso obiettivo in kg o % a settimana. | S | F2 |
 | RF-55 | Progressione pianificata dei target dentro una fase (es. taper o reverse di N kcal ogni N settimane), applicata solo dopo conferma. | C | F2 |
@@ -155,6 +156,14 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | RF-57 | Proteine mostrate anche in g/kg di peso corporeo (sulla media mobile) e per pasto. Fatto il 23/11 solo il g/kg del giorno sulla media mobile a 7 giorni; il valore per pasto è rimandato. | S | F1 |
 | RF-58 | Limiti giornalieri opzionali per sodio, potassio e caffeina; caffeina tracciata come nutriente, anche da integratori e bevande. | S | F2 |
 | RF-59 | Colori dei macro personalizzabili, scelti per ogni macro da una tavolozza (sei tinte più il predefinito, niente colore libero; tinte di macro diversi distanti almeno ΔE 15, e nel tema scuro anche per luminosità); una tinta sotto 4,5:1 di contrasto viene corretta e lo si dice. Fatto il 28/11. | C | F1 |
+
+**Tipo di un giorno (RF-51, RF-164).** Una regola sola, uguale in Oggi, nelle voci previste e nel calendario:
+
+1. il tipo assegnato a quella data (scelto a mano, o fissato quando il giorno ha la prima voce), se esiste ancora;
+2. altrimenti, se quel giorno la settimana era accesa, il tipo del suo giorno della settimana, secondo la versione in vigore quella data;
+3. altrimenti il primo tipo. Vale anche per un giorno della settimana senza tipo o con un tipo eliminato.
+
+La settimana sta in una sola impostazione (`user_setting`, chiave `week_plan`) in JSON: `versions`, ognuna con `from` e i sette id da lunedì a domenica (`days`, null se spenta), e `last`, i giorni con cui si riaccende. Più modifiche nello stesso giorno correggono la stessa versione; un valore illeggibile vale spenta. Al ripristino gli id dei tipi uniti per nome cambiano anche lì dentro. Come ogni impostazione vince l'ultima scrittura per intero: se due telefoni senza rete cambiano la settimana, resta quella più recente, con la sua storia.
 
 ### Profilo e primo accesso
 
@@ -417,6 +426,7 @@ day_plan             id, user_id, date, day_type_id
 water_entry          id, user_id, date, ml, created_at, updated_at, deleted_at
 day_type_water       id, user_id, day_type_id, ml, updated_at, deleted_at  (uno attivo per tipo)
 user_setting         user_id, key, value, updated_at  (es. water_increments, macro_colors, appearance, plan_foods,
+                     week_plan con la storia dei giorni della settimana (RF-164),
                      piece:<food_id> con il peso di un pezzo di un generico)
 consent_record       id, user_id, purpose, policy_version, app_version, age_confirmed,
                      granted_at, revoked_at, created_at, updated_at, deleted_at

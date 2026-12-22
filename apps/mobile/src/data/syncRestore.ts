@@ -12,6 +12,7 @@
  */
 
 import { DEFAULT_DAY_TYPES, LEGACY_DAY_TYPES } from '@/domain/targets';
+import { parseWeekPlan, weekTypes } from '@/domain/weekPlan';
 
 import type { SqlDatabase, SqlSyncReader } from './sql';
 import type { Change } from './syncApi';
@@ -20,6 +21,7 @@ import { syncKey } from './syncContract';
 import type { SyncOutcome } from './syncEngine';
 import { childLinks } from './syncLinks';
 import { rowKeyOf } from './syncRows';
+import { remapWeekPlan, WEEK_PLAN_KEY, weekPlanRow } from './weekPlanSetting';
 
 /** Il primo pull riuscito per l'utente su questo telefono: '1'. */
 export const initialPullKey = (userId: string) => `initial_pull_done:${userId}`;
@@ -214,6 +216,26 @@ function pristineDefaults(locals: readonly LocalDayType[]): LocalDayType[] {
 }
 
 /**
+ * I tipi nei giorni della settimana del telefono (RF-164), se la sua riga resterà: nessuno se
+ * quella del server è più recente e la sostituirà.
+ */
+async function localWeekTypes(
+  txn: SqlDatabase,
+  userId: string,
+  incoming: readonly Change[],
+): Promise<ReadonlySet<string>> {
+  const local = await weekPlanRow(txn, userId);
+  const server = incoming.findLast(
+    ({ table, row }) =>
+      table === 'user_setting' && row.user_id === userId && row.key === WEEK_PLAN_KEY,
+  );
+  if (local === null || (server && String(server.row.updated_at) > local.updated_at)) {
+    return new Set();
+  }
+  return weekTypes(parseWeekPlan(local.value));
+}
+
+/**
  * Se uno dei tipi è stato usato: un target, dell'acqua o una voce del piano. Un giorno assegnato
  * conta solo se il telefono aveva altri tipi tra cui scegliere: con un tipo solo il selettore
  * non c'è, e l'assegnazione l'ha scritta Oggi da sé, alla prima voce del giorno (`keepDayType`).
@@ -261,10 +283,10 @@ async function dropAutomaticDays(txn: SqlDatabase, userId: string, incoming: rea
 /**
  * I tipi di giornata al primo pull, prima di `mergeByName` e nella stessa transazione. Se il
  * server ne ha già:
- * - i predefiniti del telefono mai usati si tolgono del tutto, con la loro coda: non sono mai
- *   partiti (prima del primo pull parte solo il consenso) e non devono comparire come un tipo in
- *   più. I giorni con voci che puntavano lì prendono il tipo del server, come ogni giorno senza
- *   assegnazione;
+ * - i predefiniti del telefono mai usati, neanche nei giorni della settimana (RF-164), si tolgono
+ *   del tutto, con la loro coda: non sono mai partiti (prima del primo pull parte solo il
+ *   consenso) e non devono comparire come un tipo in più. I giorni con voci che puntavano lì
+ *   prendono il tipo del server, come ogni giorno senza assegnazione;
  * - quelli usati, e quelli aggiunti a mano, restano, ma dopo i tipi del server: il primo tipo
  *   vale per i giorni senza assegnazione, e deve restare quello ripristinato.
  * Con un tipo solo sul telefono le assegnazioni dei giorni le ha scritte Oggi da sé: per le date
@@ -285,8 +307,11 @@ export async function settleDayTypes(
     userId,
   );
   const defaults = pristineDefaults(locals);
+  const inWeek = await localWeekTypes(txn, userId, incoming);
   const unused =
-    defaults.length > 0 && !(await dayTypesUsed(txn, userId, defaults, locals.length === 1))
+    defaults.length > 0 &&
+    !defaults.some((type) => inWeek.has(type.id)) &&
+    !(await dayTypesUsed(txn, userId, defaults, locals.length === 1))
       ? defaults
       : [];
   if (locals.length === 1) await dropAutomaticDays(txn, userId, incoming);
@@ -334,6 +359,8 @@ export async function settleDayTypes(
  * del telefono con il nome (senza maiuscole né spazi ai bordi) di uno attivo del server:
  * - i figli (voci, piano, target, tipi assegnati, acqua) passano all'id del server; se due
  *   figli finiscono sulla stessa chiave naturale resta il più recente (`settleMovedChild`);
+ * - gli id dentro i giorni della settimana (RF-164), che non sono una colonna, cambiano allo
+ *   stesso modo, senza rendere la riga più recente: contro una più nuova del server perde ancora;
  * - quello del telefono diventa un tombstone;
  * - tutto si accoda a mano, perché dentro `withApplying` i trigger tacciono.
  * Quelli senza corrispettivo restano e partono come nuovi. Va prima dell'applicazione perché
@@ -354,7 +381,7 @@ export async function mergeByName(
     for (const [id, row] of liveServerRows(incoming, userId, table)) {
       serverByName.set(normalName(row.name), id);
     }
-    let merged = 0;
+    const moved = new Map<string, string>();
     if (serverByName.size > 0) {
       // Pasti e tipi hanno sempre figli: voci, piano, target, acqua.
       const children = links.get(table)!;
@@ -385,10 +412,13 @@ export async function mergeByName(
           local.id,
         );
         await queueRow(txn, userId, table, rowKeyOf(table, local));
-        merged += 1;
+        moved.set(local.id, serverId);
       }
     }
-    counts.push(merged);
+    if (table === 'day_type' && (await remapWeekPlan(txn, userId, moved))) {
+      await queueRow(txn, userId, 'user_setting', rowKeyOf('user_setting', { key: WEEK_PLAN_KEY }));
+    }
+    counts.push(moved.size);
   }
   return { slots: counts[0]!, dayTypes: counts[1]! };
 }

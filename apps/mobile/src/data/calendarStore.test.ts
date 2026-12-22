@@ -27,6 +27,7 @@ import {
 import { trainingAndRest } from './testing/dayTypes';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
+import { setWeekDay, setWeekEnabled } from './weekPlanStore';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';
 const OTHER = '0195f1a2-0000-7000-8000-000000000002';
@@ -173,13 +174,13 @@ describe('monthSummary (RF-48)', () => {
     expect(on(days, '2026-12-10').targetKcal).toBeNull();
   });
 
-  it('legge il mese con una sola query', async () => {
+  it('legge il mese con una sola query, più una per i giorni della settimana', async () => {
     await setup();
     const all = vi.spyOn(db, 'getAllAsync');
     const one = vi.spyOn(db, 'getFirstAsync');
     await monthSummary(db, USER, '2026-12');
     expect(all).toHaveBeenCalledTimes(1);
-    expect(one).not.toHaveBeenCalled();
+    expect(one).toHaveBeenCalledTimes(1);
   });
 
   it('dà giorno per giorno ciò che direbbe Oggi', async () => {
@@ -208,8 +209,85 @@ describe('monthSummary (RF-48)', () => {
     // Un tipo eliminato: i suoi giorni tornano al primo, e il suo target non vale più.
     await deleteDayType(db, USER, high.id, NOW);
 
-    const days = await monthSummary(db, USER, '2026-12');
-    expect(days).toHaveLength(31);
+    const days = await sameAsToday('2026-12');
+    expect(days.some((day) => day.meals > 1)).toBe(true);
+  });
+
+  it('con i giorni della settimana dà ancora ciò che direbbe Oggi (RF-164)', async () => {
+    const { training, rest } = await setup();
+    const high = await addDayType(db, USER, 'Ricarica', NOW);
+    for (const [type, kcal] of [
+      [training, 2700],
+      [rest, 2100],
+      [high, 3300],
+    ] as const) {
+      await setTarget(db, USER, type.id, '2026-01-01', { ...FULL, kcal }, NOW);
+    }
+    const at = (day: number, month = 9) => new Date(2026, month, day, 12);
+    // Accesa il 5 ottobre, cambiata il 14, cambiata il 28 (dopo il cambio dell'ora), spenta il
+    // 12 novembre.
+    await setWeekEnabled(db, USER, true, at(5));
+    await setWeekDay(db, USER, 1, rest.id, at(5));
+    await setWeekDay(db, USER, 6, rest.id, at(5));
+    await setWeekDay(db, USER, 5, high.id, at(14));
+    await setWeekDay(db, USER, 0, rest.id, at(28));
+    await setWeekEnabled(db, USER, false, at(12, 10));
+    // Una scelta a mano, e una con un tipo che poi si elimina.
+    await setDayType(db, USER, '2026-10-20', training.id, NOW);
+    const gone = await addDayType(db, USER, 'Prova', NOW);
+    await setDayType(db, USER, '2026-10-27', gone.id, NOW);
+    await deleteDayType(db, USER, gone.id, NOW);
+
+    const october = await sameAsToday('2026-10');
+    const kcal = (date: string) => on(october, date).targetKcal;
+    expect(kcal('2026-10-04')).toBe(2700); // domenica, prima di accenderla
+    expect(kcal('2026-10-06')).toBe(2100); // martedì
+    expect(kcal('2026-10-10')).toBe(2700); // sabato, prima del cambio
+    expect(kcal('2026-10-17')).toBe(3300); // sabato, dopo
+    expect(kcal('2026-10-20')).toBe(2700); // martedì, scelto a mano
+    expect(kcal('2026-10-25')).toBe(2100); // domenica del cambio dell'ora
+    expect(kcal('2026-10-26')).toBe(2700); // lunedì, prima dell'ultimo cambio
+    expect(kcal('2026-10-27')).toBe(2100); // martedì, segnato con un tipo eliminato
+    const november = await sameAsToday('2026-11');
+    expect(on(november, '2026-11-09').targetKcal).toBe(2100); // lunedì
+    expect(on(november, '2026-11-15').targetKcal).toBe(2700); // domenica, spenta
+    await sameAsToday('2026-09');
+
+    // Un tipo della settimana eliminato vale il primo; il primo eliminato, quello che resta.
+    await deleteDayType(db, USER, high.id, NOW);
+    expect(on(await sameAsToday('2026-10'), '2026-10-17').targetKcal).toBe(2700);
+    await deleteDayType(db, USER, training.id, NOW);
+    expect(on(await sameAsToday('2026-10'), '2026-10-07').targetKcal).toBe(2100);
+  });
+
+  it('una settimana illeggibile, con buchi o con il tipo di un altro vale come in Oggi', async () => {
+    const { training, rest } = await setup();
+    const theirs = await setup(OTHER);
+    await setTarget(db, USER, training.id, '2026-01-01', FULL, NOW);
+    await setTarget(db, USER, rest.id, '2026-01-01', { ...FULL, kcal: 2100 }, NOW);
+    const version = (days: unknown) => JSON.stringify({ versions: [{ from: '2026-12-01', days }] });
+    for (const value of [
+      '{oops',
+      '[]',
+      '{"versions":["x"]}',
+      version('x'),
+      version([rest.id]),
+      version([null, rest.id, 3, theirs.rest.id, 'gone']),
+    ]) {
+      await db.runAsync(
+        `INSERT INTO user_setting (user_id, key, value, updated_at) VALUES (?, 'week_plan', ?, 'x')
+         ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value`,
+        USER,
+        value,
+      );
+      await sameAsToday('2026-12');
+    }
+  });
+
+  /** Il mese, dopo aver controllato che ogni giorno sia come lo legge Oggi. */
+  async function sameAsToday(month: string) {
+    const days = await monthSummary(db, USER, month);
+    expect(days).toHaveLength(Number(monthRange(month).last.slice(8)));
     for (const day of days) {
       const entries = await entriesForDay(db, USER, day.date);
       const total = totals(entries).energy_kcal;
@@ -222,6 +300,6 @@ describe('monthSummary (RF-48)', () => {
         kcal: { incomplete: total.incomplete },
       });
     }
-    expect(days.some((day) => day.meals > 1)).toBe(true);
-  });
+    return days;
+  }
 });
