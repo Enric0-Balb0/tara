@@ -75,11 +75,6 @@ function fakeSource(log: string[]): KeyedSource {
       log.push(`sync ${source} ${JSON.stringify(params)}`);
       return { sync: true } as T;
     },
-    async withTransactionAsync(task) {
-      log.push('BEGIN main');
-      await task();
-      log.push('COMMIT main');
-    },
   };
 }
 
@@ -89,7 +84,7 @@ describe('keyedDatabase', () => {
     expectTypeOf<SQLiteDatabase>().toExtend<KeyedConnection>();
   });
 
-  it('delega al database principale tutto tranne la transazione esclusiva', async () => {
+  it('delega al database principale tutto tranne le transazioni, che apre da sé', async () => {
     const log: string[] = [];
     let opened = 0;
     const db = keyedDatabase(fakeSource(log), {
@@ -113,11 +108,33 @@ describe('keyedDatabase', () => {
       'all A [2]',
       'first F [3]',
       'sync S [4]',
-      'BEGIN main',
+      'exec BEGIN IMMEDIATE',
       'exec IN',
-      'COMMIT main',
+      'exec COMMIT',
     ]);
     expect(opened).toBe(0);
+  });
+
+  it.each([
+    ['BEGIN IMMEDIATE', ['BEGIN IMMEDIATE'], false],
+    ['COMMIT', ['BEGIN IMMEDIATE', 'IN', 'COMMIT', 'ROLLBACK'], true],
+  ])('se %s fallisce arriva il suo errore, e la coda va avanti', async (broken, expected, ran) => {
+    const log: string[] = [];
+    let failing = true;
+    const conn = fakeConnection(log, (s) => failing && (s === broken || s === 'ROLLBACK'));
+    const db = keyedDatabase(conn, { keyPragma: null, openConnection: async () => conn });
+    let started = false;
+    const task = async () => {
+      started = true;
+      await db.execAsync('IN');
+    };
+    await expect(db.withTransactionAsync(task)).rejects.toThrow(`fallita: ${broken}`);
+    expect(log).toEqual(expected);
+    expect(started).toBe(ran);
+    failing = false;
+    log.length = 0;
+    await db.withTransactionAsync(task);
+    expect(log).toEqual(['BEGIN IMMEDIATE', 'IN', 'COMMIT']);
   });
 
   it('la transazione esclusiva gira su una connessione nuova, con la chiave per prima e poi busy_timeout', async () => {
@@ -138,7 +155,7 @@ describe('keyedDatabase', () => {
     expect(txnLog).toEqual([
       PRAGMA,
       BUSY,
-      'BEGIN',
+      'BEGIN IMMEDIATE',
       'DELETE FROM food',
       'INSERT INTO food VALUES (?) ["f1"]',
       'SELECT 1',
@@ -160,7 +177,7 @@ describe('keyedDatabase', () => {
     await db.withExclusiveTransactionAsync(async (txn) => {
       await txn.execAsync('UPDATE x SET y = 1');
     });
-    expect(txnLog).toEqual([BUSY, 'BEGIN', 'UPDATE x SET y = 1', 'COMMIT', 'close']);
+    expect(txnLog).toEqual([BUSY, 'BEGIN IMMEDIATE', 'UPDATE x SET y = 1', 'COMMIT', 'close']);
   });
 
   it("se il compito fallisce: ROLLBACK, chiusura e l'errore originale", async () => {
@@ -176,7 +193,14 @@ describe('keyedDatabase', () => {
         throw original;
       }),
     ).rejects.toBe(original);
-    expect(txnLog).toEqual([PRAGMA, BUSY, 'BEGIN', 'DELETE FROM food', 'ROLLBACK', 'close']);
+    expect(txnLog).toEqual([
+      PRAGMA,
+      BUSY,
+      'BEGIN IMMEDIATE',
+      'DELETE FROM food',
+      'ROLLBACK',
+      'close',
+    ]);
   });
 
   it("anche se ROLLBACK fallisce arriva l'errore originale, e la connessione si chiude", async () => {
@@ -192,7 +216,7 @@ describe('keyedDatabase', () => {
         throw original;
       }),
     ).rejects.toBe(original);
-    expect(txnLog).toEqual([PRAGMA, BUSY, 'BEGIN', 'ROLLBACK', 'close']);
+    expect(txnLog).toEqual([PRAGMA, BUSY, 'BEGIN IMMEDIATE', 'ROLLBACK', 'close']);
     expect(conn.closed).toBe(true);
   });
 
@@ -206,11 +230,11 @@ describe('keyedDatabase', () => {
     await expect(db.withExclusiveTransactionAsync(async () => {})).rejects.toThrow(
       'fallita: COMMIT',
     );
-    expect(txnLog).toEqual([BUSY, 'BEGIN', 'COMMIT', 'ROLLBACK', 'close']);
+    expect(txnLog).toEqual([BUSY, 'BEGIN IMMEDIATE', 'COMMIT', 'ROLLBACK', 'close']);
     expect(conn.closed).toBe(true);
   });
 
-  it('se la chiave non apre la connessione: ROLLBACK tentato, chiusura, errore', async () => {
+  it('se la chiave non apre la connessione: niente transazione, chiusura, errore', async () => {
     const txnLog: string[] = [];
     const conn = fakeConnection(txnLog, (s) => s === PRAGMA || s === 'ROLLBACK');
     const db = keyedDatabase(fakeSource([]), {
@@ -297,7 +321,7 @@ describe('keyedDatabase su file veri (node:sqlite)', () => {
   });
 
   /** Una connessione node:sqlite con la forma di quelle di expo-sqlite. */
-  function connection(path: string): KeyedConnection & Pick<KeyedSource, 'withTransactionAsync'> {
+  function connection(path: string): KeyedConnection {
     const sqlite = new DatabaseSync(path);
     open.push(sqlite);
     return {
@@ -315,16 +339,6 @@ describe('keyedDatabase su file veri (node:sqlite)', () => {
       },
       getFirstSync<T>(source: string, ...params: SqlValue[]) {
         return (sqlite.prepare(source).get(...params) as T | undefined) ?? null;
-      },
-      async withTransactionAsync(task) {
-        sqlite.exec('BEGIN');
-        try {
-          await task();
-          sqlite.exec('COMMIT');
-        } catch (error) {
-          sqlite.exec('ROLLBACK');
-          throw error;
-        }
       },
       async closeAsync() {
         sqlite.close();

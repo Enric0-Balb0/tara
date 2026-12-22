@@ -1,22 +1,27 @@
 /// <reference types="node" />
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { DatabaseSync } from 'node:sqlite';
 
+import { keyedDatabase, type KeyedConnection } from '../keyedDatabase';
 import type { SqlDatabase, SqlValue } from '../sql';
 
 /**
- * Database SQLite in memoria per i test, con la stessa interfaccia di expo-sqlite e le
- * stesse regole delle sue transazioni. Sul telefono `txn` è una connessione nuova: lì
- * foreign_keys è spento e le query sul database principale restano fuori dalla
+ * Database SQLite in memoria per i test, con la stessa interfaccia di expo-sqlite; le
+ * transazioni sono quelle vere dell'app (`keyedDatabase`). Sul telefono `txn` è una connessione
+ * nuova: lì foreign_keys è spento e le query sul database principale restano fuori dalla
  * transazione (le scritture falliscono con "database is locked"). Qui foreign_keys si
  * spegne per la durata della transazione e il database principale rifiuta ogni query
  * finché è aperta, anche le letture: più severo del telefono, mai più permissivo.
+ *
+ * Rifiuta subito anche una transazione aperta nel compito di un'altra, che sul telefono
+ * aspetterebbe per sempre (`transactions.ts`).
  */
 export function openTestDatabase(): SqlDatabase {
   const sqlite = new DatabaseSync(':memory:');
   let transactionOpen = false;
 
-  function connection(isTransaction: boolean): SqlDatabase {
+  function connection(isTransaction: boolean, close: () => void): KeyedConnection {
     const guard = () => {
       if (transactionOpen && !isTransaction) {
         throw new Error(
@@ -46,39 +51,52 @@ export function openTestDatabase(): SqlDatabase {
         guard();
         return (sqlite.prepare(source).get(...params) as T | undefined) ?? null;
       },
-      async withExclusiveTransactionAsync(task) {
-        guard();
+      async closeAsync() {
+        close();
+      },
+    };
+  }
+
+  const db = keyedDatabase(
+    connection(false, () => sqlite.close()),
+    {
+      keyPragma: null,
+      async openConnection() {
         const { foreign_keys } = sqlite.prepare('PRAGMA foreign_keys').get() as {
           foreign_keys: number;
         };
         // La pragma non ha effetto dentro una transazione: va prima di BEGIN.
         sqlite.exec('PRAGMA foreign_keys = OFF');
-        sqlite.exec('BEGIN');
         transactionOpen = true;
-        try {
-          await task(connection(true));
-          sqlite.exec('COMMIT');
-        } catch (error) {
-          sqlite.exec('ROLLBACK');
-          throw error;
-        } finally {
+        return connection(true, () => {
           transactionOpen = false;
           sqlite.exec(`PRAGMA foreign_keys = ${foreign_keys}`);
-        }
+        });
       },
-      async withTransactionAsync(task) {
-        guard();
-        sqlite.exec('BEGIN');
-        try {
-          await task();
-          sqlite.exec('COMMIT');
-        } catch (error) {
-          sqlite.exec('ROLLBACK');
-          throw error;
-        }
-      },
-    };
+    },
+  );
+
+  /** La transazione in cui gira il codice che chiama, anche dopo un `await`: solo in Node. */
+  const around = new AsyncLocalStorage<{ open: boolean }>();
+
+  /** Esegue `task` segnando la transazione; rifiuta se chi chiama è già dentro un'altra. */
+  async function notNested(open: (inside: <T>(run: () => T) => T) => Promise<void>): Promise<void> {
+    if (around.getStore()?.open) {
+      throw new Error('Transazione dentro una transazione: sul telefono non partirebbe mai');
+    }
+    const scope = { open: true };
+    try {
+      await open((run) => around.run(scope, run));
+    } finally {
+      scope.open = false;
+    }
   }
 
-  return connection(false);
+  return {
+    ...db,
+    withTransactionAsync: (task) =>
+      notNested((inside) => db.withTransactionAsync(() => inside(task))),
+    withExclusiveTransactionAsync: (task) =>
+      notNested((inside) => db.withExclusiveTransactionAsync((txn) => inside(() => task(txn)))),
+  };
 }

@@ -151,9 +151,6 @@ function fakeSource(
       log.push(source);
       return null as T | null;
     },
-    async withTransactionAsync(task) {
-      await task();
-    },
     async closeAsync() {
       log.push('close');
     },
@@ -235,13 +232,19 @@ describe('appDatabase', () => {
     const txn: string[] = [];
     const db = appDatabase(fakeSource([], null), KEY, async () => fakeConnection(txn));
     await db.withExclusiveTransactionAsync(async () => undefined);
-    expect(txn).toEqual([keyPragma(KEY), 'PRAGMA busy_timeout = 5000', 'BEGIN', 'COMMIT', 'close']);
+    expect(txn).toEqual([
+      keyPragma(KEY),
+      'PRAGMA busy_timeout = 5000',
+      'BEGIN IMMEDIATE',
+      'COMMIT',
+      'close',
+    ]);
   });
 
   it('senza chiave le transazioni esclusive non ricevono PRAGMA key', async () => {
     const txn: string[] = [];
     const db = appDatabase(fakeSource([], null), null, async () => fakeConnection(txn));
     await db.withExclusiveTransactionAsync(async () => undefined);
-    expect(txn).toEqual(['PRAGMA busy_timeout = 5000', 'BEGIN', 'COMMIT', 'close']);
+    expect(txn).toEqual(['PRAGMA busy_timeout = 5000', 'BEGIN IMMEDIATE', 'COMMIT', 'close']);
   });
 });
