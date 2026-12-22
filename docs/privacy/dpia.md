@@ -1,6 +1,6 @@
 # Valutazione d'impatto sulla protezione dei dati (DPIA): bozza
 
-Ultima revisione: 20/12/2026 (obiettivo e misure, RF-160) · Stato: **bozza**
+Ultima revisione: 22/12/2026 (dove compare il nome, RF-161); 20/12/2026 (obiettivo e misure, RF-160) · Stato: **bozza**
 
 > Bozza tecnica, non un parere legale. Va completata e riletta da un professionista prima della F5, e rifatta prima delle funzioni AI.
 
@@ -45,7 +45,7 @@ Questa revisione arriva dopo il rilascio della sincronizzazione, non prima come 
   - `app_user` contiene solo id e data del primo accesso; l'email sta solo in Supabase Auth;
   - Open Food Facts riceve solo il codice a barre;
   - log senza dati personali né IP (RNF-16);
-  - obiettivo e misure (RF-160): solo ciò che entra nella formula, chiesto una volta e saltabile; anno di nascita, non la data; il nome è facoltativo e compare solo nel Profilo. Sesso e anno di nascita serviranno anche ai LARN (RF-94, F3).
+  - obiettivo e misure (RF-160): solo ciò che entra nella formula, chiesto una volta e saltabile; anno di nascita, non la data; il nome è facoltativo e compare solo nell'app, mai nell'immagine della giornata che si condivide. Sesso e anno di nascita serviranno anche ai LARN (RF-94, F3).
 - **Conservazione:** fino a "Esci e cancella i dati da questo telefono" o all'eliminazione dell'account. Sul server fino all'eliminazione dell'account, anche dopo una revoca. Righe eliminate: 30 giorni dall'arrivo sul server, tolte alla prima sincronizzazione utile; la pulizia periodica per gli utenti inattivi arriva con il backup. Backup: non ancora attivi, al massimo 30 giorni (previsto). Traccia delle eliminazioni senza scadenza, solo id e data.
 - **Diritti:** revoca del consenso e eliminazione dell'account dall'app; rettifica direttamente nell'app; export in JSON con "Scarica i miei dati" in Profilo > Privacy e consensi (RNF-09c). Le altre richieste via email al titolare.
 - **Fornitori:** responsabili con DPA e regione UE; nessun fornitore AI per i dati degli utenti.

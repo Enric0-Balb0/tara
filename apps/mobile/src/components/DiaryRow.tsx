@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { FoodState } from '@/domain/food';
 import { formatAmount } from '@/domain/format';
 import { type Amount, amountText, spokenAmount } from '@/domain/pieces';
+import { useFoodColumn } from '@/theme/AppearanceProvider';
 import { columns, space, touch } from '@/theme/layout';
 
 import { PressableScale } from './PressableScale';
@@ -18,13 +19,14 @@ interface Props {
   /** Nel piano una quantità a pezzi non ripete i grammi: "2 uova" e basta (RF-41). */
   piecesOnly?: boolean;
   kcal: number | null;
-  protein: number | null;
+  /** I grammi del macro scelto per la seconda colonna (`useFoodColumn`). */
+  macro: number | null;
   onPress: () => void;
 }
 
 /**
- * Voce di diario registrata (docs/design.md, "Componenti"): nome, quantità, kcal e proteine
- * nelle colonne fisse, le stesse dell'intestazione del pasto. A pezzi la quantità è "2 uova",
+ * Voce di diario registrata (docs/design.md, "Componenti"): nome, quantità, kcal e il macro
+ * scelto (RF-162) nelle colonne fisse, le stesse dell'intestazione del pasto. A pezzi la quantità è "2 uova",
  * con i grammi sotto. Un tocco la modifica.
  */
 export function DiaryRow({
@@ -34,17 +36,18 @@ export function DiaryRow({
   unit,
   piecesOnly = false,
   kcal,
-  protein,
+  macro,
   onPress,
 }: Props) {
   const entry = useEntryColumns();
+  const column = useFoodColumn();
   const kcalText = formatAmount(kcal, 'kcal');
-  const proteinText = formatAmount(protein, 'macro');
+  const macroText = formatAmount(macro, 'macro');
   const spoken = [
     `${name}${state === 'cooked' ? ', cotto' : ''}`,
     spokenAmount(amount, unit),
     `${kcalText} kcal`,
-    `${proteinText} grammi di proteine`,
+    `${macroText} grammi di ${column.spoken}`,
   ].join(', ');
   return (
     <PressableScale
@@ -60,18 +63,13 @@ export function DiaryRow({
         <StateTag state={state} />
       </View>
       {/* "2 fette di pane" chiede più posto dei grammi: la colonna cresce verso il nome, così
-          kcal e proteine restano allineate. */}
+          kcal e macro restano allineate. */}
       <View style={{ minWidth: entry.weight, maxWidth: entry.weight * 2 }}>
         <TaraText variant="number" numberOfLines={amount.pieces ? 2 : 1} style={styles.number}>
           {amountText(amount, unit)}
         </TaraText>
         {amount.pieces && !piecesOnly ? (
-          <TaraText
-            variant="minimum"
-            color="textSecondary"
-            numberOfLines={1}
-            style={styles.number}
-          >
+          <TaraText variant="minimum" color="textSecondary" numberOfLines={1} style={styles.number}>
             {amountText({ ...amount, pieces: null }, unit)}
           </TaraText>
         ) : null}
@@ -86,9 +84,9 @@ export function DiaryRow({
       <TaraText
         color="textSecondary"
         numberOfLines={1}
-        style={[styles.number, { width: entry.protein }]}
+        style={[styles.number, { width: entry.macro }]}
       >
-        {proteinText}
+        {macroText}
       </TaraText>
     </PressableScale>
   );

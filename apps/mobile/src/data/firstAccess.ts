@@ -3,16 +3,16 @@
  * ogni render, i test lo provano sul database vero.
  */
 
-import { parseProfile } from '@/domain/profile';
+import { parseProfile, setupDone } from '@/domain/profile';
 
 import { PROFILE_KEY } from './profileStore';
 import type { SqlSyncReader } from './sql';
 import { initialPullDoneSync } from './syncRestore';
 
 /**
- * Se mostrare il questionario: il primo ripristino è riuscito, non c'è un profilo e nessun tipo di
- * giornata ha mai avuto un target. Sincrona, come il consenso: la guardia di `_layout.tsx` apre
- * subito la schermata giusta.
+ * Se mostrare il questionario: il primo ripristino è riuscito, nessuno l'ha finito o saltato (il
+ * solo nome non conta) e nessun tipo di giornata ha mai avuto un target. Sincrona, come il
+ * consenso: la guardia di `_layout.tsx` apre subito la schermata giusta.
  *
  * Senza rete al primo avvio no: i target potrebbero essere sul server, e qui non si saprebbe.
  */
@@ -29,7 +29,7 @@ export function firstAccessNeeded(db: SqlSyncReader, userId: string): boolean {
     PROFILE_KEY,
     userId,
   );
-  return found?.targets === 0 && parseProfile(found.profile) === null;
+  return found?.targets === 0 && !setupDone(parseProfile(found.profile));
 }
 
 export interface FirstAccessState {

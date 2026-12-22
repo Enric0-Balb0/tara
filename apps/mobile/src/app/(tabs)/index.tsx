@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+import { ProfileAvatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { CalendarSheet } from '@/components/CalendarSheet';
 import { DayGoals } from '@/components/DayGoals';
@@ -77,10 +78,12 @@ import {
   toLocalDate,
   totals,
 } from '@/domain/diary';
+import { isShown } from '@/domain/appearance';
 import { buildDayImage } from '@/domain/dayImage';
 import { type Amount, entryPieceRule } from '@/domain/pieces';
 import { movingAverage } from '@/domain/weight';
-import { radius, space, touch } from '@/theme/layout';
+import { avatarSize, radius, space, touch } from '@/theme/layout';
+import { useAppearance, useFoodColumn } from '@/theme/AppearanceProvider';
 import { useTheme } from '@/theme/useTheme';
 
 /**
@@ -97,6 +100,9 @@ export default function TodayScreen() {
   const { check: checkFirstAccess } = useFirstAccess();
   const router = useRouter();
   const { colors } = useTheme();
+  // "Personalizza" (RF-162): registrato o rimanente, righe in vista, macro accanto alle kcal.
+  const { appearance, refresh: refreshAppearance } = useAppearance();
+  const column = useFoodColumn();
   const [today, setToday] = useState(() => toLocalDate(new Date()));
   const [date, setDate] = useState(today);
   const [slots, setSlots] = useState<MealSlot[]>([]);
@@ -265,8 +271,9 @@ export default function TodayScreen() {
   useFocusEffect(
     useCallback(() => {
       refreshToday();
+      refreshAppearance();
       void load();
-    }, [load, refreshToday]),
+    }, [load, refreshAppearance, refreshToday]),
   );
   useFocusEffect(
     useCallback(() => {
@@ -278,8 +285,7 @@ export default function TodayScreen() {
   );
 
   const loadMonth = useCallback(
-    async (month: string) =>
-      userId === undefined ? [] : await monthSummary(db, userId, month),
+    async (month: string) => (userId === undefined ? [] : await monthSummary(db, userId, month)),
     [db, userId],
   );
 
@@ -515,7 +521,7 @@ export default function TodayScreen() {
               </PressableScale>
               <Link href="/profilo" asChild>
                 <PressableScale accessibilityLabel="Profilo" style={styles.iconButton}>
-                  <Icon name="profile" color="text" />
+                  <ProfileAvatar size={avatarSize.header} />
                 </PressableScale>
               </Link>
             </>
@@ -557,17 +563,21 @@ export default function TodayScreen() {
             dayTypeName={dayTypeName}
             averageKg={averageKg}
             day={loadedDate}
+            display={appearance.goals}
             onSetTargets={() => router.navigate('/piano')}
           >
-            <WaterRow
-              ml={water.ml}
-              target={water.target}
-              increments={water.increments}
-              lastAdded={water.last}
-              day={loadedDate}
-              onAdd={(ml) => void drink((owner) => addWater(db, owner, date, ml, new Date()))}
-              onUndo={() => void drink((owner) => undoLastWater(db, owner, date, new Date()))}
-            />
+            {isShown(appearance.hidden, 'water') ? (
+              <WaterRow
+                display={appearance.goals}
+                ml={water.ml}
+                target={water.target}
+                increments={water.increments}
+                lastAdded={water.last}
+                day={loadedDate}
+                onAdd={(ml) => void drink((owner) => addWater(db, owner, date, ml, new Date()))}
+                onUndo={() => void drink((owner) => undoLastWater(db, owner, date, new Date()))}
+              />
+            ) : null}
           </DayGoals>
         )}
 
@@ -595,7 +605,7 @@ export default function TodayScreen() {
               key={slot.id}
               name={slot.name}
               kcal={sum.energy_kcal}
-              protein={sum.protein_g}
+              macro={sum[column.code]}
               progress={status.progress}
               collapsed={status.complete && !opened.has(openKey)}
               onToggle={
@@ -626,7 +636,7 @@ export default function TodayScreen() {
                 amount: item,
                 unit: item.unit,
                 kcal: entryAmount(item.snapshot, 'energy_kcal', item.quantity),
-                protein: entryAmount(item.snapshot, 'protein_g', item.quantity),
+                macro: entryAmount(item.snapshot, column.code, item.quantity),
                 onConfirm: () => void confirm([item]),
                 onEdit: () => setConfirming(item),
               }))}
@@ -653,7 +663,7 @@ export default function TodayScreen() {
                     amount={entry}
                     unit={entry.unit}
                     kcal={entryAmount(entry.snapshot, 'energy_kcal', entry.quantity)}
-                    protein={entryAmount(entry.snapshot, 'protein_g', entry.quantity)}
+                    macro={entryAmount(entry.snapshot, column.code, entry.quantity)}
                     onPress={() => setEditing(entry)}
                   />
                 ),

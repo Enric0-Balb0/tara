@@ -54,8 +54,21 @@ tags:
     id: diario
 
 - tapOn: Profilo
+# In cima avatar e nome, o l'invito a sceglierli.
+- assertVisible: '.*avatar e nome'
 - assertVisible: Obiettivo e misure.*
-- assertVisible: Accesso come
+- assertVisible: Accesso come.*
+# "Personalizza" con la sua intestazione, e ritorno.
+- tapOn:
+    id: personalizza
+- extendedWaitUntil:
+    visible:
+      id: personalizza-indietro
+    timeout: 10000
+- takeScreenshot: screenshots/personalizza
+- tapOn:
+    id: personalizza-indietro
+- assertVisible: Accesso come.*
 - back
 - assertVisible:
     id: diario

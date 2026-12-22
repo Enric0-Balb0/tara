@@ -7,7 +7,13 @@
 
 import { NO_TARGET, sameTarget } from '@/domain/dayTypeForm';
 import { addDays, DEFAULT_MEAL_SLOTS, toLocalDate } from '@/domain/diary';
-import { EMPTY_PROFILE, mergeProfile, parseProfile, type Profile } from '@/domain/profile';
+import {
+  EMPTY_PROFILE,
+  mergeProfile,
+  parseProfile,
+  type Profile,
+  setupDone,
+} from '@/domain/profile';
 import { type MealCount, mealsFor } from '@/domain/profileForm';
 import type { MacroTargets } from '@/domain/targets';
 import { BACKFILL_DAYS, type WeightPoint } from '@/domain/weight';
@@ -16,6 +22,7 @@ import { archivedMealSlots, ensureMealSlots } from './diaryStore';
 import { addMealSlot, setAsideMealSlot, slotsInUse } from './mealSlotsStore';
 import { IMPLICIT_AT } from './planFoodsStore';
 import type { SqlDatabase } from './sql';
+import { stampAbove } from './syncApply';
 import { ensureDayTypes, setTarget, targetOn } from './targetsStore';
 import { weights, writeWeight } from './weightStore';
 
@@ -52,16 +59,30 @@ async function writeProfile(
 }
 
 /**
- * "Salta": segna solo quando, così il questionario non torna. Un profilo che c'è già resta com'è;
- * uno di un altro telefono non ancora arrivato vince anche se è più vecchio (`IMPLICIT_AT`). Un
- * valore illeggibile invece va sostituito davvero, anche sul server.
+ * "Salta": segna solo quando, così il questionario non torna. Un profilo già compilato resta
+ * com'è, e un nome già scritto resta con la sua data: saltare non è una scelta da far vincere, e
+ * un questionario di un altro telefono non ancora arrivato vince anche se è più vecchio
+ * (`IMPLICIT_AT`). Un valore illeggibile invece va sostituito davvero, anche sul server.
  */
 export async function skipSetup(db: SqlDatabase, userId: string, now: Date): Promise<void> {
   await db.withTransactionAsync(async () => {
-    const stored = await storedProfile(db, userId);
-    if (parseProfile(stored) !== null) return;
-    const value = mergeProfile(null, { ...EMPTY_PROFILE, done_at: now.toISOString() });
-    await writeProfile(db, userId, value, stored === null ? IMPLICIT_AT : now.toISOString());
+    const row = await db.getFirstAsync<{ value: string; updated_at: string }>(
+      'SELECT value, updated_at FROM user_setting WHERE user_id = ? AND key = ?',
+      userId,
+      PROFILE_KEY,
+    );
+    const stored = parseProfile(row?.value ?? null);
+    if (setupDone(stored)) return;
+    const value = mergeProfile(row?.value ?? null, { done_at: now.toISOString() });
+    // Un millisecondo dopo il nome: se è già sul server, a parità di istante il server terrebbe
+    // la riga senza la data e il questionario tornerebbe.
+    const at =
+      row === null
+        ? IMPLICIT_AT
+        : stored === null
+          ? now.toISOString()
+          : stampAbove(IMPLICIT_AT, row.updated_at);
+    await writeProfile(db, userId, value, at);
   });
 }
 
@@ -115,8 +136,7 @@ async function defaultMealsUnused(db: SqlDatabase, userId: string, now: Date): P
   const untouched =
     slots.length === DEFAULT_MEAL_SLOTS.length &&
     DEFAULT_MEAL_SLOTS.every(
-      ({ name, time }, index) =>
-        slots[index]?.name === name && slots[index]?.expectedTime === time,
+      ({ name, time }, index) => slots[index]?.name === name && slots[index]?.expectedTime === time,
     );
   if (!untouched || (await archivedMealSlots(db, userId)).length > 0) return false;
   return (await slotsInUse(db, userId)).size === 0;

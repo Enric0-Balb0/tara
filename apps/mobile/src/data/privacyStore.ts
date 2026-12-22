@@ -111,10 +111,13 @@ export async function exportPersonalData(
  * Con i dati se ne vanno la coda della sincronizzazione, l'origine delle righe e lo stato
  * della sync dell'utente (cursore, epoch, primo pull): al prossimo accesso il telefono
  * riscarica tutto da zero. La coda si svuota per ultima, perché togliere i valori
- * nutrizionali rimette in coda il loro alimento (trigger di `nutrient_value`).
+ * nutrizionali rimette in coda il loro alimento (trigger di `nutrient_value`). Il consenso se ne
+ * va per primo: senza, un nome che si salva da solo mentre si pulisce non si scrive più
+ * (`appearanceStore`).
  */
 export async function wipePersonalData(db: SqlDatabase, userId: string): Promise<void> {
   await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM consent_record WHERE user_id = ?', userId);
     for (const table of PERSONAL_TABLES) {
       // I valori nutrizionali vanno prima del loro alimento (chiave esterna).
       if (table === 'food') {

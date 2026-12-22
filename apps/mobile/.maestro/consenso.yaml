@@ -84,7 +84,7 @@ name: Consenso ai dati di salute
     id: privacy-consensi
 - assertVisible:
     id: stato-consenso
-- assertVisible: Informativa versione 2026-12-20
+- assertVisible: Informativa versione 2026-12-22
 - assertVisible: Scarica i miei dati
 - assertVisible: 'Dati sul telefono: cifrati'
 - takeScreenshot: screenshots/privacy

@@ -9,7 +9,7 @@ export const radius = { label: 4, field: 10, key: 12, button: 14, panel: 16, she
 export const touch = { min: 44, key: 54, primary: 52 } as const;
 
 /** Colonne delle righe, uguali in ogni lista: il nome prende lo spazio che resta. */
-export const columns = { weight: 56, kcal: 44, protein: 44, gap: 8 } as const;
+export const columns = { weight: 56, kcal: 44, macro: 44, gap: 8 } as const;
 
 /**
  * Righe degli obiettivi di Oggi: etichetta del macro a larghezza fissa, barra sottile che prende
@@ -23,6 +23,9 @@ export const goals = { label: 92, value: 84, gap: 8 } as const;
  * non si toccano (i tocchi, l'acqua e l'invito al Piano, restano da 44 con hitSlop).
  */
 export const goalsCard = { rowGap: 10, paddingTop: 12, paddingBottom: 14 } as const;
+
+/** Diametro degli avatar: intestazione di Oggi, scelta, in cima al Profilo, anteprima. */
+export const avatarSize = { header: 28, option: 48, profile: 72, preview: 96 } as const;
 
 /** Larghezza minima di un campo dei target nel Piano, con il testo non ingrandito. */
 export const targetField = 88;
@@ -39,20 +42,20 @@ export function goalColumns(fontScale: number): { label: number; value: number }
 }
 
 /**
- * Le colonne di peso, kcal e proteine con il testo ingrandito dal telefono, una sola fonte per
+ * Le colonne di peso, kcal e macro (RF-162) con il testo ingrandito dal telefono, una sola fonte per
  * voci, voci previste, totali e legenda del pasto: crescono con il testo fino al 130%, sulla
  * griglia da 4, così "1250 g", "1250" e "125,5" non si tagliano mai. Lo spazio resta 8.
  */
 export function entryColumns(fontScale: number): {
   weight: number;
   kcal: number;
-  protein: number;
+  macro: number;
   gap: number;
 } {
   return {
     weight: grown(columns.weight, fontScale),
     kcal: grown(columns.kcal, fontScale),
-    protein: grown(columns.protein, fontScale),
+    macro: grown(columns.macro, fontScale),
     gap: columns.gap,
   };
 }

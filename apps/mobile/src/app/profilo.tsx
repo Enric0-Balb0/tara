@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
@@ -19,7 +20,8 @@ import { WIPE_PROMPT } from '@/domain/privacyPrompts';
 import { type Profile, profileSummary } from '@/domain/profile';
 import { CIQUAL_ATTRIBUTION } from '@/domain/sources';
 import { describeSync } from '@/domain/syncText';
-import { radius, space, touch } from '@/theme/layout';
+import { useAppearance } from '@/theme/AppearanceProvider';
+import { avatarSize, radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 export default function ProfileScreen() {
@@ -29,18 +31,22 @@ export default function ProfileScreen() {
   const db = useDatabase();
   const { session, signOut } = useSession();
   const userId = session?.user.id;
+  const { appearance, name, refresh: refreshAppearance } = useAppearance();
   const [profile, setProfile] = useState<Profile | null>(null);
   const sync = useSync();
   const syncText = describeSync(sync.state, new Date());
   const [measuring, setMeasuring] = useState(false);
   const [wiping, setWiping] = useState(false);
   const status = describeCatalog(catalog.info, catalog.last, catalog.syncing);
+  // Il nome è quello dell'aspetto: appena cambiato in "Avatar e nome" può non essere ancora scritto.
+  const summary = profileSummary(profile && { ...profile, name });
   const rowStyle = [styles.row, { backgroundColor: colors.surface, borderColor: colors.border }];
 
   // Si rilegge tornando qui, per esempio dopo "Obiettivo e misure".
   useFocusEffect(
     useCallback(() => {
       if (userId === undefined) return;
+      refreshAppearance();
       let active = true;
       savedProfile(db, userId)
         .then((saved) => active && setProfile(saved))
@@ -48,7 +54,7 @@ export default function ProfileScreen() {
       return () => {
         active = false;
       };
-    }, [db, userId]),
+    }, [db, refreshAppearance, userId]),
   );
 
   // Un'uscita non riuscita lo dice, distinguendo la pulizia dall'uscita (session.ts).
@@ -99,6 +105,32 @@ export default function ProfileScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.screen}
     >
+      <PressableScale
+        testID="avatar-profilo"
+        onPress={() => router.push('/avatar')}
+        accessibilityLabel={name === null ? 'Scegli avatar e nome' : `${name}, avatar e nome`}
+        accessibilityHint="Cambia l’avatar e il nome"
+        style={styles.identity}
+      >
+        <Avatar
+          avatar={appearance.avatar}
+          color={appearance.avatar_color}
+          name={name}
+          size={avatarSize.profile}
+        />
+        <View style={styles.identityText}>
+          {/* Un nome lungo si rimpicciolisce, non si spezza a metà parola. */}
+          {name === null ? null : (
+            <TaraText variant="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              {name}
+            </TaraText>
+          )}
+          <TaraText color="textSecondary">
+            {name === null ? 'Scegli avatar e nome' : 'Cambia avatar e nome'}
+          </TaraText>
+        </View>
+      </PressableScale>
+
       <View style={styles.section}>
         <TaraText variant="minimum" color="textSecondary">
           Dieta
@@ -106,24 +138,35 @@ export default function ProfileScreen() {
         <PressableScale
           testID="obiettivo-e-misure"
           onPress={() => router.push('/obiettivo-e-misure')}
-          accessibilityLabel={`Obiettivo e misure: ${profileSummary(profile)}`}
+          accessibilityLabel={`Obiettivo e misure: ${summary}`}
           style={rowStyle}
         >
           <View style={styles.rowText}>
             <TaraText>Obiettivo e misure</TaraText>
             <TaraText variant="caption" color="textSecondary" numberOfLines={1}>
-              {profileSummary(profile)}
+              {summary}
             </TaraText>
           </View>
           <Icon name="chevronRight" color="textSecondary" />
         </PressableScale>
+      </View>
+
+      <View style={styles.section}>
+        <TaraText variant="minimum" color="textSecondary">
+          App
+        </TaraText>
         <PressableScale
-          testID="colori-macro"
-          onPress={() => router.push('/colori')}
-          accessibilityLabel="Colori dei macro"
+          testID="personalizza"
+          onPress={() => router.push('/personalizza')}
+          accessibilityLabel="Personalizza: tema, colori e che cosa mostra Oggi"
           style={rowStyle}
         >
-          <TaraText>Colori dei macro</TaraText>
+          <View style={styles.rowText}>
+            <TaraText>Personalizza</TaraText>
+            <TaraText variant="caption" color="textSecondary" numberOfLines={1}>
+              Tema, colori e che cosa mostra Oggi
+            </TaraText>
+          </View>
           <Icon name="chevronRight" color="textSecondary" />
         </PressableScale>
       </View>
@@ -236,6 +279,8 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   screen: { flexGrow: 1, padding: space.l },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: space.l },
+  identityText: { flex: 1, minWidth: 0, gap: space.xs },
   rowText: { flex: 1, gap: space.xs, paddingVertical: space.s },
   section: { gap: space.s, marginTop: space.l },
   panel: {

@@ -172,6 +172,18 @@ describe('controller dei colori dei macro', () => {
     expect(controller.choice()).toEqual({ protein: 'rosa' });
   });
 
+  it('dopo un giro di sync mostra i colori scelti su un altro telefono', async () => {
+    const { controller, reads } = setup();
+    void controller.setUser(A);
+    reads[0]?.done.resolve({ protein: 'fucsia' });
+    await settle();
+    void controller.refresh();
+    await settle();
+    reads[1]?.done.resolve({ protein: 'rosa' });
+    await settle();
+    expect(controller.choice()).toEqual({ protein: 'rosa' });
+  });
+
   it('una lettura fallita di un account che non c’è più non si segnala', async () => {
     const { controller, reads, errors } = setup();
     void controller.setUser(A);

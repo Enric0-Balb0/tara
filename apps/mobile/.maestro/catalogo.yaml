@@ -14,6 +14,11 @@ tags:
       id: diario
     timeout: 30000
 - tapOn: Profilo
+# Il profilo scorre: gli strumenti di sviluppo stanno in fondo.
+- scrollUntilVisible:
+    element:
+      id: svuota-catalogo
+    direction: DOWN
 # Il primo download comprende circa 3500 alimenti: si aspetta con calma.
 - extendedWaitUntil:
     visible: 'Scaricato il .*'

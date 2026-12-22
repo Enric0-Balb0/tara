@@ -10,8 +10,9 @@ import type { SqlDatabase } from './sql';
 const KEY = 'plan_foods';
 
 /**
- * L'istante di una scelta implicita (`keepPlanFoods`, `skipSetup`): il più vecchio possibile, così perde
- * contro qualunque scelta vera, anche fatta prima su un altro telefono e non ancora arrivata. Il
+ * L'istante di una scelta implicita (`keepPlanFoods`, `skipSetup`) o fatta prima del primo
+ * ripristino (nome e aspetto, `changeSetting` in `appearanceStore`): il più vecchio possibile, così
+ * perde contro qualunque scelta vera, anche fatta prima su un altro telefono e non ancora arrivata. Il
  * contratto lo ammette (il server rifiuta solo gli istanti nel futuro e non purga mai
  * `user_setting`), e la coda di invio usa un istante suo.
  */

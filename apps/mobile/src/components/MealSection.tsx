@@ -19,7 +19,8 @@ const ACTION_ICON = 18;
 interface Props {
   name: string;
   kcal: Total;
-  protein: Total;
+  /** Il totale del macro della seconda colonna (`useFoodColumn`). */
+  macro: Total;
   /** Le voci registrate del pasto con la loro chiave (l'id della voce). */
   entries: readonly { key: string; row: ReactNode }[];
   /** Le voci previste dal piano non ancora confermate (RF-130). */
@@ -42,7 +43,7 @@ interface Props {
 /**
  * Un pasto (docs/design.md, "Intestazione del pasto"): nome e avanzamento sul piano con la
  * legenda delle colonne a destra, le voci in griglia con separatori sottili, le voci previste
- * tratteggiate, con due o più voci la riga "Totale" nelle colonne di kcal e proteine, e in
+ * tratteggiate, con due o più voci la riga "Totale" nelle colonne di kcal e macro, e in
  * fondo le azioni con "Aggiungi" sempre a destra. Un pasto vuoto sta in una riga (con il testo
  * grande le azioni vanno sotto, il nome resta intero); uno tutto da piano in un contenitore
  * tratteggiato con "Registra come da piano"; uno completo come da piano si chiude in una riga.
@@ -50,7 +51,7 @@ interface Props {
 export function MealSection({
   name,
   kcal,
-  protein,
+  macro,
   entries,
   planned = [],
   progress = null,
@@ -108,11 +109,7 @@ export function MealSection({
   );
   const title = renderTitle(styles.name);
   const addButton = onAdd ? (
-    <PressableScale
-      onPress={onAdd}
-      accessibilityLabel={`Aggiungi a ${name}`}
-      style={styles.action}
-    >
+    <PressableScale onPress={onAdd} accessibilityLabel={`Aggiungi a ${name}`} style={styles.action}>
       <Icon name="plus" color="textSecondary" size={ACTION_ICON} />
       <TaraText color="textSecondary">Aggiungi</TaraText>
     </PressableScale>
@@ -187,7 +184,7 @@ export function MealSection({
 
       {/* Con una voce sola il totale ripeterebbe la riga: compare da due voci in su,
           subito sotto le voci che somma (le previste non contano). */}
-      {entries.length > 1 ? <MealTotals name={name} kcal={kcal} protein={protein} /> : null}
+      {entries.length > 1 ? <MealTotals name={name} kcal={kcal} macro={macro} /> : null}
 
       {allPlanned ? (
         <View style={[styles.plannedBox, { borderColor: colors.borderStrong }]}>

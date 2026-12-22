@@ -161,6 +161,8 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
 | RF-160 | Primo accesso guidato in tre schermate, saltabili: obiettivo (Cut, Mantenimento, Bulk) e nome facoltativo; sesso per il calcolo, età, altezza, peso, allenamenti a settimana e pasti al giorno; target proposti, da usare o da modificare nel Piano. Compare una volta sola, a chi non ha ancora un target, e solo dopo che il primo ripristino è riuscito: chi parte senza rete lo vede al primo avvio successivo. Si rifà dal Profilo, «Obiettivo e misure», dove si possono anche salvare solo le misure senza toccare i target (approvato da Enrico il 20/12/2026). | M | F1 |
+| RF-161 | Avatar: dodici soggetti disegnati (disco, bilanciere, manubrio, kettlebell, bilancia, peso, shaker, fiamma, pancake, uovo, banana, avocado) o le iniziali del nome, su sei fondi. Niente foto. Sta nel Profilo e in Oggi al posto dell'icona del Profilo; senza una scelta ci sono le iniziali, e senza nome l'icona. Il nome è quello del primo accesso (RF-160) e si cambia anche qui. Mai nell'immagine della giornata (RF-47). | S | F1 |
+| RF-162 | «Personalizza», dal Profilo: avatar e nome; tema come il telefono (predefinito), scuro o chiaro; colori dei macro (RF-59); in Oggi, obiettivi come «Registrato» (predefinito) o «Rimanente», riga dell'acqua nascosta o no (dati e obiettivo restano), e macro accanto alle kcal negli elenchi di alimenti (proteine, carboidrati o grassi). Un'anteprima con i componenti veri mostra subito l'effetto. Le scelte seguono l'account e si sincronizzano. | S | F1 |
 
 **Calcolo dei target proposti (RF-160).** È una stima fatta sul telefono, che l'utente conferma o cambia:
 
@@ -171,6 +173,8 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 - Limiti: età 18–100 anni, altezza 120–230 cm, peso 30–300 kg.
 
 **Dati del profilo (RF-160).** Nome, obiettivo, sesso, anno di nascita (ricavato dall'età), altezza e allenamenti stanno in una sola impostazione (`user_setting`, chiave `profile`); il peso è la pesata di oggi (RF-70). Chi salta ha solo la data. I pasti si cambiano solo al primo accesso, se sono ancora i predefiniti e nessuno è stato usato; quelli in meno si archiviano (RF-40).
+
+**Dati dell'aspetto (RF-161, RF-162).** Una sola impostazione (`user_setting`, chiave `appearance`) in JSON: `{avatar, avatar_color, theme, goals, hidden, column}`. Un valore sconosciuto vale il predefinito e un campo sconosciuto si conserva, così convivono versioni diverse dell'app. Il nome resta in `profile`: cambiarlo non fa saltare né tornare il primo accesso.
 
 ### Acqua
 
@@ -403,7 +407,7 @@ day_type_target      id, day_type_id, valid_from, kcal, protein_g, carbs_g, fat_
 day_plan             id, user_id, date, day_type_id
 water_entry          id, user_id, date, ml, created_at, updated_at, deleted_at
 day_type_water       id, user_id, day_type_id, ml, updated_at, deleted_at  (uno attivo per tipo)
-user_setting         user_id, key, value, updated_at  (es. water_increments, macro_colors, plan_foods,
+user_setting         user_id, key, value, updated_at  (es. water_increments, macro_colors, appearance, plan_foods,
                      piece:<food_id> con il peso di un pezzo di un generico)
 consent_record       id, user_id, purpose, policy_version, app_version, age_confirmed,
                      granted_at, revoked_at, created_at, updated_at, deleted_at

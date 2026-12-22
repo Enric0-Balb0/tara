@@ -397,7 +397,8 @@ export async function syncWithConsent(
   ctx: SyncContext,
   policyVersion: string = CURRENT_POLICY_VERSION,
 ): Promise<SyncOutcome> {
-  if (!needsConsent(latestConsent(db, ctx.userId), policyVersion)) return runSync(db, ctx);
+  const consent = latestConsent(db, ctx.userId, policyVersion);
+  if (!needsConsent(consent, policyVersion)) return runSync(db, ctx);
   const pushed = await pushConsent(db, ctx.userId, roundAuth(ctx), {
     ...apiOptions(ctx),
     now: ctx.now(),

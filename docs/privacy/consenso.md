@@ -1,10 +1,14 @@
 # Testo del consenso
 
-Versione dell'informativa: 2026-12-20 (`CURRENT_POLICY_VERSION` in `apps/mobile/src/domain/consent.ts`).
+Versione dell'informativa: 2026-12-22 (`CURRENT_POLICY_VERSION` in `apps/mobile/src/domain/consent.ts`).
 
 ## Quando compare
 
 Dopo l'accesso, prima di qualsiasi altra schermata, se l'utente non ha un consenso valido: nessun consenso, consenso revocato o dato a una versione diversa dell'informativa (`needsConsent`). Finché manca, nessuna tab è raggiungibile: dalla schermata del consenso si può solo acconsentire, uscire o aprire "Scarica o elimina i dati".
+
+Con più righe vale quella attiva per la versione corrente, in qualunque ordine siano arrivate (`latestConsent`): su un telefono nuovo i consensi vecchi arrivano dal server dopo quello appena dato, e non devono prenderne il posto. La revoca segna tutte le righe attive che il telefono conosce e vale anche per quelle date prima su un altro telefono e non ancora arrivate: una riga con una revoca successiva non conta. L'altro telefono si ferma quando riceve la revoca, non prima. Il confronto usa le ore dei telefoni; `created_at` di un consenso nuovo non viene mai prima dell'ultima revoca nota, `granted_at` resta l'ora letta sul telefono.
+
+Limiti noti con più telefoni, da correggere insieme al server: una revoca su una riga già revocata altrove viene rifiutata e non arriva agli altri; al primo giro di un telefono nuovo i dati in attesa partono anche se quel giro ha appena portato una revoca; se la revoca ha chiuso tutte le righe, sull'altro telefono la sincronizzazione si ferma ma la schermata del consenso non torna da sola.
 
 ## Schermata "I tuoi dati"
 

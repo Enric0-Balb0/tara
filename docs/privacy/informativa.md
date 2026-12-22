@@ -1,4 +1,4 @@
-Versione: 2026-12-20
+Versione: 2026-12-22
 
 > Bozza scritta per un'app personale, non un parere legale: va riletta da un professionista prima di aprire Tara a persone diverse dallo sviluppatore o di pubblicarla sugli store.
 
@@ -24,7 +24,7 @@ Per qualsiasi domanda sui tuoi dati, o per esercitare i tuoi diritti, scrivi al 
 - le ricette, i pasti salvati, gli alimenti personali e i preferiti, che possono rivelare abitudini o scelte alimentari legate alla salute o alle convinzioni;
 - le impostazioni dell'app (per esempio gli incrementi dell'acqua e i pasti della giornata).
 
-**Il nome.** Puoi dire a Tara come ti chiami: è facoltativo, compare solo nel tuo Profilo e si conserva come le altre impostazioni.
+**Il nome.** Puoi dire a Tara come ti chiami: è facoltativo, compare solo nell'app, mai nell'immagine della giornata che condividi, e si conserva come le altre impostazioni.
 
 **Dati dell'account.** L'indirizzo email con cui accedi, un identificativo dell'utente (pseudonimo) con la data del primo accesso e i token della sessione, che restano sul telefono finché non esci. Se elimini l'account, sul server restano solo l'identificativo pseudonimo e la data dell'eliminazione (sezione 7).
 
