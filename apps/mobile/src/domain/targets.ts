@@ -82,6 +82,16 @@ export function remaining(target: number | null, logged: number): number | null 
   return target === null ? null : target - logged;
 }
 
+/**
+ * Quanto manca come lo scrive "Rimanente", all'unità: prima si arrotonda, perché conta il numero
+ * che si vede e non mezzo grammo in più. Zero o meno: raggiunto.
+ */
+export function roundedLeft(target: number, logged: number): number {
+  // toPrecision toglie l'errore binario, che cambia con l'ordine in cui si è sommato: a mezzo
+  // grammo esatto il database e Oggi direbbero due cose diverse.
+  return Math.round(Number((target - logged).toPrecision(12)));
+}
+
 /** "mancano 1350" o "oltre di 20"; null senza target. */
 export function remainingText(left: number | null, kind: AmountKind): string | null {
   if (left === null) return null;

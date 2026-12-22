@@ -80,6 +80,11 @@ name: Consenso ai dati di salute
 
 # Profilo, Privacy e consensi: lo stato e la revoca.
 - tapOn: Profilo
+- scrollUntilVisible:
+    element:
+      id: privacy-consensi
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: privacy-consensi
 - assertVisible:

@@ -7,8 +7,8 @@
 import type { GoalDisplay } from './appearance';
 import { formatTotal, type Total } from './diary';
 import { formatAmount } from './format';
-import { goalFigures, remaining, remainingText } from './targets';
-import { formatLitres, waterFigures, waterText } from './water';
+import { goalFigures, remaining, remainingText, roundedLeft } from './targets';
+import { formatLitres, waterFigures, waterLeft, waterText } from './water';
 
 export interface GoalText {
   /** In evidenza: "49" o "191". */
@@ -37,8 +37,7 @@ export function macroGoal(display: GoalDisplay, logged: Total, target: number | 
       spoken: `${formatAmount(logged.amount, 'grams')} di ${targetText ?? '–'} grammi`,
     };
   }
-  // Prima si arrotonda: conta il numero che si vede, non mezzo grammo in più.
-  const left = Math.round(target - logged.amount);
+  const left = roundedLeft(target, logged.amount);
   const goal = formatAmount(target, 'grams');
   const amount = formatAmount(Math.abs(left), 'grams');
   const { sign, spoken } = bound(logged.incomplete, left < 0);
@@ -89,7 +88,7 @@ export function kcalGoal(
       left !== null && left < 0,
     );
   }
-  const left = Math.round(target - logged.amount);
+  const left = roundedLeft(target, logged.amount);
   const goal = formatAmount(target, 'kcal');
   const amount = formatAmount(Math.abs(left), 'kcal');
   const { sign, spoken } = bound(logged.incomplete, left < 0);
@@ -114,8 +113,7 @@ export function waterGoal(display: GoalDisplay, ml: number, target: number | nul
   if (display === 'logged' || target === null) {
     return { ...waterFigures(ml, target), spoken: waterText(ml, target) };
   }
-  // Ai 10 ml, come si scrive: "+0,0 l" non vorrebbe dire niente.
-  const left = Math.round((target - ml) / 10) * 10;
+  const left = waterLeft(target, ml);
   const { value } = waterFigures(Math.abs(left), null);
   const spoken = `${formatLitres(Math.abs(left))} litri`;
   const goal = formatLitres(target);

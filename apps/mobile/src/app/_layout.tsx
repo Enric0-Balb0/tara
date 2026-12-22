@@ -93,6 +93,7 @@ function Screens() {
         <Stack.Screen name="avatar" options={{ headerShown: false }} />
         <Stack.Screen name="personalizza" options={{ headerShown: false }} />
         <Stack.Screen name="colori" options={{ headerShown: false }} />
+        <Stack.Screen name="traguardi" options={{ headerShown: false }} />
         <Stack.Screen name="cerca" options={{ title: 'Cerca un alimento' }} />
         <Stack.Screen name="alimento/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="nuovo-alimento" options={{ headerShown: false }} />

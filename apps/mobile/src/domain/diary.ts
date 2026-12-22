@@ -93,10 +93,16 @@ export function dayLabel(date: string): string {
   return `${WEEKDAYS[parsed.getUTCDay()] ?? ''} ${parsed.getUTCDate()} ${MONTHS[parsed.getUTCMonth()] ?? ''}`;
 }
 
+/** Il giorno e il nome del mese: 12 e "novembre". */
+export function dayAndMonth(date: string): { day: number; month: string } {
+  const parsed = parseDate(date);
+  return { day: parsed.getUTCDate(), month: MONTHS[parsed.getUTCMonth()] ?? '' };
+}
+
 /** "30 ott": giorno e mese in tre lettere, per i riferimenti stretti come sotto un grafico. */
 export function shortDayLabel(date: string): string {
-  const parsed = parseDate(date);
-  return `${parsed.getUTCDate()} ${(MONTHS[parsed.getUTCMonth()] ?? '').slice(0, 3)}`;
+  const { day, month } = dayAndMonth(date);
+  return `${day} ${month.slice(0, 3)}`;
 }
 
 /**
@@ -104,9 +110,7 @@ export function shortDayLabel(date: string): string {
  * settimana. Con l'elisione dell'italiano: «dell'8 marzo», «dell'11 aprile», «del 1° maggio».
  */
 export function defaultSavedMealName(slotName: string, date: string): string {
-  const parsed = parseDate(date);
-  const day = parsed.getUTCDate();
-  const month = MONTHS[parsed.getUTCMonth()] ?? '';
+  const { day, month } = dayAndMonth(date);
   const of = day === 1 ? 'del 1°' : day === 8 || day === 11 ? `dell'${day}` : `del ${day}`;
   return `${slotName} ${of} ${month}`;
 }

@@ -147,6 +147,13 @@ describe('acqua in Oggi', () => {
     });
   });
 
+  it('i due modi dicono insieme che il target è raggiunto', () => {
+    for (let ml = 1970; ml < 2005; ml += 1) {
+      const full = waterGoal('logged', ml, 2000).value === '2,0';
+      expect(waterGoal('remaining', ml, 2000).value === '0,0', `${ml} ml`).toBe(full);
+    }
+  });
+
   it('senza target si mostra il bevuto', () => {
     expect(waterGoal('remaining', 500, null)).toEqual({
       value: '0,5',

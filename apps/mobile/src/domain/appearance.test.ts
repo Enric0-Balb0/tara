@@ -29,6 +29,7 @@ describe('parseAppearance (RF-162)', () => {
       goals: 'remaining',
       hidden: ['water'],
       column: 'carbs',
+      achievements: false,
     };
     expect(parseAppearance(JSON.stringify(saved))).toEqual(saved);
   });
@@ -41,6 +42,7 @@ describe('parseAppearance (RF-162)', () => {
       goals: 'remaining',
       hidden: 'water',
       column: null,
+      achievements: 'no',
     });
     expect(parseAppearance(text)).toEqual({ ...DEFAULT_APPEARANCE, goals: 'remaining' });
   });
