@@ -100,16 +100,14 @@ describe('testo che si sta scrivendo', () => {
     expect(controller.value()).toEqual({ theme: 'scuro', avatar: 'Enrico B' });
   });
 
-  it('uscendo si scarta: dopo una pulizia non torna sul telefono', async () => {
-    const { controller, store, type, write } = setup({ [A]: {} });
+  it('un’uscita non voluta salva il testo in attesa, per chi l’ha scritto', async () => {
+    const { controller, store, type } = setup({ [A]: {} });
     void controller.setUser(A);
-    type('Enrico');
-    store.delete(A);
+    type('Marco');
     void controller.setUser(undefined);
-    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 2);
+    expect(controller.value()).toEqual({});
     await controller.flush();
-    expect(write).not.toHaveBeenCalled();
-    expect(store.has(A)).toBe(false);
+    expect(store.get(A)).toEqual({ avatar: 'Marco' });
   });
 
   it('se cambia l’account il testo va a chi l’ha scritto', async () => {

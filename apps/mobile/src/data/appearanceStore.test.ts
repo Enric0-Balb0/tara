@@ -10,7 +10,7 @@ import {
   renameProfile,
   savedPersonalization,
 } from './appearanceStore';
-import { grantConsent } from './consentStore';
+import { grantConsent, revokeConsent } from './consentStore';
 import { firstAccessNeeded } from './firstAccess';
 import { IMPLICIT_AT } from './planFoodsStore';
 import { exportPersonalData, wipePersonalData } from './privacyStore';
@@ -35,6 +35,8 @@ beforeEach(async () => {
   db = openTestDatabase();
   await initDatabase(db);
   await markRestored(db, USER, OTHER);
+  // Chi è dentro l'app ha dato il consenso: senza, nome e scelte non si scrivono.
+  await grantConsent(db, USER, NOW, null);
 });
 
 const stored = (key: string, user = USER) =>
@@ -110,7 +112,6 @@ describe('aspetto (RF-161, RF-162)', () => {
   });
 
   it('un giro di sync la manda al server, e porta quella scelta su un altro telefono', async () => {
-    await grantConsent(db, USER, NOW, null);
     await changeAppearance(db, USER, { avatar: 'uovo' }, NOW);
     const server = fakeServer();
     expect((await sync(server, NOW)).kind).toBe('ok');
@@ -188,7 +189,8 @@ describe('una sola istruzione, con json_patch', () => {
     expect(open).not.toHaveBeenCalled();
     await deviceId(db);
     const queued = await db.getAllAsync<{ rowKey: string; queuedAt: string }>(
-      'SELECT row_key AS rowKey, queued_at AS queuedAt FROM sync_outbox',
+      `SELECT row_key AS rowKey, queued_at AS queuedAt FROM sync_outbox
+       WHERE table_name = 'user_setting'`,
     );
     await Promise.all([
       ackQueued(
@@ -199,6 +201,55 @@ describe('una sola istruzione, con json_patch', () => {
       renameProfile(db, USER, 'Marco Rossi', later(1)),
     ]);
     expect(savedPersonalization(db, USER).name).toBe('Marco Rossi');
+  });
+});
+
+// L'account può essere eliminato da un altro telefono mentre qui si scrive il nome: il testo in
+// attesa si salva da solo, anche a pulizia iniziata o appena finita.
+describe('durante la pulizia', () => {
+  const left = () => db.getAllAsync('SELECT key FROM user_setting WHERE user_id = ?', USER);
+
+  it('nome e aspetto scritti in qualunque punto non restano', async () => {
+    const run = db.runAsync.bind(db);
+    let steps = 0;
+    const spy = vi.spyOn(db, 'runAsync').mockImplementation((...args) => {
+      steps += 1;
+      return run(...args);
+    });
+    await wipePersonalData(db, USER);
+    const total = steps;
+    expect(total).toBeGreaterThan(10);
+    for (let at = 0; at <= total; at += 1) {
+      await run('DELETE FROM consent_record');
+      spy.mockImplementation((...args) => run(...args));
+      await grantConsent(db, USER, NOW, null);
+      await changeAppearance(db, USER, { avatar: 'uovo' }, NOW);
+      steps = 0;
+      let writing = false;
+      const write = async () => {
+        writing = true;
+        await renameProfile(db, USER, 'Marco', NOW);
+        await changeAppearance(db, USER, { theme: 'dark' }, NOW);
+        writing = false;
+      };
+      spy.mockImplementation(async (...args) => {
+        if (!writing) {
+          if (steps === at) await write();
+          steps += 1;
+        }
+        return run(...args);
+      });
+      await wipePersonalData(db, USER);
+      if (at === total) await write();
+      expect(await left(), `prima dell'istruzione ${at} di ${total}`).toEqual([]);
+    }
+    expect(await db.getAllAsync('SELECT * FROM sync_outbox WHERE user_id = ?', USER)).toEqual([]);
+  });
+
+  it('con il consenso revocato, ma non cancellato, si salva ancora', async () => {
+    await revokeConsent(db, USER, later(1));
+    await renameProfile(db, USER, 'Marco', later(1));
+    expect(savedPersonalization(db, USER).name).toBe('Marco');
   });
 });
 

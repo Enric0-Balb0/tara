@@ -27,6 +27,7 @@ import {
   skipSetup,
 } from './profileStore';
 import { renameProfile } from './appearanceStore';
+import { grantConsent } from './consentStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import { applyRows, withApplying } from './syncApply';
@@ -186,6 +187,7 @@ describe('skipSetup', () => {
   // questionario completo, più vecchio, inviato dopo. Le sue misure non si perdono.
   it('con il solo nome perde ancora contro un questionario vero arrivato dopo', async () => {
     await db.runAsync('DELETE FROM sync_state');
+    await grantConsent(db, USER, NOW, null);
     await renameProfile(db, USER, 'Marco', NOW);
     await markRestored(db, USER);
     await skipSetup(db, USER, NOW);
@@ -204,6 +206,7 @@ describe('skipSetup', () => {
   // A parità di istante e di telefono il server risponde `stale` e rimanda la sua riga: senza un
   // istante appena più nuovo il salto sparirebbe, e il questionario tornerebbe.
   it('con il nome già inviato avanza di un soffio, così il server lo accetta', async () => {
+    await grantConsent(db, USER, NOW, null);
     await renameProfile(db, USER, 'Marco', NOW);
     await skipSetup(db, USER, new Date(NOW.getTime() + 60_000));
     expect((await stored())?.updated_at).toBe(new Date(NOW.getTime() + 1).toISOString());

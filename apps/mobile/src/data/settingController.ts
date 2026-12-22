@@ -9,9 +9,8 @@
  * - Le scritture vanno in coda, nell'ordine dei tocchi. Se una fallisce, dopo l'ultima si
  *   rilegge ciò che è salvato davvero, a meno che nel frattempo l'utente non scelga ancora.
  * - Un testo che si sta scrivendo (`saveLater`) si vede subito e si salva quando ci si ferma, o
- *   prima con `flush`. Rileggere o passare a un altro account lo salva prima. Uscendo invece si
- *   scarta: chi esce ha già lasciato la schermata, quindi l'ha salvato, e se i dati sono stati
- *   appena cancellati non deve tornarne un pezzo.
+ *   prima con `flush`. Rileggere, uscire o cambiare account lo salva prima, per chi l'ha scritto:
+ *   chi scrive decide se a quel punto si può ancora (dopo una pulizia no, `appearanceStore`).
  */
 
 /** Quanto si aspetta dopo l'ultimo tasto prima di salvare un testo. */
@@ -117,11 +116,7 @@ export function createSettingController<T>(deps: SettingDeps<T>): SettingControl
 
   return {
     setUser(next) {
-      if (next !== undefined) void flush();
-      else if (waiting !== null) {
-        clearTimeout(waiting.timer);
-        waiting = null;
-      }
+      void flush();
       generation += 1;
       if (next !== userId) show(deps.empty);
       userId = next;
