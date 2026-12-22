@@ -54,8 +54,8 @@ export async function ensureDayTypes(
   const existing = await activeDayTypes(db, userId);
   if (existing.length > 0) return existing;
   if (!(await defaultsAllowed(db, userId))) return [];
-  // Una sola istruzione atomica, come per i pasti (diaryStore): niente doppioni, niente
-  // transazione esclusiva durante il download del catalogo.
+  // Una sola istruzione atomica, come per i pasti (diaryStore): niente doppioni, e una
+  // transazione non serve.
   const rows = DEFAULT_DAY_TYPES.map((name, position) => [
     newId(now.getTime()),
     userId,

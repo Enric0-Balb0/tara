@@ -190,6 +190,28 @@ describe('le scritture tornano possibili', () => {
     expect(await left()).toMatchObject({ ml: 500 });
   });
 
+  it('se fallisce una pulizia dopo il rientro, con la prima uscita ancora appesa', async () => {
+    let release!: () => void;
+    const hanging = gate.closeWhile(async () => {
+      gate.authChanged('SIGNED_OUT', false);
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    });
+    gate.authChanged('SIGNED_IN', true);
+    await expect(leave({ clearFiles: () => Promise.reject(new Error('cache')) })).rejects.toThrow();
+    await water();
+
+    // La prima uscita, quando finisce, non riapre il cancello di una pulizia nuova.
+    await gate.closeWhile(async () => {
+      release();
+      await hanging;
+      await expectRefused();
+    });
+    await water();
+    expect(await left()).toMatchObject({ ml: 500 });
+  });
+
   it('se l’uscita finisce ma la sessione è ancora lì: l’app non resta bloccata', async () => {
     await gate.closeWhile(async () => undefined);
     await water();

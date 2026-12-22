@@ -115,7 +115,8 @@ describe('transazioni su un file in WAL, ogni connessione nel suo thread', () =>
     // Il salvataggio ha già chiesto la sua transazione.
     await pause(30);
     const reading = counter().then((n) => log.push(`lettura ${n}`));
-    await Promise.race([reading, pause(HOLD_MS)]);
+    // Se la lettura aspettasse la transazione non finirebbe mai: la ferma il limite del test.
+    await reading;
     release.fire();
     await Promise.all([catalog, saving, reading]);
     expect(log).toEqual(['lettura 0', 'catalogo', 'salvataggio']);

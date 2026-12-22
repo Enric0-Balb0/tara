@@ -36,6 +36,11 @@ export function writeGate(direct: SqlDatabase): WriteGate {
   let closed = false;
   /** La sessione è finita a cancello chiuso. */
   let left = false;
+  /**
+   * Cambia a ogni nuovo accesso: un'uscita rimasta appesa (la richiesta di rete può non finire mai)
+   * non conta più per le pulizie di chi è rientrato.
+   */
+  let epoch = 0;
 
   const check = () => {
     if (closed) throw new WritesClosedError();
@@ -64,19 +69,24 @@ export function writeGate(direct: SqlDatabase): WriteGate {
       },
     },
     async closeWhile(task) {
+      const started = epoch;
       running += 1;
       closed = true;
       try {
         return await task();
       } finally {
-        running -= 1;
-        if (running === 0 && !left) closed = false;
+        if (started === epoch) {
+          running -= 1;
+          if (running === 0 && !left) closed = false;
+        }
       }
     },
     authChanged(event, signedIn) {
       if (event === 'SIGNED_OUT') left = closed;
       else if (signedIn && left) {
         // Un accesso nuovo, non il rinnovo del token di chi sta uscendo.
+        epoch += 1;
+        running = 0;
         left = false;
         closed = false;
       }
