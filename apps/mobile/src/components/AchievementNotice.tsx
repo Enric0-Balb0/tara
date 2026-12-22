@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { type Milestone, milestoneText } from '@/domain/achievements';
+import { type Milestone, milestoneText, noticeLabels } from '@/domain/achievements';
 import { space, touch } from '@/theme/layout';
 import { plateSize } from '@/theme/plates';
 import { useTheme } from '@/theme/useTheme';
@@ -26,7 +26,7 @@ export function AchievementNotice({ milestones, hidden, onOpen, onClose }: Props
   const { colors } = useTheme();
   const last = milestones.at(-1);
   if (last === undefined) return null;
-  const texts = milestones.map(milestoneText);
+  const labels = noticeLabels(milestones);
   return (
     <View
       testID="traguardo-raggiunto"
@@ -37,13 +37,13 @@ export function AchievementNotice({ milestones, hidden, onOpen, onClose }: Props
     >
       <PressableScale
         onPress={onOpen}
-        accessibilityLabel={`Traguardo raggiunto: ${texts.join(', ')}`}
+        accessibilityLabel={labels.open}
         accessibilityHint="Apre i traguardi"
         style={styles.open}
       >
         <PlateMark milestone={last} reached size={plateSize.notice} />
         <View style={styles.text}>
-          {texts.map((text) => (
+          {milestones.map(milestoneText).map((text) => (
             <TaraText key={text} variant="bodyStrong">
               {text}
             </TaraText>
@@ -53,7 +53,7 @@ export function AchievementNotice({ milestones, hidden, onOpen, onClose }: Props
       <PressableScale
         testID="chiudi-traguardo"
         onPress={onClose}
-        accessibilityLabel="Chiudi il traguardo"
+        accessibilityLabel={labels.close}
         style={styles.close}
       >
         <Icon name="close" color="textSecondary" size={20} />

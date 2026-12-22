@@ -14,7 +14,9 @@ import {
   type TrackKey,
   trackProgress,
 } from '@/domain/achievements';
-import { toLocalDate } from '@/domain/diary';
+import { addDays, toLocalDate } from '@/domain/diary';
+import { roundedLeft } from '@/domain/targets';
+import { waterLeft } from '@/domain/water';
 
 import { firstAccessNeeded } from './firstAccess';
 import type { SqlDatabase } from './sql';
@@ -30,9 +32,6 @@ const ENTRIES = `diary_entry AS e
 /** Le proteine della voce; un valore non noto non si somma, e il totale è un minimo. */
 const PROTEIN = `coalesce(json_extract(e.nutrients_snapshot, '$.protein_g.amount'), 0)
   * e.quantity / 100`;
-
-/** Le proteine a un decimale, come le mostra Oggi: niente resti della virgola mobile. */
-const shown = (grams: number): number => Math.round(Number((grams * 10).toPrecision(12))) / 10;
 
 /** Se la giornata, con quel tipo, raggiunge il target di quel giorno. */
 type Reaches = (dayTypeId: string, date: string, amount: number) => boolean;
@@ -76,7 +75,7 @@ async function daysReached(
   return reached;
 }
 
-/** Il target di proteine valido quel giorno per il tipo (RF-53). */
+/** Il target di proteine valido quel giorno per il tipo (RF-53), raggiunto come lo dice Oggi. */
 async function proteinGoal(db: SqlDatabase, userId: string): Promise<Reaches> {
   const rows = await db.getAllAsync<{ type: string; since: string; grams: number | null }>(
     `SELECT day_type_id AS type, valid_from AS since, protein_g AS grams FROM day_type_target
@@ -85,7 +84,7 @@ async function proteinGoal(db: SqlDatabase, userId: string): Promise<Reaches> {
   );
   return (type, date, amount) => {
     const goal = rows.find((row) => row.type === type && row.since <= date)?.grams ?? 0;
-    return goal > 0 && shown(amount) >= goal;
+    return goal > 0 && roundedLeft(goal, amount) <= 0;
   };
 }
 
@@ -96,7 +95,10 @@ async function waterGoal(db: SqlDatabase, userId: string): Promise<Reaches> {
     userId,
   );
   const goals = new Map(rows.map(({ type, ml }) => [type, ml]));
-  return (type, _date, amount) => amount >= (goals.get(type) ?? Infinity);
+  return (type, _date, amount) => {
+    const goal = goals.get(type);
+    return goal !== undefined && waterLeft(goal, amount) <= 0;
+  };
 }
 
 /** Le giornate di una famiglia, fino a oggi: un giorno preparato in anticipo conta quando arriva. */
@@ -229,80 +231,98 @@ const passed = (track: TrackKey, dates: readonly string[]): number =>
   trackProgress(track, dates).reached[0]?.step ?? 0;
 
 /**
- * Se la riga è stata scritta qui: è ancora in coda, oppure l'ultima scrittura nota è di questo
- * telefono. Quelle arrivate con la sincronizzazione hanno l'origine vuota (`applyRows`).
+ * Se la riga è di questo telefono: l'ultima scrittura nota è sua, oppure non è mai partita ed è
+ * ancora in coda. Quelle arrivate con la sincronizzazione hanno l'origine vuota (`applyRows`), e
+ * correggerle qui non le rende nuove.
  */
-const writtenHere = (table: string, alias: string) => `(
+const ownRow = (table: string, alias: string) => `coalesce(
+  (SELECT o.origin_device IS (SELECT value FROM sync_state WHERE key = 'device_id')
+   FROM sync_row_origin AS o WHERE o.user_id = ${alias}.user_id
+     AND o.table_name = '${table}' AND o.row_key = json_array(${alias}.id)),
   EXISTS (SELECT 1 FROM sync_outbox AS q WHERE q.user_id = ${alias}.user_id
-            AND q.table_name = '${table}' AND q.row_key = json_array(${alias}.id))
-  OR EXISTS (SELECT 1 FROM sync_row_origin AS o WHERE o.user_id = ${alias}.user_id
-            AND o.table_name = '${table}' AND o.row_key = json_array(${alias}.id)
-            AND o.origin_device = (SELECT value FROM sync_state WHERE key = 'device_id')))`;
+            AND q.table_name = '${table}' AND q.row_key = json_array(${alias}.id)))`;
 
-interface FreshRow extends DayAmount {
-  fresh: number;
+/** Una riga delle giornate, e se Oggi la guarda per la prima volta. */
+interface CheckedRow extends DayAmount {
+  /** Scritta dopo l'ultimo controllo, o di un giorno che allora doveva ancora arrivare. */
+  unseen: number;
+  own: number;
+}
+
+/** Che cosa c'è di nuovo dall'ultimo controllo. */
+interface News {
+  /** Quante unità di ogni famiglia si devono a righe nuove di questo telefono. */
+  units: Partial<Record<TrackKey, number>>;
+  /** C'è una riga nuova, di chiunque: da adesso è vista, anche se non ha fatto contare niente. */
+  any: boolean;
 }
 
 /**
- * Quante unità di ogni famiglia si devono a gesti fatti su questo telefono dopo `since`. Per le
- * giornate guarda solo `dates`: una giornata conta se senza quei gesti non ci sarebbe.
+ * Le novità dopo `since`. Per le giornate guarda solo `dates`: una giornata conta se senza le
+ * righe nuove di qui non ci sarebbe.
  */
-async function freshUnits(
+async function newsSince(
   db: SqlDatabase,
   userId: string,
   dates: readonly string[],
   since: string,
-): Promise<Partial<Record<TrackKey, number>>> {
-  const fresh: Partial<Record<TrackKey, number>> = {};
+): Promise<News> {
+  const units: News['units'] = {};
+  const lastDay = toLocalDate(new Date(since));
   const days = JSON.stringify(dates);
-  const entries = await db.getAllAsync<FreshRow & { born: number }>(
-    `SELECT e.date, ${PROTEIN} AS amount, e.created_at > ? AS born,
-            e.updated_at > ? AND ${writtenHere('diary_entry', 'e')} AS fresh
+  const isNew = (row: CheckedRow) => row.unseen !== 0 && row.own !== 0;
+  const entries = await db.getAllAsync<CheckedRow & { born: number }>(
+    `SELECT e.date, ${PROTEIN} AS amount, ${ownRow('diary_entry', 'e')} AS own,
+            e.updated_at > ? OR e.date > ? AS unseen, e.created_at > ? OR e.date > ? AS born
      FROM ${ENTRIES}
      WHERE e.user_id = ? AND e.date IN (SELECT value FROM json_each(?)) AND e.deleted_at IS NULL`,
     since,
+    lastDay,
     since,
+    lastDay,
     userId,
     days,
   );
-  if (entries.some((row) => row.fresh)) {
-    const before = entries.filter((row) => !row.fresh);
+  if (entries.some(isNew)) {
+    const before = entries.filter((row) => !isNew(row));
     // Una quantità corretta può portare al target, ma la giornata era già registrata.
-    const known = entries.filter((row) => !row.fresh || !row.born);
-    fresh.diary = byDay(entries).length - byDay(known).length;
+    const known = entries.filter((row) => !isNew(row) || row.born === 0);
+    units.diary = byDay(entries).length - byDay(known).length;
     const goal = await proteinGoal(db, userId);
-    fresh.protein =
+    units.protein =
       (await daysReached(db, userId, byDay(entries), goal)).length -
       (await daysReached(db, userId, byDay(before), goal)).length;
   }
-  const water = await db.getAllAsync<FreshRow>(
-    `SELECT w.date, w.ml AS amount,
-            w.updated_at > ? AND ${writtenHere('water_entry', 'w')} AS fresh
+  const water = await db.getAllAsync<CheckedRow>(
+    `SELECT w.date, w.ml AS amount, ${ownRow('water_entry', 'w')} AS own,
+            w.updated_at > ? OR w.date > ? AS unseen
      FROM water_entry AS w
      WHERE w.user_id = ? AND w.date IN (SELECT value FROM json_each(?)) AND w.deleted_at IS NULL`,
     since,
+    lastDay,
     userId,
     days,
   );
-  if (water.some((row) => row.fresh)) {
-    const before = water.filter((row) => !row.fresh);
+  if (water.some(isNew)) {
+    const before = water.filter((row) => !isNew(row));
     const goal = await waterGoal(db, userId);
-    fresh.water =
+    units.water =
       (await daysReached(db, userId, byDay(water), goal)).length -
       (await daysReached(db, userId, byDay(before), goal)).length;
   }
+  let any = [...entries, ...water].some((row) => row.unseen !== 0);
   for (const track of ROW_KEYS) {
     const { table, join } = ROW_TRACKS[track];
-    const row = await db.getFirstAsync<{ count: number }>(
-      `SELECT count(*) AS count FROM ${table} AS r ${join}
-       WHERE r.user_id = ? AND r.created_at > ? AND r.deleted_at IS NULL
-         AND ${writtenHere(table, 'r')}`,
+    const row = await db.getFirstAsync<{ unseen: number; own: number }>(
+      `SELECT count(*) AS unseen, total(${ownRow(table, 'r')}) AS own FROM ${table} AS r ${join}
+       WHERE r.user_id = ? AND r.created_at > ? AND r.deleted_at IS NULL`,
       userId,
       since,
     );
-    fresh[track] = row?.count ?? 0;
+    units[track] = row?.own ?? 0;
+    any ||= (row?.unseen ?? 0) > 0;
   }
-  return fresh;
+  return { units, any };
 }
 
 function byDay(rows: readonly DayAmount[]): DayAmount[] {
@@ -313,8 +333,9 @@ function byDay(rows: readonly DayAmount[]): DayAmount[] {
 
 /**
  * I traguardi raggiunti con un gesto appena fatto su questo telefono, da dire in Oggi una volta
- * sola; `dates` sono i giorni che Oggi sta mostrando. Tace su ciò che c'era già la prima volta,
- * che arriva dal ripristino o da un altro telefono, o che dipende da un target cambiato: la
+ * sola; `dates` sono i giorni che Oggi sta mostrando, e si guardano anche quelli arrivati
+ * dall'ultima volta, che possono essere stati preparati prima. Tace su ciò che c'era già la prima
+ * volta, che arriva dal ripristino o da un altro telefono, o che dipende da un target cambiato: la
  * soglia deve stare tra quelle passate grazie alle righe nuove di qui.
  */
 export async function newMilestones(
@@ -323,32 +344,34 @@ export async function newMilestones(
   dates: readonly string[],
   now: Date,
 ): Promise<Milestone[]> {
-  // Prima del ripristino non si sa cosa c'era; il primo accesso guidato può scrivere una pesata.
-  if (!(await initialPullDone(db, userId)) || firstAccessNeeded(db, userId)) return [];
+  // Prima del ripristino non si sa cosa c'era.
+  if (!(await initialPullDone(db, userId))) return [];
   const today = toLocalDate(now);
   const told = await readTold(db, userId);
   const at = now.toISOString();
   if (told === null) {
+    // Si comincia dopo il primo accesso guidato: la pesata che scrive non è un traguardo da dire.
+    if (firstAccessNeeded(db, userId)) return [];
     const all = await achievementDates(db, userId, today);
     const steps = Object.fromEntries(TRACK_KEYS.map((track) => [track, passed(track, all[track])]));
     await writeTold(db, userId, { at, steps });
     return [];
   }
-  const past = [...new Set(dates)].filter((date) => date <= today);
-  const fresh = await freshUnits(db, userId, past, told.at);
+  const days = new Set(dates.filter((date) => date <= today));
+  let next = addDays(toLocalDate(new Date(told.at)), 1);
+  for (; next <= today; next = addDays(next, 1)) days.add(next);
+  const news = await newsSince(db, userId, [...days], told.at);
   const found: Milestone[] = [];
   const steps = { ...told.steps };
-  let touched = false;
   for (const track of TRACK_KEYS) {
-    const units = fresh[track] ?? 0;
+    const units = news.units[track] ?? 0;
     if (units === 0) continue;
-    touched = true;
     const dated = await datesOf(db, userId, track, today);
     const step = passed(track, dated);
     if (step <= (steps[track] ?? 0)) continue;
     steps[track] = step;
     if (dated.length - units < step) found.push({ track, step });
   }
-  if (touched) await writeTold(db, userId, { at, steps });
+  if (news.any) await writeTold(db, userId, { at, steps });
   return found;
 }

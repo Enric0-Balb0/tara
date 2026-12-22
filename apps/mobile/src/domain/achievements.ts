@@ -133,6 +133,14 @@ export function milestoneText({ track, step }: Milestone): string {
   return step === 1 && first !== undefined ? first : `${stepText(track, step)}${suffix}`;
 }
 
+/** Come si leggono i due tasti della riga di Oggi: insieme possono arrivarne più d'uno. */
+export function noticeLabels(milestones: readonly Milestone[]): { open: string; close: string } {
+  const texts = milestones.map(milestoneText).join(', ');
+  return milestones.length === 1
+    ? { open: `Traguardo raggiunto: ${texts}`, close: 'Chiudi il traguardo' }
+    : { open: `Traguardi raggiunti: ${texts}`, close: 'Chiudi i traguardi' };
+}
+
 /** "**37** / 100 giornate", come gli obiettivi di Oggi, e come lo legge lo schermo. */
 export function nextText(
   track: TrackKey,

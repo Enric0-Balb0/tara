@@ -4,6 +4,7 @@ import {
   ACHIEVEMENT_GROUPS,
   type AchievementDates,
   milestoneText,
+  noticeLabels,
   nextText,
   reachedDate,
   reachedSummary,
@@ -99,6 +100,18 @@ describe('testi', () => {
       [{ track: 'meals', step: 5 }, '5 pasti salvati'],
     ] as const;
     for (const [milestone, text] of texts) expect(milestoneText(milestone)).toBe(text);
+  });
+
+  it('la riga di Oggi si legge al singolare o al plurale', () => {
+    const first = { track: 'diary', step: 1 } as const;
+    expect(noticeLabels([first])).toEqual({
+      open: 'Traguardo raggiunto: Prima giornata registrata',
+      close: 'Chiudi il traguardo',
+    });
+    expect(noticeLabels([first, { track: 'weight', step: 1 }])).toEqual({
+      open: 'Traguardi raggiunti: Prima giornata registrata, Prima pesata',
+      close: 'Chiudi i traguardi',
+    });
   });
 
   it('nella schermata basta l’unità, al singolare per uno', () => {

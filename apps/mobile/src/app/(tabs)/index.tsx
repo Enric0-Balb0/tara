@@ -216,6 +216,8 @@ export default function TodayScreen() {
       const planned = foods.enabled && typeId !== undefined && date >= toLocalDate(new Date());
       const dayPlan = planned ? await planFor(db, userId, typeId) : [];
       const dayPending = planned ? await pendingPlan(db, userId, date, typeId) : [];
+      // Guarda i dati, non lo schermo: vale anche se intanto si è passati a un altro giorno.
+      checkAchievements([date, toLocalDate(new Date())]);
       if (request !== latest.current) return;
       // I pasti archiviati compaiono solo nei giorni in cui hanno voci, dopo gli attivi.
       setSlots([...activeSlots, ...archivedSlots]);
@@ -234,7 +236,6 @@ export default function TodayScreen() {
       setWater({ ml: dayWater, last: dayLast, target: dayWaterTarget, increments: steps });
       setPlan(dayPlan);
       setPending(dayPending);
-      checkAchievements([date, toLocalDate(new Date())]);
     } catch (error: unknown) {
       console.error('Diario non letto', error);
     }

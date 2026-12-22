@@ -34,6 +34,11 @@ export function waterFigures(ml: number, target: number | null): { value: string
   return goalFigures(value, target === null ? null : formatLitres(target), 'l', 'omit');
 }
 
+/** I ml che mancano, contati ai 10 ml come si scrivono i litri. Zero o meno: raggiunto. */
+export function waterLeft(target: number, ml: number): number {
+  return (Math.round(target / 10) - Math.round(ml / 10)) * 10;
+}
+
 /** La frazione del target bevuta, tra 0 e 1; 0 senza target. */
 export function waterFraction(ml: number, target: number | null): number {
   return target === null || target <= 0 ? 0 : Math.min(ml / target, 1);

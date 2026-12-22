@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TRACK_KEYS, trackProgress } from '@/domain/achievements';
 import { addDays, toLocalDate, totals } from '@/domain/diary';
+import { type GoalText, macroGoal, waterGoal } from '@/domain/goalDisplay';
 
 import { achievementDates, newMilestones, stillReached } from './achievementsStore';
 import { changeAppearance, savedPersonalization } from './appearanceStore';
@@ -19,7 +20,7 @@ import { addMealSlot } from './mealSlotsStore';
 import { exportPersonalData, wipePersonalData } from './privacyStore';
 import { skipSetup } from './profileStore';
 import { createRecipe, deleteRecipe } from './recipesStore';
-import { createSavedMeal, deleteSavedMeal } from './savedMealsStore';
+import { createSavedMeal, deleteSavedMeal, renameSavedMeal } from './savedMealsStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import { applyRows, withApplying } from './syncApply';
@@ -138,14 +139,18 @@ describe('giornate con il target di proteine', () => {
     expect((await read()).protein).toEqual(['2026-12-05']);
   });
 
-  it('confronta il numero che Oggi mostra, a un decimale', async () => {
-    await setTarget(db, USER, training.id, START, { ...TARGET, protein_g: 0.3 }, NOW);
-    // 0,1 + 0,2 in virgola mobile fa 0,30000000000000004; 0,7 di 42 g meno di 0,3.
-    await log('2026-12-05', food('a', 0.1), 100);
-    await log('2026-12-05', food('b', 0.2), 100);
-    await log('2026-12-06', food('c', 0.7), 42);
-    await log('2026-12-07', food('d', 0.24), 100);
-    expect((await read()).protein).toEqual(['2026-12-05', '2026-12-06']);
+  it('conta quando Oggi non mostra più niente da raggiungere: manca meno di mezzo grammo', async () => {
+    await setTarget(db, USER, training.id, START, TARGET, NOW);
+    const amounts = [199.4, 199.6, 200, 210];
+    const left = amounts.map((amount) => macroGoal('remaining', { amount, incomplete: false }, 200));
+    expect(left.map(({ value }) => value)).toEqual(['1', '0', '0', '+10']);
+    for (const [index, grams] of amounts.entries()) {
+      // In più voci: la somma in virgola mobile ha i suoi resti.
+      for (const part of [0.1, 0.2, grams - 0.3]) {
+        await log(addDays('2026-12-05', index), WHEY, part);
+      }
+    }
+    expect((await read()).protein).toEqual(['2026-12-06', '2026-12-07', '2026-12-08']);
   });
 });
 
@@ -158,6 +163,15 @@ describe('giornate con il target d’acqua', () => {
     await addWater(db, USER, '2026-12-06', 2000, NOW); // Allenamento, non basta
     await addWater(db, USER, '2026-12-07', 2000, NOW);
     await setDayType(db, USER, '2026-12-07', rest.id, NOW);
+    expect((await read()).water).toEqual(['2026-12-05', '2026-12-07']);
+  });
+
+  it('conta quando Oggi scrive tutto il target, ai 10 ml', async () => {
+    await setWaterTarget(db, USER, training.id, 2000, NOW);
+    expect(waterGoal('logged', 6 * 333, 2000)).toMatchObject({ value: '2,0', rest: ' / 2 l' });
+    for (let glass = 0; glass < 6; glass++) await addWater(db, USER, '2026-12-05', 333, NOW);
+    await addWater(db, USER, '2026-12-06', 1994, NOW);
+    await addWater(db, USER, '2026-12-07', 1995, NOW);
     expect((await read()).water).toEqual(['2026-12-05', '2026-12-07']);
   });
 
@@ -236,6 +250,9 @@ describe('le regole di Oggi', () => {
     return dates;
   }
 
+  /** "Rimanente" non ha più niente da mostrare: "0", "0,0" o quanto c'è in più. */
+  const done = ({ value }: GoalText) => /^(\+|0(,0)?$)/.test(value);
+
   /** Ciò che direbbe Oggi, giorno per giorno. */
   async function asToday(dates: readonly string[]) {
     const found = { diary: [] as string[], protein: [] as string[], water: [] as string[] };
@@ -244,10 +261,11 @@ describe('le regole di Oggi', () => {
       const type = (await dayTypeFor(db, USER, date))!;
       const target = (await targetOn(db, USER, type, date))?.protein_g ?? null;
       const goal = await waterTarget(db, USER, type);
-      const protein = Math.round(totals(entries).protein_g.amount * 10) / 10;
+      const protein = macroGoal('remaining', totals(entries).protein_g, target);
+      const water = waterGoal('remaining', await waterOn(db, USER, date), goal);
       if (entries.length > 0) found.diary.push(date);
-      if (entries.length > 0 && target !== null && protein >= target) found.protein.push(date);
-      if (goal !== null && (await waterOn(db, USER, date)) >= goal) found.water.push(date);
+      if (entries.length > 0 && target !== null && done(protein)) found.protein.push(date);
+      if (goal !== null && done(water)) found.water.push(date);
     }
     return found;
   }
@@ -314,6 +332,17 @@ describe('newMilestones: il segnale in Oggi', () => {
         { now },
       );
     });
+  /** Svuota la coda come dopo un giro di sync: le righe sono di `origin`, vuota se arrivate. */
+  const settle = async (origin: string) => {
+    await db.runAsync(
+      `INSERT INTO sync_row_origin (user_id, table_name, row_key, origin_device)
+       SELECT user_id, table_name, row_key, ? FROM sync_outbox WHERE user_id = ?
+       ON CONFLICT DO UPDATE SET origin_device = excluded.origin_device`,
+      origin,
+      USER,
+    );
+    await db.runAsync('DELETE FROM sync_outbox');
+  };
   const weighing = (date: string, at: Date) => ({
     id: `peso-${date}`,
     date,
@@ -391,13 +420,7 @@ describe('newMilestones: il segnale in Oggi', () => {
     );
     await createSavedMeal(db, USER, 'Pranzo', [], later(1));
     // La sincronizzazione ha già svuotato la coda: l'origine è questo telefono.
-    await db.runAsync(
-      `INSERT INTO sync_row_origin (user_id, table_name, row_key, origin_device)
-       SELECT user_id, table_name, row_key, ? FROM sync_outbox WHERE user_id = ?`,
-      await deviceId(db),
-      USER,
-    );
-    await db.runAsync('DELETE FROM sync_outbox');
+    await settle(await deviceId(db));
     expect(await check(later(2))).toEqual([
       { track: 'water', step: 5 },
       { track: 'weight', step: 1 },
@@ -454,10 +477,80 @@ describe('newMilestones: il segnale in Oggi', () => {
     expect(await check(later(4))).toEqual([]);
   });
 
-  it('un giorno futuro non dice niente', async () => {
+  it('abbassare un target non accende nemmeno ciò che Oggi aveva già guardato', async () => {
+    await setTarget(db, USER, training.id, START, TARGET, NOW);
+    await setWaterTarget(db, USER, training.id, 3000, NOW);
+    for (const date of dayRange('2026-12-10', 4)) {
+      await log(date, WHEY, 200);
+      await addWater(db, USER, date, 3000, NOW);
+    }
     await check(NOW);
-    await log('2026-12-21', WHEY, 10, later(1));
-    expect(await check(later(2), ['2026-12-21', TODAY])).toEqual([]);
+    // La prima voce conta tra le giornate registrate, le altre non bastano per niente.
+    await log(TODAY, WHEY, 100, later(1));
+    await check(later(2));
+    await log(TODAY, WHEY, 50, later(3));
+    await addWater(db, USER, TODAY, 2500, later(3));
+    expect(await check(later(4))).toEqual([]);
+    await setTarget(db, USER, training.id, TODAY, { ...TARGET, protein_g: 150 }, later(5));
+    await setWaterTarget(db, USER, training.id, 2500, later(5));
+    expect(await read()).toMatchObject({ protein: { length: 5 }, water: { length: 5 } });
+    expect(await check(later(6))).toEqual([]);
+  });
+
+  it.each([true, false])(
+    'correggere qui ciò che arriva da un altro telefono non lo rende nuovo (già visto: %s)',
+    async (seen) => {
+      await check(NOW);
+      for (const date of dayRange('2026-12-14', 6)) await log(date, WHEY, 10, later(1));
+      const entry = await log(TODAY, WHEY, 10, later(1));
+      for (const date of dayRange('2026-12-01', 10)) await setWeight(db, USER, date, 82, later(1));
+      const meal = await createSavedMeal(db, USER, 'Pranzo', [], later(1));
+      await settle('');
+      if (seen) expect(await check(later(2))).toEqual([]);
+      await updateEntryQuantity(db, USER, entry.id, { quantity: 20 }, later(3));
+      await setWeight(db, USER, '2026-12-10', 83, later(3));
+      await renameSavedMeal(db, USER, meal, 'Pranzo leggero', later(3));
+      expect(await check(later(4))).toEqual([]);
+      // Inviata, la correzione porta l'origine di questo telefono: la riga resta già vista.
+      await settle(await deviceId(db));
+      expect(await check(later(5))).toEqual([]);
+    },
+  );
+
+  describe('un giorno preparato prima', () => {
+    const tomorrow = addDays(TODAY, 1);
+    const morning = later(20 * 60);
+
+    it('non dice niente finché non arriva, poi una volta sola, qualunque cosa si faccia intanto', async () => {
+      for (const date of dayRange('2026-12-01', 6)) await log(date, WHEY, 10);
+      await check(NOW);
+      await log(tomorrow, WHEY, 10, later(1));
+      expect(await check(later(2), [tomorrow, TODAY])).toEqual([]);
+      await setWeight(db, USER, TODAY, 82, later(3));
+      expect(await check(later(4))).toEqual([{ track: 'weight', step: 1 }]);
+      expect(await check(morning, [tomorrow])).toEqual([{ track: 'diary', step: 7 }]);
+      expect(await check(later(21 * 60), [tomorrow])).toEqual([]);
+    });
+
+    it('conta anche se quel giorno Oggi non si apre', async () => {
+      for (const date of dayRange('2026-12-01', 5)) await log(date, WHEY, 10);
+      await check(NOW);
+      await log(tomorrow, WHEY, 10, later(1));
+      await log(addDays(TODAY, 2), WHEY, 10, later(1));
+      await setWeight(db, USER, TODAY, 82, later(1));
+      await check(later(2));
+      expect(await check(later(3 * 24 * 60), [addDays(TODAY, 3)])).toEqual([
+        { track: 'diary', step: 7 },
+      ]);
+    });
+
+    it('tace se l’ha preparato un altro telefono', async () => {
+      for (const date of dayRange('2026-12-01', 6)) await log(date, WHEY, 10);
+      await check(NOW);
+      await log(tomorrow, WHEY, 10, later(1));
+      await settle('');
+      expect(await check(morning, [tomorrow])).toEqual([]);
+    });
   });
 
   it('prima del ripristino e del primo accesso tace, e quello che trova dopo è già passato', async () => {
@@ -483,13 +576,15 @@ describe('newMilestones: il segnale in Oggi', () => {
     }
   });
 
-  it('senza niente di nuovo non rilegge il diario intero e non scrive', async () => {
+  it('senza niente di nuovo non rilegge il diario intero, non scrive e non ferma l’app', async () => {
     await log(TODAY, WHEY, 10);
     await check(later(1));
     const run = vi.spyOn(db, 'runAsync');
     const all = vi.spyOn(db, 'getAllAsync');
+    const sync = vi.spyOn(db, 'getFirstSync');
     expect(await check(later(2))).toEqual([]);
     expect(run).not.toHaveBeenCalled();
+    expect(sync).not.toHaveBeenCalled();
     const diary = all.mock.calls.filter(([sql]) => sql.includes('diary_entry'));
     expect(diary.length).toBeGreaterThan(0);
     for (const [sql] of diary) expect(sql).toContain('json_each');
