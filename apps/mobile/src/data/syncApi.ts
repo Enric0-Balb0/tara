@@ -52,7 +52,14 @@ export interface PullQuery {
   epoch: string;
 }
 
-type Outcome<T> = { kind: 'ok'; value: T } | { kind: 'failed'; reason: SyncFailure };
+export interface RequestFailure {
+  kind: 'failed';
+  reason: SyncFailure;
+  /** Con `consent`, le righe di consenso che il server manda insieme al 403 del pull. */
+  consent?: Change[];
+}
+
+type Outcome<T> = { kind: 'ok'; value: T } | RequestFailure;
 
 const STATUS_FAILURES: Record<number, SyncFailure> = {
   401: 'unauthorized',
@@ -96,6 +103,22 @@ function isPullPage(value: unknown): value is PullPage {
   );
 }
 
+/**
+ * Le righe `consent_record` nel corpo di un 403 (spec 6.9), e nessun'altra tabella. Undefined se
+ * il corpo non le ha (il push, un server più vecchio) o non si legge: resta un 403 senza righe.
+ */
+async function consentRows(response: Response): Promise<Change[] | undefined> {
+  try {
+    const body: unknown = await response.json();
+    if (!isRecord(body) || !Array.isArray(body.changes) || !body.changes.every(isChange)) {
+      return undefined;
+    }
+    return body.changes.filter((change) => change.table === 'consent_record');
+  } catch {
+    return undefined;
+  }
+}
+
 /** Esegue la richiesta con timeout e traduce codice e corpo; il timer copre anche la lettura. */
 async function request<T>(
   url: string,
@@ -113,6 +136,9 @@ async function request<T>(
       return { kind: 'failed', reason: 'offline' };
     }
     const mapped = STATUS_FAILURES[response.status];
+    if (mapped === 'consent') {
+      return { kind: 'failed', reason: mapped, consent: await consentRows(response) };
+    }
     if (mapped) return { kind: 'failed', reason: mapped };
     // Anche un 2xx diverso da 200 (es. 204) è `server`: il contratto prevede solo 200.
     if (response.status !== 200) return { kind: 'failed', reason: 'server' };
@@ -135,7 +161,7 @@ export async function pushChanges(
   token: string,
   body: PushBody,
   opts: SyncApiOptions,
-): Promise<{ kind: 'ok'; results: PushResult[] } | { kind: 'failed'; reason: SyncFailure }> {
+): Promise<{ kind: 'ok'; results: PushResult[] } | RequestFailure> {
   const outcome = await request(
     `${base(opts.apiUrl)}/v1/sync/push`,
     {
@@ -157,7 +183,7 @@ export async function pullChanges(
   token: string,
   query: PullQuery,
   opts: SyncApiOptions,
-): Promise<{ kind: 'ok'; page: PullPage } | { kind: 'failed'; reason: SyncFailure }> {
+): Promise<{ kind: 'ok'; page: PullPage } | RequestFailure> {
   const qs =
     `since=${encodeURIComponent(String(query.since))}` +
     `&device_id=${encodeURIComponent(query.deviceId)}` +

@@ -59,6 +59,31 @@ const codes = [
   [500, 'server'],
 ] as const;
 
+describe('consent rows of a refused pull', () => {
+  const query = { since: 7, limit: 500, deviceId: 'd', epoch: 'e' };
+  const consent = { table: 'consent_record', row: { id: 'c1' } };
+
+  it('come with the failure, and no other table ever does', async () => {
+    const changes = [consent, { table: 'food', row: { id: 'f1' } }];
+    const { fetch } = server(json(403, { detail: 'Consenso mancante', changes }));
+    expect(await pullChanges('t', query, opts(fetch))).toEqual({
+      kind: 'failed',
+      reason: 'consent',
+      consent: [consent],
+    });
+  });
+
+  it.each([
+    ['an older server', json(403, { detail: 'Consenso mancante' })],
+    ['a malformed row', json(403, { changes: [consent, { table: 'consent_record' }] })],
+    ['a body that is not JSON', async () => new Response('<html>', { status: 403 })],
+  ])('are missing with %s, and it is still a consent failure', async (_, respond) => {
+    const { fetch } = server(respond);
+    const outcome = await pullChanges('t', query, opts(fetch));
+    expect(outcome).toEqual({ kind: 'failed', reason: 'consent' });
+  });
+});
+
 describe('pushChanges', () => {
   it('sends bearer token and json body', async () => {
     const { fetch, requests } = server(json(200, pushOk));

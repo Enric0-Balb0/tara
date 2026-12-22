@@ -14,7 +14,13 @@ import { latestConsent } from './consentStore';
 import { markRecipesStale, refreshStaleRecipes } from './recipesStore';
 import { PERSONAL_TABLES } from './schema';
 import type { SqlDatabase, SqlValue } from './sql';
-import { type Change, pullChanges, type SyncApiOptions, type SyncFailure } from './syncApi';
+import {
+  type Change,
+  pullChanges,
+  type RequestFailure,
+  type SyncApiOptions,
+  type SyncFailure,
+} from './syncApi';
 import { applyRows, withApplying } from './syncApply';
 import { SYNC_TABLES, syncKey } from './syncContract';
 import {
@@ -200,7 +206,7 @@ async function removeUnsent(txn: SqlDatabase, userId: string, changes: readonly 
 type Pulled =
   | { kind: 'ok'; epoch: string; changes: Change[]; next: number }
   | { kind: 'reset'; epoch: string; newEpoch: boolean }
-  | { kind: 'failed'; reason: SyncFailure };
+  | RequestFailure;
 
 /** Tutte le pagine del pull, in memoria: si applicano dopo, insieme. */
 async function pullAll(
@@ -265,18 +271,59 @@ const apiOptions = (ctx: SyncContext): SyncApiOptions => ({
   timeoutMs: TIMEOUT_MS,
 });
 
-async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
+/**
+ * Il server ha rifiutato un invio per il consenso: chiede le righe di consenso, che viaggiano
+ * con il 403 del pull. Con modifiche in coda il giro si ferma all'invio, prima del pull, e senza
+ * questa richiesta il telefono non saprebbe mai di una revoca fatta altrove. Se intanto un
+ * consenso è tornato attivo arriva una pagina normale: non si usa, ci pensa il prossimo giro.
+ */
+async function askConsent(auth: RequestAuth, api: SyncApiOptions): Promise<Change[]> {
+  const slot = await auth();
+  if (slot === null) return [];
+  const response = await pullChanges(
+    slot.token,
+    { since: 0, limit: 1, deviceId: NIL_DEVICE, epoch: '' },
+    { ...api, timeoutMs: slot.timeoutMs },
+  );
+  return response.kind === 'failed' ? (response.consent ?? []) : [];
+}
+
+/**
+ * Applica le righe di consenso di un 403, e solo quelle: non è una pagina del pull, quindi
+ * cursore, epoch e segno del primo pull restano come sono e non si cancella niente.
+ */
+async function applyConsent(db: SqlDatabase, ctx: SyncContext, rows: Change[]): Promise<void> {
+  if (rows.length === 0 || (await ctx.getToken()) === null) return;
+  try {
+    await withApplying(db, async (txn) => {
+      await applyRows(txn, ctx.userId, rows, { now: ctx.now() });
+    });
+  } catch (error) {
+    // Il giro si ferma comunque per il consenso; le righe tornano con il prossimo 403.
+    console.error('Righe di consenso non applicate', error);
+  }
+}
+
+async function round(
+  db: SqlDatabase,
+  ctx: SyncContext,
+  consentMissing: () => boolean,
+): Promise<SyncOutcome> {
   const { userId } = ctx;
   const now = ctx.now();
   const auth = roundAuth(ctx);
   const api = apiOptions(ctx);
+  const pushFailed = async (reason: SyncFailure): Promise<SyncOutcome> => {
+    if (reason === 'consent') await applyConsent(db, ctx, await askConsent(auth, api));
+    return failed(reason);
+  };
 
   // Primo giro per l'utente su questo telefono (R14, spec 6.8): prima del pull parte solo il
   // consenso, senza il quale il server risponde 403; il resto parte dopo l'unione per nome,
   // altrimenti i predefiniti del telefono sarebbero rifiutati per il nome.
   const restored = await initialPullDone(db, userId);
   const pushFailure = await push(db, userId, auth, api, now, !restored);
-  if (pushFailure) return failed(pushFailure);
+  if (pushFailure) return pushFailed(pushFailure);
 
   // Il primo pull vuole anche le righe che questo telefono aveva inviato prima di una pulizia:
   // il server toglie l'eco solo per il device_id della richiesta.
@@ -307,7 +354,7 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
       await requeueAll(db, userId);
       // Prima del primo pull il resto aspetta comunque l'unione per nome.
       const again = await push(db, userId, auth, api, now, !restored);
-      if (again) return failed(again);
+      if (again) return pushFailed(again);
       pulled = await pullAll(auth, api, { since: 0, deviceId: device, epoch: pulled.epoch });
     } else {
       // Cursore sotto i tombstone purgati: si riscarica tutto, anche l'eco di questo telefono.
@@ -316,7 +363,10 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
     // Un altro reset dopo un pull da zero: il server non è coerente, meglio fermarsi.
     if (pulled.kind === 'reset') return failed('invalid');
   }
-  if (pulled.kind === 'failed') return pulled;
+  if (pulled.kind === 'failed') {
+    await applyConsent(db, ctx, pulled.consent ?? []);
+    return failed(pulled.reason);
+  }
 
   if ((await ctx.getToken()) === null) return failed('unauthorized');
   const { changes, next, epoch } = pulled;
@@ -348,9 +398,11 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
     return failed('invalid');
   }
   if (!restored) {
-    // Dopo l'unione: i dati del telefono, consenso escluso, partono adesso.
+    // Dopo l'unione: i dati del telefono, consenso escluso, partono adesso. Non se il pull ha
+    // appena portato una revoca: restano in coda finché non si acconsente di nuovo.
+    if (consentMissing()) return failed('consent');
     const rest = await push(db, userId, auth, api, now);
-    if (rest) return failed(rest);
+    if (rest) return pushFailed(rest);
   }
 
   try {
@@ -376,11 +428,16 @@ async function round(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
  *
  * Il primo giro dell'utente su questo telefono (il ripristino, `syncRestore`) va in un altro
  * ordine: solo il consenso, poi il pull da zero con l'eco compresa, l'unione per nome e il
- * segno `initial_pull_done` nella stessa transazione, e solo dopo l'invio del resto.
+ * segno `initial_pull_done` nella stessa transazione, e solo dopo l'invio del resto, se
+ * `consentMissing` dice che il consenso c'è ancora: il pull può aver portato una revoca.
  */
-export async function runSync(db: SqlDatabase, ctx: SyncContext): Promise<SyncOutcome> {
+export async function runSync(
+  db: SqlDatabase,
+  ctx: SyncContext,
+  consentMissing: () => boolean = () => false,
+): Promise<SyncOutcome> {
   try {
-    return await round(db, ctx);
+    return await round(db, ctx, consentMissing);
   } finally {
     await refreshStaleRecipes(db);
   }
@@ -390,15 +447,16 @@ export async function runSync(db: SqlDatabase, ctx: SyncContext): Promise<SyncOu
  * Il giro dell'app (RNF-09a, spec 6.9): senza un consenso valido su questo telefono (mai dato,
  * revocato, o per un'informativa vecchia) non scarica e non invia dati di salute, anche se il
  * server ha il consenso di un altro telefono. Invia solo le righe di consenso, così una revoca
- * arriva comunque al server, e si ferma con `consent`. Altrimenti è `runSync`.
+ * arriva comunque al server, e si ferma con `consent`. Altrimenti è `runSync`: se il consenso
+ * manca al server, il giro si ferma lo stesso e porta qui la revoca fatta altrove.
  */
 export async function syncWithConsent(
   db: SqlDatabase,
   ctx: SyncContext,
   policyVersion: string = CURRENT_POLICY_VERSION,
 ): Promise<SyncOutcome> {
-  const consent = latestConsent(db, ctx.userId, policyVersion);
-  if (!needsConsent(consent, policyVersion)) return runSync(db, ctx);
+  const missing = () => needsConsent(latestConsent(db, ctx.userId, policyVersion), policyVersion);
+  if (!missing()) return runSync(db, ctx, missing);
   const pushed = await pushConsent(db, ctx.userId, roundAuth(ctx), {
     ...apiOptions(ctx),
     now: ctx.now(),

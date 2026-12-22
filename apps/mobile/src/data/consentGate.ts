@@ -24,6 +24,20 @@ export function syncConsent(
   return { userId, latest: userId === null ? null : read(userId) };
 }
 
+/**
+ * Il consenso riletto dopo un giro di sincronizzazione, che può aver portato una revoca fatta
+ * su un altro telefono. Se non è cambiato resta lo stesso oggetto: un consenso "nuovo" fa
+ * ripartire i giri fermi per il consenso (`SyncProvider`), e si ripeterebbero all'infinito.
+ */
+export function refreshConsent(
+  state: ConsentSnapshot,
+  read: (userId: string) => ConsentRow | null,
+): ConsentSnapshot {
+  if (state.userId === null) return state;
+  const latest = read(state.userId);
+  return JSON.stringify(latest) === JSON.stringify(state.latest) ? state : { ...state, latest };
+}
+
 export type GateScreen = 'accesso' | 'consenso' | 'primo-accesso' | 'app';
 
 /**

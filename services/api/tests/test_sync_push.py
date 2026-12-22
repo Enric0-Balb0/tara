@@ -56,6 +56,7 @@ DEVICE_B = uuid.UUID("0190a3c4-0000-7000-8000-00000000000b")
 T0 = "2026-12-05T10:41:00.000Z"
 T1 = "2026-12-05T10:42:00.123Z"
 T2 = "2026-12-05T10:43:00.456Z"
+T3 = "2026-12-05T10:44:00.789Z"
 ISO_INSTANT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 URL = "/v1/sync/push"
 
@@ -254,8 +255,10 @@ def test_revocation_in_a_refused_batch_reaches_other_devices(
     assert count(session, "meal_slot", user_id=USER_ID) == 0
 
     pull: dict[str, str | int] = {"since": 1, "device_id": str(DEVICE_B)}
-    assert api.get("/v1/sync/pull", params=pull).status_code == 403
-    # Once device B gives its consent again, its next pull brings A's revocation.
+    refused = api.get("/v1/sync/pull", params=pull)
+    assert refused.status_code == 403
+    assert refused.json()["changes"] == [{"table": "consent_record", "row": revoked}]
+    # Once device B gives its consent again, its next pull brings A's revocation too.
     again = consented["consent_record"] | {"id": str(uuid.uuid4()), "updated_at": T2}
     assert push(api, [("consent_record", again)], device=DEVICE_B)[0]["status"] == "applied"
     pulled = api.get("/v1/sync/pull", params=pull).json()["changes"]
@@ -289,9 +292,34 @@ def test_consent_rows_are_append_only(
     assert (again["status"], again["row"]) == ("stale", revoked)
 
     for change in ({"revoked_at": None}, {"revoked_at": T1}, {"deleted_at": T2}):
-        result = push(api, [("consent_record", revoked | change | {"updated_at": T2})])[0]
-        assert (result["status"], result["reason"]) == ("rejected", "consent_append_only")
+        for version in (T2, T3):
+            result = push(api, [("consent_record", revoked | change | {"updated_at": version})])[0]
+            assert (result["status"], result["reason"]) == ("rejected", "consent_append_only")
+    # A later revocation never carries another change with it.
+    mixed = revoked | {"revoked_at": T3, "policy_version": "x", "updated_at": T3}
+    assert push(api, [("consent_record", mixed)])[0]["reason"] == "consent_append_only"
     assert stored(session, "consent_record", **key)["revoked_at"] == instant(T2)
+
+
+def test_a_later_revocation_of_a_revoked_consent_reaches_other_devices(
+    api: TestClient, session: Session, consented: dict[str, dict[str, Any]]
+) -> None:
+    """Il telefono B revoca senza sapere che A ha già revocato la stessa riga e poi ha dato un
+    consenso nuovo: la revoca di B vale anche per quello, quindi deve arrivare ad A."""
+    consent = consented["consent_record"]
+    first = consent | {"revoked_at": T1, "updated_at": T1}
+    again = consent | {"id": str(uuid.uuid4()), "granted_at": T2, "created_at": T2}
+    push(api, [("consent_record", first)])
+    push(api, [("consent_record", again | {"updated_at": T2})])
+
+    later = consent | {"revoked_at": T3, "updated_at": T3}
+    assert push(api, [("consent_record", later)], DEVICE_B)[0]["status"] == "applied"
+    row = stored(session, "consent_record", id=consent["id"])
+    assert (row["revoked_at"], row["updated_at"]) == (instant(T3), instant(T3))
+
+    pull: dict[str, str | int] = {"since": 3, "device_id": str(DEVICE_A)}
+    pulled = api.get("/v1/sync/pull", params=pull).json()["changes"]
+    assert pulled == [{"table": "consent_record", "row": later}]
 
 
 # --- Quantità a pezzi (RF-41) ---------------------------------------------------------------

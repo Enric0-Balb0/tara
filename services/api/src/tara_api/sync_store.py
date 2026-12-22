@@ -128,6 +128,20 @@ def has_active_consent(session: Session, user_id: uuid.UUID) -> bool:
     )
 
 
+def consent_changes(session: Session, user_id: uuid.UUID) -> list[Change]:
+    """Tutte le righe di consenso dell'utente, e nient'altro: viaggiano con il 403 del pull,
+    così una revoca arriva anche ai telefoni a cui il server non manda più dati (spec 6.9).
+
+    Senza cursore né taglio dell'eco: sono poche, e il telefono che ha dato il consenso può
+    risultare l'origine anche della riga revocata (`_apply_consent`)."""
+    table = TABLES[CONSENT]
+    query = select(table).where(table.c.user_id == user_id).order_by(table.c.server_seq)
+    return [
+        Change(table=CONSENT, row=to_wire(CONSENT, row))
+        for row in session.execute(query).mappings()
+    ]
+
+
 def push_changes(session: Session, user_id: uuid.UUID, request: PushRequest) -> list[PushResult]:
     """Applica un lotto e restituisce un esito per riga, nell'ordine della richiesta.
 
@@ -398,11 +412,12 @@ class _RowWriter:
         )
 
     def _apply_consent(self, existing: Stored) -> Outcome:
-        """Solo aggiunte, più la revoca: `revoked_at` da vuoto a valorizzato (spec 6.9)."""
+        """Solo aggiunte, più la revoca: `revoked_at` da vuoto a valorizzato, o più avanti se
+        un altro telefono revoca dopo (spec 6.9). Mai indietro e mai di nuovo vuoto."""
         changed = {c for c, v in self.values.items() if c != "updated_at" and existing[c] != v}
         if not changed:
             return "stale", self._wire(existing)
-        if changed == {"revoked_at"} and existing["revoked_at"] is None:
+        if changed == {"revoked_at"} and _revokes_later(self.values, existing):
             # The revocation always lands, but the version never moves backwards.
             origin = self.device_id
             if not wins(Version(self.row.updated_at, self.device_id), _version(existing)):
@@ -411,6 +426,11 @@ class _RowWriter:
             self._write(existing, origin)
             return "applied", None
         return "consent_append_only"
+
+
+def _revokes_later(values: Mapping[str, Any], existing: Stored) -> bool:
+    revoked, known = values["revoked_at"], existing["revoked_at"]
+    return revoked is not None and (known is None or revoked > known)
 
 
 def _version(row: Stored) -> Version:

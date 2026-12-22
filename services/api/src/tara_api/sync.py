@@ -7,6 +7,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from tara_api.db.session import GONE_DETAIL, UserSession
@@ -14,6 +15,7 @@ from tara_api.sync_purge import purge_if_due
 from tara_api.sync_store import (
     AccountGoneError,
     ConsentMissingError,
+    consent_changes,
     has_active_consent,
     pull_changes,
     push_changes,
@@ -22,6 +24,7 @@ from tara_api.sync_wire import (
     MAX_BYTES,
     MAX_ROWS,
     MIN_SCHEMA_VERSION,
+    ConsentMissingResponse,
     PullResponse,
     PushRequest,
     PushResponse,
@@ -98,9 +101,13 @@ def push(
 
 @router.get(
     "/pull",
+    response_model=PullResponse,
     responses={
         401: {"description": "Token mancante o non valido"},
-        403: {"description": "Consenso ai dati di salute mancante"},
+        403: {
+            "description": "Consenso ai dati di salute mancante, con le sole righe di consenso",
+            "model": ConsentMissingResponse,
+        },
         410: {"description": "Account cancellato"},
     },
 )
@@ -113,12 +120,19 @@ def pull(
     epoch: Annotated[
         str, Query(pattern=UUID_OR_EMPTY, description="L'epoch salvato; vuoto al primo giro")
     ] = "",
-) -> PullResponse:
+) -> PullResponse | JSONResponse:
     """Le righe cambiate sul server dopo `since`, in ordine di `server_seq`, senza quelle
     scritte da questo dispositivo. Con `has_more` il telefono chiede ancora da `next`; con
-    `reset` riparte da zero (ripristino da backup o tombstone già purgati)."""
+    `reset` riparte da zero (ripristino da backup o tombstone già purgati). Il 403
+    `Consenso mancante` porta in `changes` le sole righe di consenso dell'utente: così ogni
+    telefono viene a sapere di una revoca fatta altrove."""
     if not has_active_consent(session, user.id):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, CONSENT_DETAIL)
+        # Still a 403, not a page with fewer rows: a phone takes a page as the whole truth
+        # after a reset, and would delete every local row the page does not have.
+        refused = ConsentMissingResponse(
+            detail=CONSENT_DETAIL, changes=consent_changes(session, user.id)
+        )
+        return JSONResponse(refused.model_dump(mode="json"), status.HTTP_403_FORBIDDEN)
     # Before the reset check: a purge here can move purged_seq past `since`. A due purge
     # (at most hourly per user) holds the app_user lock until this pull commits, so a
     # push of the same user waits for the pull.
