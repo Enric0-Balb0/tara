@@ -81,9 +81,9 @@ export async function ackQueued(
 ): Promise<void> {
   if (entries.length === 0) return;
   const device = await deviceId(db);
-  await db.withTransactionAsync(async () => {
+  await db.withTransactionAsync(async (txn) => {
     for (const entry of entries) {
-      await db.runAsync(
+      await txn.runAsync(
         `DELETE FROM sync_outbox
          WHERE user_id = ? AND table_name = ? AND row_key = ? AND queued_at = ?`,
         userId,
@@ -91,7 +91,7 @@ export async function ackQueued(
         entry.rowKey,
         entry.queuedAt,
       );
-      await db.runAsync(
+      await txn.runAsync(
         `INSERT INTO sync_row_origin (user_id, table_name, row_key, origin_device)
          VALUES (?, ?, ?, ?)
          ON CONFLICT (user_id, table_name, row_key) DO UPDATE SET origin_device = excluded.origin_device`,
@@ -128,10 +128,10 @@ export async function markRejected(
 
 /** Rimette in coda tutte le righe sincronizzate dell'utente, anche quelle già rifiutate. */
 export async function requeueAll(db: SqlDatabase, userId: string): Promise<void> {
-  await db.withTransactionAsync(async () => {
+  await db.withTransactionAsync(async (txn) => {
     for (const table of SYNC_TABLES) {
       const [key] = syncKey(table);
-      await db.runAsync(
+      await txn.runAsync(
         `INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
          SELECT user_id, ?, json_array(${key}), strftime('%Y-%m-%dT%H:%M:%fZ','now')
          FROM ${table} WHERE user_id = ?
@@ -180,8 +180,8 @@ export async function discardRejected(
   rowKey: string,
 ): Promise<boolean> {
   let discarded = false;
-  await db.withTransactionAsync(async () => {
-    const result = await db.runAsync(
+  await db.withTransactionAsync(async (txn) => {
+    const result = await txn.runAsync(
       `DELETE FROM sync_outbox
        WHERE user_id = ? AND table_name = ? AND row_key = ? AND last_error IS NOT NULL`,
       userId,
@@ -191,7 +191,7 @@ export async function discardRejected(
     discarded = result.changes > 0;
     if (!discarded) return;
     // Un valore nuovo a ogni scarto: il giro toglie il segno solo se è quello che ha letto.
-    await db.runAsync(
+    await txn.runAsync(
       `INSERT INTO sync_state (key, value) VALUES (?, ?)
        ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
       resyncKey(userId),

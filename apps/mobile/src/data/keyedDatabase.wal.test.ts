@@ -13,7 +13,7 @@ import type { SqlDatabase } from './sql';
 import { withApplying } from './syncApply';
 import { ackQueued, pendingCount, queuedKeys } from './syncOutbox';
 import { openThreadConnection } from './testing/threadConnection';
-import { setWeight, weights } from './weightStore';
+import { deleteWeight, setWeight, weights } from './weightStore';
 
 const USER = '00000000-0000-7000-8000-000000000001';
 const NOW = new Date('2026-12-22T10:00:00.000Z');
@@ -78,7 +78,7 @@ describe('transazioni su un file in WAL, ogni connessione nel suo thread', () =>
 
   it('chi legge e poi scrive aspetta il blocco breve di una connessione fuori dalla coda', async () => {
     const other = await locked();
-    const saving = [skipSetup(db, USER, NOW), db.withTransactionAsync(() => increment(db))];
+    const saving = [skipSetup(db, USER, NOW), db.withTransactionAsync((txn) => increment(txn))];
     await pause(HOLD_MS);
     await other.execAsync('COMMIT');
     await Promise.all(saving);
@@ -109,7 +109,9 @@ describe('transazioni su un file in WAL, ogni connessione nel suo thread', () =>
       })
       .then(() => log.push('catalogo'));
     await writing.fired;
-    const saving = db.withTransactionAsync(() => increment(db)).then(() => log.push('salvataggio'));
+    const saving = db
+      .withTransactionAsync((txn) => increment(txn))
+      .then(() => log.push('salvataggio'));
     // Il salvataggio ha già chiesto la sua transazione.
     await pause(30);
     const reading = counter().then((n) => log.push(`lettura ${n}`));
@@ -122,8 +124,8 @@ describe('transazioni su un file in WAL, ogni connessione nel suo thread', () =>
 
   it('la transazione esclusiva aspetta quella della connessione principale, anche se legge prima', async () => {
     const reading = signal();
-    const saving = db.withTransactionAsync(async () => {
-      await increment(db, HOLD_MS, reading.fire);
+    const saving = db.withTransactionAsync(async (txn) => {
+      await increment(txn, HOLD_MS, reading.fire);
     });
     await reading.fired;
     await db.withExclusiveTransactionAsync((txn) => increment(txn));
@@ -166,17 +168,17 @@ describe('transazioni su un file in WAL, ogni connessione nel suo thread', () =>
   it('un errore nel mezzo annulla solo la sua transazione, e la coda va avanti', async () => {
     const original = new Error('compito fallito');
     const results = await Promise.allSettled([
-      db.withTransactionAsync(() => increment(db)),
-      db.withTransactionAsync(async () => {
-        await increment(db);
+      db.withTransactionAsync((txn) => increment(txn)),
+      db.withTransactionAsync(async (txn) => {
+        await increment(txn);
         throw original;
       }),
-      db.withTransactionAsync(() => increment(db)),
+      db.withTransactionAsync((txn) => increment(txn)),
     ]);
     expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected', 'fulfilled']);
     expect(results[1]).toMatchObject({ reason: original });
     expect(await counter()).toBe(2);
-    await db.withTransactionAsync(() => increment(db));
+    await db.withTransactionAsync((txn) => increment(txn));
     expect(await counter()).toBe(3);
   });
 
@@ -192,16 +194,72 @@ describe('transazioni su un file in WAL, ogni connessione nel suo thread', () =>
     expect(ran).toBe(false);
     await other.execAsync('COMMIT');
     await other.closeAsync();
-    await db.withTransactionAsync(() => increment(db));
+    await db.withTransactionAsync((txn) => increment(txn));
     expect(await counter()).toBe(11);
   });
 
-  it('molte transazioni insieme sulle due vie: nessuna si perde e nessuna si ferma', async () => {
+  it('una scrittura singola aspetta un’esclusiva più lunga di busy_timeout, senza fermare le letture', async () => {
+    await main.execAsync('PRAGMA busy_timeout = 20');
+    const writing = signal();
+    const release = signal();
+    const catalog = db.withExclusiveTransactionAsync(async (txn) => {
+      await increment(txn);
+      writing.fire();
+      await release.fired;
+    });
+    await writing.fired;
+    const saving = Promise.allSettled([
+      db.runAsync('UPDATE counter SET n = n + 10'),
+      db.execAsync('UPDATE counter SET n = n + 100'),
+    ]);
+    await pause(HOLD_MS);
+    // Chiesta dopo le scritture in attesa, passa lo stesso.
+    expect(await counter()).toBe(0);
+    release.fire();
+    await catalog;
+    expect((await saving).map((result) => result.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(await counter()).toBe(111);
+  });
+
+  it('una scrittura singola non supera una transazione chiesta prima: la pesata eliminata non torna', async () => {
+    const writing = signal();
+    const release = signal();
+    const catalog = db.withExclusiveTransactionAsync(async (txn) => {
+      // Una lettura non prende il blocco: senza coda l'eliminazione passerebbe per prima.
+      await txn.getFirstAsync('SELECT n FROM counter');
+      writing.fire();
+      await release.fired;
+    });
+    await writing.fired;
+    const saving = setWeight(db, USER, '2026-12-22', 79, NOW);
+    const deleting = deleteWeight(db, USER, '2026-12-22', NOW);
+    await pause(HOLD_MS);
+    release.fire();
+    await Promise.all([catalog, saving, deleting]);
+    expect(await weights(db, USER, '2026-12-01', '2026-12-31')).toEqual([]);
+  });
+
+  it('una scrittura singola non entra nella transazione di un altro e non si perde con il suo ROLLBACK', async () => {
+    const reading = signal();
+    const failing = db.withTransactionAsync(async (txn) => {
+      await increment(txn, HOLD_MS, reading.fire);
+      throw new Error('compito fallito');
+    });
+    await reading.fired;
+    const saving = db.runAsync('UPDATE counter SET n = n + 10');
+    await expect(failing).rejects.toThrow('compito fallito');
+    expect(await saving).toMatchObject({ changes: 1 });
+    expect(await counter()).toBe(10);
+  });
+
+  it('molte scritture insieme, singole e in transazione: nessuna si perde e nessuna si ferma', async () => {
     await Promise.all(
       Array.from({ length: 24 }, (_, index) =>
         index % 4 === 0
           ? db.withExclusiveTransactionAsync((txn) => increment(txn))
-          : db.withTransactionAsync(() => increment(db)),
+          : index % 4 === 1
+            ? db.runAsync('UPDATE counter SET n = n + 1')
+            : db.withTransactionAsync((txn) => increment(txn)),
       ),
     );
     expect(await counter()).toBe(24);

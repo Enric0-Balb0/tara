@@ -72,10 +72,10 @@ export async function createSavedMeal(
   now: Date,
 ): Promise<string> {
   const id = newId(now.getTime());
-  await db.withTransactionAsync(async () => {
-    await insertMeal(db, userId, id, name, now);
+  await db.withTransactionAsync(async (txn) => {
+    await insertMeal(txn, userId, id, name, now);
     for (const [position, item] of items.entries()) {
-      await insertItem(db, userId, id, item, position, now);
+      await insertItem(txn, userId, id, item, position, now);
     }
   });
   return id;
@@ -145,21 +145,21 @@ export async function addToSavedMeal(
   },
 ): Promise<void> {
   const { userId, savedMealId, newName, item, now } = input;
-  await db.withTransactionAsync(async () => {
-    const meal = await db.getFirstAsync<{ user_id: string; deleted_at: string | null }>(
+  await db.withTransactionAsync(async (txn) => {
+    const meal = await txn.getFirstAsync<{ user_id: string; deleted_at: string | null }>(
       'SELECT user_id, deleted_at FROM saved_meal WHERE id = ?',
       savedMealId,
     );
     if (meal === null && newName !== undefined) {
-      await insertMeal(db, userId, savedMealId, newName, now);
+      await insertMeal(txn, userId, savedMealId, newName, now);
     } else if (meal === null || meal.user_id !== userId || meal.deleted_at !== null) {
       throw new Error('Pasto salvato non trovato per questo utente');
     }
-    const last = await db.getFirstAsync<{ position: number | null }>(
+    const last = await txn.getFirstAsync<{ position: number | null }>(
       'SELECT max(position) AS position FROM saved_meal_item WHERE saved_meal_id = ?',
       savedMealId,
     );
-    await insertItem(db, userId, savedMealId, item, (last?.position ?? -1) + 1, now);
+    await insertItem(txn, userId, savedMealId, item, (last?.position ?? -1) + 1, now);
   });
 }
 
@@ -242,8 +242,8 @@ export async function deleteSavedMeal(
   now: Date,
 ): Promise<void> {
   const stamp = now.toISOString();
-  await db.withTransactionAsync(async () => {
-    const result = await db.runAsync(
+  await db.withTransactionAsync(async (txn) => {
+    const result = await txn.runAsync(
       `UPDATE saved_meal SET deleted_at = ?, updated_at = ?
        WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
       stamp,
@@ -252,7 +252,7 @@ export async function deleteSavedMeal(
       userId,
     );
     if (result.changes === 0) return;
-    await db.runAsync(
+    await txn.runAsync(
       `UPDATE saved_meal_item SET deleted_at = ?, updated_at = ?
        WHERE saved_meal_id = ? AND user_id = ? AND deleted_at IS NULL`,
       stamp,
@@ -347,18 +347,18 @@ export async function logSavedMeal(
     }
   }
   let logged = 0;
-  await db.withTransactionAsync(async () => {
-    const slot = await db.getFirstAsync<{ id: string }>(
+  await db.withTransactionAsync(async (txn) => {
+    const slot = await txn.getFirstAsync<{ id: string }>(
       'SELECT id FROM meal_slot WHERE id = ? AND user_id = ? AND deleted_at IS NULL AND archived_at IS NULL',
       input.mealSlotId,
       input.userId,
     );
     if (slot === null) throw new Error('Pasto non trovato per questo utente');
     for (const item of items) {
-      const food = await getFood(db, item.foodId);
+      const food = await getFood(txn, item.foodId);
       if (food === null) continue;
       const { quantity, pieces } = input.amounts[item.id] ?? item;
-      await addEntry(db, {
+      await addEntry(txn, {
         userId: input.userId,
         date: input.date,
         mealSlotId: input.mealSlotId,

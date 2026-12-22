@@ -116,24 +116,24 @@ export async function exportPersonalData(
  * (`appearanceStore`).
  */
 export async function wipePersonalData(db: SqlDatabase, userId: string): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    await db.runAsync('DELETE FROM consent_record WHERE user_id = ?', userId);
+  await db.withTransactionAsync(async (txn) => {
+    await txn.runAsync('DELETE FROM consent_record WHERE user_id = ?', userId);
     for (const table of PERSONAL_TABLES) {
       // I valori nutrizionali vanno prima del loro alimento (chiave esterna).
       if (table === 'food') {
-        await db.runAsync(`DELETE FROM nutrient_value WHERE food_id IN ${OWN_FOOD}`, userId);
+        await txn.runAsync(`DELETE FROM nutrient_value WHERE food_id IN ${OWN_FOOD}`, userId);
       }
-      await db.runAsync(`DELETE FROM ${table} WHERE user_id = ?`, userId);
+      await txn.runAsync(`DELETE FROM ${table} WHERE user_id = ?`, userId);
     }
     // Le chiavi della sync che finiscono con `:<userId>`; `device_id` è del telefono e resta.
     const suffix = `:${userId}`;
-    await db.runAsync(
+    await txn.runAsync(
       'DELETE FROM sync_state WHERE substr(key, -length(?)) = ?',
       suffix,
       suffix,
     );
     for (const table of SYNC_BOOKKEEPING_TABLES) {
-      await db.runAsync(`DELETE FROM ${table} WHERE user_id = ?`, userId);
+      await txn.runAsync(`DELETE FROM ${table} WHERE user_id = ?`, userId);
     }
   });
 }

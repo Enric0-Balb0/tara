@@ -210,38 +210,50 @@ describe('una sola istruzione, con json_patch', () => {
 describe('durante la pulizia', () => {
   const left = () => db.getAllAsync('SELECT key FROM user_setting WHERE user_id = ?', USER);
 
-  it('nome e aspetto scritti in qualunque punto non restano', async () => {
-    const run = db.runAsync.bind(db);
-    let steps = 0;
-    const spy = vi.spyOn(db, 'runAsync').mockImplementation((...args) => {
-      steps += 1;
-      return run(...args);
-    });
-    await wipePersonalData(db, USER);
-    const total = steps;
+  it('nome e aspetto chiesti in qualunque punto aspettano la fine e non restano', async () => {
+    const open = db.withTransactionAsync;
+    /** La pulizia, con `before` chiamata prima di ogni sua istruzione. */
+    const wipe = (before: (step: number) => Promise<void>) => {
+      let step = 0;
+      const wiping: SqlDatabase = {
+        ...db,
+        withTransactionAsync: (task) =>
+          open((txn) =>
+            task({
+              ...txn,
+              runAsync: async (...args) => {
+                await before(step++);
+                return txn.runAsync(...args);
+              },
+            }),
+          ),
+      };
+      return wipePersonalData(wiping, USER).then(() => step);
+    };
+    const total = await wipe(async () => undefined);
     expect(total).toBeGreaterThan(10);
     for (let at = 0; at <= total; at += 1) {
-      await run('DELETE FROM consent_record');
-      spy.mockImplementation((...args) => run(...args));
+      await db.runAsync('DELETE FROM consent_record');
       await grantConsent(db, USER, NOW, null);
       await changeAppearance(db, USER, { avatar: 'uovo' }, NOW);
-      steps = 0;
-      let writing = false;
-      const write = async () => {
-        writing = true;
-        await renameProfile(db, USER, 'Marco', NOW);
-        await changeAppearance(db, USER, { theme: 'dark' }, NOW);
-        writing = false;
-      };
-      spy.mockImplementation(async (...args) => {
-        if (!writing) {
-          if (steps === at) await write();
-          steps += 1;
-        }
-        return run(...args);
+      let ask!: () => void;
+      // Agganciata qui, fuori dalla transazione, come una schermata che scrive per conto suo.
+      const writing = new Promise<void>((resolve) => {
+        ask = resolve;
+      }).then(() =>
+        Promise.all([
+          renameProfile(db, USER, 'Marco', NOW),
+          changeAppearance(db, USER, { theme: 'dark' }, NOW),
+        ]),
+      );
+      await wipe(async (step) => {
+        if (step !== at) return;
+        ask();
+        // Un giro intero: le scritture sono chieste prima dell'istruzione.
+        await new Promise((resolve) => setTimeout(resolve, 0));
       });
-      await wipePersonalData(db, USER);
-      if (at === total) await write();
+      if (at === total) ask();
+      await writing;
       expect(await left(), `prima dell'istruzione ${at} di ${total}`).toEqual([]);
     }
     expect(await db.getAllAsync('SELECT * FROM sync_outbox WHERE user_id = ?', USER)).toEqual([]);

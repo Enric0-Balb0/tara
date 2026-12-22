@@ -153,9 +153,9 @@ export async function createFood(
   const at = now.toISOString();
   const barcode = barcodeOf(input);
   // Alimento e valori insieme: un valore rifiutato non lascia un alimento senza valori.
-  await db.withTransactionAsync(async () => {
-    if (barcode !== null) await assertBarcodeFree(db, userId, barcode, null);
-    await db.runAsync(
+  await db.withTransactionAsync(async (txn) => {
+    if (barcode !== null) await assertBarcodeFree(txn, userId, barcode, null);
+    await txn.runAsync(
       `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, brand,
          serving_g, serving_name, barcode, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -172,7 +172,7 @@ export async function createFood(
       at,
       at,
     );
-    await insertValues(db, id, input);
+    await insertValues(txn, id, input);
   });
   return id;
 }
@@ -187,9 +187,9 @@ export async function updateFood(
 ): Promise<boolean> {
   let changed = false;
   const barcode = barcodeOf(input);
-  await db.withTransactionAsync(async () => {
-    if (barcode !== null) await assertBarcodeFree(db, userId, barcode, id);
-    const { changes } = await db.runAsync(
+  await db.withTransactionAsync(async (txn) => {
+    if (barcode !== null) await assertBarcodeFree(txn, userId, barcode, id);
+    const { changes } = await txn.runAsync(
       `UPDATE food SET name = ?, state = ?, base_unit = ?, search_text = ?, brand = ?,
          serving_g = ?, serving_name = ?, barcode = CASE WHEN ? THEN ? ELSE barcode END,
          updated_at = ?
@@ -207,10 +207,10 @@ export async function updateFood(
       userId,
     );
     if (changes === 0) return;
-    await db.runAsync('DELETE FROM nutrient_value WHERE food_id = ?', id);
-    await insertValues(db, id, input);
+    await txn.runAsync('DELETE FROM nutrient_value WHERE food_id = ?', id);
+    await insertValues(txn, id, input);
     // Il preferito è un rimando, non storia: segue il nome nuovo (il diario no, principio 7).
-    await db.runAsync(
+    await txn.runAsync(
       `UPDATE favorite_food SET food_name = ?, food_state = ?, updated_at = ?
        WHERE user_id = ? AND food_id = ? AND deleted_at IS NULL`,
       input.name.trim(),
@@ -220,7 +220,7 @@ export async function updateFood(
       id,
     );
     // Le ricette che lo usano si ricalcolano (RF-22); il diario no.
-    await refreshRecipesUsing(db, [id]);
+    await refreshRecipesUsing(txn, [id]);
     changed = true;
   });
   return changed;
@@ -234,8 +234,8 @@ export async function deleteFood(
   now: Date,
 ): Promise<void> {
   const at = now.toISOString();
-  await db.withTransactionAsync(async () => {
-    const { changes } = await db.runAsync(
+  await db.withTransactionAsync(async (txn) => {
+    const { changes } = await txn.runAsync(
       `UPDATE food SET deleted_at = ?, updated_at = ?
        WHERE id = ? AND user_id = ? AND source IS NOT 'recipe' AND deleted_at IS NULL`,
       at,
@@ -244,7 +244,7 @@ export async function deleteFood(
       userId,
     );
     if (changes === 0) return;
-    await db.runAsync(
+    await txn.runAsync(
       `UPDATE favorite_food SET deleted_at = ?, updated_at = ?
        WHERE user_id = ? AND food_id = ? AND deleted_at IS NULL`,
       at,

@@ -65,8 +65,8 @@ async function writeProfile(
  * (`IMPLICIT_AT`). Un valore illeggibile invece va sostituito davvero, anche sul server.
  */
 export async function skipSetup(db: SqlDatabase, userId: string, now: Date): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    const row = await db.getFirstAsync<{ value: string; updated_at: string }>(
+  await db.withTransactionAsync(async (txn) => {
+    const row = await txn.getFirstAsync<{ value: string; updated_at: string }>(
       'SELECT value, updated_at FROM user_setting WHERE user_id = ? AND key = ?',
       userId,
       PROFILE_KEY,
@@ -82,7 +82,7 @@ export async function skipSetup(db: SqlDatabase, userId: string, now: Date): Pro
         : stored === null
           ? now.toISOString()
           : stampAbove(IMPLICIT_AT, row.updated_at);
-    await writeProfile(db, userId, value, at);
+    await writeProfile(txn, userId, value, at);
   });
 }
 
@@ -198,8 +198,8 @@ export async function saveSetup(
   now: Date,
 ): Promise<'saved' | 'changed'> {
   let result: 'saved' | 'changed' = 'changed';
-  await db.withTransactionAsync(async () => {
-    const current = await readSetup(db, userId, now);
+  await db.withTransactionAsync(async (txn) => {
+    const current = await readSetup(txn, userId, now);
     if (measuresOf(current) !== measuresOf(shown)) return;
     if (choice.target !== null && targetsOf(current) !== targetsOf(shown)) return;
     const wanted = shown.dayTypes.find(({ id }) => id === choice.dayTypeId);
@@ -208,13 +208,13 @@ export async function saveSetup(
     const stamp = now.toISOString();
     const today = toLocalDate(now);
     const profile = { ...choice.profile, done_at: stamp };
-    await writeProfile(db, userId, mergeProfile(current.stored, profile), stamp);
-    if (choice.weightKg !== null) await writeWeight(db, userId, today, choice.weightKg, now);
+    await writeProfile(txn, userId, mergeProfile(current.stored, profile), stamp);
+    if (choice.weightKg !== null) await writeWeight(txn, userId, today, choice.weightKg, now);
     if (choice.target !== null && type && !sameTarget(type.target, choice.target)) {
-      await setTarget(db, userId, type.id, today, choice.target, now);
+      await setTarget(txn, userId, type.id, today, choice.target, now);
     }
     if (choice.meals !== null && current.mealsFree) {
-      await arrangeMeals(db, userId, choice.meals, now);
+      await arrangeMeals(txn, userId, choice.meals, now);
     }
     result = 'saved';
   });

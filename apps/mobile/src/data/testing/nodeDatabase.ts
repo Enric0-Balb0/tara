@@ -6,16 +6,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { keyedDatabase, type KeyedConnection } from '../keyedDatabase';
 import type { SqlDatabase, SqlValue } from '../sql';
 
+const OUTSIDE_TXN = 'Query sul database principale con una transazione aperta: va fatta su txn';
+
 /**
  * Database SQLite in memoria per i test, con la stessa interfaccia di expo-sqlite; le
  * transazioni sono quelle vere dell'app (`keyedDatabase`). Sul telefono `txn` è una connessione
  * nuova: lì foreign_keys è spento e le query sul database principale restano fuori dalla
- * transazione (le scritture falliscono con "database is locked"). Qui foreign_keys si
+ * transazione (le scritture aspettano in coda la sua fine). Qui foreign_keys si
  * spegne per la durata della transazione e il database principale rifiuta ogni query
  * finché è aperta, anche le letture: più severo del telefono, mai più permissivo.
  *
- * Rifiuta subito anche una transazione aperta nel compito di un'altra, che sul telefono
- * aspetterebbe per sempre (`transactions.ts`).
+ * Nel compito di una transazione, normale o esclusiva, rifiuta subito ogni query sul database
+ * principale e ogni altra transazione: sul telefono le scritture aspetterebbero per sempre
+ * (`transactions.ts`).
  */
 export function openTestDatabase(): SqlDatabase {
   const sqlite = new DatabaseSync(':memory:');
@@ -23,11 +26,7 @@ export function openTestDatabase(): SqlDatabase {
 
   function connection(isTransaction: boolean, close: () => void): KeyedConnection {
     const guard = () => {
-      if (transactionOpen && !isTransaction) {
-        throw new Error(
-          'Query sul database principale con una transazione aperta: va fatta su txn',
-        );
-      }
+      if (transactionOpen && !isTransaction) throw new Error(OUTSIDE_TXN);
     };
     return {
       async execAsync(source) {
@@ -92,10 +91,34 @@ export function openTestDatabase(): SqlDatabase {
     }
   }
 
+  /** Dentro un compito si usa solo `txn`: una scrittura su `db` aspetterebbe sé stessa. */
+  const onTxn = () => {
+    if (around.getStore()?.open) throw new Error(OUTSIDE_TXN);
+  };
+
   return {
-    ...db,
+    async execAsync(source) {
+      onTxn();
+      return db.execAsync(source);
+    },
+    async runAsync(source, ...params) {
+      onTxn();
+      return db.runAsync(source, ...params);
+    },
+    async getAllAsync<T>(source: string, ...params: SqlValue[]) {
+      onTxn();
+      return db.getAllAsync<T>(source, ...params);
+    },
+    async getFirstAsync<T>(source: string, ...params: SqlValue[]) {
+      onTxn();
+      return db.getFirstAsync<T>(source, ...params);
+    },
+    getFirstSync<T>(source: string, ...params: SqlValue[]) {
+      onTxn();
+      return db.getFirstSync<T>(source, ...params);
+    },
     withTransactionAsync: (task) =>
-      notNested((inside) => db.withTransactionAsync(() => inside(task))),
+      notNested((inside) => db.withTransactionAsync((txn) => inside(() => task(txn)))),
     withExclusiveTransactionAsync: (task) =>
       notNested((inside) => db.withExclusiveTransactionAsync((txn) => inside(() => task(txn)))),
   };

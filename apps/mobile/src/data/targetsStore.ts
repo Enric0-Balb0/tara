@@ -351,22 +351,22 @@ export async function saveDayType(
   now: Date,
 ): Promise<boolean> {
   let saved = false;
-  await db.withTransactionAsync(async () => {
-    const type = (await activeDayTypes(db, userId)).find((candidate) => candidate.id === id);
+  await db.withTransactionAsync(async (txn) => {
+    const type = (await activeDayTypes(txn, userId)).find((candidate) => candidate.id === id);
     if (type === undefined) return;
     const today = toLocalDate(now);
     const current: DayTypeValues = {
       name: type.name,
-      target: (await targetOn(db, userId, id, today)) ?? NO_TARGET,
-      waterMl: await waterTarget(db, userId, id),
+      target: (await targetOn(txn, userId, id, today)) ?? NO_TARGET,
+      waterMl: await waterTarget(txn, userId, id),
     };
     const next = applyDayTypeChanges(current, shown, values);
-    if (next.name !== current.name) await renameDayType(db, userId, id, next.name, now);
+    if (next.name !== current.name) await renameDayType(txn, userId, id, next.name, now);
     if (!sameTarget(next.target, current.target)) {
-      await setTarget(db, userId, id, today, next.target, now);
+      await setTarget(txn, userId, id, today, next.target, now);
     }
     if (next.waterMl !== current.waterMl) {
-      await setWaterTarget(db, userId, id, next.waterMl, now);
+      await setWaterTarget(txn, userId, id, next.waterMl, now);
     }
     saved = true;
   });

@@ -249,8 +249,8 @@ export async function refreshRecipeValues(
   db: SqlDatabase,
   recipeIds?: readonly string[],
 ): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    await refreshAll(db, recipeIds ?? (await liveRecipeIds(db)));
+  await db.withTransactionAsync(async (txn) => {
+    await refreshAll(txn, recipeIds ?? (await liveRecipeIds(txn)));
   });
 }
 
@@ -283,14 +283,14 @@ export async function markRecipesStale(db: SqlDatabase): Promise<void> {
  */
 export async function refreshStaleRecipes(db: SqlDatabase): Promise<void> {
   try {
-    await db.withTransactionAsync(async () => {
-      const flag = await db.getFirstAsync<{ value: string }>(
+    await db.withTransactionAsync(async (txn) => {
+      const flag = await txn.getFirstAsync<{ value: string }>(
         'SELECT value FROM sync_state WHERE key = ?',
         RECIPES_STALE,
       );
       if (flag?.value !== '1') return;
-      await refreshAll(db, await liveRecipeIds(db));
-      await db.runAsync("UPDATE sync_state SET value = '0' WHERE key = ?", RECIPES_STALE);
+      await refreshAll(txn, await liveRecipeIds(txn));
+      await txn.runAsync("UPDATE sync_state SET value = '0' WHERE key = ?", RECIPES_STALE);
     });
   } catch (error) {
     // Il segno resta: si riprova al prossimo giro.
@@ -325,8 +325,8 @@ export async function createRecipe(
 ): Promise<string> {
   const id = newId(now.getTime());
   const at = now.toISOString();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withTransactionAsync(async (txn) => {
+    await txn.runAsync(
       `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, created_at,
          updated_at)
        VALUES (?, ?, ?, 'not_applicable', 'g', ?, 'recipe', ?, ?)`,
@@ -337,8 +337,8 @@ export async function createRecipe(
       at,
       at,
     );
-    await insertRecipeRows(db, userId, id, input, now, true);
-    await refreshAll(db, [id]);
+    await insertRecipeRows(txn, userId, id, input, now, true);
+    await refreshAll(txn, [id]);
   });
   return id;
 }
@@ -353,9 +353,9 @@ export async function updateRecipe(
 ): Promise<boolean> {
   let changed = false;
   const at = now.toISOString();
-  await db.withTransactionAsync(async () => {
+  await db.withTransactionAsync(async (txn) => {
     const name = input.name.trim();
-    const { changes } = await db.runAsync(
+    const { changes } = await txn.runAsync(
       `UPDATE food SET name = ?, search_text = ?, updated_at = ?
        WHERE id = ? AND user_id = ? AND source = 'recipe' AND deleted_at IS NULL`,
       name,
@@ -365,7 +365,7 @@ export async function updateRecipe(
       userId,
     );
     if (changes === 0) return;
-    await db.runAsync(
+    await txn.runAsync(
       `UPDATE recipe_item SET deleted_at = ?, updated_at = ?
        WHERE recipe_id = ? AND user_id = ? AND deleted_at IS NULL`,
       at,
@@ -373,9 +373,9 @@ export async function updateRecipe(
       id,
       userId,
     );
-    await insertRecipeRows(db, userId, id, input, now, false);
+    await insertRecipeRows(txn, userId, id, input, now, false);
     // Il preferito è un rimando, non storia: segue il nome nuovo (il diario no, principio 7).
-    await db.runAsync(
+    await txn.runAsync(
       `UPDATE favorite_food SET food_name = ?, updated_at = ?
        WHERE user_id = ? AND food_id = ? AND deleted_at IS NULL`,
       name,
@@ -383,7 +383,7 @@ export async function updateRecipe(
       userId,
       id,
     );
-    await refreshAll(db, [id]);
+    await refreshAll(txn, [id]);
     changed = true;
   });
   return changed;
@@ -403,8 +403,8 @@ export async function setCookedWeight(
 ): Promise<CookedWeightResult> {
   let result: CookedWeightResult = 'not_found';
   const at = now.toISOString();
-  await db.withTransactionAsync(async () => {
-    const recipe = await db.getFirstAsync(
+  await db.withTransactionAsync(async (txn) => {
+    const recipe = await txn.getFirstAsync(
       `SELECT 1 FROM recipe AS r JOIN food AS f ON f.id = r.food_id
        WHERE r.food_id = ? AND f.user_id = ? AND f.deleted_at IS NULL
          AND r.yield_mode = 'weight'`,
@@ -412,18 +412,18 @@ export async function setCookedWeight(
       userId,
     );
     if (recipe === null) return;
-    if (await hasMissingIngredient(db, id)) {
+    if (await hasMissingIngredient(txn, id)) {
       result = 'missing_ingredients';
       return;
     }
-    await db.runAsync(
+    await txn.runAsync(
       'UPDATE recipe SET cooked_weight_g = ?, updated_at = ? WHERE food_id = ?',
       grams,
       at,
       id,
     );
-    await db.runAsync('UPDATE food SET updated_at = ? WHERE id = ?', at, id);
-    await refreshAll(db, [id]);
+    await txn.runAsync('UPDATE food SET updated_at = ? WHERE id = ?', at, id);
+    await refreshAll(txn, [id]);
     result = 'updated';
   });
   return result;
@@ -496,8 +496,8 @@ export async function deleteRecipe(
   now: Date,
 ): Promise<void> {
   const at = now.toISOString();
-  await db.withTransactionAsync(async () => {
-    const { changes } = await db.runAsync(
+  await db.withTransactionAsync(async (txn) => {
+    const { changes } = await txn.runAsync(
       `UPDATE food SET deleted_at = ?, updated_at = ?
        WHERE id = ? AND user_id = ? AND source = 'recipe' AND deleted_at IS NULL`,
       at,
@@ -506,7 +506,7 @@ export async function deleteRecipe(
       userId,
     );
     if (changes === 0) return;
-    await db.runAsync(
+    await txn.runAsync(
       `UPDATE favorite_food SET deleted_at = ?, updated_at = ?
        WHERE user_id = ? AND food_id = ? AND deleted_at IS NULL`,
       at,
