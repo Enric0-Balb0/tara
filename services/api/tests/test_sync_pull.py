@@ -588,6 +588,11 @@ def test_pull_works_as_tara_api(
         body = pull(api, since=3)
         assert body["reset"] is True
         assert pull(api, since=4)["reset"] is False
+        revoked = rows["consent_record"] | {"revoked_at": T2, "updated_at": T2}
+        push(api, [("consent_record", revoked)])  # seq 5
+        refused = pull_response(api, since=4)
+        assert refused.status_code == 403
+        assert refused.json()["changes"] == [{"table": "consent_record", "row": revoked}]
         with engine.connect() as conn:
             assert (
                 conn.scalar(text("SELECT count(*) FROM food WHERE id = :id"), {"id": food["id"]})

@@ -10,6 +10,11 @@ Con più righe vale quella attiva per la versione corrente, in qualunque ordine 
 
 Una revoca fatta su un telefono arriva agli altri al loro prossimo giro di sincronizzazione, e lì l'app torna da sola alla schermata del consenso. Vale anche quando la revoca ha chiuso tutte le righe: il server non manda più dati, ma insieme al rifiuto manda le righe del consenso. Al primo giro di un telefono nuovo i dati in attesa partono solo se il consenso vale ancora dopo aver ricevuto quelli del server; altrimenti restano in coda sul telefono finché non si acconsente di nuovo.
 
+Limiti noti con più telefoni:
+
+- Se su un telefono si è ridato il consenso e un altro, che non lo sa, revoca dopo, per il server quel consenso è ancora attivo: il primo telefono si ferma quando riceve la revoca, e le modifiche che invia in quello stesso giro vengono ancora salvate.
+- Le revoche si confrontano con le ore dei telefoni. Se l'altro telefono ha l'orologio avanti, una revoca fatta davvero dopo può sembrare precedente a quella già registrata: il server la rifiuta e non arriva agli altri.
+
 ## Schermata "I tuoi dati"
 
 Testo:
@@ -68,7 +73,7 @@ Una riga di `consent_record` sul telefono (migrazioni 15 e 16), sincronizzata co
 | `revoked_at` | Data e ora della revoca, NULL finché vale |
 | `created_at`, `updated_at`, `deleted_at` | Come le altre tabelle sincronizzate |
 
-Le righe sono append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova. Se due telefoni revocano la stessa riga vale la revoca più recente: `revoked_at` può solo andare avanti, mai indietro o di nuovo vuoto. Così resta la prova di chi ha acconsentito, a quale versione e quando (art. 7.1 GDPR). La prova sta sul telefono, nel database cifrato (il backup automatico di Android è disattivato con `allowBackup: false`), e sul server, dove resta finché esiste l'account: "Esci e cancella i dati" toglie solo la copia sul telefono. Senza un consenso attivo il server rifiuta gli altri dati (403) e accetta solo le righe del consenso, compresa la revoca; ai telefoni dell'utente manda solo quelle.
+Le righe sono append-only: la revoca valorizza `revoked_at`, un nuovo consenso crea una riga nuova. Se due telefoni revocano la stessa riga vale la revoca più recente: `revoked_at` può solo andare avanti, mai indietro o di nuovo vuoto, e l'ora della prima revoca non si conserva. Così resta la prova di chi ha acconsentito, a quale versione e quando (art. 7.1 GDPR). La prova sta sul telefono, nel database cifrato (il backup automatico di Android è disattivato con `allowBackup: false`), e sul server, dove resta finché esiste l'account: "Esci e cancella i dati" toglie solo la copia sul telefono. Senza un consenso attivo il server rifiuta gli altri dati (403) e accetta solo le righe del consenso, compresa la revoca; ai telefoni dell'utente manda solo quelle.
 
 ## Revoca
 
