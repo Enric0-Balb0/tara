@@ -49,7 +49,7 @@ const STEPS = [
 ] as const;
 
 interface Props {
-  /** Al primo accesso: "Salta, imposto io" al posto di "Chiudi", e la domanda sui pasti. */
+  /** Al primo accesso: "Salta" al posto di "Chiudi", e la domanda sui pasti. */
   first?: boolean;
   /** La sincronizzazione ha portato altri dati e qui non si è ancora scritto niente. */
   onDataArrived?: () => void;

@@ -35,7 +35,7 @@ interface SyncContextValue {
   /** Una scrittura locale: un giro parte 10 s dopo l'ultima. */
   notifyWrite: () => void;
   /**
-   * "Esci e cancella i dati da questo telefono" con le modifiche in coda protette: prima un
+   * "Esci e cancella i dati dal dispositivo" con le modifiche in coda protette: prima un
    * giro, poi, se resta qualcosa, l'avviso con "Riprova", "Esci lo stesso" e "Annulla".
    * `leave` fa l'uscita vera e propria.
    */

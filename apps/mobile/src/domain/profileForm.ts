@@ -1,5 +1,5 @@
 /**
- * I campi di "Obiettivo e misure" (RF-160): come partono, come si leggono e che cosa non va. Un
+ * I campi di "Obiettivo e dati personali" (RF-160): come partono, come si leggono e che cosa non va. Un
  * campo vuoto non ha un valore predefinito: niente sesso o allenamenti scelti al posto dell'utente.
  */
 

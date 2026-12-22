@@ -73,7 +73,7 @@ export function PlannedRow({ item }: { item: PlannedItem }) {
 
 /**
  * Voce prevista dentro un pasto tutto da piano: la stessa griglia delle voci registrate (nome,
- * peso, kcal, macro), attenuata, senza "Conferma" (c'è "Registra come da piano" sotto). Un
+ * peso, kcal, macro), attenuata, senza "Conferma" (c'è "Conferma tutto" sotto). Un
  * tocco apre il foglio per confermarla da sola, anche con un'altra quantità.
  */
 export function PlannedLine({ item }: { item: PlannedItem }) {

@@ -38,7 +38,7 @@ interface AppearanceState extends Personalization {
   rename: (name: string) => void;
   /** Salva adesso il nome che si sta scrivendo: si lascia il campo o la schermata. */
   saveName: () => void;
-  /** Rilegge: il nome si cambia anche da "Obiettivo e misure". */
+  /** Rilegge: il nome si cambia anche da "Obiettivo e dati personali". */
   refresh: () => void;
 }
 

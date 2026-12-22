@@ -99,7 +99,7 @@ export const birthYearFrom = (ageYears: number, year: number): number => year - 
 
 export const ageIn = (birthYear: number, year: number): number => year - birthYear;
 
-/** La riga "Obiettivo e misure" del Profilo: "Marco · Cut", o a cosa serve. */
+/** La riga "Obiettivo e dati personali" del Profilo: "Marco · Cut", o a cosa serve. */
 export function profileSummary(profile: Profile | null): string {
   const goal = GOALS.find(({ key }) => key === profile?.goal)?.label;
   const parts = [profile?.name, goal].filter((part) => part != null);

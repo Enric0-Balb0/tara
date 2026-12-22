@@ -142,7 +142,7 @@ export default function TodayScreen() {
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState<PlanItem | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  // "Salva come pasto": il pasto da salvare e il nome che si sta scrivendo (RF-30).
+  // "Crea pasto salvato": il pasto da salvare e il nome che si sta scrivendo (RF-30).
   const [savingMeal, setSavingMeal] = useState<{ slot: MealSlot; name: string } | null>(null);
   // Primo avvio per l'utente su questo telefono: si aspetta il ripristino dal server.
   const [restoring, setRestoring] = useState(false);

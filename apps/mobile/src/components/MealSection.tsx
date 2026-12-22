@@ -46,7 +46,7 @@ interface Props {
  * tratteggiate, con due o più voci la riga "Totale" nelle colonne di kcal e macro, e in
  * fondo le azioni con "Aggiungi" sempre a destra. Un pasto vuoto sta in una riga (con il testo
  * grande le azioni vanno sotto, il nome resta intero); uno tutto da piano in un contenitore
- * tratteggiato con "Registra come da piano"; uno completo come da piano si chiude in una riga.
+ * tratteggiato con "Conferma tutto"; uno completo come da piano si chiude in una riga.
  */
 export function MealSection({
   name,

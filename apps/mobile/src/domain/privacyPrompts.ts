@@ -36,7 +36,7 @@ export const REFUSE_PROMPT: Prompt = {
 };
 
 /**
- * "Esci e cancella i dati da questo telefono" nel Profilo. Con la sincronizzazione i dati restano
+ * "Esci e cancella i dati dal dispositivo" nel Profilo. Con la sincronizzazione i dati restano
  * sul server e tornano al prossimo accesso: l'avviso lo dice, così nessuno lo scambia per
  * l'eliminazione dell'account (successo a Enrico il 20/12/2026).
  */

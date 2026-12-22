@@ -49,7 +49,7 @@ export default function ProfileScreen() {
   const summary = profileSummary(profile && { ...profile, name });
   const rowStyle = [styles.row, { backgroundColor: colors.surface, borderColor: colors.border }];
 
-  // Si rilegge tornando qui, per esempio dopo "Obiettivo e misure".
+  // Si rilegge tornando qui, per esempio dopo "Obiettivo e dati personali".
   useFocusEffect(
     useCallback(() => {
       if (userId === undefined) return;
