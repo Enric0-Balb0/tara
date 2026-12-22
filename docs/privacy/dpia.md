@@ -1,6 +1,6 @@
 # Valutazione d'impatto sulla protezione dei dati (DPIA): bozza
 
-Ultima revisione: 20/12/2026 (obiettivo e misure, RF-160) · Stato: **bozza**
+Ultima revisione: 22/12/2026 (dove compare il nome, RF-161); 20/12/2026 (obiettivo e misure, RF-160) · Stato: **bozza**
 
 > Bozza tecnica, non un parere legale. Va completata e riletta da un professionista prima della F5, e rifatta prima delle funzioni AI.
 

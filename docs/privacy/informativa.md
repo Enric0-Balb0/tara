@@ -1,4 +1,4 @@
-Versione: 2026-12-20
+Versione: 2026-12-22
 
 > Bozza scritta per un'app personale, non un parere legale: va riletta da un professionista prima di aprire Tara a persone diverse dallo sviluppatore o di pubblicarla sugli store.
 
