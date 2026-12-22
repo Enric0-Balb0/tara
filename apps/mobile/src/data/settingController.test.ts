@@ -176,6 +176,64 @@ describe('controller di una impostazione', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  describe('una scelta fatta mentre si rilegge', () => {
+    /** `reread` resta in attesa finché non la si lascia andare. */
+    function slow(saved: Prefs) {
+      const store = { ...saved };
+      const release: (() => void)[] = [];
+      const reread = vi.fn(async (): Promise<Prefs> => {
+        const seen = { ...store };
+        await new Promise<void>((resolve) => release.push(resolve));
+        return seen;
+      });
+      const controller = createSettingController<Prefs>({
+        empty: {},
+        read: () => ({ ...store }),
+        reread,
+        onChange: vi.fn(),
+        onError: vi.fn(),
+      });
+      void controller.setUser(A);
+      return { store, release, reread, controller };
+    }
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    it('non lascia a video quello di prima: si rilegge ancora', async () => {
+      const { store, release, reread, controller } = slow({ theme: 'chiaro' });
+      store.theme = 'scuro';
+      const refreshed = controller.refresh();
+      await tick();
+      void controller.save(
+        (current) => ({ ...current, avatar: 'b' }),
+        async () => void (store.avatar = 'b'),
+      );
+      release.shift()?.();
+      await tick();
+      release.shift()?.();
+      await refreshed;
+      expect(controller.value()).toEqual({ theme: 'scuro', avatar: 'b' });
+      expect(reread).toHaveBeenCalledTimes(2);
+    });
+
+    it('vale anche dopo una scrittura fallita', async () => {
+      const { store, release, controller } = slow({ theme: 'chiaro' });
+      void controller.save(
+        (current) => ({ ...current, theme: 'scuro' }),
+        () => Promise.reject(new Error('occupato')),
+      );
+      await tick();
+      const saved = controller.save(
+        (current) => ({ ...current, avatar: 'b' }),
+        async () => void (store.avatar = 'b'),
+      );
+      release.shift()?.();
+      await tick();
+      release.shift()?.();
+      await saved;
+      expect(controller.value()).toEqual({ theme: 'chiaro', avatar: 'b' });
+    });
+  });
+
   it('uscendo si torna ai predefiniti', () => {
     const { controller } = setup({ [A]: { theme: 'light' } });
     void controller.setUser(A);

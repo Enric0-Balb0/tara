@@ -5,7 +5,8 @@
  *
  * - Ogni `setUser` apre una generazione nuova, anche con lo stesso account (si esce e si
  *   rientra): la lettura riparte, e una lettura di una generazione vecchia non vale.
- * - Una scelta fatta mentre si legge vince sulla lettura.
+ * - Una scelta fatta mentre si legge vince sulla lettura; chi rilegge ricomincia dopo averla
+ *   salvata, o il resto del valore resterebbe quello di prima.
  * - Le scritture vanno in coda, nell'ordine dei tocchi. Se una fallisce, dopo l'ultima si
  *   rilegge ciò che è salvato davvero, a meno che nel frattempo l'utente non scelga ancora.
  * - Un testo che si sta scrivendo (`saveLater`) si vede subito e si salva quando ci si ferma, o
@@ -67,8 +68,11 @@ export function createSettingController<T>(deps: SettingDeps<T>): SettingControl
     deps.onChange(next);
   }
 
-  /** Legge il valore salvato e lo mostra, se nel frattempo niente l'ha reso vecchio. */
-  async function load(user: string, read = deps.reread ?? deps.read): Promise<void> {
+  /**
+   * Legge il valore salvato e lo mostra, se nel frattempo niente l'ha reso vecchio. false se
+   * l'ha superato una scelta fatta intanto: dopo averla salvata si rilegge.
+   */
+  async function load(user: string, read = deps.reread ?? deps.read): Promise<boolean> {
     const gen = generation;
     const touch = touches;
     try {
@@ -80,6 +84,7 @@ export function createSettingController<T>(deps: SettingDeps<T>): SettingControl
     } catch (error: unknown) {
       if (gen === generation) deps.onError('read', error);
     }
+    return gen !== generation || touch === touches;
   }
 
   /** Mette in coda una scrittura per l'utente di adesso. */
@@ -96,8 +101,8 @@ export function createSettingController<T>(deps: SettingDeps<T>): SettingControl
       }
       // Con un testo ancora in attesa si rilegge dopo di lui, o lo si cancellerebbe.
       if (!failed || seq !== lastWrite || waiting !== null) return;
-      failed = false;
-      if (gen === generation) await load(user);
+      // Superata da una scelta: rilegge la scrittura di quella, che viene dopo.
+      failed = gen === generation && !(await load(user));
     });
   }
 
@@ -120,23 +125,23 @@ export function createSettingController<T>(deps: SettingDeps<T>): SettingControl
   }
 
   return {
-    setUser(next) {
+    async setUser(next) {
       void flush();
       generation += 1;
       if (next !== userId) show(deps.empty);
       userId = next;
-      return next === undefined ? Promise.resolve() : load(next, deps.read);
+      if (next !== undefined) await load(next, deps.read);
     },
     async refresh() {
       const gen = generation;
       let touch: number;
-      // Chi sceglie ancora mentre si aspetta va salvato prima, o la rilettura mostrerebbe il
-      // valore di prima.
+      // Chi sceglie ancora mentre si aspetta o si legge va salvato prima, o la rilettura
+      // mostrerebbe il valore di prima.
       do {
         touch = touches;
         await flush();
+        if (userId !== undefined && gen === generation && touch === touches) await load(userId);
       } while (gen === generation && touch !== touches);
-      if (userId !== undefined && gen === generation) await load(userId);
     },
     save(change, write) {
       const user = choose(change);
