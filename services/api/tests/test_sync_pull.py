@@ -29,6 +29,7 @@ from tests.sync_rows import example_rows, insert_generic_food
 USER_ID = uuid.UUID("0190a6e2-7c1e-7b3a-9f00-0000000000b1")
 DEVICE_A = uuid.UUID("0190a3c4-0000-7000-8000-00000000000a")
 DEVICE_B = uuid.UUID("0190a3c4-0000-7000-8000-00000000000b")
+T0 = "2026-12-05T10:41:00.000Z"
 T2 = "2026-12-05T10:43:00.456Z"
 PUSH = "/v1/sync/push"
 PULL = "/v1/sync/pull"
@@ -265,11 +266,67 @@ def test_pull_without_token_is_401(client: TestClient) -> None:
 
 def test_pull_without_active_consent_is_403(api: TestClient, session: Session, rows: Rows) -> None:
     response = pull_response(api)
-    assert (response.status_code, response.json()["detail"]) == (403, "Consenso mancante")
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Consenso mancante", "changes": []}
 
     revoked = rows["consent_record"] | {"revoked_at": T2, "updated_at": T2}
     push(api, [("consent_record", revoked)])
     assert pull_response(api).status_code == 403
+
+
+def test_pull_without_active_consent_sends_only_the_users_consent_rows(
+    api: TestClient, session: Session, consented: Rows, three: Changes
+) -> None:
+    """La revoca fatta su un telefono deve arrivare agli altri, ma senza consenso non esce
+    nient'altro: né righe di dati, né il cursore o l'epoch, né consensi di altri utenti."""
+    food = consented["food"] | {
+        "nutrients": [
+            {"code": "fat_g", "amount_per_100": 1.5, "provenance": "label", "confidence": 1.0}
+        ]
+    }
+    push(api, [("food", food), ("user_setting", consented["user_setting"])])
+    other = uuid.uuid4()
+    session.execute(text("INSERT INTO app_user (id, sync_seq) VALUES (:id, 9)"), {"id": other})
+    session.execute(
+        text(
+            "INSERT INTO consent_record (id, user_id, purpose, policy_version, age_confirmed, "
+            "granted_at, revoked_at, created_at, updated_at, server_seq, origin_device) VALUES "
+            "(:id, :user, 'health_data', 'x', true, now(), now(), now(), now(), 9, :device)"
+        ),
+        {"id": uuid.uuid4(), "user": other, "device": DEVICE_A},
+    )
+    second = consented["consent_record"] | {"id": str(uuid.uuid4())}
+    push(api, [("consent_record", second)], DEVICE_B)
+    revoked = [
+        row | {"revoked_at": T2, "updated_at": T2} for row in (consented["consent_record"], second)
+    ]
+    push(api, [("consent_record", row) for row in revoked])
+
+    response = pull_response(api)
+    assert response.status_code == 403
+    assert response.json() == {
+        "detail": "Consenso mancante",
+        "changes": [{"table": "consent_record", "row": row} for row in revoked],
+    }
+
+
+@pytest.mark.parametrize("params", [{"since": 99}, {"limit": 1}, {"epoch": str(uuid.uuid4())}])
+def test_consent_rows_of_a_refused_pull_ignore_cursor_and_echo(
+    api: TestClient, consented: Rows, params: Query
+) -> None:
+    """Le righe di consenso arrivano tutte: il cursore del telefono può essere già oltre (il
+    server è stato ripristinato), e una revoca con l'orologio indietro tiene come origine il
+    dispositivo che aveva dato il consenso, cioè proprio quello che deve riceverla."""
+    late = consented["consent_record"] | {"revoked_at": T0, "updated_at": T0}
+    second = consented["consent_record"] | {"id": str(uuid.uuid4()), "revoked_at": T2}
+    push(api, [("consent_record", late), ("consent_record", second)], DEVICE_B)
+    response = pull_response(api, **({"device": DEVICE_A} | params))  # type: ignore[arg-type]
+    assert response.status_code == 403
+    changes = response.json()["changes"]
+    assert [(c["row"]["id"], c["row"]["revoked_at"]) for c in changes] == [
+        (late["id"], T0),
+        (second["id"], T2),
+    ]
 
 
 def test_pull_after_account_deletion_is_410(

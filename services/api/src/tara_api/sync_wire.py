@@ -494,3 +494,11 @@ class PullResponse(BaseModel):
     next: int
     has_more: bool
     reset: bool
+
+
+class ConsentMissingResponse(BaseModel):
+    """Il 403 del pull (spec 6.9): `changes` ha solo le righe `consent_record` dell'utente.
+    Non è una pagina: niente cursore e niente epoch, il telefono non deve avanzare."""
+
+    detail: str
+    changes: list[Change]
