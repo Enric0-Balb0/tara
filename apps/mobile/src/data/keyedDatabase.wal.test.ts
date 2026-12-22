@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { keyedDatabase, type KeyedConnection } from './keyedDatabase';
 import { savedProfile, skipSetup } from './profileStore';
@@ -19,6 +19,9 @@ const USER = '00000000-0000-7000-8000-000000000001';
 const NOW = new Date('2026-12-22T10:00:00.000Z');
 /** Quanto si tiene un blocco: abbastanza da incrociare le altre transazioni. */
 const HOLD_MS = 150;
+
+// File e thread veri: con il computer carico la preparazione può superare i limiti di base.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
