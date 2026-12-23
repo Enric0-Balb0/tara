@@ -162,5 +162,5 @@ tags:
 - runFlow:
     file: subflows/tocca.yaml
     env:
-      ELEMENTO: '.*torna a oggi'
+      ELEMENTO: Torna a oggi
 - assertVisible: Oggi

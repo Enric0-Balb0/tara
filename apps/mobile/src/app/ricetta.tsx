@@ -42,7 +42,7 @@ import { useTheme } from '@/theme/useTheme';
 
 const YIELDS = [
   { key: 'portions', label: 'Porzioni' },
-  { key: 'weight', label: 'Peso da cotto' },
+  { key: 'weight', label: 'Peso finale' },
 ] as const;
 
 type Per100 = Record<string, number>;
@@ -161,7 +161,7 @@ export default function RecipeScreen() {
         ? undefined
         : draft.yield.mode === 'portions'
           ? 'Scrivi le porzioni: un numero maggiore di zero.'
-          : 'Scrivi il peso da cotto in grammi, maggiore di zero.',
+          : 'Inserisci il peso finale in grammi, maggiore di zero.',
   };
   // Gli errori compaiono dopo il primo "Salva", non mentre si inizia a scrivere.
   const shown = tried ? errors : { name: undefined, items: undefined, yield: undefined };
@@ -299,7 +299,7 @@ export default function RecipeScreen() {
             />
             <View style={styles.field}>
               <TextField
-                label={draft.yield.mode === 'portions' ? 'Porzioni' : 'Peso da cotto (g)'}
+                label={draft.yield.mode === 'portions' ? 'Porzioni' : 'Peso finale (g)'}
                 value={draft.yield.text}
                 onChangeText={setYieldText}
                 keyboardType="decimal-pad"
@@ -309,6 +309,10 @@ export default function RecipeScreen() {
               {shown.yield ? (
                 <TaraText variant="caption" color="error">
                   {shown.yield}
+                </TaraText>
+              ) : draft.yield.mode === 'weight' ? (
+                <TaraText variant="caption" color="textSecondary">
+                  Il peso della ricetta pronta: dopo la cottura, se prevista.
                 </TaraText>
               ) : null}
             </View>

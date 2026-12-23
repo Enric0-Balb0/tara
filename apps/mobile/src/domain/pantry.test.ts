@@ -44,7 +44,7 @@ describe('contenuto di un pasto salvato (RF-30)', () => {
 describe('sezioni della Dispensa', () => {
   it('sono sempre tre, ognuna con la frase che la spiega e il suo pulsante', () => {
     expect(PANTRY_SECTIONS.map(({ title, add }) => [title, add])).toEqual([
-      ['I tuoi alimenti', 'Nuovo alimento'],
+      ['Alimenti', 'Nuovo alimento'],
       ['Ricette', 'Nuova ricetta'],
       ['Pasti salvati', 'Nuovo pasto'],
     ]);

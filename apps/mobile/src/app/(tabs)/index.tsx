@@ -1,4 +1,4 @@
-import { Link, useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 
 import { AchievementNotice } from '@/components/AchievementNotice';
-import { ProfileAvatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { CalendarSheet } from '@/components/CalendarSheet';
 import { DayGoals } from '@/components/DayGoals';
@@ -84,7 +83,7 @@ import { isShown } from '@/domain/appearance';
 import { buildDayImage } from '@/domain/dayImage';
 import { type Amount, entryPieceRule } from '@/domain/pieces';
 import { movingAverage } from '@/domain/weight';
-import { avatarSize, radius, space, touch } from '@/theme/layout';
+import { radius, space, touch } from '@/theme/layout';
 import { useAppearance, useFoodColumn } from '@/theme/AppearanceProvider';
 import { useTheme } from '@/theme/useTheme';
 
@@ -505,15 +504,6 @@ export default function TodayScreen() {
               >
                 <Icon name="chevronLeft" color="text" />
               </PressableScale>
-              {date === today ? null : (
-                <PressableScale
-                  onPress={() => setDate(today)}
-                  accessibilityLabel={`${dayLabel(date)}, torna a oggi`}
-                  style={styles.todayButton}
-                >
-                  <TaraText variant="bodyStrong">Oggi</TaraText>
-                </PressableScale>
-              )}
               <PressableScale
                 onPress={() => setDate(addDays(date, 1))}
                 accessibilityLabel="Giorno successivo"
@@ -530,12 +520,22 @@ export default function TodayScreen() {
               >
                 <Icon name="share" color="text" />
               </PressableScale>
-              <Link href="/profilo" asChild>
-                <PressableScale accessibilityLabel="Profilo" style={styles.iconButton}>
-                  <ProfileAvatar size={avatarSize.header} />
-                </PressableScale>
-              </Link>
             </>
+          }
+          note={
+            date === today ? undefined : (
+              <PressableScale
+                onPress={() => setDate(today)}
+                // 44 in tutto senza alzare la riga, che cambiando giorno salterebbe.
+                hitSlop={{ top: space.m, bottom: space.s }}
+                testID="torna-a-oggi"
+                style={styles.todayButton}
+              >
+                <TaraText variant="caption" style={styles.todayText}>
+                  Torna a oggi
+                </TaraText>
+              </PressableScale>
+            )
           }
           aside={
             dayTypes.length > 1 ? (
@@ -870,13 +870,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  todayButton: {
-    minWidth: touch.min,
-    height: touch.min,
-    paddingHorizontal: space.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  todayButton: { minHeight: space.xxl, paddingHorizontal: space.xs, justifyContent: 'center' },
+  todayText: { textDecorationLine: 'underline' },
   restoring: { gap: space.s, paddingVertical: space.xxl },
   copyDay: {
     minHeight: touch.min,

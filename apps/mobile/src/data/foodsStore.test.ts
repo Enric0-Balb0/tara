@@ -6,12 +6,11 @@ import {
   deleteFood,
   foodByBarcode,
   type PersonalFoodInput,
-  personalFoods,
   updateFood,
 } from './foodsStore';
+import { pantryFoods } from './pantryStore';
 import { addEntry, ensureMealSlots, entriesForDay } from './diaryStore';
 import { favorites, recentFoods, setFavorite } from './quickStore';
-import { createRecipe } from './recipesStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import { snapshotText } from './testing/snapshot';
@@ -74,7 +73,7 @@ describe('createFood (RF-18)', () => {
     await expect(
       createFood(db, USER, { ...SKYR, values: { ...SKYR.values, fat_g: -1 } }, NOW),
     ).rejects.toThrow(/nutrient_value_amount_non_negative/);
-    expect(await personalFoods(db, USER)).toEqual([]);
+    expect(await pantryFoods(db, USER)).toEqual([]);
   });
 
   it('rifiuta un alimento personale senza le date di sincronizzazione', async () => {
@@ -119,35 +118,6 @@ describe('ricerca e alimenti personali', () => {
     await replaceCatalog(db, snapshotText(), { etag: null, syncedAt: NOW.toISOString() });
     await clearCatalog(db);
     expect((await getFood(db, id))?.nutrients).toHaveLength(6);
-  });
-});
-
-describe('personalFoods', () => {
-  it("sono quelli dell'utente, in ordine alfabetico, con le kcal per 100", async () => {
-    await createFood(db, USER, SKYR, NOW);
-    await createFood(db, USER, { ...SKYR, name: 'Bresaola', brand: null }, later(1));
-    await createFood(db, OTHER, { ...SKYR, name: 'Avena' }, NOW);
-    expect(await personalFoods(db, USER)).toEqual([
-      expect.objectContaining({ name: 'Bresaola', brand: null, kcal: 63 }),
-      expect.objectContaining({ name: 'Skyr bianco', brand: 'Müller', kcal: 63 }),
-    ]);
-  });
-});
-
-describe('personalFoods e ricette', () => {
-  it('non include le ricette: hanno il loro elenco', async () => {
-    const skyr = await createFood(db, USER, SKYR, NOW);
-    await createRecipe(
-      db,
-      USER,
-      {
-        name: 'Budino',
-        yield: { mode: 'portions', portions: 1 },
-        items: [{ foodId: skyr, gramsRaw: 150 }],
-      },
-      later(1),
-    );
-    expect((await personalFoods(db, USER)).map((food) => food.name)).toEqual(['Skyr bianco']);
   });
 });
 
@@ -224,7 +194,7 @@ describe('updateFood e deleteFood', () => {
       NOW.toISOString(),
       NOW.toISOString(),
     );
-    expect((await personalFoods(db, USER)).map((food) => food.id)).toEqual(['senza-fonte']);
+    expect((await pantryFoods(db, USER)).map((food) => food.id)).toEqual(['senza-fonte']);
     expect(await updateFood(db, USER, 'senza-fonte', SKYR, later(1))).toBe(true);
     await deleteFood(db, USER, 'senza-fonte', later(2));
     expect(await getFood(db, 'senza-fonte')).toBeNull();
@@ -302,7 +272,7 @@ describe('barcode degli alimenti personali (RF-10)', () => {
     await expect(
       createFood(db, USER, { ...SKYR, name: 'Altro', barcode: CODE }, later(1)),
     ).rejects.toMatchObject({ name: 'BarcodeTakenError', foodId: first });
-    expect(await personalFoods(db, USER)).toHaveLength(1);
+    expect(await pantryFoods(db, USER)).toHaveLength(1);
   });
 
   it('un altro utente può avere lo stesso barcode', async () => {

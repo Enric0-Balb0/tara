@@ -1,6 +1,6 @@
 # Velocità di registrazione (RF-44; serve il backend per il primo download): ieri a pranzo
-# registro 200 g di albume e lo segno tra i preferiti; oggi copio il pranzo da ieri; la
-# ricerca vuota mostra l'albume tra i preferiti e tra i recenti con l'ultimo peso.
+# registro 200 g di albume e lo aggiungo alla Dispensa; oggi copio il pranzo da ieri; la
+# ricerca vuota mostra l'albume nell'accesso rapido e tra i recenti con l'ultimo peso.
 appId: com.enricobalbo.tara
 name: Recenti, preferiti e copia da ieri
 tags:
@@ -13,7 +13,7 @@ tags:
       id: diario
     timeout: 30000
 
-# Ieri: albume a pranzo, segnato come preferito.
+# Ieri: albume a pranzo, aggiunto alla Dispensa.
 - tapOn: Giorno precedente
 - assertVisible: Ieri
 - runFlow:
@@ -32,7 +32,10 @@ tags:
 - tapOn:
     text: "Albume d'uovo"
     index: 0
-- tapOn: Preferito
+- tapOn:
+    id: in-dispensa
+- assertVisible: Rimuovi dalla Dispensa
+- assertVisible: 'Categoria: Uova'
 - tapOn: Aggiungi a Pranzo
 - tapOn:
     id: tasto-2
@@ -50,7 +53,7 @@ tags:
 - runFlow:
     file: subflows/tocca.yaml
     env:
-      ELEMENTO: '.*torna a oggi'
+      ELEMENTO: Torna a oggi
 - assertVisible: Copia la giornata di ieri
 - runFlow:
     file: subflows/tocca.yaml
@@ -62,10 +65,10 @@ tags:
       ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'
 - takeScreenshot: screenshots/copia-da-ieri
 
-# La ricerca vuota: preferiti e recenti.
+# La ricerca vuota: accesso rapido e recenti.
 - tapOn: Cerca un alimento
 - extendedWaitUntil:
-    visible: Preferiti
+    visible: Accesso rapido
     timeout: 10000
 - assertVisible: Recenti
 - assertVisible: "Albume d'uovo, ultima volta 200 g"

@@ -345,7 +345,7 @@ describe('saveSetup', () => {
     const archived = await archivedMealSlots(db, USER);
     expect(archived.map((slot) => slot.name)).toEqual(['Spuntino', 'Merenda']);
     await restoreMealSlot(db, USER, archived[0]!.id, NOW);
-    expect(await mealNames()).toEqual(['Colazione', 'Pranzo', 'Cena', 'Spuntino']);
+    expect(await mealNames()).toEqual(['Colazione', 'Spuntino', 'Pranzo', 'Cena']);
   });
 
   it('una voce arrivata dopo in un pasto archiviato resta visibile nel suo giorno', async () => {

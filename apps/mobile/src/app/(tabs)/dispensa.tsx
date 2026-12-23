@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { SectionList, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
@@ -8,12 +8,15 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
+import { useCatalog } from '@/data/CatalogProvider';
 import { useDatabase } from '@/data/DatabaseProvider';
-import { type PersonalFood, personalFoods } from '@/data/foodsStore';
+import { type PantryFood, pantryFoods } from '@/data/pantryStore';
 import { startDraft } from '@/data/recipeDraft';
 import { type RecipeListItem, recipes } from '@/data/recipesStore';
 import { type SavedMealSummary, savedMeals } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
+import { stateLabel } from '@/domain/food';
+import { groupFoods } from '@/domain/foodGroup';
 import { formatAmount } from '@/domain/format';
 import { newId } from '@/domain/ids';
 import { amountFor } from '@/domain/label';
@@ -23,20 +26,36 @@ import { space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 interface Pantry {
-  foods: PersonalFood[];
+  foods: PantryFood[];
   recipes: RecipeListItem[];
   meals: SavedMealSummary[];
 }
 
 type Item =
-  | { kind: 'food'; food: PersonalFood }
+  | { kind: 'food'; food: PantryFood }
   | { kind: 'recipe'; recipe: RecipeListItem }
   | { kind: 'meal'; meal: SavedMealSummary };
 
-function itemsOf(pantry: Pantry, section: PantrySectionKey): Item[] {
-  if (section === 'foods') return pantry.foods.map((food) => ({ kind: 'food', food }));
-  if (section === 'recipes') return pantry.recipes.map((recipe) => ({ kind: 'recipe', recipe }));
-  return pantry.meals.map((meal) => ({ kind: 'meal', meal }));
+interface Section {
+  key: string;
+  /** null: la sezione non è divisa, quindi non ha un titolo suo. */
+  title: string | null;
+  data: Item[];
+}
+
+function sectionsOf(pantry: Pantry, section: PantrySectionKey): Section[] {
+  if (section === 'foods') {
+    return groupFoods(pantry.foods).map(({ group, title, data }) => ({
+      key: group,
+      title,
+      data: data.map((food) => ({ kind: 'food', food })),
+    }));
+  }
+  const data: Item[] =
+    section === 'recipes'
+      ? pantry.recipes.map((recipe) => ({ kind: 'recipe', recipe }))
+      : pantry.meals.map((meal) => ({ kind: 'meal', meal }));
+  return data.length === 0 ? [] : [{ key: section, title: null, data }];
 }
 
 function idOf(item: Item): string {
@@ -45,9 +64,9 @@ function idOf(item: Item): string {
 }
 
 /**
- * Dispensa: il catalogo personale (RF-02, RF-18), le ricette (RF-20) e i pasti salvati (RF-30),
- * una sezione alla volta. Ogni sezione dice che cosa contiene e ha il suo pulsante, anche vuota.
- * I prodotti inseriti qui si trovano nella ricerca come i generici.
+ * Dispensa: gli alimenti che l'utente ha inserito o aggiunto dal catalogo (RF-02, RF-18, RF-44),
+ * divisi per categoria (RF-05), le ricette (RF-20) e i pasti salvati (RF-30), una sezione alla
+ * volta. Ogni sezione dice che cosa contiene e ha i suoi pulsanti, anche vuota.
  */
 export default function PantryScreen() {
   const db = useDatabase();
@@ -55,29 +74,31 @@ export default function PantryScreen() {
   const { colors } = useTheme();
   const { session } = useSession();
   const userId = session?.user.id;
+  const catalogVersion = useCatalog().info?.version;
   // undefined: si sta leggendo; null: non si è riusciti a leggere.
   const [pantry, setPantry] = useState<Pantry | null | undefined>(undefined);
   // La tab resta montata: la sezione scelta si ritrova finché l'app è aperta.
   const [selected, setSelected] = useState<PantrySectionKey>('foods');
   const section = PANTRY_SECTIONS.find(({ key }) => key === selected) ?? PANTRY_SECTIONS[0]!;
 
-  useFocusEffect(
-    useCallback(() => {
-      if (userId === undefined) return undefined;
-      let current = true;
-      void Promise.all([personalFoods(db, userId), recipes(db, userId), savedMeals(db, userId)])
-        .then(([foods, recipeRows, meals]) => {
-          if (current) setPantry({ foods, recipes: recipeRows, meals });
-        })
-        .catch((error: unknown) => {
-          console.error('Dispensa non letta', error);
-          if (current) setPantry(null);
-        });
-      return () => {
-        current = false;
-      };
-    }, [db, userId]),
-  );
+  const read = useCallback(() => {
+    if (userId === undefined) return undefined;
+    let current = true;
+    void Promise.all([pantryFoods(db, userId), recipes(db, userId), savedMeals(db, userId)])
+      .then(([foods, recipeRows, meals]) => {
+        if (current) setPantry({ foods, recipes: recipeRows, meals });
+      })
+      .catch((error: unknown) => {
+        console.error('Dispensa non letta', error);
+        if (current) setPantry(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [db, userId]);
+  useFocusEffect(read);
+  // Quando il catalogo arriva o cambia, le kcal si aggiornano senza uscire e rientrare.
+  useEffect(() => (catalogVersion ? read() : undefined), [catalogVersion, read]);
 
   function create() {
     if (selected === 'foods') router.push('/nuovo-alimento');
@@ -102,11 +123,12 @@ export default function PantryScreen() {
           onSelect={(key) => setSelected(key as PantrySectionKey)}
         />
       </View>
-      <FlatList
+      <SectionList
         // Una lista per sezione: cambiando sezione si riparte dall'alto.
         key={selected}
         contentContainerStyle={styles.content}
-        data={pantry ? itemsOf(pantry, selected) : []}
+        sections={pantry ? sectionsOf(pantry, selected) : []}
+        stickySectionHeadersEnabled={false}
         keyExtractor={idOf}
         testID="dispensa"
         ListHeaderComponent={
@@ -117,7 +139,18 @@ export default function PantryScreen() {
               </TaraText>
               <TaraText color="textSecondary">{section.text}</TaraText>
             </View>
-            <Button label={section.add} onPress={create} />
+            {selected === 'foods' ? (
+              <Button
+                label="Aggiungi dal catalogo"
+                onPress={() => router.push({ pathname: '/cerca', params: { dispensa: '1' } })}
+                testID="aggiungi-dal-catalogo"
+              />
+            ) : null}
+            <Button
+              label={section.add}
+              kind={selected === 'foods' ? 'secondary' : undefined}
+              onPress={create}
+            />
           </View>
         }
         ListEmptyComponent={
@@ -126,6 +159,13 @@ export default function PantryScreen() {
               {pantry === null
                 ? 'Il telefono non è riuscito a leggere la Dispensa: riprova tornando qui.'
                 : section.empty}
+            </TaraText>
+          )
+        }
+        renderSectionHeader={({ section: { title } }) =>
+          title === null ? null : (
+            <TaraText variant="bodyStrong" accessibilityRole="header" style={styles.group}>
+              {title}
             </TaraText>
           )
         }
@@ -173,14 +213,15 @@ function PantryRow({ item }: { item: Item }) {
   }
   const { food } = item;
   const kcal = formatAmount(food.kcal, 'kcal');
+  const label = stateLabel(food.state, food.cooking);
   return (
     <Row
       name={food.name}
       tag={<StateTag state={food.state} />}
-      detail={food.brand}
+      detail={[food.brand, food.cooking].filter((text) => text !== null).join(' · ')}
       value={kcal}
       basis={`kcal/100 ${food.baseUnit}`}
-      spoken={`${food.name}${food.brand ? `, ${food.brand}` : ''}, ${kcal} kcal per 100 ${food.baseUnit === 'ml' ? 'millilitri' : 'grammi'}`}
+      spoken={`${food.name}${food.brand ? `, ${food.brand}` : ''}${label ? `, ${label}` : ''}, ${kcal} kcal per 100 ${food.baseUnit === 'ml' ? 'millilitri' : 'grammi'}`}
       onPress={() => open(food.id)}
     />
   );
@@ -244,6 +285,7 @@ const styles = StyleSheet.create({
   intro: { paddingHorizontal: space.l, paddingBottom: space.m, gap: space.m },
   what: { gap: space.xs },
   empty: { paddingHorizontal: space.l },
+  group: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xs },
   row: {
     minHeight: touch.primary,
     flexDirection: 'row',

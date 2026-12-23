@@ -51,6 +51,7 @@ export default function NewFoodScreen() {
     id?: string;
     name?: string;
     from?: string;
+    dispensa?: string;
     slot?: string;
     date?: string;
     plan?: string;
@@ -236,7 +237,9 @@ export default function NewFoodScreen() {
         return;
       }
       const id = await createFood(db, userId, input, new Date());
-      if (params.from === 'cerca' || params.from === 'scansiona') {
+      // Creato mentre si cercava un alimento per la Dispensa: è già lì.
+      if (params.dispensa) router.dismissTo('/dispensa');
+      else if (params.from === 'cerca' || params.from === 'scansiona') {
         // Dalla ricerca si va alla scheda, con pasto e giorno da cui si era partiti.
         // Lo stesso dallo scanner, che apre il form quando il prodotto non è ancora tuo.
         router.replace({

@@ -137,7 +137,7 @@ tags:
 - assertNotVisible: per 100 g
 - takeScreenshot: screenshots/scheda-ricetta
 - scrollUntilVisible:
-    element: Grammi a crudo
+    element: Peso degli ingredienti a crudo
     direction: DOWN
 - assertVisible: "Albume d'uovo"
 - assertVisible: 200 g
@@ -235,7 +235,7 @@ tags:
     visible: '1 porzione di 4, 85 grammi: .*'
     timeout: 10000
 - scrollUntilVisible:
-    element: Grammi a crudo
+    element: Peso degli ingredienti a crudo
     direction: DOWN
 - assertVisible: 100 g
 - assertVisible: 200 g
