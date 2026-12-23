@@ -38,7 +38,7 @@ interface AppearanceState extends Personalization {
   rename: (name: string) => void;
   /** Salva adesso il nome che si sta scrivendo: si lascia il campo o la schermata. */
   saveName: () => void;
-  /** Rilegge: il nome si cambia anche da "Obiettivo e misure". */
+  /** Rilegge: il nome si cambia anche da "Obiettivo e dati personali". */
   refresh: () => void;
 }
 
@@ -75,7 +75,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         // Il nome in attesa si salva da solo: mentre si cancella tutto non c'è niente da dire.
         if (error instanceof WritesClosedError) return;
         console.error('Aspetto non salvato', error);
-        Alert.alert('Modifica non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+        Alert.alert('Impossibile salvare la modifica', 'Riprova.');
       },
     }),
   );

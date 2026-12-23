@@ -19,6 +19,7 @@ export interface RecentFood extends QuickFood {
   /** L'ultima quantità registrata, in qualunque pasto. */
   last: Amount;
   unit: BaseUnit;
+  isRecipe: boolean;
 }
 
 /** Gli ultimi alimenti registrati, uno per alimento, con l'ultima quantità usata. */
@@ -34,10 +35,12 @@ export async function recentFoods(
       pieces: number | null;
       piece_name: string | null;
       unit: BaseUnit;
+      is_recipe: number;
     }
   >(
     `SELECT e.food_id AS foodId, e.food_name AS foodName, e.food_state AS foodState,
-            e.quantity, e.pieces, e.piece_name, e.unit
+            e.quantity, e.pieces, e.piece_name, e.unit,
+            EXISTS (SELECT 1 FROM food AS f WHERE f.id = e.food_id AND f.source = 'recipe') AS is_recipe
      FROM diary_entry AS e
        JOIN meal_slot AS s ON s.id = e.meal_slot_id AND s.user_id = e.user_id AND s.deleted_at IS NULL
      WHERE e.user_id = ? AND e.deleted_at IS NULL
@@ -54,8 +57,9 @@ export async function recentFoods(
     userId,
     limit,
   );
-  return rows.map(({ quantity, pieces, piece_name: name, ...food }) => ({
+  return rows.map(({ quantity, pieces, piece_name: name, is_recipe: recipe, ...food }) => ({
     ...food,
+    isRecipe: recipe === 1,
     last: { quantity, pieces: piecesOf(pieces, name) },
   }));
 }

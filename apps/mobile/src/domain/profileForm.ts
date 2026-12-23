@@ -1,5 +1,5 @@
 /**
- * I campi di "Obiettivo e misure" (RF-160): come partono, come si leggono e che cosa non va. Un
+ * I campi di "Obiettivo e dati personali" (RF-160): come partono, come si leggono e che cosa non va. Un
  * campo vuoto non ha un valore predefinito: niente sesso o allenamenti scelti al posto dell'utente.
  */
 
@@ -85,22 +85,22 @@ export function readMeasures(
   recentKg: number | null,
 ): { measures: Measures | null; errors: Partial<Record<MeasureField, string>> } {
   const errors: Partial<Record<MeasureField, string>> = {};
-  if (form.sex === null) errors.sex = 'Scegli uno dei due: serve alla formula.';
+  if (form.sex === null) errors.sex = 'Seleziona un’opzione: è necessaria per il calcolo.';
   const age = parseInteger(form.age);
-  if (age === null) errors.age = 'Scrivi la tua età in anni.';
-  else if (age < MIN_AGE) errors.age = 'Tara è solo per chi ha almeno 18 anni.';
-  else if (age > MAX_AGE) errors.age = `L’età va da ${MIN_AGE} a ${MAX_AGE} anni.`;
+  if (age === null) errors.age = 'Inserisci l’età in anni.';
+  else if (age < MIN_AGE) errors.age = 'Tara è riservata a chi ha almeno 18 anni.';
+  else if (age > MAX_AGE) errors.age = `Inserisci un’età tra ${MIN_AGE} e ${MAX_AGE} anni.`;
   const height = parseInteger(form.height);
-  if (height === null) errors.height = 'Scrivi l’altezza in centimetri, per esempio 178.';
+  if (height === null) errors.height = 'Inserisci l’altezza in centimetri, ad esempio 178.';
   else if (height < MIN_HEIGHT || height > MAX_HEIGHT) {
-    errors.height = `L’altezza va da ${MIN_HEIGHT} a ${MAX_HEIGHT} cm.`;
+    errors.height = `Inserisci un’altezza tra ${MIN_HEIGHT} e ${MAX_HEIGHT} cm.`;
   }
   const weight = sameWeight(form, recentKg) ? recentKg : parseWeight(form.weight);
-  if (weight === null) errors.weight = 'Scrivi il peso in chili, per esempio 82,4.';
+  if (weight === null) errors.weight = 'Inserisci il peso in chili, ad esempio 82,4.';
   else if (weight < MIN_WEIGHT || weight > MAX_WEIGHT) {
-    errors.weight = `Il peso va da ${MIN_WEIGHT} a ${MAX_WEIGHT} kg.`;
+    errors.weight = `Inserisci un peso tra ${MIN_WEIGHT} e ${MAX_WEIGHT} kg.`;
   }
-  if (form.activity === null) errors.activity = 'Scegli quanti allenamenti fai.';
+  if (form.activity === null) errors.activity = 'Seleziona il numero di allenamenti a settimana.';
   if (
     Object.keys(errors).length > 0 ||
     form.sex === null ||
@@ -131,8 +131,8 @@ export function weightToSave(form: ProfileForm, recentKg: number | null): number
 /** Sotto le misure: da quale pesata viene il peso, o che cosa diventa. */
 export function weightNote(form: ProfileForm, recent: WeightPoint | null): string {
   return recent !== null && sameWeight(form, recent.kg)
-    ? `Il peso viene dalla pesata di ${dayLabel(recent.date)}.`
-    : 'Il peso diventa la pesata di oggi.';
+    ? `Il peso è quello della pesata di ${dayLabel(recent.date)}.`
+    : 'Il peso verrà registrato come pesata di oggi.';
 }
 
 /** Arriva un'altra pesata: il campo la segue solo se non è stato toccato. */

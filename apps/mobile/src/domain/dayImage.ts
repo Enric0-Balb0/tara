@@ -85,8 +85,8 @@ const SOURCES: { provenances: readonly string[]; text: string }[] = [
     provenances: ['open_food_facts'],
     text: '© Open Food Facts contributors, ODbL',
   },
-  { provenances: ['manual', 'label'], text: 'Inserito a mano' },
-  { provenances: ['estimated'], text: 'Calcolato da ricette' },
+  { provenances: ['manual', 'label'], text: 'Valori inseriti a mano' },
+  { provenances: ['estimated'], text: 'Valori calcolati da ricette' },
 ];
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

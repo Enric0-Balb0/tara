@@ -1,5 +1,5 @@
 /**
- * Il cambio di schermata in "Obiettivo e misure" (RF-160): "Usa questi target" sta dove c'era
+ * Il cambio di schermata in "Obiettivo e dati personali" (RF-160): "Usa questi target" sta dove c'era
  * "Continua", e il secondo tocco di un doppio tocco salverebbe target mai visti.
  */
 

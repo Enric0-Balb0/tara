@@ -51,7 +51,7 @@ const DETAILS: readonly { code: string; label: string; kind: AmountKind }[] = [
   { code: 'salt_g', label: 'Sale', kind: 'salt' },
 ];
 
-export const MISSING_VALUE_TEXT = 'Il trattino indica un valore che manca in almeno un ingrediente.';
+export const MISSING_VALUE_TEXT = 'Il trattino indica un valore mancante in almeno un ingrediente.';
 
 function amountsFor(per100: Per100, grams: number): Record<DiaryNutrient, number | null> {
   const at = (code: DiaryNutrient) => amountFor(per100[code] ?? null, grams);
@@ -103,15 +103,15 @@ export function spokenKcal(amount: number | null): string {
 /** "Da dove vengono le calorie: proteine 45%, carboidrati 42%, grassi 13%". */
 export function spokenShares(shares: CalorieShares): string {
   const parts = SUMMARY_MACROS.map(({ code, label }) => `${label.toLowerCase()} ${shares[code]}%`);
-  return `Da dove vengono le calorie: ${parts.join(', ')}`;
+  return `Distribuzione delle calorie: ${parts.join(', ')}`;
 }
 
-/** "1 porzione di 4, 60 grammi: 61 kcal, proteine 6,6 grammi, …". */
+/** "1 porzione su 4, 60 grammi: 61 kcal, proteine 6,6 grammi, …". */
 export function spokenPortion(portion: NonNullable<RecipeSummary['portion']>): string {
   const macros = SUMMARY_MACROS.map(
     ({ code, label }) => `${label.toLowerCase()} ${spokenGrams(portion.amounts[code])}`,
   );
-  return `1 porzione di ${formatPortions(portion.count)}, ${spokenGrams(portion.grams, 'grams')}: ${[
+  return `1 porzione su ${formatPortions(portion.count)}, ${spokenGrams(portion.grams, 'grams')}: ${[
     spokenKcal(portion.amounts.energy_kcal),
     ...macros,
   ].join(', ')}`;
@@ -146,7 +146,7 @@ export function gramSheetCaption(
   const grams = recipeWeightG ?? 100;
   const kcal = formatAmount(amountFor(per100.energy_kcal ?? null, grams), 'kcal');
   const protein = formatAmount(amountFor(per100.protein_g ?? null, grams), 'macro');
-  const what = recipeWeightG === undefined ? 'per' : 'tutta la ricetta,';
+  const what = recipeWeightG === undefined ? 'per' : 'ricetta intera,';
   const quantity = formatAmount(grams, 'grams');
   return {
     text: `${what} ${quantity} ${unit}: ${kcal} kcal, ${protein} g di proteine`,

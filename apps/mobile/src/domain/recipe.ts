@@ -72,11 +72,11 @@ export function recipeValues(
  * scheda ed editor lo dicono, e resa e copia aspettano la sostituzione.
  */
 export const MISSING_INGREDIENT_TEXT =
-  'Un ingrediente non è più nel catalogo: sostituiscilo per aggiornare i valori.';
+  'Un ingrediente non è più disponibile. Sostituiscilo per aggiornare i valori.';
 
 /**
  * Le scorciatoie del foglio dei grammi per una ricetta: una e due porzioni, se sono meno
- * della ricetta intera, e "Tutta", che c'è sempre (anche con il peso da cotto).
+ * della ricetta intera, e "Intera", che c'è sempre (anche con un peso finale).
  */
 export function recipeShortcuts(size: {
   totalWeightG: number;
@@ -90,6 +90,6 @@ export function recipeShortcuts(size: {
   );
   return [
     ...portions,
-    { label: `Tutta · ${formatAmount(totalWeightG, 'grams')} g`, grams: totalWeightG },
+    { label: `Intera · ${formatAmount(totalWeightG, 'grams')} g`, grams: totalWeightG },
   ];
 }

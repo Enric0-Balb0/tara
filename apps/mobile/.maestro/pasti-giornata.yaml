@@ -1,5 +1,5 @@
 # Pasti configurabili (RF-40; serve il backend per l'accesso): nel Piano tocco "Modifica", rinomino
-# Merenda in "Pre-workout", aggiungo "Post-workout" e lo sposto in su (prima di Cena); il Piano
+# Merenda in "Pre-workout", aggiungo "Post-workout" alle 18 e va da solo prima di Cena; il Piano
 # e Oggi mostrano Pre-workout e poi Post-workout, nell'ordine giusto.
 appId: com.enricobalbo.tara
 name: Pasti della giornata
@@ -58,7 +58,7 @@ tags:
     id: pasto-nome-3
 - assertTrue: ${maestro.copiedText === 'Pre-workout'}
 
-# Nuovo pasto in coda e poi un passo in su: va prima di Cena (posizione 5, poi 4).
+# Nuovo pasto con le sole ore: "18" vale 18:00 e il pasto va da solo prima di Cena (posizione 4).
 - scrollUntilVisible:
     element:
       id: nuovo-pasto-nome
@@ -71,6 +71,13 @@ tags:
     env:
       CAMPO: nuovo-pasto-nome
       TESTO: Post-workout
+- tapOn:
+    id: nuovo-pasto-orario
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: nuovo-pasto-orario
+      TESTO: '18'
 # La tastiera resta aperta: i tocchi seguenti funzionano comunque.
 - scrollUntilVisible:
     element:
@@ -81,22 +88,24 @@ tags:
     id: aggiungi-pasto
 - scrollUntilVisible:
     element:
-      id: pasto-su-5
+      id: pasto-nome-4
     direction: UP
     centerElement: true
     timeout: 4000
     optional: true
 - scrollUntilVisible:
     element:
-      id: pasto-su-5
+      id: pasto-nome-4
     direction: DOWN
     centerElement: true
     timeout: 4000
     optional: true
-- assertVisible:
-    id: pasto-su-5
-- tapOn:
-    id: pasto-su-5
+- copyTextFrom:
+    id: pasto-nome-4
+- assertTrue: ${maestro.copiedText === 'Post-workout'}
+- copyTextFrom:
+    id: pasto-orario-4
+- assertTrue: ${maestro.copiedText === '18:00'}
 - takeScreenshot: screenshots/pasti-modificati
 
 # Nel Piano i pasti sono già quelli nuovi.
@@ -134,7 +143,7 @@ tags:
     below: Pre-workout
 - takeScreenshot: screenshots/oggi-pasti
 
-# Archivio: "Post-workout" (quinto pasto) si archivia e si ripristina, in coda.
+# Archivio: "Post-workout" (quinto pasto) si archivia e si ripristina al suo posto.
 - tapOn:
     id: tab-piano
     retryTapIfNoChange: true
@@ -161,7 +170,7 @@ tags:
       id: pasto-ripristina-0
     direction: DOWN
     centerElement: true
-- assertVisible: Archiviati
+- assertVisible: Pasti archiviati
 - takeScreenshot: screenshots/pasti-archiviati
 - tapOn:
     id: pasto-ripristina-0
@@ -177,6 +186,16 @@ tags:
     direction: UP
     timeout: 4000
     optional: true
+# Torna al posto del suo orario, le 18:00: prima di Cena, che ridiventa l'ultima.
 - copyTextFrom:
     id: pasto-nome-5
+- assertTrue: ${maestro.copiedText === 'Cena'}
+- scrollUntilVisible:
+    element:
+      id: pasto-nome-4
+    direction: UP
+    timeout: 4000
+    optional: true
+- copyTextFrom:
+    id: pasto-nome-4
 - assertTrue: ${maestro.copiedText === 'Post-workout'}

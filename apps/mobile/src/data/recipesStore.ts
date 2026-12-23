@@ -543,7 +543,7 @@ export async function recipeDetail(
     missing: number;
   }>(
     `SELECT i.id, i.ingredient_food_id AS food_id,
-            coalesce(f.name, 'Alimento non più nel catalogo') AS food_name,
+            coalesce(f.name, 'Alimento non disponibile') AS food_name,
             coalesce(f.state, 'not_applicable') AS food_state,
             coalesce(f.base_unit, 'g') AS food_base_unit, i.grams_raw, i.pieces, i.piece_name,
             f.id IS NULL AS missing

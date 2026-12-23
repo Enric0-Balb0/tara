@@ -62,7 +62,7 @@ tags:
     commands:
       - assertVisible:
           id: colore-fat
-          text: Limone, corretto per la leggibilità
+          text: Limone, adattato per la leggibilità
 - runFlow:
     when:
       visible:
@@ -71,7 +71,7 @@ tags:
     commands:
       - assertVisible:
           id: colore-protein
-          text: Bordeaux, corretto per la leggibilità
+          text: Bordeaux, adattato per la leggibilità
 - takeScreenshot: screenshots/colori-corretti
 
 - tapOn:

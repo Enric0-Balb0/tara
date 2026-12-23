@@ -14,6 +14,7 @@ import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { type FoodDetail, getFood } from '@/data/catalogStore';
+import { useCatalog } from '@/data/CatalogProvider';
 import { usePieceRules } from '@/components/usePieceRules';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { addEntry, ensureMealSlots, lastAmount, type MealSlot } from '@/data/diaryStore';
@@ -27,10 +28,12 @@ import {
 } from '@/data/recipesStore';
 import { addPlanItem } from '@/data/planStore';
 import { isFavorite, setFavorite } from '@/data/quickStore';
+import { foodGroup, setFoodGroup } from '@/data/pantryStore';
 import { addToSavedMeal } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
 import { minutesOfDay, slotForTime, toLocalDate } from '@/domain/diary';
 import { parseLabelValue } from '@/domain/foodForm';
+import { FOOD_GROUPS, type FoodGroup, foodGroupLabel } from '@/domain/foodGroup';
 import { formatTime } from '@/domain/format';
 import { type Amount, fullAmountText, ingredientAmount, spokenAmount } from '@/domain/pieces';
 import { MISSING_INGREDIENT_TEXT, recipeShortcuts } from '@/domain/recipe';
@@ -48,6 +51,7 @@ export default function FoodScreen() {
   // plan: id del tipo di giornata quando si aggiunge al piano invece che al diario (RF-130).
   // ricetta: si sta scegliendo un ingrediente per la ricetta in modifica (RF-20).
   // pasto: id del pasto salvato a cui va la voce (RF-33); con nomePasto è ancora da creare.
+  // dispensa: si sta scegliendo un alimento da tenere in Dispensa, senza registrarlo.
   const params = useLocalSearchParams<{
     id: string;
     slot?: string;
@@ -56,6 +60,7 @@ export default function FoodScreen() {
     ricetta?: string;
     pasto?: string;
     nomePasto?: string;
+    dispensa?: string;
   }>();
   const { id } = params;
   // L'alimento va in una ricetta o in un pasto salvato: niente pasto del giorno da scegliere, e
@@ -67,6 +72,8 @@ export default function FoodScreen() {
   const { colors } = useTheme();
   const { session } = useSession();
   const userId = session?.user.id;
+  const { info: catalog } = useCatalog();
+  const catalogVersion = catalog?.version;
   // undefined: si sta leggendo; null: l'alimento non c'è.
   const [food, setFood] = useState<FoodDetail | null | undefined>(undefined);
   const [slots, setSlots] = useState<MealSlot[]>([]);
@@ -85,6 +92,9 @@ export default function FoodScreen() {
   const [cookedText, setCookedText] = useState('');
   const [cookedInvalid, setCookedInvalid] = useState(false);
   const [favorite, setFavoriteState] = useState(false);
+  // La categoria in Dispensa (RF-05): quella scelta a mano o quella suggerita dal nome.
+  const [group, setGroup] = useState<FoodGroup | null>(null);
+  const [groupOpen, setGroupOpen] = useState(false);
   // Dopo un tocco sulla stella la lettura iniziale, se arriva tardi, non la riporta indietro.
   const starTouched = useRef(false);
   // Una sola scrittura alla volta: un doppio tocco su "Aggiungi" non registra due voci.
@@ -98,8 +108,11 @@ export default function FoodScreen() {
         found?.source === 'recipe' && userId !== undefined
           ? await recipeDetail(db, userId, id)
           : null;
+      const foundGroup =
+        found !== null && userId !== undefined ? await foodGroup(db, userId, found) : null;
       if (!isCurrent()) return;
       setFood(found);
+      setGroup(foundGroup);
       setRecipe(detail);
       if (detail?.yield.mode === 'weight') {
         setCookedText(String(detail.yield.cookedWeightG).replace('.', ','));
@@ -118,6 +131,20 @@ export default function FoodScreen() {
       };
     }, [load]),
   );
+
+  // Un alimento aperto dalla Dispensa prima che il catalogo arrivi compare da solo. Solo se
+  // manca: rileggere una scheda già aperta cancellerebbe il peso finale che si sta scrivendo.
+  const missing = food === null;
+  useEffect(() => {
+    if (!missing || !catalogVersion) return undefined;
+    let current = true;
+    void getFood(db, id)
+      .then((found) => (current && found !== null ? load(() => current) : undefined))
+      .catch((error: unknown) => console.error('Alimento non riletto', error));
+    return () => {
+      current = false;
+    };
+  }, [missing, catalogVersion, db, id, load]);
 
   // I pasti si rileggono a ogni ritorno: possono essere stati cambiati in Profilo (RF-40).
   useFocusEffect(
@@ -197,12 +224,19 @@ export default function FoodScreen() {
       <View style={screenStyle}>
         {back}
         <View style={styles.missing}>
-          <TaraText variant="section">Alimento non trovato</TaraText>
+          <TaraText variant="section">
+            {catalog?.foodCount === 0 ? 'Alimento non ancora scaricato' : 'Alimento non trovato'}
+          </TaraText>
+          {catalog?.foodCount === 0 ? (
+            <TaraText color="textSecondary">
+              I valori nutrizionali compaiono al termine del download degli alimenti.
+            </TaraText>
+          ) : null}
           <PressableScale
             onPress={() => router.back()}
             style={[styles.secondary, { borderColor: colors.borderStrong }]}
           >
-            <TaraText variant="bodyStrong">Torna alla ricerca</TaraText>
+            <TaraText variant="bodyStrong">Torna indietro</TaraText>
           </PressableScale>
         </View>
       </View>
@@ -212,6 +246,53 @@ export default function FoodScreen() {
   const per100 = Object.fromEntries(food.nutrients.map((n) => [n.code, n.amountPer100]));
   const source = sourceLabel(food.source);
   const slot = slots.find((candidate) => candidate.id === slotId);
+
+  // Un generico del catalogo sta in Dispensa quando è tra i preferiti; i propri ci sono sempre.
+  const generic = !food.personal && food.source !== 'recipe';
+  const inPantry = food.source !== 'recipe' && (food.personal || favorite);
+
+  async function saveFavorite(next: boolean): Promise<boolean> {
+    if (userId === undefined || !food) return false;
+    starTouched.current = true;
+    setFavoriteState(next);
+    try {
+      await setFavorite(db, userId, food, next, new Date());
+      return true;
+    } catch (error: unknown) {
+      console.error('Preferito non salvato', error);
+      setFavoriteState(!next);
+      return false;
+    }
+  }
+
+  async function togglePantry() {
+    if (await saveFavorite(!favorite)) return;
+    Alert.alert('Impossibile aggiornare la Dispensa', 'Riprova.');
+  }
+
+  /** Dalla Dispensa: aggiunge e torna alla lista, dove l'alimento compare. */
+  async function addToPantry() {
+    if (saving.current) return;
+    saving.current = true;
+    const saved = favorite || (await saveFavorite(true));
+    saving.current = false;
+    if (saved) router.dismissTo('/dispensa');
+    else Alert.alert('Impossibile aggiungere l’alimento', 'Riprova.');
+  }
+
+  async function chooseGroup(next: FoodGroup) {
+    if (userId === undefined) return;
+    const before = group;
+    setGroup(next);
+    setGroupOpen(false);
+    try {
+      await setFoodGroup(db, userId, id, next, new Date());
+    } catch (error: unknown) {
+      console.error('Categoria non salvata', error);
+      setGroup(before);
+      Alert.alert('Impossibile modificare la categoria', 'Riprova.');
+    }
+  }
 
   // Ingrediente di una ricetta: va nella bozza in memoria, non nel database.
   function addToRecipe(amount: Amount) {
@@ -244,13 +325,13 @@ export default function FoodScreen() {
     try {
       const result = await setCookedWeight(db, userId, recipe.id, grams, new Date());
       if (result === 'not_found') {
-        Alert.alert('Peso non aggiornato', 'La ricetta non è più nel tuo catalogo.');
+        Alert.alert('Impossibile aggiornare il peso finale', 'La ricetta non è più disponibile.');
       }
       // Con 'missing_ingredients' la rilettura mostra l'avviso: il peso resta quello di prima.
       await load(() => true);
     } catch (error: unknown) {
-      console.error('Peso non aggiornato', error);
-      Alert.alert('Peso non aggiornato', 'Il telefono non è riuscito a salvarlo. Riprova.');
+      console.error('Impossibile aggiornare il peso finale', error);
+      Alert.alert('Peso non aggiornato', 'Riprova.');
     } finally {
       saving.current = false;
     }
@@ -259,7 +340,7 @@ export default function FoodScreen() {
   async function duplicate() {
     if (userId === undefined || !recipe || saving.current) return;
     if (missingIngredient) {
-      Alert.alert('Ricetta non duplicata', MISSING_INGREDIENT_TEXT);
+      Alert.alert('Impossibile duplicare la ricetta', MISSING_INGREDIENT_TEXT);
       return;
     }
     saving.current = true;
@@ -271,8 +352,8 @@ export default function FoodScreen() {
         router.push({ pathname: '/ricetta', params: { id: copy } });
       }
     } catch (error: unknown) {
-      console.error('Ricetta non duplicata', error);
-      Alert.alert('Ricetta non duplicata', 'Il telefono non è riuscito a copiarla. Riprova.');
+      console.error('Impossibile duplicare la ricetta', error);
+      Alert.alert('Ricetta non duplicata', 'Riprova.');
     } finally {
       saving.current = false;
     }
@@ -300,10 +381,10 @@ export default function FoodScreen() {
       saving.current = false;
       console.error('Voce non salvata nel pasto', error);
       Alert.alert(
-        'Voce non salvata',
+        'Impossibile aggiungere l’alimento',
         error instanceof Error && error.message.startsWith('Pasto salvato non trovato')
-          ? 'Il pasto salvato non c’è più.'
-          : 'Il telefono non è riuscito a salvarla. Riprova.',
+          ? 'Il pasto salvato non è più disponibile.'
+          : 'Riprova.',
       );
       return;
     }
@@ -344,8 +425,8 @@ export default function FoodScreen() {
       }
     } catch (error: unknown) {
       saving.current = false;
-      console.error('Voce non salvata', error);
-      Alert.alert('Voce non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      console.error('Impossibile aggiungere l’alimento', error);
+      Alert.alert('Voce non salvata', 'Riprova.');
       return;
     }
     setSheetOpen(false);
@@ -394,24 +475,18 @@ export default function FoodScreen() {
                 <TaraText variant="bodyStrong">Modifica</TaraText>
               </PressableScale>
             ) : null}
-            <PressableScale
-              onPress={() => {
-                if (userId === undefined) return;
-                const next = !favorite;
-                starTouched.current = true;
-                setFavoriteState(next);
-                void setFavorite(db, userId, food, next, new Date()).catch((error: unknown) => {
-                  console.error('Preferito non salvato', error);
-                  setFavoriteState(!next);
-                });
-              }}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: favorite }}
-              accessibilityLabel="Preferito"
-              style={styles.back}
-            >
-              <Icon name="star" color="text" filled={favorite} />
-            </PressableScale>
+            {/* Per un generico c'è il pulsante della Dispensa, che fa la stessa cosa a parole. */}
+            {generic ? null : (
+              <PressableScale
+                onPress={() => void saveFavorite(!favorite)}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: favorite }}
+                accessibilityLabel="Preferito"
+                style={styles.back}
+              >
+                <Icon name="star" color="text" filled={favorite} />
+              </PressableScale>
+            )}
           </View>
         </View>
         <ScrollView contentContainerStyle={styles.content}>
@@ -426,6 +501,47 @@ export default function FoodScreen() {
               </TaraText>
             ) : null}
           </View>
+          {generic && !choosing && !params.dispensa ? (
+            <Button
+              label={favorite ? 'Rimuovi dalla Dispensa' : 'Aggiungi alla Dispensa'}
+              kind="secondary"
+              onPress={() => void togglePantry()}
+              testID="in-dispensa"
+            />
+          ) : null}
+          {inPantry && !choosing && group !== null ? (
+            <View style={styles.group}>
+              <PressableScale
+                onPress={() => setGroupOpen((open) => !open)}
+                accessibilityLabel={`Categoria: ${foodGroupLabel(group)}`}
+                accessibilityHint="Cambia la categoria nella Dispensa"
+                accessibilityState={{ expanded: groupOpen }}
+                testID="categoria"
+                style={styles.groupRow}
+              >
+                <TaraText color="textSecondary">Categoria</TaraText>
+                <View style={styles.groupValue}>
+                  <TaraText variant="bodyStrong">{foodGroupLabel(group)}</TaraText>
+                  <Icon
+                    name={groupOpen ? 'chevronUp' : 'chevronDown'}
+                    color="textSecondary"
+                    size={18}
+                  />
+                </View>
+              </PressableScale>
+              {groupOpen ? (
+                <Segmented
+                  compact
+                  wrap
+                  label="Categoria"
+                  options={FOOD_GROUPS}
+                  selectedKey={group}
+                  onSelect={(next) => void chooseGroup(next)}
+                  testID="categoria"
+                />
+              ) : null}
+            </View>
+          ) : null}
           {recipe ? (
             <RecipeSummary per100={per100} size={recipe} />
           ) : (
@@ -456,7 +572,7 @@ export default function FoodScreen() {
                 </View>
               ))}
               <TaraText variant="caption" color="textSecondary">
-                Grammi a crudo
+                Quantità prima della preparazione
               </TaraText>
               {missingIngredient ? (
                 <TaraText variant="caption" color="error" testID="ingrediente-mancante">
@@ -468,7 +584,7 @@ export default function FoodScreen() {
           {recipe?.yield.mode === 'weight' && !choosing ? (
             <View style={styles.cooked}>
               <TextField
-                label="Peso da cotto di oggi (g)"
+                label="Peso finale di oggi (g)"
                 value={cookedText}
                 onChangeText={setCookedText}
                 keyboardType="decimal-pad"
@@ -477,11 +593,11 @@ export default function FoodScreen() {
               />
               {cookedInvalid ? (
                 <TaraText variant="caption" color="error">
-                  Scrivi il peso da cotto in grammi, maggiore di zero.
+                  Inserisci il peso finale in grammi, maggiore di zero.
                 </TaraText>
               ) : null}
               <Button
-                label="Aggiorna il peso"
+                label="Aggiorna peso finale"
                 kind="secondary"
                 onPress={() => void updateCookedWeight()}
                 disabled={missingIngredient}
@@ -504,7 +620,7 @@ export default function FoodScreen() {
           ) : null}
         </ScrollView>
         <View style={[styles.actions, { paddingBottom: space.l + insets.bottom }]}>
-          {choosing ? null : (
+          {choosing || params.dispensa ? null : (
             <Segmented
               label="Pasto"
               options={slots.map((candidate) => ({ key: candidate.id, label: candidate.name }))}
@@ -512,24 +628,33 @@ export default function FoodScreen() {
               onSelect={setSlotId}
             />
           )}
-          <PressableScale
-            onPress={() => setSheetOpen(true)}
-            disabled={slot === undefined && !choosing}
-            testID="aggiungi-alimento"
-            style={[styles.primary, { backgroundColor: colors.action }]}
-          >
-            <TaraText variant="bodyStrong" color="background">
-              {params.ricetta
-                ? 'Aggiungi alla ricetta'
-                : params.pasto
-                  ? 'Aggiungi al pasto salvato'
-                  : slot
-                    ? params.plan
-                      ? `Aggiungi al piano: ${slot.name}`
-                      : `Aggiungi a ${slot.name}`
-                    : 'Aggiungi'}
-            </TaraText>
-          </PressableScale>
+          {params.dispensa ? (
+            <Button
+              label={inPantry || recipe ? 'Già nella Dispensa' : 'Aggiungi alla Dispensa'}
+              onPress={() => void addToPantry()}
+              disabled={inPantry || recipe !== null}
+              testID="aggiungi-alla-dispensa"
+            />
+          ) : (
+            <PressableScale
+              onPress={() => setSheetOpen(true)}
+              disabled={slot === undefined && !choosing}
+              testID="aggiungi-alimento"
+              style={[styles.primary, { backgroundColor: colors.action }]}
+            >
+              <TaraText variant="bodyStrong" color="background">
+                {params.ricetta
+                  ? 'Aggiungi alla ricetta'
+                  : params.pasto
+                    ? 'Aggiungi al pasto salvato'
+                    : slot
+                      ? params.plan
+                        ? `Aggiungi al piano: ${slot.name}`
+                        : `Aggiungi a ${slot.name}`
+                      : 'Aggiungi'}
+              </TaraText>
+            </PressableScale>
+          )}
         </View>
       </View>
 
@@ -591,6 +716,15 @@ const styles = StyleSheet.create({
   ingredientAmount: { flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
   cooked: { gap: space.s },
   heading: { gap: space.xs },
+  group: { gap: space.s },
+  groupRow: {
+    minHeight: touch.min,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.m,
+  },
+  groupValue: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 },
   title: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.s },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.l },
   secondary: {

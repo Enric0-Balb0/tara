@@ -5,10 +5,10 @@
  */
 
 /** Che cos'è una ricetta: in Dispensa e in cima a una ricetta nuova. */
-export const RECIPE_TEXT = 'Alimenti con i loro grammi, uniti in un piatto solo.';
+export const RECIPE_TEXT = 'Piatti con più ingredienti e valori nutrizionali calcolati.';
 
 /** Che cos'è un pasto salvato: in Dispensa e in cima a un pasto nuovo. */
-export const SAVED_MEAL_TEXT = 'Alimenti e ricette che mangi insieme, da registrare con un tocco.';
+export const SAVED_MEAL_TEXT = 'Gruppi di alimenti e ricette da registrare insieme.';
 
 export type PantrySectionKey = 'foods' | 'recipes' | 'meals';
 
@@ -28,10 +28,10 @@ export const PANTRY_SECTIONS: readonly {
   {
     key: 'foods',
     tab: 'Alimenti',
-    title: 'I tuoi alimenti',
-    text: "I prodotti che inserisci tu: copi l'etichetta una volta, poi li cerchi come gli altri.",
+    title: 'Alimenti',
+    text: 'Gli alimenti che usi più spesso, trovati con la ricerca o inseriti da te.',
     add: 'Nuovo alimento',
-    empty: 'Nessun alimento, per ora.',
+    empty: 'Nessun alimento nella Dispensa.',
   },
   {
     key: 'recipes',
@@ -39,7 +39,7 @@ export const PANTRY_SECTIONS: readonly {
     title: 'Ricette',
     text: RECIPE_TEXT,
     add: 'Nuova ricetta',
-    empty: 'Nessuna ricetta, per ora.',
+    empty: 'Nessuna ricetta',
   },
   {
     key: 'meals',
@@ -48,7 +48,7 @@ export const PANTRY_SECTIONS: readonly {
     text: SAVED_MEAL_TEXT,
     add: 'Nuovo pasto',
     empty:
-      'Nessun pasto salvato, per ora. Puoi salvarne uno anche da Oggi, con «Salva come pasto».',
+      'Nessun pasto salvato. Puoi crearne uno anche in Oggi, con «Crea pasto salvato».',
   },
 ];
 

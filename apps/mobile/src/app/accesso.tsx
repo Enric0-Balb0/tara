@@ -174,7 +174,7 @@ export default function SignInScreen() {
                   Accedi a Tara
                 </TaraText>
                 <TaraText color="textSecondary">
-                  Ti mandiamo un codice di 6 cifre: niente password da ricordare.
+                  Riceverai via email un codice di 6 cifre. Non serve una password.
                 </TaraText>
               </View>
               <TextField
@@ -201,10 +201,10 @@ export default function SignInScreen() {
             <>
               <View style={styles.intro}>
                 <TaraText variant="title" accessibilityRole="header">
-                  Controlla l’email
+                  Codice di verifica
                 </TaraText>
                 <TaraText color="textSecondary">
-                  Inserisci il codice che ti abbiamo mandato a{' '}
+                  Inserisci il codice di 6 cifre inviato a{' '}
                   <TaraText variant="bodyStrong">{address}</TaraText>
                 </TaraText>
               </View>

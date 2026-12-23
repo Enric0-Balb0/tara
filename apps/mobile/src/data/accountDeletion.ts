@@ -110,11 +110,11 @@ export function deleteAccountFailure(
   outcome: Exclude<DeletionOutcome, { kind: 'deleted' }>,
 ): string {
   if (outcome.kind === 'deleted_local_failed') {
-    return 'L’account è stato eliminato, ma non sono riuscito a cancellare i dati da questo telefono: riprova, oppure esci con «Esci e cancella i dati».';
+    return 'L’account è stato eliminato, ma la cancellazione dei dati dal dispositivo non è riuscita. Riprova, oppure esci con «Esci e cancella i dati».';
   }
-  if (outcome.reason === 'unauthorized') return 'Sessione scaduta: esci, rientra e riprova.';
+  if (outcome.reason === 'unauthorized') return 'Sessione scaduta. Esci, accedi di nuovo e riprova.';
   if (outcome.reason === 'not_configured') {
-    return 'Cancellazione non configurata sul server: l’account non è stato eliminato.';
+    return 'Eliminazione non configurata sul server: l’account non è stato eliminato.';
   }
-  return 'Non è stato possibile eliminare l’account, riprova.';
+  return 'L’account non è stato eliminato. Riprova.';
 }

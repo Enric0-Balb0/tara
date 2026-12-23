@@ -7,11 +7,11 @@
 appId: com.enricobalbo.tara
 ---
 - extendedWaitUntil:
-    visible: 'Salta, imposto io|Aggiungi a Colazione'
+    visible: 'Salta|Aggiungi a Colazione'
     timeout: 120000
 - runFlow:
     when:
-      visible: Salta, imposto io
+      visible: Salta
     commands:
       - tapOn:
           id: salta-primo-accesso

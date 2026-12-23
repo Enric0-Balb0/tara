@@ -88,7 +88,9 @@ describe('prefillFromProduct (RF-11, RF-12)', () => {
     })!;
     const prefill = prefillFromProduct(product);
     expect(prefill.missing).toEqual(['energy_kcal', 'protein_g', 'carbs_g']);
-    expect(prefill.notice).toBe('Open Food Facts non ha tutti i valori: copiali dall\'etichetta');
+    expect(prefill.notice).toBe(
+      'Dati di Open Food Facts incompleti. Completa con i valori dell’etichetta.',
+    );
   });
 
   it('una scheda senza nome lascia il nome vuoto e senza porzione i campi vuoti', () => {

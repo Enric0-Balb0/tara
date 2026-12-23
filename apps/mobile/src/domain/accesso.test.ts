@@ -109,25 +109,25 @@ describe('messaggi di errore', () => {
 
   it('codice scaduto o sbagliato: Supabase usa otp_expired per entrambi', () => {
     expect(authErrorMessage(authError('otp_expired', 403))).toBe(
-      'Il codice è sbagliato o scaduto. Controlla l’ultima email o chiedine uno nuovo.',
+      'Codice non valido o scaduto. Controlla l’ultima email o richiedi un nuovo codice.',
     );
   });
 
   it('credenziali non valide', () => {
     expect(authErrorMessage(authError('invalid_credentials'))).toBe(
-      'Il codice è sbagliato o scaduto. Controlla l’ultima email o chiedine uno nuovo.',
+      'Codice non valido o scaduto. Controlla l’ultima email o richiedi un nuovo codice.',
     );
   });
 
   it('troppe email inviate', () => {
     expect(authErrorMessage(authError('over_email_send_rate_limit', 429))).toBe(
-      'Hai chiesto troppi codici. Aspetta qualche minuto prima di chiederne un altro.',
+      'Troppi codici richiesti. Attendi qualche minuto prima di richiederne un altro.',
     );
   });
 
   it('troppe richieste', () => {
     expect(authErrorMessage(authError('over_request_rate_limit', 429))).toBe(
-      'Troppi tentativi ravvicinati. Aspetta qualche minuto e riprova.',
+      'Troppi tentativi ravvicinati. Riprova tra qualche minuto.',
     );
   });
 
@@ -135,14 +135,14 @@ describe('messaggi di errore', () => {
     'accesso non consentito (%s)',
     (code) => {
       expect(authErrorMessage(authError(code, 422))).toBe(
-        'Questa email non è abilitata: chiedi a Enrico di aggiungerti.',
+        'Indirizzo email non abilitato. Per richiedere l’accesso contatta Enrico.',
       );
     },
   );
 
   it('indirizzo rifiutato dal server', () => {
     expect(authErrorMessage(authError('email_address_invalid'))).toBe(
-      'Questo indirizzo email non sembra valido. Controlla di averlo scritto bene.',
+      'Indirizzo email non valido. Controlla che sia corretto.',
     );
   });
 
@@ -152,13 +152,13 @@ describe('messaggi di errore', () => {
       status: 0,
     });
     expect(authErrorMessage(offline)).toBe(
-      'Non riesco a raggiungere il server. Controlla la connessione e riprova.',
+      'Server non raggiungibile. Controlla la connessione e riprova.',
     );
   });
 
   it('rete assente: errore di fetch di React Native', () => {
     expect(authErrorMessage(new TypeError('Network request failed'))).toBe(
-      'Non riesco a raggiungere il server. Controlla la connessione e riprova.',
+      'Server non raggiungibile. Controlla la connessione e riprova.',
     );
   });
 
@@ -169,6 +169,6 @@ describe('messaggi di errore', () => {
     ['valore che non è un errore', 'boom'],
     ['null', null],
   ])('ripiega su un messaggio generico: %s', (_, error) => {
-    expect(authErrorMessage(error)).toBe('Qualcosa è andato storto. Riprova tra poco.');
+    expect(authErrorMessage(error)).toBe('Operazione non riuscita. Riprova tra poco.');
   });
 });

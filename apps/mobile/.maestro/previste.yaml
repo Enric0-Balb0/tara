@@ -2,7 +2,7 @@
 # nel piano" e metto 300 g di albume nel Pranzo; in Oggi compare come voce prevista, la confermo
 # a 200 g, il pasto completo si chiude in una riga, lo riapro, elimino la voce e torna prevista.
 # Poi due voci a Cena: un pasto tutto da piano sta in un contenitore tratteggiato e
-# "Registra come da piano" le conferma insieme.
+# "Conferma tutto" le conferma insieme.
 appId: com.enricobalbo.tara
 name: Voci previste dal piano
 tags:
@@ -103,7 +103,7 @@ tags:
     file: subflows/tocca.yaml
     env:
       ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'
-- tapOn: Elimina dal diario
+- tapOn: Rimuovi alimento
 - runFlow:
     file: subflows/vedi.yaml
     env:
@@ -179,12 +179,12 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: 'Registra Cena come da piano'
+      ELEMENTO: 'Conferma tutto: Cena'
 - takeScreenshot: screenshots/oggi-pasto-da-piano
 - runFlow:
     file: subflows/tocca.yaml
     env:
-      ELEMENTO: 'Registra Cena come da piano'
+      ELEMENTO: 'Conferma tutto: Cena'
 - runFlow:
     file: subflows/vedi.yaml
     env:

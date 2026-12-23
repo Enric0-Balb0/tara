@@ -179,8 +179,8 @@ describe('runSignOut', () => {
     expect(failure).toMatchObject({ step: 'wipe', wiped: false });
     expect(s.calls).toEqual([]);
     expect(signOutFailure(failure)).toEqual({
-      title: 'Non sono riuscito a cancellare i dati',
-      message: 'Non sei uscito. Riprova.',
+      title: 'Impossibile cancellare i dati',
+      message: 'L’uscita non è stata completata. Riprova.',
     });
   });
 
@@ -197,8 +197,8 @@ describe('runSignOut', () => {
     expect(failure).toMatchObject({ step: 'wipe', wiped: false, cause });
     expect(s.calls).toEqual(['wipe u-1']);
     expect(signOutFailure(failure)).toEqual({
-      title: 'Non sono riuscito a cancellare i dati',
-      message: 'Non sei uscito. Riprova.',
+      title: 'Impossibile cancellare i dati',
+      message: 'L’uscita non è stata completata. Riprova.',
     });
   });
 
@@ -231,7 +231,7 @@ describe('runSignOut', () => {
     expect(failure).toMatchObject({ step: 'signOut', wiped: true });
     expect(signOutFailure(failure)).toEqual({
       title: 'Uscita non riuscita',
-      message: 'I dati sono stati cancellati, ma non sono riuscito a farti uscire: riprova.',
+      message: 'I dati sono stati cancellati, ma l’uscita non è stata completata. Riprova.',
     });
   });
 
@@ -245,11 +245,11 @@ describe('runSignOut', () => {
     }).catch((error: unknown) => error);
     expect(signOutFailure(failure)).toEqual({
       title: 'Uscita non riuscita',
-      message: 'Non sono riuscito a farti uscire: riprova.',
+      message: 'Riprova.',
     });
     expect(signOutFailure(new Error('altro'))).toEqual({
       title: 'Uscita non riuscita',
-      message: 'Non sono riuscito a farti uscire: riprova.',
+      message: 'Riprova.',
     });
   });
 });

@@ -35,7 +35,7 @@ interface SyncContextValue {
   /** Una scrittura locale: un giro parte 10 s dopo l'ultima. */
   notifyWrite: () => void;
   /**
-   * "Esci e cancella i dati da questo telefono" con le modifiche in coda protette: prima un
+   * "Esci e cancella i dati dal dispositivo" con le modifiche in coda protette: prima un
    * giro, poi, se resta qualcosa, l'avviso con "Riprova", "Esci lo stesso" e "Annulla".
    * `leave` fa l'uscita vera e propria.
    */
@@ -139,7 +139,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       onGone: async (message) => {
         try {
           await signOutRef.current({ wipe: true });
-          Alert.alert(message, 'I tuoi dati sono stati cancellati da questo telefono.');
+          Alert.alert(message, 'I tuoi dati sono stati cancellati dal dispositivo.');
         } catch (error) {
           console.error('Uscita dopo un account eliminato non riuscita', error);
           const { title, message: detail } = signOutFailure(error);

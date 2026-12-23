@@ -127,8 +127,8 @@ export function weekTypes(plan: WeekPlan): Set<string> {
 
 /** Perché oggi non segue la settimana appena cambiata: il suo tipo è già fissato. */
 export function todayKeptText(typeName: string, hasEntries: boolean): string {
-  const why = hasEntries ? ': hai già registrato qualcosa' : '';
-  return `Oggi resta ${typeName}${why}. Puoi cambiarlo in Oggi.`;
+  const why = hasEntries ? ', perché ci sono già registrazioni' : '';
+  return `Il tipo di giornata di oggi resta ${typeName}${why}. Puoi cambiarlo in Oggi.`;
 }
 
 /** Che cosa succede eliminando un tipo di giornata, per la conferma. */
@@ -142,15 +142,15 @@ export function deleteDayTypeText(input: {
   week: 'on' | 'past' | 'never';
 }): string {
   const { name, fallback, withFoods, week } = input;
-  const kept = "Le voci del diario restano com'erano.";
+  const kept = "Le registrazioni già nel diario restano invariate.";
   if (fallback === undefined) return kept;
   const targets = `con i suoi target${withFoods ? ' e il suo piano' : ''}`;
   if (week === 'on') {
-    return `Nei giorni della settimana ${name} diventa ${fallback}, ${targets}. Le date segnate come ${name} seguono la settimana. ${kept}`;
+    return `Nei giorni della settimana ${name} viene sostituito da ${fallback}, ${targets}. Le date con il tipo ${name} seguono i giorni della settimana. ${kept}`;
   }
   const then =
     week === 'past'
-      ? '; quelli di quando usavi i giorni della settimana seguono la settimana di allora'
+      ? '; quelle del periodo con i giorni della settimana attivi seguono l’impostazione di allora'
       : '';
-  return `I giorni segnati come ${name} passano a ${fallback}, ${targets}${then}. ${kept}`;
+  return `Le giornate di tipo ${name} passano a ${fallback}, ${targets}${then}. ${kept}`;
 }

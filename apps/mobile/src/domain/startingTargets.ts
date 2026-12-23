@@ -151,34 +151,34 @@ export function explainStartingTargets(
   const label = GOALS.find(({ key }) => key === goal)!.label;
   const shift =
     goal === 'cut' && limit === null
-      ? `, 20% in meno per il ${label}`
+      ? `, ridotta del 20% per il ${label}`
       : goal === 'bulk'
-        ? `, 10% in più per il ${label}`
+        ? `, aumentata del 10% per il ${label}`
         : '';
   const lines = [
-    `Formula di Mifflin-St Jeor con ${SESSIONS[activity]} allenamenti a settimana${shift}. ` +
-      `Proteine: ${perKg(proteinPerKg)} g per chilo. Grassi: ${perKg(fatPerKg)} g per chilo.` +
-      (target.carbs_g > 0 ? ' Il resto in carboidrati.' : ''),
+    `Stima con la formula di Mifflin-St Jeor e ${SESSIONS[activity]} allenamenti a settimana${shift}. ` +
+      `Proteine: ${perKg(proteinPerKg)} g per kg. Grassi: ${perKg(fatPerKg)} g per kg.` +
+      (target.carbs_g > 0 ? ' Carboidrati: calorie restanti.' : ''),
   ];
   if (limit === 'basal') {
-    lines.push('Il Cut si ferma alle calorie che consumi a riposo: non scendo sotto.');
+    lines.push('Nel Cut il target di calorie non scende sotto il consumo a riposo (metabolismo basale).');
   }
   if (limit === 'minimum') {
-    lines.push(`Il Cut si ferma a ${target.kcal} kcal, il minimo che propongo.`);
+    lines.push(`Nel Cut il target di calorie non scende sotto ${target.kcal} kcal.`);
   }
   if (limit === 'maintenance') {
     lines.push(
-      'Il tuo mantenimento è già sotto il minimo di calorie che uso per il Cut: ti propongo quello.',
+      'Le calorie del Mantenimento sono già sotto il limite minimo del Cut: i target proposti sono quelli del Mantenimento.',
     );
   }
   if (limit === 'lowWeight') {
     lines.push(
-      'Per la tua altezza il peso è già basso: al posto del Cut ti propongo il mantenimento.',
+      'Il rapporto tra peso e altezza è sotto la soglia per il Cut: i target proposti sono quelli del Mantenimento.',
     );
   }
   if (referenceKg !== null) {
     lines.push(
-      `Proteine e grassi sono contati su ${formatNumber(referenceKg, 0)} kg, in rapporto alla tua altezza.`,
+      `Proteine e grassi sono calcolati su ${formatNumber(referenceKg, 0)} kg, in base all’altezza.`,
     );
   }
   return lines;
@@ -195,5 +195,5 @@ export function currentTargetText(target: MacroTargets): string | null {
   const written = parts
     .filter(([value]) => value !== null)
     .map(([value, unit]) => `${formatTargetInput(value)} ${unit}`);
-  return written.length === 0 ? null : `Adesso: ${written.join(', ')}.`;
+  return written.length === 0 ? null : `Target attuali: ${written.join(', ')}.`;
 }

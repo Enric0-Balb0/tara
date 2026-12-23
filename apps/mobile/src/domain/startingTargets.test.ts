@@ -249,36 +249,36 @@ describe('explainStartingTargets', () => {
 
   it('dice la formula, gli allenamenti e i grammi per chilo', () => {
     expect(explain('maintenance', MAN)).toEqual([
-      'Formula di Mifflin-St Jeor con 4–5 allenamenti a settimana. Proteine: 2 g per chilo. Grassi: 0,9 g per chilo. Il resto in carboidrati.',
+      'Stima con la formula di Mifflin-St Jeor e 4–5 allenamenti a settimana. Proteine: 2 g per kg. Grassi: 0,9 g per kg. Carboidrati: calorie restanti.',
     ]);
   });
 
   it("dice di quanto si sposta con l'obiettivo", () => {
-    expect(explain('cut', MAN)[0]).toContain('a settimana, 20% in meno per il Cut.');
+    expect(explain('cut', MAN)[0]).toContain('a settimana, ridotta del 20% per il Cut.');
     expect(explain('bulk', { ...MAN, activity: '6+' })[0]).toContain(
-      'con 6 o più allenamenti a settimana, 10% in più per il Bulk.',
+      'e 6 o più allenamenti a settimana, aumentata del 10% per il Bulk.',
     );
   });
 
   it('il Cut fermato al metabolismo basale lo dice, senza promettere il 20%', () => {
     const [formula, note] = explain('cut', { ...WOMAN, activity: '0-1' });
     expect(formula).not.toContain('20%');
-    expect(note).toBe('Il Cut si ferma alle calorie che consumi a riposo: non scendo sotto.');
+    expect(note).toBe('Nel Cut il target di calorie non scende sotto il consumo a riposo (metabolismo basale).');
   });
 
   it('con un peso già basso spiega perché non propone il Cut, in modo neutro', () => {
     const [formula, note] = explain('cut', { ...WOMAN, weightKg: 45 });
     expect(formula).not.toContain('20%');
     expect(note).toBe(
-      'Per la tua altezza il peso è già basso: al posto del Cut ti propongo il mantenimento.',
+      'Il rapporto tra peso e altezza è sotto la soglia per il Cut: i target proposti sono quelli del Mantenimento.',
     );
   });
 
   it('dice il peso su cui conta proteine e grassi, se non è quello scritto', () => {
     const [formula, note] = explain('maintenance', { ...MAN, weightKg: 120 });
-    expect(formula).toContain('Proteine: 2 g per chilo. Grassi: 0,9 g per chilo.');
+    expect(formula).toContain('Proteine: 2 g per kg. Grassi: 0,9 g per kg.');
     // 30 × 1,78² = 95,05 kg.
-    expect(note).toBe('Proteine e grassi sono contati su 95 kg, in rapporto alla tua altezza.');
+    expect(note).toBe('Proteine e grassi sono calcolati su 95 kg, in base all’altezza.');
   });
 
   it('tace se, al chilo, è il peso scritto', () => {
@@ -286,25 +286,25 @@ describe('explainStartingTargets', () => {
     const measures: Measures = { ...WOMAN, weightKg: 82 };
     expect(explain('maintenance', measures)).toHaveLength(1);
     expect(explain('maintenance', { ...measures, weightKg: 82.4 })).toHaveLength(1);
-    expect(explain('maintenance', { ...measures, weightKg: 84 })[1]).toContain('contati su 82 kg');
+    expect(explain('maintenance', { ...measures, weightKg: 84 })[1]).toContain('calcolati su 82 kg');
   });
 
   it('dice quando ha agito il minimo di calorie', () => {
     const [formula, note] = explain('cut', SMALL_WOMAN);
     expect(formula).not.toContain('20%');
-    expect(note).toBe('Il Cut si ferma a 1200 kcal, il minimo che propongo.');
-    expect(explain('cut', SMALL_MAN)[1]).toBe('Il Cut si ferma a 1500 kcal, il minimo che propongo.');
+    expect(note).toBe('Nel Cut il target di calorie non scende sotto 1200 kcal.');
+    expect(explain('cut', SMALL_MAN)[1]).toBe('Nel Cut il target di calorie non scende sotto 1500 kcal.');
     expect(explain('cut', OLDER)[1]).toBe(
-      'Il tuo mantenimento è già sotto il minimo di calorie che uso per il Cut: ti propongo quello.',
+      'Le calorie del Mantenimento sono già sotto il limite minimo del Cut: i target proposti sono quelli del Mantenimento.',
     );
   });
 
   it('i grammi per chilo sono quelli usati davvero', () => {
     expect(explain('cut', SMALL_WOMAN)[0]).toContain(
-      'Proteine: 2 g per chilo. Grassi: 0,88 g per chilo. Il resto in carboidrati.',
+      'Proteine: 2 g per kg. Grassi: 0,88 g per kg. Carboidrati: calorie restanti.',
     );
     expect(explain('cut', OLDER_WOMAN)[0]).toContain(
-      'Proteine: 1,6 g per chilo. Grassi: 0,6 g per chilo.',
+      'Proteine: 1,6 g per kg. Grassi: 0,6 g per kg.',
     );
   });
 });
@@ -312,13 +312,13 @@ describe('explainStartingTargets', () => {
 describe('currentTargetText', () => {
   it('dice il target che la proposta sostituisce', () => {
     expect(currentTargetText({ kcal: 2800, protein_g: 240, carbs_g: 300, fat_g: 70 })).toBe(
-      'Adesso: 2800 kcal, 240 g di proteine, 300 g di carboidrati, 70 g di grassi.',
+      'Target attuali: 2800 kcal, 240 g di proteine, 300 g di carboidrati, 70 g di grassi.',
     );
   });
 
   it('salta i valori non impostati, e senza target non c’è', () => {
     expect(currentTargetText({ kcal: null, protein_g: 162.5, carbs_g: null, fat_g: null })).toBe(
-      'Adesso: 162,5 g di proteine.',
+      'Target attuali: 162,5 g di proteine.',
     );
     expect(
       currentTargetText({ kcal: null, protein_g: null, carbs_g: null, fat_g: null }),

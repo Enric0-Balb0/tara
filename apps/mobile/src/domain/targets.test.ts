@@ -87,9 +87,9 @@ describe('remaining', () => {
   });
 
   it('remainingText lo dice in parole', () => {
-    expect(remainingText(1350.4, 'kcal')).toBe('mancano 1350');
-    expect(remainingText(-20, 'kcal')).toBe('oltre di 20');
-    expect(remainingText(12.25, 'macro')).toBe('mancano 12,3');
+    expect(remainingText(1350.4, 'kcal')).toBe('rimaste 1350');
+    expect(remainingText(-20, 'kcal')).toBe('20 in più');
+    expect(remainingText(12.25, 'macro')).toBe('rimaste 12,3');
     expect(remainingText(null, 'kcal')).toBeNull();
   });
 });
@@ -110,15 +110,15 @@ describe('macroBalance', () => {
   it('dice che i macro tornano con le calorie', () => {
     const balance = macroBalance(target)!;
     expect(balance).toEqual({ kcal: 2792, difference: 2, ok: true });
-    expect(macroBalanceText(balance)).toBe('I macro fanno 2792 kcal: tornano con le calorie.');
+    expect(macroBalanceText(balance)).toBe('Calorie dai macronutrienti: 2792 kcal, coerenti con il target.');
   });
 
   it('dice di quanto si scostano, in più o in meno, senza giudicare', () => {
     const more = macroBalance({ kcal: 2800, protein_g: 240, carbs_g: 400, fat_g: 70 })!;
     expect(more).toEqual({ kcal: 3190, difference: 390, ok: false });
-    expect(macroBalanceText(more)).toBe('I macro fanno 3190 kcal, 390 più delle calorie.');
+    expect(macroBalanceText(more)).toBe('Calorie dai macronutrienti: 3190 kcal, 390 in più rispetto al target.');
     const less = macroBalance({ ...target, kcal: 3000 })!;
-    expect(macroBalanceText(less)).toBe('I macro fanno 2792 kcal, 208 meno delle calorie.');
+    expect(macroBalanceText(less)).toBe('Calorie dai macronutrienti: 2792 kcal, 208 in meno rispetto al target.');
   });
 
   it('tollera gli arrotondamenti di chi scrive a mano: macro ai 5 g, calorie ai 50', () => {

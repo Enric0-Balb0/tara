@@ -40,7 +40,7 @@ tags:
 - tapOn:
     id: altri-valori
 - scrollUntilVisible:
-    element: 'Il trattino indica un valore che manca in almeno un ingrediente.'
+    element: 'Il trattino indica un valore mancante in almeno un ingrediente.'
 - assertVisible: Zuccheri valore mancante
 - takeScreenshot: screenshots/design-ricetta
 

@@ -37,7 +37,7 @@ tags:
 # La prima volta "Pezzi" chiede quanto pesa; il nome proposto viene da quello dell'alimento.
 - tapOn: Pezzi
 - extendedWaitUntil:
-    visible: Quanto pesa un pezzo.
+    visible: Peso di un pezzo
     timeout: 10000
 - runFlow:
     file: subflows/scrivi.yaml
@@ -54,7 +54,7 @@ tags:
     visible:
       id: cambia-pezzo
     timeout: 10000
-- assertVisible: '1 uovo = 33 grammi, cambia'
+- assertVisible: '1 uovo = 33 grammi, modifica'
 # Al posto della tara c'è la virgola.
 - assertNotVisible:
     id: tasto-tare
@@ -119,7 +119,7 @@ tags:
 - tapOn:
     id: salva-pezzo
 - extendedWaitUntil:
-    visible: '1 uovo = 35 grammi, cambia'
+    visible: '1 uovo = 35 grammi, modifica'
     timeout: 10000
 - assertVisible: Aggiungi 1,5 uova, 53 grammi
 - tapOn: Chiudi

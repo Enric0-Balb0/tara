@@ -116,21 +116,21 @@ describe('calendarDayLabel', () => {
 
   it('legge il giorno e quanto è registrato, anche oltre il target', () => {
     expect(calendarDayLabel('2026-12-19', day(), TODAY)).toBe(
-      'sabato 19 dicembre, 57% delle calorie',
+      'sabato 19 dicembre, 57% del target di calorie',
     );
     const over = day({ kcal: { amount: 2820, incomplete: false } });
-    expect(calendarDayLabel('2026-12-19', over, TODAY)).toMatch(/, 101% delle calorie$/);
+    expect(calendarDayLabel('2026-12-19', over, TODAY)).toMatch(/, 101% del target di calorie$/);
     const unknown = day({ kcal: { amount: 1590, incomplete: true } });
-    expect(calendarDayLabel('2026-12-19', unknown, TODAY)).toMatch(/, almeno 57% delle calorie$/);
+    expect(calendarDayLabel('2026-12-19', unknown, TODAY)).toMatch(/, almeno 57% del target di calorie$/);
   });
 
   it('dice oggi, il giorno senza target e quello vuoto', () => {
     const now = day({ date: TODAY, targetKcal: null });
     expect(calendarDayLabel(TODAY, now, TODAY)).toBe(
-      'domenica 20 dicembre, oggi, voci registrate, nessun target',
+      'domenica 20 dicembre, oggi, registrazioni presenti, nessun target',
     );
     expect(calendarDayLabel('2026-12-19', day(empty), TODAY)).toBe(
-      'sabato 19 dicembre, niente di registrato',
+      'sabato 19 dicembre, nessuna registrazione',
     );
   });
 
@@ -158,8 +158,8 @@ describe('calendarSummary', () => {
     expect(summary).toMatchObject({
       value: '0',
       rest: ' kcal',
-      meals: 'niente di registrato',
-      spoken: 'sabato 19 dicembre: 0 kcal, niente di registrato',
+      meals: 'nessuna registrazione',
+      spoken: 'sabato 19 dicembre: 0 kcal, nessuna registrazione',
     });
   });
 

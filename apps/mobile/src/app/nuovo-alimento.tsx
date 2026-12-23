@@ -51,6 +51,7 @@ export default function NewFoodScreen() {
     id?: string;
     name?: string;
     from?: string;
+    dispensa?: string;
     slot?: string;
     date?: string;
     plan?: string;
@@ -208,7 +209,7 @@ export default function NewFoodScreen() {
     const typedBarcode = barcode.trim();
     const normalized = typedBarcode === '' ? null : normalizeBarcode(typedBarcode);
     if (typedBarcode !== '' && normalized === null) {
-      setBarcodeError('Il codice a barre ha da 8 a 14 cifre');
+      setBarcodeError('Inserisci un codice a barre da 8 a 14 cifre.');
       return;
     }
     busy.current = true;
@@ -228,7 +229,7 @@ export default function NewFoodScreen() {
     try {
       if (editing !== undefined) {
         if (!(await updateFood(db, userId, editing, input, new Date()))) {
-          Alert.alert('Modifiche non salvate', "L'alimento non è più nel tuo catalogo.");
+          Alert.alert('Impossibile salvare le modifiche', "L’alimento non è più disponibile.");
           router.dismiss(2);
           return;
         }
@@ -236,7 +237,9 @@ export default function NewFoodScreen() {
         return;
       }
       const id = await createFood(db, userId, input, new Date());
-      if (params.from === 'cerca' || params.from === 'scansiona') {
+      // Creato mentre si cercava un alimento per la Dispensa: è già lì.
+      if (params.dispensa) router.dismissTo('/dispensa');
+      else if (params.from === 'cerca' || params.from === 'scansiona') {
         // Dalla ricerca si va alla scheda, con pasto e giorno da cui si era partiti.
         // Lo stesso dallo scanner, che apre il form quando il prodotto non è ancora tuo.
         router.replace({
@@ -256,13 +259,13 @@ export default function NewFoodScreen() {
       busy.current = false;
       setSaving(false);
       if (error instanceof BarcodeTakenError) {
-        const message = 'Questo codice a barre è già di un altro alimento del tuo catalogo.';
+        const message = 'Il codice a barre è già associato a un altro alimento della Dispensa.';
         setBarcodeError(message);
-        Alert.alert('Codice a barre già usato', message);
+        Alert.alert('Codice a barre già in uso', message);
         return;
       }
-      console.error('Alimento non salvato', error);
-      Alert.alert('Alimento non salvato', 'Il telefono non è riuscito a salvarlo. Riprova.');
+      console.error('Impossibile salvare l’alimento', error);
+      Alert.alert('Alimento non salvato', 'Riprova.');
     }
   }
 
@@ -270,7 +273,7 @@ export default function NewFoodScreen() {
     if (editing === undefined || userId === undefined) return;
     Alert.alert(
       `Eliminare «${name.trim()}»?`,
-      'Le voci già nel diario restano, con i valori di quando le hai registrate.',
+      'Le registrazioni già nel diario restano, con i valori originali.',
       [
         { text: 'Annulla', style: 'cancel' },
         {
@@ -281,8 +284,8 @@ export default function NewFoodScreen() {
               // Via la modifica e la scheda dell'alimento che non c'è più.
               .then(() => router.dismiss(2))
               .catch((error: unknown) => {
-                console.error('Alimento non eliminato', error);
-                Alert.alert('Alimento non eliminato', 'Il telefono non è riuscito. Riprova.');
+                console.error('Impossibile eliminare l’alimento', error);
+                Alert.alert('Alimento non eliminato', 'Riprova.');
               });
           },
         },
@@ -360,7 +363,7 @@ export default function NewFoodScreen() {
             </View>
 
             <Segmented
-              label="Valori"
+              label="Valori nutrizionali"
               options={UNITS}
               selectedKey={unit}
               onSelect={(key) => setUnit(key as BaseUnit)}
@@ -399,8 +402,7 @@ export default function NewFoodScreen() {
             <View style={styles.serving}>
               <TaraText variant="section">Porzione (facoltativa)</TaraText>
               <TaraText variant="caption" color="textSecondary">
-                Per i prodotti a pezzo: nella scheda compare come scorciatoia, ad esempio «1 vasetto
-                · 150 g».
+                Scelta rapida della quantità, ad esempio «1 vasetto · 150 g».
               </TaraText>
               <View style={styles.names}>
                 <View style={styles.name}>
@@ -453,7 +455,7 @@ export default function NewFoodScreen() {
                       onPress={() =>
                         router.push({ pathname: '/scansiona', params: { collega: '1' } })
                       }
-                      accessibilityLabel="Leggi il codice con la fotocamera"
+                      accessibilityLabel="Scansiona il codice a barre"
                       style={[styles.scan, { backgroundColor: colors.action }]}
                     >
                       <Icon name="scan" color="background" />
@@ -486,7 +488,7 @@ export default function NewFoodScreen() {
             ]}
           >
             <Button
-              label={editing ? 'Salva le modifiche' : 'Salva nel mio catalogo'}
+              label={editing ? 'Salva le modifiche' : 'Salva nella Dispensa'}
               onPress={() => void save()}
               loading={saving}
               testID="salva-alimento"

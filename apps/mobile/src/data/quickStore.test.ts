@@ -71,6 +71,34 @@ describe('recenti', () => {
     ]);
   });
 
+  it('riconoscono le ricette, che la ricerca della Dispensa non propone', async () => {
+    const { pranzo } = await slots();
+    await db.runAsync(
+      `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, created_at, updated_at)
+       VALUES ('pancake', ?, 'Pancake', 'not_applicable', 'g', 'pancake', 'recipe', ?, ?)`,
+      USER,
+      NOW.toISOString(),
+      NOW.toISOString(),
+    );
+    for (const [index, food] of [
+      RISO,
+      { ...RISO, id: 'pancake', name: 'Pancake', state: 'not_applicable' as const },
+    ].entries()) {
+      await addEntry(db, {
+        userId: USER,
+        date: '2026-11-21',
+        mealSlotId: pranzo,
+        food,
+        quantity: 100,
+        now: later(index),
+      });
+    }
+    expect((await recentFoods(db, USER, 10)).map((r) => [r.foodId, r.isRecipe])).toEqual([
+      ['pancake', true],
+      ['riso', false],
+    ]);
+  });
+
   it('non contano le voci eliminate né quelle di altri utenti, e rispettano il limite', async () => {
     const { pranzo } = await slots();
     const other = await slots(OTHER);

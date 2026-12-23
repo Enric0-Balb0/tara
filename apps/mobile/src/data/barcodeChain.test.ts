@@ -83,9 +83,9 @@ describe('resolveBarcode: la catena di RF-10', () => {
 describe('emptyFormNotice', () => {
   it('dice perché il form è vuoto', () => {
     expect(emptyFormNotice('unavailable')).toBe(
-      "Open Food Facts non risponde: inserisci i valori dall'etichetta",
+      'Open Food Facts non disponibile. Inserisci i valori dell’etichetta.',
     );
     expect(emptyFormNotice('not_found')).toMatch(/non trovato/);
-    expect(emptyFormNotice('unauthorized')).toMatch(/Accedi/);
+    expect(emptyFormNotice('unauthorized')).toMatch(/accedi/);
   });
 });

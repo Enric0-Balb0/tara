@@ -58,7 +58,7 @@ export default function AchievementsScreen() {
       >
         {failed && read === null ? (
           <TaraText color="textSecondary">
-            Il telefono non è riuscito a leggere i traguardi. Riapri questa schermata.
+            Impossibile caricare i traguardi. Riapri la schermata per riprovare.
           </TaraText>
         ) : null}
         {read === null

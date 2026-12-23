@@ -54,10 +54,10 @@ export function resendSecondsLeft(sentAt: number | null, now: number): number {
   return Math.min(RESEND_COOLDOWN_SECONDS, Math.max(0, Math.ceil(remainingMs / 1000)));
 }
 
-const WRONG_CODE = 'Il codice è sbagliato o scaduto. Controlla l’ultima email o chiedine uno nuovo.';
-const NOT_ALLOWED = 'Questa email non è abilitata: chiedi a Enrico di aggiungerti.';
-const OFFLINE = 'Non riesco a raggiungere il server. Controlla la connessione e riprova.';
-const UNKNOWN = 'Qualcosa è andato storto. Riprova tra poco.';
+const WRONG_CODE = 'Codice non valido o scaduto. Controlla l’ultima email o richiedi un nuovo codice.';
+const NOT_ALLOWED = 'Indirizzo email non abilitato. Per richiedere l’accesso contatta Enrico.';
+const OFFLINE = 'Server non raggiungibile. Controlla la connessione e riprova.';
+const UNKNOWN = 'Operazione non riuscita. Riprova tra poco.';
 
 // Codici di AuthError.code in @supabase/auth-js (lib/error-codes). Per un codice sbagliato
 // il server risponde otp_expired, come per uno scaduto: i due casi non si distinguono.
@@ -65,15 +65,15 @@ const MESSAGES: Record<string, string> = {
   otp_expired: WRONG_CODE,
   invalid_credentials: WRONG_CODE,
   over_email_send_rate_limit:
-    'Hai chiesto troppi codici. Aspetta qualche minuto prima di chiederne un altro.',
-  over_request_rate_limit: 'Troppi tentativi ravvicinati. Aspetta qualche minuto e riprova.',
+    'Troppi codici richiesti. Attendi qualche minuto prima di richiederne un altro.',
+  over_request_rate_limit: 'Troppi tentativi ravvicinati. Riprova tra qualche minuto.',
   // Con shouldCreateUser: false un indirizzo sconosciuto arriva come otp_disabled
   // ("Signups not allowed for otp"); gli altri due coprono le varianti del server.
   signup_disabled: NOT_ALLOWED,
   otp_disabled: NOT_ALLOWED,
   user_not_found: NOT_ALLOWED,
   email_address_invalid:
-    'Questo indirizzo email non sembra valido. Controlla di averlo scritto bene.',
+    'Indirizzo email non valido. Controlla che sia corretto.',
 };
 
 function field(error: object, key: string): unknown {

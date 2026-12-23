@@ -6,6 +6,7 @@
  */
 
 import { newId } from '@/domain/ids';
+import { placeByTime } from '@/domain/mealTime';
 
 import { ensureMealSlots, type MealSlot } from './diaryStore';
 import type { SqlDatabase } from './sql';
@@ -27,13 +28,13 @@ const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 function cleanName(name: string): string {
   const clean = name.trim();
-  if (clean === '') throw new MealSlotError('name', 'Il pasto ha bisogno di un nome.');
+  if (clean === '') throw new MealSlotError('name', 'Inserisci il nome del pasto.');
   return clean;
 }
 
 function checkTime(time: string | null): string | null {
   if (time !== null && !TIME.test(time)) {
-    throw new MealSlotError('time', 'L’orario va scritto come ore e minuti, per esempio 13:30.');
+    throw new MealSlotError('time', 'Orario non valido. Esempi: 13:30 oppure 22.');
   }
   return time;
 }
@@ -57,23 +58,45 @@ async function assertFreeName(
   }
 }
 
-/** Aggiunge un pasto in coda all'elenco. */
-export async function addMealSlot(
+/**
+ * Rimette in ordine l'elenco attivo dopo che `id` ha ricevuto un orario. Riusa le posizioni che
+ * ci sono già e scrive solo i pasti che cambiano posto, così parte solo ciò che serve.
+ * Va chiamata dentro una transazione.
+ */
+async function settleByTime(
   db: SqlDatabase,
   userId: string,
-  name: string,
-  expectedTime: string | null,
+  id: string,
   now: Date,
-): Promise<MealSlot> {
-  let slot!: MealSlot;
-  await db.withTransactionAsync(async (txn) => {
-    slot = await writeMealSlot(txn, userId, name, expectedTime, now);
-  });
-  return slot;
+): Promise<void> {
+  const slots = await db.getAllAsync<{
+    id: string;
+    position: number;
+    expectedTime: string | null;
+  }>(
+    `SELECT id, position, expected_time AS expectedTime FROM meal_slot
+     WHERE user_id = ? AND deleted_at IS NULL AND archived_at IS NULL ORDER BY position, id`,
+    userId,
+  );
+  const ordered = placeByTime(slots, id);
+  if (ordered.every((slot, index) => slot.id === slots[index]?.id)) return;
+  let previous = -1;
+  for (const [index, slot] of ordered.entries()) {
+    const position = Math.max(slots[index]?.position ?? 0, previous + 1);
+    previous = position;
+    if (position === slot.position) continue;
+    await db.runAsync(
+      'UPDATE meal_slot SET position = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+      position,
+      now.toISOString(),
+      slot.id,
+      userId,
+    );
+  }
 }
 
-/** Come `addMealSlot`, dentro la transazione di chi la chiama. */
-export async function writeMealSlot(
+/** Come `addMealSlot`, per chi è già dentro una transazione. */
+export async function insertMealSlot(
   db: SqlDatabase,
   userId: string,
   name: string,
@@ -85,23 +108,40 @@ export async function writeMealSlot(
   // I predefiniti si creano prima, così un pasto aggiunto non li sostituisce.
   await ensureMealSlots(db, userId, now);
   await assertFreeName(db, userId, clean);
-  const slot: MealSlot = { id: newId(now.getTime()), name: clean, position: 0, expectedTime: time };
+  const id = newId(now.getTime());
   await db.runAsync(
     `INSERT INTO meal_slot (id, user_id, name, position, expected_time, updated_at)
      SELECT ?, ?, ?, coalesce(max(position), -1) + 1, ?, ?
      FROM meal_slot WHERE user_id = ? AND deleted_at IS NULL`,
-    slot.id,
+    id,
     userId,
     clean,
     time,
     now.toISOString(),
     userId,
   );
+  await settleByTime(db, userId, id, now);
   const row = await db.getFirstAsync<{ position: number }>(
     'SELECT position FROM meal_slot WHERE id = ?',
-    slot.id,
+    id,
   );
-  return { ...slot, position: row?.position ?? 0 };
+  return { id, name: clean, position: row?.position ?? 0, expectedTime: time };
+}
+
+/** Aggiunge un pasto: al posto del suo orario se ne ha uno, altrimenti in coda all'elenco. */
+export async function addMealSlot(
+  db: SqlDatabase,
+  userId: string,
+  name: string,
+  expectedTime: string | null,
+  now: Date,
+): Promise<MealSlot> {
+  let added: MealSlot | undefined;
+  await db.withTransactionAsync(async (txn) => {
+    added = await insertMealSlot(txn, userId, name, expectedTime, now);
+  });
+  if (added === undefined) throw new Error('Pasto non aggiunto');
+  return added;
 }
 
 async function update(
@@ -120,7 +160,7 @@ async function update(
     id,
     userId,
   );
-  if (result.changes === 0) throw new MealSlotError('missing', 'Il pasto non esiste più.');
+  if (result.changes === 0) throw new MealSlotError('missing', 'Il pasto non è più disponibile.');
 }
 
 export async function renameMealSlot(
@@ -138,7 +178,10 @@ export async function renameMealSlot(
   });
 }
 
-/** L'orario ("HH:MM") con cui il pasto viene proposto; null lo toglie. */
+/**
+ * L'orario ("HH:MM") con cui il pasto viene proposto; null lo toglie. Il pasto si sposta al
+ * posto del nuovo orario.
+ */
 export async function setMealSlotTime(
   db: SqlDatabase,
   userId: string,
@@ -146,7 +189,11 @@ export async function setMealSlotTime(
   expectedTime: string | null,
   now: Date,
 ): Promise<void> {
-  await update(db, userId, id, 'expected_time', checkTime(expectedTime), now);
+  const time = checkTime(expectedTime);
+  await db.withTransactionAsync(async (txn) => {
+    await update(txn, userId, id, 'expected_time', time, now);
+    if (time !== null) await settleByTime(txn, userId, id, now);
+  });
 }
 
 /** Scambia la posizione del pasto con quella del vicino; ai bordi non fa nulla. */
@@ -164,7 +211,7 @@ export async function moveMealSlot(
       userId,
     );
     const index = slots.findIndex((slot) => slot.id === id);
-    if (index < 0) throw new MealSlotError('missing', 'Il pasto non esiste più.');
+    if (index < 0) throw new MealSlotError('missing', 'Il pasto non è più disponibile.');
     const neighbour = slots[direction === 'up' ? index - 1 : index + 1];
     const current = slots[index];
     if (neighbour === undefined || current === undefined) return;
@@ -220,16 +267,16 @@ export async function deleteMealSlot(
       userId,
     );
     if (!counts || counts.mine === 0) {
-      throw new MealSlotError('missing', 'Il pasto non esiste più.');
+      throw new MealSlotError('missing', 'Il pasto non è più disponibile.');
     }
     if (counts.used > 0) {
       throw new MealSlotError(
         'in_use',
-        'Il pasto ha voci nel diario o nel piano: non si può eliminare.',
+        'Il pasto contiene alimenti nel diario o nel piano e non può essere eliminato.',
       );
     }
     if (counts.others === 0) {
-      throw new MealSlotError('last', 'Deve restare almeno un pasto.');
+      throw new MealSlotError('last', 'È necessario almeno un pasto.');
     }
     await txn.runAsync(
       'UPDATE meal_slot SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
@@ -289,9 +336,9 @@ export async function setAsideMealSlot(
     userId,
   );
   if (!counts || counts.mine === 0) {
-    throw new MealSlotError('missing', 'Il pasto non esiste più.');
+    throw new MealSlotError('missing', 'Il pasto non è più disponibile.');
   }
-  if (counts.others === 0) throw new MealSlotError('last', 'Deve restare almeno un pasto.');
+  if (counts.others === 0) throw new MealSlotError('last', 'È necessario almeno un pasto.');
   await db.runAsync(
     'UPDATE meal_slot SET archived_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
     now.toISOString(),
@@ -301,7 +348,7 @@ export async function setAsideMealSlot(
   );
 }
 
-/** Riporta un pasto archiviato tra gli attivi, in coda. */
+/** Riporta un pasto archiviato tra gli attivi: al posto del suo orario, o in coda se non ne ha. */
 export async function restoreMealSlot(
   db: SqlDatabase,
   userId: string,
@@ -321,7 +368,7 @@ export async function restoreMealSlot(
       userId,
       slot.name,
       id,
-      'Esiste già un pasto attivo con questo nome: rinominalo, poi ripristina.',
+      'Esiste già un pasto attivo con questo nome. Rinominalo prima di ripristinare questo.',
     );
     await txn.runAsync(
       `UPDATE meal_slot SET archived_at = NULL, updated_at = ?,
@@ -333,5 +380,6 @@ export async function restoreMealSlot(
       id,
       userId,
     );
+    await settleByTime(txn, userId, id, now);
   });
 }

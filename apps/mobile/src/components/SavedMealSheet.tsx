@@ -99,7 +99,7 @@ export function SavedMealSheet({
         </View>
         <ScrollView style={styles.list}>
           {items.length === 0 ? (
-            <TaraText color="textSecondary">Il pasto salvato è vuoto.</TaraText>
+            <TaraText color="textSecondary">Nessun alimento nel pasto salvato</TaraText>
           ) : null}
           {items.map((item) => {
             const amount = amounts[item.id] ?? item;
@@ -109,12 +109,12 @@ export function SavedMealSheet({
                 <View
                   key={item.id}
                   accessible
-                  accessibilityLabel={`${spokenItemName(item)}, non c’è più: questa voce non verrà registrata`}
+                  accessibilityLabel={`${spokenItemName(item)}, non disponibile: questo alimento non verrà registrato`}
                   style={[styles.item, { borderBottomColor: colors.border }]}
                 >
                   <SavedMealItemName item={item} missing />
                   <TaraText variant="caption" color="review">
-                    non c’è più
+                    non disponibile
                   </TaraText>
                 </View>
               );
@@ -135,7 +135,7 @@ export function SavedMealSheet({
           })}
         </ScrollView>
         {items.length > 0 && available === 0 ? (
-          <TaraText color="review">Le voci di questo pasto non ci sono più.</TaraText>
+          <TaraText color="review">Gli alimenti di questo pasto salvato non sono più disponibili.</TaraText>
         ) : null}
         <Button
           label={`Registra a ${mealName}`}

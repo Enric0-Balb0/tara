@@ -56,8 +56,8 @@ export function usePieceRules(foodIds: readonly string[]): {
           // La voce si registra lo stesso con questo peso: solo la prossima volta lo richiede.
           console.error('Peso del pezzo non salvato', error);
           Alert.alert(
-            'Peso del pezzo non salvato',
-            'Vale per questa voce, ma il telefono non è riuscito a ricordarlo.',
+            'Impossibile salvare il peso del pezzo',
+            'Il peso inserito vale solo per questa volta.',
           );
         });
     },

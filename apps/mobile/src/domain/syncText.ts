@@ -24,9 +24,9 @@ const sameDay = (a: Date, b: Date) =>
 
 /** Fermate che un nuovo tentativo non risolve: dicono cosa aspetta la sync. */
 const STOPS: Readonly<Record<string, string>> = {
-  consent: 'Ferma: manca il consenso',
+  consent: 'Sospesa: consenso mancante',
   upgrade: 'Aggiorna l’app per sincronizzare',
-  unauthorized: 'Ferma: accesso da rinnovare',
+  unauthorized: 'Sospesa: accesso da rinnovare',
   gone: 'Account eliminato',
 };
 
@@ -37,27 +37,27 @@ const STOPS: Readonly<Record<string, string>> = {
  */
 export function describeSync(view: SyncView, now: Date): string {
   if (view.lastFailure !== null) {
-    return STOPS[view.lastFailure] ?? 'Non riuscita, riprovo tra poco';
+    return STOPS[view.lastFailure] ?? 'Non riuscita, nuovo tentativo a breve';
   }
   if (view.rejected > 0) {
     return changes(view.rejected, 'modifica non accettata', 'modifiche non accettate') + ' dal server';
   }
   if (view.pending > 0) return `${changes(view.pending, 'modifica', 'modifiche')} da inviare`;
   if (view.lastSuccessAt === null) {
-    return view.phase === 'running' ? 'Sincronizzo…' : 'Non ancora sincronizzato';
+    return view.phase === 'running' ? 'Sincronizzazione in corso…' : 'Dati non ancora sincronizzati';
   }
   const at = new Date(view.lastSuccessAt);
   const day = sameDay(at, now) ? '' : `${twoDigits(at.getDate())}/${twoDigits(at.getMonth() + 1)} `;
-  return `Tutto salvato · ${day}${formatTime(at)}`;
+  return `Dati aggiornati · ${day}${formatTime(at)}`;
 }
 
 const FAILURES: Readonly<Record<string, string>> = {
-  offline: 'Il server non risponde o sei offline. Riprovo da solo.',
-  server: 'Il server ha avuto un problema. Riprovo da solo.',
-  invalid: 'Il server ha risposto in modo inatteso. Riprovo da solo.',
-  upgrade: 'Questa versione dell’app è troppo vecchia: aggiornala per sincronizzare.',
-  consent: 'Il server non ha il tuo consenso ai dati di salute: la sincronizzazione è ferma.',
-  unauthorized: 'La sessione va rinnovata: riprovo appena torni in rete.',
+  offline: 'Server non raggiungibile o connessione assente. Nuovo tentativo automatico.',
+  server: 'Errore del server. Nuovo tentativo automatico.',
+  invalid: 'Risposta del server non valida. Nuovo tentativo automatico.',
+  upgrade: 'Versione dell’app non più supportata. Aggiorna l’app per sincronizzare.',
+  consent: 'Il consenso ai dati di salute non risulta sul server: la sincronizzazione è sospesa.',
+  unauthorized: 'Sessione da rinnovare. Nuovo tentativo automatico al ritorno della connessione.',
   gone: 'Il tuo account è stato eliminato.',
 };
 
@@ -70,18 +70,18 @@ const TABLES: Readonly<Record<string, string>> = {
   meal_slot: 'Pasto',
   day_type: 'Tipo di giornata',
   day_type_target: 'Target del tipo di giornata',
-  day_plan: 'Piano della giornata',
-  day_type_water: 'Acqua del tipo di giornata',
-  plan_item: 'Voce del piano',
-  diary_entry: 'Voce di diario',
+  day_plan: 'Tipo di giornata assegnato',
+  day_type_water: 'Target di acqua del tipo di giornata',
+  plan_item: 'Alimento del piano',
+  diary_entry: 'Registrazione del diario',
   food: 'Alimento',
   favorite_food: 'Preferito',
   recipe: 'Ricetta',
   recipe_item: 'Ingrediente di una ricetta',
   saved_meal: 'Pasto salvato',
-  saved_meal_item: 'Voce di un pasto salvato',
+  saved_meal_item: 'Alimento di un pasto salvato',
   water_entry: 'Acqua',
-  weight_entry: 'Peso',
+  weight_entry: 'Pesata',
   user_setting: 'Impostazione',
   consent_record: 'Consenso',
 };
@@ -92,34 +92,34 @@ export function tableLabel(table: string): string {
 }
 
 const REASONS: Readonly<Record<string, string>> = {
-  'unique:meal_slot_name_once': 'C’è già un pasto con questo nome.',
-  clock_ahead: 'L’ora del telefono è avanti: controlla data e ora.',
+  'unique:meal_slot_name_once': 'Esiste già un pasto con questo nome.',
+  clock_ahead: 'L’ora del dispositivo è avanti. Controlla data e ora.',
   food_not_allowed: 'L’alimento usato non è disponibile sul server.',
   consent_append_only: 'Un consenso già registrato non si può cambiare.',
-  wrong_user: 'Appartiene a un altro account.',
-  too_large: 'È troppo grande per essere inviata.',
-  invalid: 'Il server non riconosce i dati.',
+  wrong_user: 'Il dato appartiene a un altro account.',
+  too_large: 'La modifica supera la dimensione massima consentita.',
+  invalid: 'Dati non riconosciuti dal server.',
 };
 
 /** Il motivo di un rifiuto del server (`last_error`), in italiano. */
 export function rejectionReason(reason: string): string {
   const known = REASONS[reason];
   if (known) return known;
-  if (reason.startsWith('unique:')) return 'Sul server c’è già un dato uguale.';
-  return 'Il server non l’ha accettata.';
+  if (reason.startsWith('unique:')) return 'Sul server esiste già un dato uguale.';
+  return 'Modifica non accettata dal server.';
 }
 
 /** Testo per chi esce cancellando i dati con modifiche non ancora sul server. */
 export function unsentChangesMessage(count: number): string {
   return count === 1
-    ? '1 modifica non è ancora sul server. Se esci adesso la perdi.'
-    : `${count} modifiche non sono ancora sul server. Se esci adesso le perdi.`;
+    ? '1 modifica non è ancora sul server. Uscendo ora andrà persa.'
+    : `${count} modifiche non sono ancora sul server. Uscendo ora andranno perse.`;
 }
 
 /** L'avviso di "Esci e cancella i dati" con modifiche non inviate (`unsentChangesMessage`). */
 export const UNSENT_PROMPT = {
   title: 'Modifiche non inviate',
   retry: 'Riprova',
-  leave: 'Esci lo stesso',
+  leave: 'Esci comunque',
   stay: 'Annulla',
 } as const;

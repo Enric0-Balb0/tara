@@ -42,7 +42,7 @@ import { useTheme } from '@/theme/useTheme';
 
 const YIELDS = [
   { key: 'portions', label: 'Porzioni' },
-  { key: 'weight', label: 'Peso da cotto' },
+  { key: 'weight', label: 'Peso finale' },
 ] as const;
 
 type Per100 = Record<string, number>;
@@ -154,14 +154,14 @@ export default function RecipeScreen() {
   const itemsOk = draft.items.length > 0;
   const hasGone = draft.items.some((item) => gone.has(item.foodId));
   const errors = {
-    name: nameOk ? undefined : 'Scrivi il nome della ricetta.',
+    name: nameOk ? undefined : 'Inserisci il nome della ricetta.',
     items: itemsOk ? undefined : 'Aggiungi almeno un ingrediente.',
     yield:
       recipeYield !== null
         ? undefined
         : draft.yield.mode === 'portions'
-          ? 'Scrivi le porzioni: un numero maggiore di zero.'
-          : 'Scrivi il peso da cotto in grammi, maggiore di zero.',
+          ? 'Inserisci un numero di porzioni maggiore di zero.'
+          : 'Inserisci il peso finale in grammi, maggiore di zero.',
   };
   // Gli errori compaiono dopo il primo "Salva", non mentre si inizia a scrivere.
   const shown = tried ? errors : { name: undefined, items: undefined, yield: undefined };
@@ -204,7 +204,7 @@ export default function RecipeScreen() {
     try {
       if (draft.recipeId !== null) {
         if (!(await updateRecipe(db, userId, draft.recipeId, input, new Date()))) {
-          Alert.alert('Modifiche non salvate', 'La ricetta non è più nel tuo catalogo.');
+          Alert.alert('Impossibile salvare le modifiche', 'La ricetta non è più disponibile.');
           router.back();
           return;
         }
@@ -213,7 +213,7 @@ export default function RecipeScreen() {
       router.back();
     } catch (error: unknown) {
       console.error('Ricetta non salvata', error);
-      Alert.alert('Ricetta non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      Alert.alert('Impossibile salvare la ricetta', 'Riprova.');
       busy.current = false;
       setSaving(false);
     }
@@ -224,7 +224,7 @@ export default function RecipeScreen() {
     if (recipeId === null || userId === undefined) return;
     Alert.alert(
       `Eliminare «${draft.name.trim()}»?`,
-      'Le voci già nel diario restano, con i valori di quando le hai registrate.',
+      'Le registrazioni già nel diario restano, con i valori originali.',
       [
         { text: 'Annulla', style: 'cancel' },
         {
@@ -236,7 +236,7 @@ export default function RecipeScreen() {
               .then(() => router.dismiss(2))
               .catch((error: unknown) => {
                 console.error('Ricetta non eliminata', error);
-                Alert.alert('Ricetta non eliminata', 'Il telefono non è riuscito. Riprova.');
+                Alert.alert('Impossibile eliminare la ricetta', 'Riprova.');
               });
           },
         },
@@ -292,14 +292,14 @@ export default function RecipeScreen() {
             </View>
 
             <Segmented
-              label="Resa"
+              label="Quantità ottenuta"
               options={YIELDS}
               selectedKey={draft.yield.mode}
               onSelect={(key) => setYieldMode(key as 'portions' | 'weight')}
             />
             <View style={styles.field}>
               <TextField
-                label={draft.yield.mode === 'portions' ? 'Porzioni' : 'Peso da cotto (g)'}
+                label={draft.yield.mode === 'portions' ? 'Porzioni' : 'Peso finale (g)'}
                 value={draft.yield.text}
                 onChangeText={setYieldText}
                 keyboardType="decimal-pad"
@@ -309,6 +309,10 @@ export default function RecipeScreen() {
               {shown.yield ? (
                 <TaraText variant="caption" color="error">
                   {shown.yield}
+                </TaraText>
+              ) : draft.yield.mode === 'weight' ? (
+                <TaraText variant="caption" color="textSecondary">
+                  Il peso della ricetta pronta: dopo la cottura, se prevista.
                 </TaraText>
               ) : null}
             </View>
@@ -385,7 +389,7 @@ export default function RecipeScreen() {
             ]}
           >
             <Button
-              label="Salva la ricetta"
+              label="Salva ricetta"
               onPress={() => void save()}
               loading={saving}
               testID="salva-ricetta"

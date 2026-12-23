@@ -47,15 +47,6 @@ export class BarcodeTakenError extends Error {
   }
 }
 
-export interface PersonalFood {
-  id: string;
-  name: string;
-  brand: string | null;
-  state: FoodState;
-  baseUnit: BaseUnit;
-  kcal: number | null;
-}
-
 /**
  * Nome e marca, ognuno su una riga: la ricerca trova il prodotto anche dalla marca. Lo usa
  * anche la sincronizzazione, perché `search_text` non viaggia sul filo.
@@ -253,32 +244,4 @@ export async function deleteFood(
       id,
     );
   });
-}
-
-/** Il catalogo personale per la Dispensa, in ordine alfabetico; le ricette hanno il loro elenco. */
-export async function personalFoods(db: SqlDatabase, userId: string): Promise<PersonalFood[]> {
-  const rows = await db.getAllAsync<{
-    id: string;
-    name: string;
-    brand: string | null;
-    state: FoodState;
-    base_unit: BaseUnit;
-    kcal: number | null;
-  }>(
-    `SELECT f.id, f.name, f.brand, f.state, f.base_unit,
-            (SELECT amount_per_100 FROM nutrient_value
-             WHERE food_id = f.id AND nutrient_code = 'energy_kcal') AS kcal
-     FROM food AS f
-     WHERE f.user_id = ? AND f.deleted_at IS NULL AND f.source IS NOT 'recipe'
-     ORDER BY f.name COLLATE NOCASE, f.brand COLLATE NOCASE`,
-    userId,
-  );
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    brand: row.brand,
-    state: row.state,
-    baseUnit: row.base_unit,
-    kcal: row.kcal,
-  }));
 }

@@ -65,11 +65,29 @@ async function rejection(promise: Promise<unknown>) {
 }
 
 describe('addMealSlot', () => {
-  it('aggiunge in coda con nome ripulito e orario', async () => {
+  it('aggiunge al posto dell orario, con il nome ripulito', async () => {
     await ensureMealSlots(db, USER, NOW);
     const slot = await addMealSlot(db, USER, '  Post-workout ', '18:15', NOW);
-    expect(slot).toMatchObject({ name: 'Post-workout', position: 5, expectedTime: '18:15' });
-    expect((await names()).at(-1)).toBe('Post-workout');
+    expect(slot).toMatchObject({ name: 'Post-workout', position: 4, expectedTime: '18:15' });
+    expect(await names()).toEqual([
+      'Colazione',
+      'Spuntino',
+      'Pranzo',
+      'Merenda',
+      'Post-workout',
+      'Cena',
+    ]);
+  });
+
+  it('scrive solo i pasti che cambiano posto', async () => {
+    await ensureMealSlots(db, USER, NOW);
+    const later = new Date(NOW.getTime() + 60_000);
+    await addMealSlot(db, USER, 'Post-workout', '18:15', later);
+    const moved = await db.getAllAsync<{ name: string }>(
+      'SELECT name FROM meal_slot WHERE updated_at = ? ORDER BY position',
+      later.toISOString(),
+    );
+    expect(moved.map(({ name }) => name)).toEqual(['Post-workout', 'Cena']);
   });
 
   it('accetta un orario assente', async () => {
@@ -125,6 +143,14 @@ describe('renameMealSlot e setMealSlotTime', () => {
         code: 'time',
       });
     }
+  });
+
+  it('un orario nuovo sposta il pasto, toglierlo no', async () => {
+    const merenda = await slotNamed('Merenda');
+    await setMealSlotTime(db, USER, merenda.id, '22:00', NOW);
+    expect(await names()).toEqual(['Colazione', 'Spuntino', 'Pranzo', 'Cena', 'Merenda']);
+    await setMealSlotTime(db, USER, merenda.id, null, NOW);
+    expect(await names()).toEqual(['Colazione', 'Spuntino', 'Pranzo', 'Cena', 'Merenda']);
   });
 
   it('non tocca i pasti di un altro utente', async () => {
@@ -331,7 +357,7 @@ describe('deleteMealSlot e piani di tipi eliminati', () => {
 });
 
 describe('archivio dei pasti (RF-40)', () => {
-  it('archivia e ripristina in coda; l archiviato non è tra i pasti attivi', async () => {
+  it('archivia e ripristina al posto dell orario; l archiviato non è tra i pasti attivi', async () => {
     const pranzo = await slotNamed('Pranzo');
     await entryIn(pranzo.id);
     expect(await slotsInUse(db, USER)).toEqual(new Set([pranzo.id]));
@@ -339,8 +365,16 @@ describe('archivio dei pasti (RF-40)', () => {
     expect(await names()).toEqual(['Colazione', 'Spuntino', 'Merenda', 'Cena']);
     expect((await archivedMealSlots(db, USER)).map((s) => s.name)).toEqual(['Pranzo']);
     await restoreMealSlot(db, USER, pranzo.id, NOW);
-    expect(await names()).toEqual(['Colazione', 'Spuntino', 'Merenda', 'Cena', 'Pranzo']);
+    expect(await names()).toEqual(['Colazione', 'Spuntino', 'Pranzo', 'Merenda', 'Cena']);
     expect(await archivedMealSlots(db, USER)).toEqual([]);
+  });
+
+  it('senza orario il pasto ripristinato va in coda', async () => {
+    const pranzo = await slotNamed('Pranzo');
+    await setMealSlotTime(db, USER, pranzo.id, null, NOW);
+    await archiveMealSlot(db, USER, pranzo.id, NOW);
+    await restoreMealSlot(db, USER, pranzo.id, NOW);
+    expect(await names()).toEqual(['Colazione', 'Spuntino', 'Merenda', 'Cena', 'Pranzo']);
   });
 
   it('i predefiniti non tornano e il pasto non si può archiviare due volte', async () => {
@@ -487,7 +521,7 @@ describe('vincolo meal_slot_name_once', () => {
     await addMealSlot(db, USER, 'Merenda', null, NOW);
     expect(await rejection(restoreMealSlot(db, USER, merenda.id, NOW))).toMatchObject({
       code: 'duplicate',
-      message: 'Esiste già un pasto attivo con questo nome: rinominalo, poi ripristina.',
+      message: 'Esiste già un pasto attivo con questo nome. Rinominalo prima di ripristinare questo.',
     });
   });
 });

@@ -35,21 +35,21 @@ import { TaraText } from './TaraText';
 
 const STEPS = [
   {
-    title: 'Partiamo da te',
-    subtitle: 'Serve a proporti target e pasti. Puoi cambiare tutto dopo.',
+    title: 'Nome e obiettivo',
+    subtitle: 'Servono a proporre target e pasti. Puoi modificare tutto in seguito.',
   },
   {
-    title: 'Qualche misura',
-    subtitle: 'Bastano per una stima. Restano nel tuo account, come il diario.',
+    title: 'Dati personali',
+    subtitle: 'Servono a stimare i target. Restano nel tuo account, come il diario.',
   },
   {
-    title: 'Ecco da dove partire',
-    subtitle: 'Una stima, non una prescrizione: la correggi quando vuoi dal Piano.',
+    title: 'Target proposti',
+    subtitle: 'Una stima, non una prescrizione. Puoi modificarla in qualsiasi momento dal Piano.',
   },
 ] as const;
 
 interface Props {
-  /** Al primo accesso: "Salta, imposto io" al posto di "Chiudi", e la domanda sui pasti. */
+  /** Al primo accesso: "Salta" al posto di "Chiudi", e la domanda sui pasti. */
   first?: boolean;
   /** La sincronizzazione ha portato altri dati e qui non si è ancora scritto niente. */
   onDataArrived?: () => void;
@@ -176,7 +176,7 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
       await task(userId);
     } catch (error: unknown) {
       console.error('Profilo non salvato', error);
-      Alert.alert('Modifica non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      Alert.alert('Impossibile salvare i dati', 'Riprova.');
     } finally {
       writing.current = false;
       setSaving(null);
@@ -226,11 +226,11 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
       setChosenTypeId(sameDayType(loaded.dayTypes, dayType)?.id);
       setForm((current) => refreshWeight(current, recentKg, loaded.weight?.kg ?? null));
       Alert.alert(
-        'Sono arrivati altri dati',
-        'La sincronizzazione ha portato novità da un altro telefono: profilo, peso, target o tipi di giornata. Ricontrolla la proposta: se la confermi, le sostituisce. Se tieni quelle arrivate, ciò che hai scritto qui si perde.',
+        'Dati aggiornati da un altro dispositivo',
+        'La sincronizzazione ha aggiornato profilo, peso, target o tipi di giornata. Se confermi la proposta, i dati ricevuti vengono sostituiti. Se usi i dati ricevuti, quelli inseriti qui vanno persi.',
         [
-          { text: 'Ricontrolla', style: 'cancel' },
-          { text: 'Tieni quelle arrivate', onPress: close },
+          { text: 'Rivedi la proposta', style: 'cancel' },
+          { text: 'Usa i dati ricevuti', onPress: close },
         ],
       );
     });
@@ -239,7 +239,7 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
   const { title, subtitle } = STEPS[step]!;
   const shortStep = `${step + 1} di ${STEPS.length}`;
   const busy = saving !== null;
-  const leaveLabel = first ? 'Salta, imposto io' : 'Chiudi';
+  const leaveLabel = first ? 'Salta' : 'Chiudi';
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
@@ -311,12 +311,12 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
 
           {failed ? (
             <View style={styles.failed} accessibilityLiveRegion="polite">
-              <TaraText color="error">Non sono riuscito a leggere i tuoi dati.</TaraText>
+              <TaraText color="error">Impossibile caricare i tuoi dati.</TaraText>
               <Button kind="secondary" label="Riprova" onPress={() => void load()} />
             </View>
           ) : null}
           {data !== null && !ready ? (
-            <TaraText>I tuoi dati stanno ancora arrivando: riprova tra poco.</TaraText>
+            <TaraText>Dati non ancora disponibili. Riprova tra poco.</TaraText>
           ) : null}
           {ready && step === 0 ? (
             <GoalStep form={form} onChange={change} missing={tried.has(0)} />
@@ -352,8 +352,8 @@ export function SetupFlow({ first = false, onDataArrived, onClose, onSaved }: Pr
               {first ? null : (
                 <Button
                   kind="quiet"
-                  label="Salva solo le misure"
-                  accessibilityLabel="Salva solo le misure, senza cambiare i target"
+                  label="Salva solo i dati personali"
+                  accessibilityLabel="Salva solo i dati personali, senza modificare i target"
                   testID="salva-misure"
                   onPress={() => save('measures')}
                   disabled={busy}

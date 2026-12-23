@@ -78,7 +78,7 @@ export function PieceForm({ foodName, unit, weight, onSave, onClose }: Props) {
         >
           <View style={styles.heading}>
             <TaraText variant="section" accessibilityRole="header">
-              Quanto pesa un pezzo?
+              Peso di un pezzo
             </TaraText>
             <TaraText variant="caption" color="textSecondary" numberOfLines={2}>
               {foodName}
@@ -86,7 +86,7 @@ export function PieceForm({ foodName, unit, weight, onSave, onClose }: Props) {
           </View>
           <View style={styles.field}>
             <TextField
-              label={`Peso di un pezzo (${unit})`}
+              label={`Peso (${unit})`}
               value={weightText}
               onChangeText={setWeightText}
               keyboardType="decimal-pad"
@@ -100,13 +100,13 @@ export function PieceForm({ foodName, unit, weight, onSave, onClose }: Props) {
             />
             {invalid ? (
               <TaraText variant="caption" color="error" accessibilityLiveRegion="polite">
-                Scrivi un numero maggiore di zero, al massimo {MAX_PIECE_GRAMS}.
+                Inserisci un numero maggiore di zero, fino a {MAX_PIECE_GRAMS}.
               </TaraText>
             ) : null}
           </View>
           <TextField
             ref={nameInput}
-            label="Nome al singolare, se vuoi"
+            label="Nome al singolare (facoltativo)"
             value={nameText}
             onChangeText={setNameText}
             placeholder="pezzo"

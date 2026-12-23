@@ -8,7 +8,7 @@ import type { GoalDisplay } from './appearance';
 import { formatTotal, type Total } from './diary';
 import { formatAmount } from './format';
 import { goalFigures, remaining, remainingText, roundedLeft } from './targets';
-import { formatLitres, waterFigures, waterLeft, waterText } from './water';
+import { formatLitres, spokenLitres, waterFigures, waterLeft, waterText } from './water';
 
 export interface GoalText {
   /** In evidenza: "49" o "191". */
@@ -46,7 +46,7 @@ export function macroGoal(display: GoalDisplay, logged: Total, target: number | 
     return {
       value: `${sign}+${amount}`,
       rest: ' g',
-      spoken: `${spoken}${amount} ${one ? 'grammo' : 'grammi'} oltre i ${goal}`,
+      spoken: `${spoken}${amount} ${one ? 'grammo' : 'grammi'} oltre il target di ${goal}`,
     };
   }
   return {
@@ -98,7 +98,7 @@ export function kcalGoal(
       ? {
           value: `${sign}+${amount}`,
           rest: ' kcal',
-          spoken: `${spoken}${amount} kcal oltre le ${goal}`,
+          spoken: `${spoken}${amount} kcal oltre il target di ${goal}`,
         }
       : {
           value: `${sign}${amount}`,
@@ -115,9 +115,9 @@ export function waterGoal(display: GoalDisplay, ml: number, target: number | nul
   }
   const left = waterLeft(target, ml);
   const { value } = waterFigures(Math.abs(left), null);
-  const spoken = `${formatLitres(Math.abs(left))} litri`;
+  const spoken = spokenLitres(Math.abs(left));
   const goal = formatLitres(target);
   return left < 0
-    ? { value: `+${value}`, rest: ' l', spoken: `${spoken} oltre i ${goal}` }
+    ? { value: `+${value}`, rest: ' l', spoken: `${spoken} oltre il target di ${goal}` }
     : { value, rest: ' l rimasti', spoken: `${spoken} rimasti di ${goal}` };
 }
