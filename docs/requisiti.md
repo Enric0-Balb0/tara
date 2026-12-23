@@ -124,7 +124,7 @@ Il diario è pensato per chi conosce già le grammature: un alimento noto si reg
 
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
-| RF-40 | Voci organizzate per data e slot pasto; numero e nomi degli slot configurabili. Un pasto con voci non si elimina: si archivia (sparisce dai pasti futuri e Oggi lo mostra solo nei giorni in cui ha voci) e si ripristina. I nomi dei pasti attivi sono unici. I pasti si gestiscono dal Piano: aggiunta, nome, orario, ordine, archivio e ripristino; un pasto con un orario si mette da solo prima del primo che viene più tardi, l'ordine si cambia anche a mano, e l'orario si scrive anche con le sole ore («22»); la voce del Profilo che portava alla stessa schermata non c'è più (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). | M | F1 |
+| RF-40 | Voci organizzate per data e slot pasto; numero e nomi degli slot configurabili. Un pasto con voci non si elimina: si archivia (sparisce dai pasti futuri e Oggi lo mostra solo nei giorni in cui ha voci) e si ripristina. I nomi dei pasti attivi sono unici. I pasti si gestiscono dal Piano: aggiunta, nome, orario, ordine, archivio e ripristino; un pasto con un orario, anche ripristinato, si mette da solo prima del primo che viene più tardi, l'ordine si cambia anche a mano, e l'orario si scrive anche con le sole ore («22»); la voce del Profilo che portava alla stessa schermata non c'è più (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). | M | F1 |
 | RF-41 | Quantità in grammi o ml con tastierino numerico in primo piano, o a pezzi: una scelta «Grammi / Pezzi» uguale per ogni alimento, con il nome del pezzo accanto al numero («2 uova», plurale italiano) e i decimali («1,5 uova»), nel diario, nel piano, nei pasti salvati e negli ingredienti delle ricette (deciso da Enrico il 20/12/2026 dopo la prova sul telefono). Il peso di un pezzo si chiede la prima volta e si ricorda. Di una ricetta a porzioni il pezzo è la porzione, calcolata; per ogni ricetta anche la scorciatoia «Tutta» con il peso intero. Regole sotto la tabella. | M | F1 |
 | RF-42 | Quantità proposta = ultima usata per quell'alimento nello stesso slot. | M | F1 |
 | RF-43 | Snapshot dei valori nutrizionali al momento della registrazione: modifiche successive ad alimenti o ricette non alterano il passato. | M | F1 |
@@ -427,7 +427,8 @@ water_entry          id, user_id, date, ml, created_at, updated_at, deleted_at
 day_type_water       id, user_id, day_type_id, ml, updated_at, deleted_at  (uno attivo per tipo)
 user_setting         user_id, key, value, updated_at  (es. water_increments, macro_colors, appearance, plan_foods,
                      week_plan con la storia dei giorni della settimana (RF-164),
-                     piece:<food_id> con il peso di un pezzo di un generico)
+                     piece:<food_id> con il peso di un pezzo di un generico,
+                     food_group:<food_id> con la categoria scelta a mano)
 consent_record       id, user_id, purpose, policy_version, app_version, age_confirmed,
                      granted_at, revoked_at, created_at, updated_at, deleted_at
 

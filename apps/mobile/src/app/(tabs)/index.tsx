@@ -526,7 +526,8 @@ export default function TodayScreen() {
             date === today ? undefined : (
               <PressableScale
                 onPress={() => setDate(today)}
-                hitSlop={{ top: space.xs, bottom: space.xs }}
+                // 44 in tutto senza alzare la riga, che cambiando giorno salterebbe.
+                hitSlop={{ top: space.m, bottom: space.s }}
                 testID="torna-a-oggi"
                 style={styles.todayButton}
               >

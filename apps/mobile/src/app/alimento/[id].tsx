@@ -14,6 +14,7 @@ import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { type FoodDetail, getFood } from '@/data/catalogStore';
+import { useCatalog } from '@/data/CatalogProvider';
 import { usePieceRules } from '@/components/usePieceRules';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { addEntry, ensureMealSlots, lastAmount, type MealSlot } from '@/data/diaryStore';
@@ -71,6 +72,8 @@ export default function FoodScreen() {
   const { colors } = useTheme();
   const { session } = useSession();
   const userId = session?.user.id;
+  const { info: catalog } = useCatalog();
+  const catalogVersion = catalog?.version;
   // undefined: si sta leggendo; null: l'alimento non c'è.
   const [food, setFood] = useState<FoodDetail | null | undefined>(undefined);
   const [slots, setSlots] = useState<MealSlot[]>([]);
@@ -128,6 +131,20 @@ export default function FoodScreen() {
       };
     }, [load]),
   );
+
+  // Un alimento aperto dalla Dispensa prima che il catalogo arrivi compare da solo. Solo se
+  // manca: rileggere una scheda già aperta cancellerebbe il peso finale che si sta scrivendo.
+  const missing = food === null;
+  useEffect(() => {
+    if (!missing || !catalogVersion) return undefined;
+    let current = true;
+    void getFood(db, id)
+      .then((found) => (current && found !== null ? load(() => current) : undefined))
+      .catch((error: unknown) => console.error('Alimento non riletto', error));
+    return () => {
+      current = false;
+    };
+  }, [missing, catalogVersion, db, id, load]);
 
   // I pasti si rileggono a ogni ritorno: possono essere stati cambiati in Profilo (RF-40).
   useFocusEffect(
@@ -207,7 +224,14 @@ export default function FoodScreen() {
       <View style={screenStyle}>
         {back}
         <View style={styles.missing}>
-          <TaraText variant="section">Alimento non trovato</TaraText>
+          <TaraText variant="section">
+            {catalog?.foodCount === 0 ? 'Catalogo non ancora disponibile' : 'Alimento non trovato'}
+          </TaraText>
+          {catalog?.foodCount === 0 ? (
+            <TaraText color="textSecondary">
+              I valori dell’alimento compaiono al termine del download del catalogo.
+            </TaraText>
+          ) : null}
           <PressableScale
             onPress={() => router.back()}
             style={[styles.secondary, { borderColor: colors.borderStrong }]}

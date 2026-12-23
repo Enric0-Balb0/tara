@@ -129,6 +129,9 @@ export default function SearchScreen() {
       ),
     [results, excluded, dispensa],
   );
+  const recent = quick.recent.filter(
+    (food) => !excluded.has(food.foodId) && !(dispensa && food.isRecipe),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -307,7 +310,7 @@ export default function SearchScreen() {
       ? null
       : searchStatus({
           query,
-          results: results && { query: results.query, count: results.hits.length },
+          results: results && { query: results.query, count: hits.length },
           catalogSize,
           syncing,
         });
@@ -317,7 +320,7 @@ export default function SearchScreen() {
       <Download headline={status.message} {...downloadProgress(progress)} />
     ) : status?.kind === 'hint' &&
       ((quick.favorites.length > 0 && !dispensa) ||
-        quick.recent.length > 0 ||
+        recent.length > 0 ||
         (canLogMeals && savedMeals.length > 0)) ? (
       <View style={styles.quick}>
         {canLogMeals && savedMeals.length > 0 ? (
@@ -360,22 +363,20 @@ export default function SearchScreen() {
               ))}
           </View>
         ) : null}
-        {quick.recent.length > 0 ? (
+        {recent.length > 0 ? (
           <View>
             <TaraText variant="bodyStrong" accessibilityRole="header" style={styles.quickTitle}>
               Recenti
             </TaraText>
-            {quick.recent
-              .filter((food) => !excluded.has(food.foodId))
-              .map((food) => (
-                <QuickRow
-                  key={`r-${food.foodId}`}
-                  name={food.foodName}
-                  state={food.foodState}
-                  detail={`ultima volta ${amountText(food.last, food.unit)}`}
-                  onPress={() => open(food.foodId)}
-                />
-              ))}
+            {recent.map((food) => (
+              <QuickRow
+                key={`r-${food.foodId}`}
+                name={food.foodName}
+                state={food.foodState}
+                detail={`ultima volta ${amountText(food.last, food.unit)}`}
+                onPress={() => open(food.foodId)}
+              />
+            ))}
           </View>
         ) : null}
       </View>

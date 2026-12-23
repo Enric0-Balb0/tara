@@ -7,7 +7,7 @@ const EXPECTED: Record<FoodGroup, string[]> = {
   fish: ['Salmone affumicato', "Tonno all'olio d'oliva", 'Merluzzo', 'Uova di lompo'],
   eggs: ["Albume d'uovo", 'Uovo di gallina', 'Uova', 'Uova biologiche'],
   dairy: ['Yogurt alla fragola', 'Skyr bianco', 'Fiocchi di latte', 'Latte intero', 'Mozzarella'],
-  legumes: ['Ceci in scatola', 'Tofu', 'Lenticchie secche', 'Hummus di ceci'],
+  legumes: ['Ceci in scatola', 'Tofu', 'Lenticchie secche', 'Hummus di ceci', 'Proteine di soia'],
   grains: ["Fiocchi d'avena", 'Riso basmati', 'Pane integrale', "Pasta all'uovo, secca", 'Farina di ceci'],
   vegetables: ['Zucchine', 'Patata, senza pelle', 'Passata di pomodoro', 'Piselli surgelati'],
   fruit: ['Mela', 'Banana', 'Fichi d’India', 'Frutti di bosco'],
@@ -16,7 +16,7 @@ const EXPECTED: Record<FoodGroup, string[]> = {
   sweets: ['Biscotti al burro', 'Cioccolato fondente alle nocciole', 'Crema di nocciole', 'Miele'],
   drinks: ['Latte di mandorla', 'Caffè', "Succo d'arancia", 'Acqua minerale'],
   ready: ['Pizza margherita', 'Lasagne alla bolognese', 'Insalata di riso', 'Torta salata'],
-  supplements: ['Whey isolate cacao', 'Proteine in polvere', 'Barretta proteica al cocco', 'Creatina'],
+  supplements: ['Whey isolate cacao', 'Proteine in polvere', 'Barretta proteica al cocco', 'Creatina', 'Proteine isolate vaniglia', 'Proteine', 'Proteine vegetali in polvere', 'Caseine micellari'],
   other: ['Omogeneizzato di pollo', 'Xyz 3000', ''],
 };
 

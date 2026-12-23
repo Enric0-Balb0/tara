@@ -345,7 +345,7 @@ export async function setAsideMealSlot(
   );
 }
 
-/** Riporta un pasto archiviato tra gli attivi, in coda. */
+/** Riporta un pasto archiviato tra gli attivi: al posto del suo orario, o in coda se non ne ha. */
 export async function restoreMealSlot(
   db: SqlDatabase,
   userId: string,
@@ -377,5 +377,6 @@ export async function restoreMealSlot(
       id,
       userId,
     );
+    await settleByTime(db, userId, id, now);
   });
 }

@@ -77,6 +77,36 @@ describe('pantryFoods', () => {
     ]);
   });
 
+  it('sono in ordine alfabetico, anche un alimento senza fonte', async () => {
+    await create('Skyr bianco');
+    await create('Bresaola');
+    // `source <> 'recipe'` con source NULL non sarebbe vero: l'alimento sparirebbe.
+    await db.runAsync(
+      `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, created_at, updated_at)
+       VALUES ('senza-fonte', ?, 'Grana', 'not_applicable', 'g', 'grana', NULL, ?, ?)`,
+      USER,
+      NOW.toISOString(),
+      NOW.toISOString(),
+    );
+    expect(await names()).toEqual(['Bresaola', 'Grana', 'Skyr bianco']);
+  });
+
+  it('distingue due varianti cotte con lo stesso nome', async () => {
+    for (const cooking of ['al vapore', 'al forno']) {
+      await db.runAsync(
+        `INSERT INTO food (id, name, state, cooking, base_unit, search_text)
+         VALUES (?, 'Carota', 'cooked', ?, 'g', 'carota')`,
+        cooking,
+        cooking,
+      );
+      await setFavorite(db, USER, { id: cooking, name: 'Carota', state: 'cooked' }, true, NOW);
+    }
+    expect((await pantryFoods(db, USER)).map((food) => food.cooking)).toEqual([
+      'al forno',
+      'al vapore',
+    ]);
+  });
+
   it('non mostra gli alimenti di un altro utente', async () => {
     await create('Skyr bianco', OTHER);
     await setFavorite(db, OTHER, UOVO, true, NOW);

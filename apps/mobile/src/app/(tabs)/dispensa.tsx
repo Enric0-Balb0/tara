@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -8,12 +8,14 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
+import { useCatalog } from '@/data/CatalogProvider';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { type PantryFood, pantryFoods } from '@/data/pantryStore';
 import { startDraft } from '@/data/recipeDraft';
 import { type RecipeListItem, recipes } from '@/data/recipesStore';
 import { type SavedMealSummary, savedMeals } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
+import { stateLabel } from '@/domain/food';
 import { groupFoods } from '@/domain/foodGroup';
 import { formatAmount } from '@/domain/format';
 import { newId } from '@/domain/ids';
@@ -72,29 +74,31 @@ export default function PantryScreen() {
   const { colors } = useTheme();
   const { session } = useSession();
   const userId = session?.user.id;
+  const catalogVersion = useCatalog().info?.version;
   // undefined: si sta leggendo; null: non si è riusciti a leggere.
   const [pantry, setPantry] = useState<Pantry | null | undefined>(undefined);
   // La tab resta montata: la sezione scelta si ritrova finché l'app è aperta.
   const [selected, setSelected] = useState<PantrySectionKey>('foods');
   const section = PANTRY_SECTIONS.find(({ key }) => key === selected) ?? PANTRY_SECTIONS[0]!;
 
-  useFocusEffect(
-    useCallback(() => {
-      if (userId === undefined) return undefined;
-      let current = true;
-      void Promise.all([pantryFoods(db, userId), recipes(db, userId), savedMeals(db, userId)])
-        .then(([foods, recipeRows, meals]) => {
-          if (current) setPantry({ foods, recipes: recipeRows, meals });
-        })
-        .catch((error: unknown) => {
-          console.error('Dispensa non letta', error);
-          if (current) setPantry(null);
-        });
-      return () => {
-        current = false;
-      };
-    }, [db, userId]),
-  );
+  const read = useCallback(() => {
+    if (userId === undefined) return undefined;
+    let current = true;
+    void Promise.all([pantryFoods(db, userId), recipes(db, userId), savedMeals(db, userId)])
+      .then(([foods, recipeRows, meals]) => {
+        if (current) setPantry({ foods, recipes: recipeRows, meals });
+      })
+      .catch((error: unknown) => {
+        console.error('Dispensa non letta', error);
+        if (current) setPantry(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [db, userId]);
+  useFocusEffect(read);
+  // Quando il catalogo arriva o cambia, le kcal si aggiornano senza uscire e rientrare.
+  useEffect(() => (catalogVersion ? read() : undefined), [catalogVersion, read]);
 
   function create() {
     if (selected === 'foods') router.push('/nuovo-alimento');
@@ -209,14 +213,15 @@ function PantryRow({ item }: { item: Item }) {
   }
   const { food } = item;
   const kcal = formatAmount(food.kcal, 'kcal');
+  const label = stateLabel(food.state, food.cooking);
   return (
     <Row
       name={food.name}
       tag={<StateTag state={food.state} />}
-      detail={food.brand}
+      detail={[food.brand, food.cooking].filter((text) => text !== null).join(' · ')}
       value={kcal}
       basis={`kcal/100 ${food.baseUnit}`}
-      spoken={`${food.name}${food.brand ? `, ${food.brand}` : ''}, ${kcal} kcal per 100 ${food.baseUnit === 'ml' ? 'millilitri' : 'grammi'}`}
+      spoken={`${food.name}${food.brand ? `, ${food.brand}` : ''}${label ? `, ${label}` : ''}, ${kcal} kcal per 100 ${food.baseUnit === 'ml' ? 'millilitri' : 'grammi'}`}
       onPress={() => open(food.id)}
     />
   );

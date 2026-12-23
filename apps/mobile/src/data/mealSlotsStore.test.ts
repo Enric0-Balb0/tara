@@ -356,7 +356,7 @@ describe('deleteMealSlot e piani di tipi eliminati', () => {
 });
 
 describe('archivio dei pasti (RF-40)', () => {
-  it('archivia e ripristina in coda; l archiviato non è tra i pasti attivi', async () => {
+  it('archivia e ripristina al posto dell orario; l archiviato non è tra i pasti attivi', async () => {
     const pranzo = await slotNamed('Pranzo');
     await entryIn(pranzo.id);
     expect(await slotsInUse(db, USER)).toEqual(new Set([pranzo.id]));
@@ -364,8 +364,16 @@ describe('archivio dei pasti (RF-40)', () => {
     expect(await names()).toEqual(['Colazione', 'Spuntino', 'Merenda', 'Cena']);
     expect((await archivedMealSlots(db, USER)).map((s) => s.name)).toEqual(['Pranzo']);
     await restoreMealSlot(db, USER, pranzo.id, NOW);
-    expect(await names()).toEqual(['Colazione', 'Spuntino', 'Merenda', 'Cena', 'Pranzo']);
+    expect(await names()).toEqual(['Colazione', 'Spuntino', 'Pranzo', 'Merenda', 'Cena']);
     expect(await archivedMealSlots(db, USER)).toEqual([]);
+  });
+
+  it('senza orario il pasto ripristinato va in coda', async () => {
+    const pranzo = await slotNamed('Pranzo');
+    await setMealSlotTime(db, USER, pranzo.id, null, NOW);
+    await archiveMealSlot(db, USER, pranzo.id, NOW);
+    await restoreMealSlot(db, USER, pranzo.id, NOW);
+    expect(await names()).toEqual(['Colazione', 'Spuntino', 'Merenda', 'Cena', 'Pranzo']);
   });
 
   it('i predefiniti non tornano e il pasto non si può archiviare due volte', async () => {

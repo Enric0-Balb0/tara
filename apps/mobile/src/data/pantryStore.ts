@@ -8,10 +8,18 @@
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { type FoodGroup, guessFoodGroup, isFoodGroup } from '@/domain/foodGroup';
 
-import type { PersonalFood } from './foodsStore';
 import type { SqlDatabase } from './sql';
 
-export interface PantryFood extends PersonalFood {
+export interface PantryFood {
+  id: string;
+  name: string;
+  brand: string | null;
+  state: FoodState;
+  /** Distingue due varianti cotte dello stesso alimento ("al vapore", "al forno"). */
+  cooking: string | null;
+  baseUnit: BaseUnit;
+  /** null se manca il valore, o se il catalogo non è ancora sul telefono. */
+  kcal: number | null;
   group: FoodGroup;
 }
 
@@ -38,17 +46,18 @@ export async function pantryFoods(db: SqlDatabase, userId: string): Promise<Pant
     name: string;
     brand: string | null;
     state: FoodState;
+    cooking: string | null;
     base_unit: BaseUnit;
     kcal: number | null;
     setting: string | null;
   }>(
     `WITH mine AS (
-       SELECT id, name, brand, state, base_unit FROM food
+       SELECT id, name, brand, state, cooking, base_unit FROM food
        WHERE user_id = ? AND deleted_at IS NULL AND source IS NOT 'recipe'
        UNION ALL
        -- Il preferito ha nome e stato suoi: si mostra anche se il catalogo non è ancora sceso.
        SELECT v.food_id, coalesce(f.name, v.food_name), f.brand, coalesce(f.state, v.food_state),
-              coalesce(f.base_unit, 'g')
+              f.cooking, coalesce(f.base_unit, 'g')
        FROM favorite_food AS v LEFT JOIN food AS f ON f.id = v.food_id
        WHERE v.user_id = ? AND v.deleted_at IS NULL AND f.user_id IS NULL AND f.deleted_at IS NULL
      )
@@ -57,7 +66,7 @@ export async function pantryFoods(db: SqlDatabase, userId: string): Promise<Pant
              WHERE food_id = mine.id AND nutrient_code = 'energy_kcal') AS kcal,
             (SELECT value FROM user_setting
              WHERE user_id = ? AND key = '${PREFIX}' || mine.id) AS setting
-     FROM mine ORDER BY name COLLATE NOCASE, brand COLLATE NOCASE, id`,
+     FROM mine ORDER BY name COLLATE NOCASE, brand COLLATE NOCASE, cooking, id`,
     userId,
     userId,
     userId,
@@ -67,6 +76,7 @@ export async function pantryFoods(db: SqlDatabase, userId: string): Promise<Pant
     name: row.name,
     brand: row.brand,
     state: row.state,
+    cooking: row.cooking,
     baseUnit: row.base_unit,
     kcal: row.kcal,
     group: groupOf(row.name, row.setting),

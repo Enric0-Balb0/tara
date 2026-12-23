@@ -1,7 +1,7 @@
 /**
  * Categoria di un alimento (RF-05), da una tassonomia fissa: serve a raggruppare la Dispensa. Si
  * ricava dal nome, perché né il catalogo né un prodotto inserito a mano ne hanno una; chi usa
- * l'app può sceglierne un'altra (`foodGroupStore`). In italiano il nome comincia da ciò che
+ * l'app può sceglierne un'altra (`pantryStore`). In italiano il nome comincia da ciò che
  * l'alimento è ("Yogurt alla fragola"), quindi vince ciò che si riconosce per primo, parola o
  * espressione ("burro di arachidi" non è un burro).
  */
@@ -76,7 +76,7 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'terrina di pesce',
   ],
   dairy: ['fiocchi di latte', 'crema di formaggio', 'mousse di formaggio', 'greek yogurt'],
-  legumes: ['fagioli di soia', 'burger di soia', 'burger vegetale', 'burger di legumi'],
+  legumes: ['proteine di soia', 'proteine della soia', 'fagioli di soia', 'burger di soia', 'burger vegetale', 'burger di legumi'],
   grains: [
     'crema di riso',
     'farina di',
@@ -209,7 +209,7 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     yogurt yoghurt yaourt
     chaource coulommiers epoisses livarot maroilles neufchatel fromage`,
   legumes: `borlotti cannellini ceci cicerchie edamame fagioli fagiolo fave fava hummus legumi
-    lenticchia lenticchie lupini natto pisello seitan soia tempeh tofu proteine`,
+    lenticchia lenticchie lupini natto pisello seitan soia tempeh tofu`,
   grains: `amaranto amido avena bagel basmati bretzel bulgur cereali corn couscous cracker crackers
     crostini cus cuscus farina farine farro fecola fetta fette fiocchi focaccia freselle friselle
     frik fusilli gallette galletta gnocchi granola grano grissini impasto kamut maccheroni miglio
@@ -260,7 +260,7 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     liquore nettare orzata prosecco rum sake sangria sidro smoothie spremuta spumante succo te
     tisana tonica vino vodka whisky
     alcol cacao marsala panache pastis bitter tonic crodino`,
-  supplements: `creatina integratore integratori`,
+  supplements: `creatina integratore integratori proteine caseina caseine`,
   ready: `arancini arancino burger burrito cannelloni cassoulet cheeseburger chili cotoletta
     cotolette crocchette croque falafel fajita gaspacho gratin gyros involtini involtino kebab
     lasagna lasagne minestra minestrone moussaka nuggets paella panino panzerotto parmigiana pizza
