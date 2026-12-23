@@ -225,11 +225,11 @@ export default function FoodScreen() {
         {back}
         <View style={styles.missing}>
           <TaraText variant="section">
-            {catalog?.foodCount === 0 ? 'Catalogo non ancora disponibile' : 'Alimento non trovato'}
+            {catalog?.foodCount === 0 ? 'Alimento non ancora scaricato' : 'Alimento non trovato'}
           </TaraText>
           {catalog?.foodCount === 0 ? (
             <TaraText color="textSecondary">
-              I valori dell’alimento compaiono al termine del download del catalogo.
+              I valori nutrizionali compaiono al termine del download degli alimenti.
             </TaraText>
           ) : null}
           <PressableScale
