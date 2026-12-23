@@ -36,6 +36,7 @@ const styles = StyleSheet.create({
     gap: space.s,
     paddingHorizontal: space.l,
     paddingVertical: space.m,
+    marginBottom: space.m,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   text: { flexShrink: 1 },
