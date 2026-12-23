@@ -143,7 +143,7 @@ tags:
 - assertVisible: 200 g
 - assertVisible: 40 g
 
-# Da Oggi: cerco la ricetta e la registro a pranzo con "1 porzione"; c'è anche "Tutta".
+# Da Oggi: cerco la ricetta e la registro a pranzo con "1 porzione"; c'è anche "Intera".
 - tapOn: Indietro
 - tapOn:
     id: tab-oggi
@@ -159,7 +159,7 @@ tags:
       TESTO: pancake
 # Anche tra i risultati una ricetta mostra il totale, non i valori per 100 g.
 - extendedWaitUntil:
-    visible: 'Pancake, ricetta, .*kcal e .* totali, 240 grammi'
+    visible: 'Pancake, ricetta, .*kcal e .* per la ricetta intera, 240 grammi'
     timeout: 10000
 - tapOn:
     text: 'Pancake, .*kcal e .*'
@@ -171,7 +171,7 @@ tags:
 - assertVisible: 'ricetta intera, 240 grammi: .*'
 - assertVisible: '1 porzione · 60 grammi'
 - assertVisible: '2 porzioni · 120 grammi'
-- assertVisible: 'Tutta · 240 grammi'
+- assertVisible: 'Intera · 240 grammi'
 - takeScreenshot: screenshots/foglio-porzioni
 - tapOn: '1 porzione · 60 grammi'
 - tapOn: Aggiungi 1 porzione, 60 grammi

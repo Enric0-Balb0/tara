@@ -118,7 +118,7 @@ export function RecipeSummary({ per100, size }: Props) {
         >
           <View style={styles.between}>
             <TaraText color="textSecondary" style={styles.shrink}>
-              <TaraText variant="bodyStrong">1 porzione</TaraText> di{' '}
+              <TaraText variant="bodyStrong">1 porzione</TaraText> su{' '}
               {formatPortions(portion.count)} · {formatAmount(portion.grams, 'grams')} g
             </TaraText>
             <TaraText color="textSecondary">

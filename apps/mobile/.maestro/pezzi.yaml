@@ -174,7 +174,7 @@ tags:
     id: tab-dispensa
     retryTapIfNoChange: true
 - tapOn: Pasti
-- tapOn: Nuovo pasto salvato
+- tapOn: Nuovo pasto
 - extendedWaitUntil:
     visible:
       id: campo-nome-pasto

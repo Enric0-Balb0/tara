@@ -76,7 +76,7 @@ export const MISSING_INGREDIENT_TEXT =
 
 /**
  * Le scorciatoie del foglio dei grammi per una ricetta: una e due porzioni, se sono meno
- * della ricetta intera, e "Tutta", che c'è sempre (anche con il peso da cotto).
+ * della ricetta intera, e "Intera", che c'è sempre (anche con un peso finale).
  */
 export function recipeShortcuts(size: {
   totalWeightG: number;

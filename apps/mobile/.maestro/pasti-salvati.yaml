@@ -151,7 +151,7 @@ tags:
 # Una ricetta da mettere nel pasto: Pancake, 200 g di albume, una porzione.
 - tapOn: Indietro
 - extendedWaitUntil:
-    visible: Nuovo pasto salvato
+    visible: Nuovo pasto
     timeout: 10000
 - tapOn: Ricette
 - tapOn: Nuova ricetta
@@ -203,7 +203,7 @@ tags:
 
 # Un pasto nuovo chiede il nome; tornando indietro senza voci non resta niente.
 - tapOn: Pasti
-- tapOn: Nuovo pasto salvato
+- tapOn: Nuovo pasto
 - extendedWaitUntil:
     visible:
       id: campo-nome-pasto
@@ -223,13 +223,13 @@ tags:
 - hideKeyboard
 - tapOn: Indietro
 - extendedWaitUntil:
-    visible: Nuovo pasto salvato
+    visible: Nuovo pasto
     timeout: 10000
 - assertVisible: 'Pranzo leggero, pasto salvato, 1 alimento, .*'
 - assertNotVisible: 'Vuoto, pasto salvato, .*'
 
 # "Colazione tipo": il primo alimento lo salva.
-- tapOn: Nuovo pasto salvato
+- tapOn: Nuovo pasto
 - extendedWaitUntil:
     visible:
       id: campo-nome-pasto
@@ -287,7 +287,7 @@ tags:
       CAMPO: campo-ricerca
       TESTO: pancake
 - extendedWaitUntil:
-    visible: 'Pancake, ricetta, .*kcal e .* totali, 200 grammi'
+    visible: 'Pancake, ricetta, .*kcal e .* per la ricetta intera, 200 grammi'
     timeout: 10000
 - tapOn:
     text: 'Pancake, ricetta, .*kcal e .*'

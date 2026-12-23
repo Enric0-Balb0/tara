@@ -88,7 +88,7 @@ interface Props {
   onClose: () => void;
   /** Toglie la voce dal diario; senza, il pulsante "Elimina" non c'è. */
   onDelete?: () => void;
-  /** Quantità pronte di una ricetta, come "1 porzione · 85 g" e "Tutta · 340 g" (RF-21). */
+  /** Quantità pronte di una ricetta, come "1 porzione · 85 g" e "Intera · 340 g" (RF-21). */
   shortcuts?: readonly { label: string; grams: number; count?: number }[];
   /** Unità della quantità: i prodotti liquidi si pesano in millilitri. */
   unit?: 'g' | 'ml';

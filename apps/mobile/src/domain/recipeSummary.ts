@@ -106,7 +106,7 @@ export function spokenShares(shares: CalorieShares): string {
   return `Distribuzione delle calorie: ${parts.join(', ')}`;
 }
 
-/** "1 porzione di 4, 60 grammi: 61 kcal, proteine 6,6 grammi, …". */
+/** "1 porzione su 4, 60 grammi: 61 kcal, proteine 6,6 grammi, …". */
 export function spokenPortion(portion: NonNullable<RecipeSummary['portion']>): string {
   const macros = SUMMARY_MACROS.map(
     ({ code, label }) => `${label.toLowerCase()} ${spokenGrams(portion.amounts[code])}`,

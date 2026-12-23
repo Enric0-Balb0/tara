@@ -38,7 +38,7 @@ tags:
 - assertVisible: Nuova ricetta
 - tapOn: Pasti
 - assertVisible: Gruppi di alimenti e ricette da registrare insieme.
-- assertVisible: Nuovo pasto salvato
+- assertVisible: Nuovo pasto
 - takeScreenshot: screenshots/dispensa-pasti-vuota
 
 # Le tab per id, ritoccando se lo schermo non cambia: a volte il primo tocco si perde.

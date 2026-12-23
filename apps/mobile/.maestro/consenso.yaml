@@ -148,7 +148,7 @@ name: Consenso ai dati di salute
     visible: Il consenso è necessario per usare Tara
     timeout: 10000
 - assertVisible: Esci
-- assertVisible: Uscire e cancellare i dati?
+- assertVisible: Esci e cancella i dati
 - takeScreenshot: screenshots/consenso-rifiuto
 - tapOn: Annulla
 - assertVisible:
