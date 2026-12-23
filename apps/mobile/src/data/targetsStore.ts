@@ -206,12 +206,39 @@ export async function keepDayType(
   date: string,
   now: Date,
 ): Promise<void> {
+  // Di solito il tipo c'è già: si controlla prima, senza mettersi in coda per scrivere.
   if ((await assignedDayType(db, userId, date)) !== undefined) return;
-  const current = await usualDayType(db, userId, date);
-  if (current !== undefined) await setDayType(db, userId, date, current, now);
+  await db.withTransactionAsync((txn) => writeKeptDayType(txn, userId, date, now));
 }
 
+/**
+ * Come `keepDayType`, dentro la transazione di chi la chiama. Ricontrolla: un pull può aver
+ * appena portato il tipo scelto su un altro telefono, che resta.
+ */
+export async function writeKeptDayType(
+  db: SqlDatabase,
+  userId: string,
+  date: string,
+  now: Date,
+): Promise<void> {
+  if ((await assignedDayType(db, userId, date)) !== undefined) return;
+  const current = await usualDayType(db, userId, date);
+  if (current !== undefined) await writeDayType(db, userId, date, current, now);
+}
+
+/** Assegna un tipo a una data, al posto di quello che c'è. Un tipo altrui non si assegna. */
 export async function setDayType(
+  db: SqlDatabase,
+  userId: string,
+  date: string,
+  dayTypeId: string,
+  now: Date,
+): Promise<void> {
+  await db.withTransactionAsync((txn) => writeDayType(txn, userId, date, dayTypeId, now));
+}
+
+/** Come `setDayType`, dentro la transazione di chi la chiama. */
+export async function writeDayType(
   db: SqlDatabase,
   userId: string,
   date: string,
@@ -256,7 +283,8 @@ interface TargetRow {
 
 /**
  * Imposta il target di un tipo da un giorno in poi; se quel giorno ne ha già uno lo corregge,
- * così più modifiche nello stesso giorno non lasciano una storia di tentativi.
+ * così più modifiche nello stesso giorno non lasciano una storia di tentativi. Legge e poi
+ * scrive: va chiamata in una transazione, o un pull può portare la stessa riga nel mezzo.
  */
 export async function setTarget(
   db: SqlDatabase,

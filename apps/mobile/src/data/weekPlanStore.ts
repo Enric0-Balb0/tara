@@ -8,7 +8,7 @@ import { changeWeek, resolveWeek, type WeekDays, weekDaysOn } from '@/domain/wee
 
 import { entriesForDay } from './diaryStore';
 import type { SqlDatabase } from './sql';
-import { activeDayTypes, assignedDayType, keepDayType, usualDayType } from './targetsStore';
+import { activeDayTypes, assignedDayType, writeKeptDayType, usualDayType } from './targetsStore';
 import { readWeekPlan, writeWeekPlan } from './weekPlanSetting';
 
 export interface WeekPlanView {
@@ -61,7 +61,7 @@ async function change(
     if (JSON.stringify(changed) === JSON.stringify(plan)) return;
     // Un giorno già iniziato tiene il suo tipo: di solito l'ha già fissato Oggi, ma le voci
     // possono essere appena arrivate da un altro telefono.
-    if (await hasEntries(txn, userId, date)) await keepDayType(txn, userId, date, now);
+    if (await hasEntries(txn, userId, date)) await writeKeptDayType(txn, userId, date, now);
     await writeWeekPlan(txn, userId, changed, now);
   });
 }

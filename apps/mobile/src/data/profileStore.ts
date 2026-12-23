@@ -19,7 +19,7 @@ import type { MacroTargets } from '@/domain/targets';
 import { BACKFILL_DAYS, type WeightPoint } from '@/domain/weight';
 
 import { archivedMealSlots, ensureMealSlots } from './diaryStore';
-import { addMealSlot, setAsideMealSlot, slotsInUse } from './mealSlotsStore';
+import { setAsideMealSlot, slotsInUse, writeMealSlot } from './mealSlotsStore';
 import { IMPLICIT_AT } from './planFoodsStore';
 import type { SqlDatabase } from './sql';
 import { stampAbove } from './syncApply';
@@ -239,6 +239,6 @@ async function arrangeMeals(
     }
   }
   for (const { name, time } of wanted) {
-    if (!slots.some((slot) => slot.name === name)) await addMealSlot(db, userId, name, time, now);
+    if (!slots.some((slot) => slot.name === name)) await writeMealSlot(db, userId, name, time, now);
   }
 }

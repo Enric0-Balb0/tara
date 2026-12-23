@@ -107,7 +107,10 @@ export async function waterTarget(
   return row?.ml ?? null;
 }
 
-/** Imposta il target dell'acqua del tipo; null lo cancella. Un tipo altrui non si tocca. */
+/**
+ * Imposta il target dell'acqua del tipo; null lo cancella. Un tipo altrui non si tocca. Va
+ * chiamata in una transazione, come `setTarget`.
+ */
 export async function setWaterTarget(
   db: SqlDatabase,
   userId: string,

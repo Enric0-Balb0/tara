@@ -18,6 +18,7 @@ import {
 } from './targetsStore';
 import { legacyDayTypes, trainingAndRest } from './testing/dayTypes';
 import { openTestDatabase } from './testing/nodeDatabase';
+import { pullAfterRead } from './testing/pullAfterRead';
 import { markRestored } from './testing/restored';
 import { setWaterTarget, waterTarget } from './waterStore';
 
@@ -373,4 +374,93 @@ describe('vincoli del database', () => {
       /day_plan_date_valid/,
     );
   });
+});
+
+describe('un pull arriva tra la lettura e la scrittura', () => {
+  const DAY = '2026-11-21';
+  const EARLIER = later(-10).toISOString();
+
+  /** Il giorno assegnato sull'altro telefono, un po' prima di adesso. */
+  const dayFromServer = (dayTypeId: string) => ({
+    table: 'day_plan',
+    row: {
+      id: '0195f1a2-0000-7000-8000-0000000000aa',
+      user_id: USER,
+      date: DAY,
+      day_type_id: dayTypeId,
+      updated_at: EARLIER,
+      deleted_at: null,
+    },
+  });
+  const liveDays = () =>
+    db.getAllAsync('SELECT id FROM day_plan WHERE user_id = ? AND deleted_at IS NULL', USER);
+
+  it('setDayType: vale la scelta fatta adesso, su una riga sola', async () => {
+    const [allenamento, riposo] = [await typeNamed('Allenamento'), await typeNamed('Riposo')];
+    const race = pullAfterRead(db, {
+      read: 'FROM day_plan',
+      userId: USER,
+      rows: [dayFromServer(allenamento.id)],
+      now: NOW,
+    });
+    await setDayType(race.db, USER, DAY, riposo.id, NOW);
+    await race.pulled;
+    expect(await dayTypeFor(db, USER, DAY)).toBe(riposo.id);
+    expect(await liveDays()).toHaveLength(1);
+  });
+
+  it("keepDayType: resta il tipo scelto sull'altro telefono", async () => {
+    const riposo = await typeNamed('Riposo');
+    const race = pullAfterRead(db, {
+      read: 'FROM day_plan',
+      userId: USER,
+      rows: [dayFromServer(riposo.id)],
+      now: NOW,
+    });
+    await keepDayType(race.db, USER, DAY, NOW);
+    await race.pulled;
+    expect(await dayTypeFor(db, USER, DAY)).toBe(riposo.id);
+    expect(await liveDays()).toHaveLength(1);
+  });
+
+  it('keepDayType: non fallisce nemmeno se il pull arriva appena prima di scrivere', async () => {
+    const riposo = await typeNamed('Riposo');
+    const race = pullAfterRead(db, {
+      read: 'FROM day_plan',
+      nth: 2,
+      userId: USER,
+      rows: [dayFromServer(riposo.id)],
+      now: NOW,
+    });
+    await keepDayType(race.db, USER, DAY, NOW);
+    await race.pulled;
+    expect(await liveDays()).toHaveLength(1);
+  });
+
+  it.each(['day_type_target', 'day_type_water'])(
+    'saveDayType scrive in una transazione: il pull di %s aspetta',
+    async (table) => {
+      const allenamento = await typeNamed('Allenamento');
+      const row = {
+        id: '0195f1a2-0000-7000-8000-0000000000bb',
+        user_id: USER,
+        day_type_id: allenamento.id,
+        updated_at: EARLIER,
+        deleted_at: null,
+        ...(table === 'day_type_water' ? { ml: 1000 } : { ...FULL, kcal: 1000, valid_from: DAY }),
+      };
+      const race = pullAfterRead(db, {
+        read: 'FROM day_type',
+        userId: USER,
+        rows: [{ table, row }],
+        now: NOW,
+      });
+      const before: DayTypeValues = { name: 'Allenamento', target: NO_TARGET, waterMl: null };
+      const next = { ...before, target: FULL, waterMl: 3000 };
+      await saveDayType(race.db, USER, allenamento.id, next, before, NOW);
+      await race.pulled;
+      expect(await targetOn(db, USER, allenamento.id, DAY)).toMatchObject(FULL);
+      expect(await waterTarget(db, USER, allenamento.id)).toBe(3000);
+    },
+  );
 });

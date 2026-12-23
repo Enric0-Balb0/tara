@@ -65,6 +65,21 @@ export async function addMealSlot(
   expectedTime: string | null,
   now: Date,
 ): Promise<MealSlot> {
+  let slot!: MealSlot;
+  await db.withTransactionAsync(async (txn) => {
+    slot = await writeMealSlot(txn, userId, name, expectedTime, now);
+  });
+  return slot;
+}
+
+/** Come `addMealSlot`, dentro la transazione di chi la chiama. */
+export async function writeMealSlot(
+  db: SqlDatabase,
+  userId: string,
+  name: string,
+  expectedTime: string | null,
+  now: Date,
+): Promise<MealSlot> {
   const clean = cleanName(name);
   const time = checkTime(expectedTime);
   // I predefiniti si creano prima, così un pasto aggiunto non li sostituisce.
@@ -116,8 +131,11 @@ export async function renameMealSlot(
   now: Date,
 ): Promise<void> {
   const clean = cleanName(name);
-  await assertFreeName(db, userId, clean, id);
-  await update(db, userId, id, 'name', clean, now);
+  // Insieme: tra il controllo e la scrittura un pull può portare un pasto con questo nome.
+  await db.withTransactionAsync(async (txn) => {
+    await assertFreeName(txn, userId, clean, id);
+    await update(txn, userId, id, 'name', clean, now);
+  });
 }
 
 /** L'orario ("HH:MM") con cui il pasto viene proposto; null lo toglie. */
