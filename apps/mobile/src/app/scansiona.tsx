@@ -29,7 +29,7 @@ import { serializeProduct } from '@/domain/offProduct';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
-const INVALID_CODE = 'Il codice a barre ha da 8 a 14 cifre';
+const INVALID_CODE = 'Inserisci un codice a barre da 8 a 14 cifre.';
 
 /**
  * Scanner del codice a barre (RF-10). Legge un codice (EAN-13, EAN-8, UPC-A, UPC-E) e segue la
@@ -87,7 +87,7 @@ export default function ScanScreen() {
       return;
     }
     if (userId === undefined) {
-      setError('Accedi per cercare il prodotto');
+      setError('Accedi per cercare il prodotto.');
       busy.current = false;
       return;
     }
@@ -124,7 +124,7 @@ export default function ScanScreen() {
     } catch (cause: unknown) {
       if (left.current) return;
       console.error('Barcode non risolto', cause);
-      setError('Non sono riuscito a cercare il codice. Riprova.');
+      setError('Impossibile cercare il codice. Riprova.');
       busy.current = false;
       setSearching(false);
     }
@@ -173,15 +173,15 @@ export default function ScanScreen() {
         <View style={styles.denied}>
           <Icon name="scan" color="text" size={40} />
           <TaraText variant="section" style={styles.center}>
-            Serve la fotocamera per leggere i codici a barre
+            Accesso alla fotocamera necessario
           </TaraText>
           <TaraText color="textSecondary" style={styles.center}>
             {permission.canAskAgain
-              ? 'Puoi consentirla adesso, oppure scrivere il codice a mano.'
-              : "Hai negato l'accesso alla fotocamera: puoi consentirlo dalle impostazioni, oppure scrivere il codice a mano."}
+              ? 'Consenti l’accesso per scansionare i codici a barre oppure inserisci il codice a mano.'
+              : "Consenti l’accesso dalle impostazioni per scansionare i codici a barre oppure inserisci il codice a mano."}
           </TaraText>
           {permission.canAskAgain ? (
-            <Button label="Consenti la fotocamera" onPress={() => void requestPermission()} />
+            <Button label="Consenti l’accesso" onPress={() => void requestPermission()} />
           ) : (
             <Button label="Apri le impostazioni" onPress={() => void Linking.openSettings()} />
           )}
@@ -201,7 +201,7 @@ export default function ScanScreen() {
         {searching ? (
           <View style={styles.searching} accessibilityLiveRegion="polite" testID="cerco-prodotto">
             <ActivityIndicator color={colors.text} />
-            <TaraText variant="bodyStrong">Cerco il prodotto…</TaraText>
+            <TaraText variant="bodyStrong">Ricerca del prodotto in corso…</TaraText>
           </View>
         ) : manualVisible ? (
           <>

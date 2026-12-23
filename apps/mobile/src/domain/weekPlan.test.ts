@@ -208,25 +208,25 @@ describe('deleteDayTypeText', () => {
 
   it('senza settimana dice a quale tipo passano i giorni', () => {
     expect(deleteDayTypeText(base)).toBe(
-      "I giorni segnati come High passano a ON, con i suoi target. Le voci del diario restano com'erano.",
+      "Le giornate di tipo High passano a ON, con i suoi target. Le registrazioni già nel diario restano invariate.",
     );
     expect(deleteDayTypeText({ ...base, withFoods: true })).toContain(
       'con i suoi target e il suo piano.',
     );
     expect(deleteDayTypeText({ ...base, fallback: undefined })).toBe(
-      "Le voci del diario restano com'erano.",
+      "Le registrazioni già nel diario restano invariate.",
     );
   });
 
   it('con la settimana dice anche che cosa succede ai suoi giorni', () => {
     expect(deleteDayTypeText({ ...base, week: 'on' })).toBe(
-      "Nei giorni della settimana High diventa ON, con i suoi target. Le date segnate come High seguono la settimana. Le voci del diario restano com'erano.",
+      "Nei giorni della settimana High viene sostituito da ON, con i suoi target. Le date con il tipo High seguono i giorni della settimana. Le registrazioni già nel diario restano invariate.",
     );
   });
 
   it('con la settimana spenta ma usata in passato, i giorni di allora seguono quella', () => {
     expect(deleteDayTypeText({ ...base, week: 'past' })).toBe(
-      "I giorni segnati come High passano a ON, con i suoi target; quelli di quando usavi i giorni della settimana seguono la settimana di allora. Le voci del diario restano com'erano.",
+      "Le giornate di tipo High passano a ON, con i suoi target; quelle del periodo con i giorni della settimana attivi seguono l’impostazione di allora. Le registrazioni già nel diario restano invariate.",
     );
   });
 });
@@ -234,8 +234,8 @@ describe('deleteDayTypeText', () => {
 describe('todayKeptText', () => {
   it('dice che oggi resta com’è, e perché solo se ci sono voci', () => {
     expect(todayKeptText('OFF', true)).toBe(
-      'Oggi resta OFF: hai già registrato qualcosa. Puoi cambiarlo in Oggi.',
+      'Il tipo di giornata di oggi resta OFF, perché ci sono già registrazioni. Puoi cambiarlo in Oggi.',
     );
-    expect(todayKeptText('OFF', false)).toBe('Oggi resta OFF. Puoi cambiarlo in Oggi.');
+    expect(todayKeptText('OFF', false)).toBe('Il tipo di giornata di oggi resta OFF. Puoi cambiarlo in Oggi.');
   });
 });

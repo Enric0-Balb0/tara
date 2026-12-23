@@ -16,11 +16,15 @@ export function formatLitres(ml: number): string {
   return formatNumber(ml / 1000, 2).replace(/,?0+$/, '');
 }
 
-/** "1,25 di 3 l" con il target del giorno, "1,25 l" senza. */
+/** I litri a parole, per il lettore dello schermo: "1 litro", "1,25 litri". */
+export function spokenLitres(ml: number): string {
+  const litres = formatLitres(ml);
+  return `${litres} ${litres === '1' ? 'litro' : 'litri'}`;
+}
+
+/** "1,25 di 3 litri" con il target del giorno, "1,25 litri" senza: per il lettore dello schermo. */
 export function waterText(ml: number, target: number | null): string {
-  return target === null
-    ? `${formatLitres(ml)} l`
-    : `${formatLitres(ml)} di ${formatLitres(target)} l`;
+  return target === null ? spokenLitres(ml) : `${formatLitres(ml)} di ${spokenLitres(target)}`;
 }
 
 /**

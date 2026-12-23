@@ -313,7 +313,7 @@ export function createSyncScheduler(deps: SchedulerDeps): SyncScheduler {
 }
 
 /**
- * "Esci e cancella i dati da questo telefono" (spec 6.13): con modifiche in coda prova prima un
+ * "Esci e cancella i dati dal dispositivo" (spec 6.13): con modifiche in coda prova prima un
  * giro; se la coda resta piena chiede se riprovare o uscire lo stesso (o restare, con
  * "Annulla": offline "Riprova" non basta). Se il giro scopre che l'account non c'è più si
  * esce subito: una seconda pulizia, se lo scheduler ne ha già fatta una, non cambia niente.

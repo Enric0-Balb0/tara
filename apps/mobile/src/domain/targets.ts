@@ -96,8 +96,8 @@ export function roundedLeft(target: number, logged: number): number {
 export function remainingText(left: number | null, kind: AmountKind): string | null {
   if (left === null) return null;
   return left >= 0
-    ? `mancano ${formatAmount(left, kind)}`
-    : `oltre di ${formatAmount(-left, kind)}`;
+    ? `rimaste ${formatAmount(left, kind)}`
+    : `${formatAmount(-left, kind)} in più`;
 }
 
 /**
@@ -131,8 +131,8 @@ export function macroBalance(target: MacroTargets): MacroBalance | null {
  * delle calorie.": dice il conto senza giudicare, perché il target lo decide l'utente.
  */
 export function macroBalanceText({ kcal, difference, ok }: MacroBalance): string {
-  const sum = `I macro fanno ${formatAmount(kcal, 'kcal')} kcal`;
-  if (ok) return `${sum}: tornano con le calorie.`;
+  const sum = `Calorie dai macronutrienti: ${formatAmount(kcal, 'kcal')} kcal`;
+  if (ok) return `${sum}, coerenti con il target.`;
   const gap = formatAmount(Math.abs(difference), 'kcal');
-  return `${sum}, ${gap} ${difference > 0 ? 'più' : 'meno'} delle calorie.`;
+  return `${sum}, ${gap} in ${difference > 0 ? 'più' : 'meno'} rispetto al target.`;
 }

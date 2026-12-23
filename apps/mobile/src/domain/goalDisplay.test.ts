@@ -40,7 +40,7 @@ describe('macro in Oggi (RF-162)', () => {
     expect(macroGoal('remaining', total(252), 240)).toEqual({
       value: '+12',
       rest: ' g',
-      spoken: '12 grammi oltre i 240',
+      spoken: '12 grammi oltre il target di 240',
     });
   });
 
@@ -53,7 +53,7 @@ describe('macro in Oggi (RF-162)', () => {
     });
     expect(macroGoal('remaining', total(252, true), 240)).toMatchObject({
       value: '≥ +12',
-      spoken: 'almeno 12 grammi oltre i 240',
+      spoken: 'almeno 12 grammi oltre il target di 240',
     });
   });
 
@@ -73,12 +73,12 @@ describe('kcal in Oggi', () => {
     expect(kcalGoal('logged', total(1478), 4800, 800)).toEqual({
       value: '1478',
       rest: ' / 4800 kcal',
-      note: 'mancano 3322 · previste 800',
+      note: 'rimaste 3322 · previste 800',
       over: false,
-      spoken: '1478 kcal di 4800, mancano 3322 · previste 800',
+      spoken: '1478 kcal di 4800, rimaste 3322 · previste 800',
     });
     expect(kcalGoal('logged', total(4820), 4800, 0)).toMatchObject({
-      note: 'oltre di 20',
+      note: '20 in più',
       over: true,
     });
   });
@@ -99,7 +99,7 @@ describe('kcal in Oggi', () => {
       rest: ' kcal',
       note: 'registrate 4820',
       over: false,
-      spoken: '20 kcal oltre le 4800, registrate 4820',
+      spoken: '20 kcal oltre il target di 4800, registrate 4820',
     });
   });
 
@@ -129,7 +129,7 @@ describe('acqua in Oggi', () => {
     expect(waterGoal('logged', 1250, 3000)).toEqual({
       value: '1,25',
       rest: ' / 3 l',
-      spoken: '1,25 di 3 l',
+      spoken: '1,25 di 3 litri',
     });
   });
 
@@ -143,7 +143,7 @@ describe('acqua in Oggi', () => {
     expect(waterGoal('remaining', 3250, 3000)).toEqual({
       value: '+0,25',
       rest: ' l',
-      spoken: '0,25 litri oltre i 3',
+      spoken: '0,25 litri oltre il target di 3',
     });
   });
 
@@ -158,7 +158,7 @@ describe('acqua in Oggi', () => {
     expect(waterGoal('remaining', 500, null)).toEqual({
       value: '0,5',
       rest: ' l',
-      spoken: '0,5 l',
+      spoken: '0,5 litri',
     });
   });
 });

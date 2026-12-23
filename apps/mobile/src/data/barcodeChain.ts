@@ -38,10 +38,10 @@ export async function resolveBarcode(
 export function emptyFormNotice(reason: EmptyReason): string {
   switch (reason) {
     case 'not_found':
-      return "Prodotto non trovato: inserisci i valori dall'etichetta";
+      return "Prodotto non trovato. Inserisci i valori dell’etichetta.";
     case 'unauthorized':
-      return "Accedi di nuovo per cercare il prodotto: intanto inserisci i valori dall'etichetta";
+      return "Per cercare il prodotto accedi di nuovo, oppure inserisci i valori dell’etichetta.";
     case 'unavailable':
-      return "Open Food Facts non risponde: inserisci i valori dall'etichetta";
+      return "Open Food Facts non disponibile. Inserisci i valori dell’etichetta.";
   }
 }

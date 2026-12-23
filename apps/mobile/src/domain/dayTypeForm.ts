@@ -87,11 +87,11 @@ export function readDayTypeForm(form: DayTypeForm, saved: DayTypeValues): DayTyp
     values,
     invalid,
     error: badTarget
-      ? 'Scrivi solo numeri, con la virgola per i decimali.'
+      ? 'Inserisci solo numeri, con la virgola per i decimali.'
       : invalid.has('water')
-        ? 'L’acqua si scrive in litri, per esempio 2,5.'
+        ? 'Inserisci l’acqua in litri, ad esempio 2,5.'
         : invalid.has('name')
-          ? 'Il tipo di giornata ha bisogno di un nome.'
+          ? 'Inserisci il nome del tipo di giornata.'
           : null,
     changed: invalid.size > 0 || !sameDayType(values, saved),
   };

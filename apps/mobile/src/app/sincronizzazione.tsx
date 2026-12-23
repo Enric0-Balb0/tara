@@ -51,13 +51,13 @@ export default function SyncScreen() {
     state.lastFailure !== null
       ? failureDetail(state.lastFailure)
       : last !== null
-        ? `Ultimo giro riuscito il ${formatDate(last)} alle ${formatTime(last)}.`
+        ? `Ultima sincronizzazione completata il ${formatDate(last)} alle ${formatTime(last)}.`
         : null;
 
   const discard = (entry: RejectedEntry) =>
     Alert.alert(
       'Scartare la modifica?',
-      'Sul telefono torna la versione del server; se il server non ce l’ha, il dato viene tolto.',
+      'Sul dispositivo viene ripristinata la versione del server. Se il dato non è presente sul server, viene rimosso.',
       [
         { text: 'Annulla', style: 'cancel' },
         {
@@ -70,7 +70,7 @@ export default function SyncScreen() {
               .then(() => syncNow())
               .catch((error: unknown) => {
                 console.error('Modifica non scartata', error);
-                Alert.alert('Non sono riuscito a scartare la modifica', 'Riprova.');
+                Alert.alert('Impossibile scartare la modifica', 'Riprova.');
               });
           },
         },
@@ -99,7 +99,7 @@ export default function SyncScreen() {
           testID="sincronizza-ora"
         />
         <TaraText variant="caption" color="textSecondary">
-          Le modifiche partono da sole quando apri Tara e poco dopo ogni scrittura.
+          La sincronizzazione è automatica all’apertura dell’app e poco dopo ogni modifica.
         </TaraText>
       </View>
 

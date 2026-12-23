@@ -73,43 +73,43 @@ describe('readMeasures', () => {
     const { measures, errors } = readMeasures(startProfileForm(null, null, 2026), null);
     expect(measures).toBeNull();
     expect(errors).toEqual({
-      sex: 'Scegli uno dei due: serve alla formula.',
-      age: 'Scrivi la tua età in anni.',
-      height: 'Scrivi l’altezza in centimetri, per esempio 178.',
-      weight: 'Scrivi il peso in chili, per esempio 82,4.',
-      activity: 'Scegli quanti allenamenti fai.',
+      sex: 'Seleziona un’opzione: è necessaria per il calcolo.',
+      age: 'Inserisci l’età in anni.',
+      height: 'Inserisci l’altezza in centimetri, ad esempio 178.',
+      weight: 'Inserisci il peso in chili, ad esempio 82,4.',
+      activity: 'Seleziona il numero di allenamenti a settimana.',
     });
   });
 
   it('età da 18 a 100: sotto, Tara è per maggiorenni', () => {
     expect(errorsOf({ age: '18' })).toEqual({});
     expect(errorsOf({ age: '100' })).toEqual({});
-    expect(errorsOf({ age: '17' })).toEqual({ age: 'Tara è solo per chi ha almeno 18 anni.' });
-    expect(errorsOf({ age: '101' })).toEqual({ age: 'L’età va da 18 a 100 anni.' });
-    expect(errorsOf({ age: '2000' })).toEqual({ age: 'L’età va da 18 a 100 anni.' });
-    expect(errorsOf({ age: '26,5' })).toEqual({ age: 'Scrivi la tua età in anni.' });
+    expect(errorsOf({ age: '17' })).toEqual({ age: 'Tara è riservata a chi ha almeno 18 anni.' });
+    expect(errorsOf({ age: '101' })).toEqual({ age: 'Inserisci un’età tra 18 e 100 anni.' });
+    expect(errorsOf({ age: '2000' })).toEqual({ age: 'Inserisci un’età tra 18 e 100 anni.' });
+    expect(errorsOf({ age: '26,5' })).toEqual({ age: 'Inserisci l’età in anni.' });
   });
 
   it('altezza da 120 a 230 cm, in centimetri', () => {
     expect(errorsOf({ height: '120' })).toEqual({});
     expect(errorsOf({ height: '230' })).toEqual({});
-    expect(errorsOf({ height: '119' })).toEqual({ height: 'L’altezza va da 120 a 230 cm.' });
-    expect(errorsOf({ height: '231' })).toEqual({ height: 'L’altezza va da 120 a 230 cm.' });
+    expect(errorsOf({ height: '119' })).toEqual({ height: 'Inserisci un’altezza tra 120 e 230 cm.' });
+    expect(errorsOf({ height: '231' })).toEqual({ height: 'Inserisci un’altezza tra 120 e 230 cm.' });
     expect(errorsOf({ height: '1,78' })).toEqual({
-      height: 'Scrivi l’altezza in centimetri, per esempio 178.',
+      height: 'Inserisci l’altezza in centimetri, ad esempio 178.',
     });
   });
 
   it('peso da 30 a 300 kg, con un decimale', () => {
     expect(errorsOf({ weight: '30' })).toEqual({});
     expect(errorsOf({ weight: '300' })).toEqual({});
-    expect(errorsOf({ weight: '29,9' })).toEqual({ weight: 'Il peso va da 30 a 300 kg.' });
-    expect(errorsOf({ weight: '300,1' })).toEqual({ weight: 'Il peso va da 30 a 300 kg.' });
+    expect(errorsOf({ weight: '29,9' })).toEqual({ weight: 'Inserisci un peso tra 30 e 300 kg.' });
+    expect(errorsOf({ weight: '300,1' })).toEqual({ weight: 'Inserisci un peso tra 30 e 300 kg.' });
     expect(errorsOf({ weight: '82,45' })).toEqual({
-      weight: 'Scrivi il peso in chili, per esempio 82,4.',
+      weight: 'Inserisci il peso in chili, ad esempio 82,4.',
     });
     expect(errorsOf({ weight: 'ottanta' })).toEqual({
-      weight: 'Scrivi il peso in chili, per esempio 82,4.',
+      weight: 'Inserisci il peso in chili, ad esempio 82,4.',
     });
   });
 
@@ -163,11 +163,11 @@ describe('weightNote', () => {
   const recent = { date: '2026-12-18', kg: 80 };
 
   it('dice da dove viene il peso, o che diventa la pesata di oggi', () => {
-    expect(weightNote(FORM, recent)).toBe('Il peso viene dalla pesata di venerdì 18 dicembre.');
+    expect(weightNote(FORM, recent)).toBe('Il peso è quello della pesata di venerdì 18 dicembre.');
     expect(weightNote({ ...FORM, weight: '81' }, recent)).toBe(
-      'Il peso diventa la pesata di oggi.',
+      'Il peso verrà registrato come pesata di oggi.',
     );
-    expect(weightNote({ ...FORM, weight: '' }, null)).toBe('Il peso diventa la pesata di oggi.');
+    expect(weightNote({ ...FORM, weight: '' }, null)).toBe('Il peso verrà registrato come pesata di oggi.');
   });
 });
 

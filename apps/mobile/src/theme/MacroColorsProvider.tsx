@@ -46,7 +46,7 @@ export function MacroColorsProvider({ children }: { children: ReactNode }) {
         // Un colore ancora in coda mentre si cancella tutto: non c'è niente da riprovare.
         if (error instanceof WritesClosedError) return;
         console.error('Colori dei macro non salvati', error);
-        Alert.alert('Colore non salvato', 'Il telefono non è riuscito a salvarlo. Riprova.');
+        Alert.alert('Impossibile salvare il colore', 'Riprova.');
       },
     }),
   );

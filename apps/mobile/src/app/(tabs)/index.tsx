@@ -142,7 +142,7 @@ export default function TodayScreen() {
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState<PlanItem | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  // "Salva come pasto": il pasto da salvare e il nome che si sta scrivendo (RF-30).
+  // "Crea pasto salvato": il pasto da salvare e il nome che si sta scrivendo (RF-30).
   const [savingMeal, setSavingMeal] = useState<{ slot: MealSlot; name: string } | null>(null);
   // Primo avvio per l'utente su questo telefono: si aspetta il ripristino dal server.
   const [restoring, setRestoring] = useState(false);
@@ -312,7 +312,7 @@ export default function TodayScreen() {
       await change(userId);
     } catch (error: unknown) {
       console.error('Diario non salvato', error);
-      Alert.alert('Modifica non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      Alert.alert('Impossibile salvare la modifica', 'Riprova.');
       return;
     }
     setEditing(null);
@@ -343,7 +343,7 @@ export default function TodayScreen() {
       setConfirming(null);
     } catch (error: unknown) {
       console.error('Voce prevista non confermata', error);
-      Alert.alert('Voce non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      Alert.alert('Conferma non riuscita', 'Riprova.');
     } finally {
       confirmingNow.current = false;
       // Anche dopo un errore: le voci già salvate non devono restare previste.
@@ -365,14 +365,14 @@ export default function TodayScreen() {
       });
     } catch (error: unknown) {
       console.error('Voci non copiate', error);
-      Alert.alert('Voci non copiate', 'Il telefono non è riuscito a copiarle. Riprova.');
+      Alert.alert('Impossibile copiare gli alimenti', 'Riprova.');
     } finally {
       copying.current = false;
     }
     if (!mealSlotId && skippedPrevious > 0) {
       Alert.alert(
-        'Alcune voci non copiate',
-        `${skippedPrevious} ${skippedPrevious === 1 ? 'voce' : 'voci'} di pasti archiviati non ${skippedPrevious === 1 ? 'copiata' : 'copiate'}.`,
+        'Copia incompleta',
+        `${skippedPrevious} ${skippedPrevious === 1 ? 'alimento' : 'alimenti'} di pasti archiviati non ${skippedPrevious === 1 ? 'copiato' : 'copiati'}.`,
       );
     }
     await load();
@@ -393,7 +393,7 @@ export default function TodayScreen() {
         now: new Date(),
       });
       if (id === null) {
-        Alert.alert('Pasto non salvato', 'Il pasto non ha voci da salvare.');
+        Alert.alert('Impossibile salvare il pasto', 'Il pasto non contiene alimenti.');
       } else {
         AccessibilityInfo.announceForAccessibility(`Pasto salvato: ${name}`);
       }
@@ -401,7 +401,7 @@ export default function TodayScreen() {
       checkAchievements([date, toLocalDate(new Date())]);
     } catch (error: unknown) {
       console.error('Pasto non salvato', error);
-      Alert.alert('Pasto non salvato', 'Il telefono non è riuscito a salvarlo. Riprova.');
+      Alert.alert('Impossibile salvare il pasto', 'Riprova.');
     } finally {
       savingNow.current = false;
     }
@@ -415,7 +415,7 @@ export default function TodayScreen() {
       await change(userId);
     } catch (error: unknown) {
       console.error('Acqua non salvata', error);
-      Alert.alert('Acqua non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      Alert.alert('Impossibile aggiornare l’acqua', 'Riprova.');
     } finally {
       drinking.current = false;
     }
@@ -432,7 +432,7 @@ export default function TodayScreen() {
       await setDayType(db, userId, date, id, new Date());
     } catch (error: unknown) {
       console.error('Tipo di giornata non salvato', error);
-      Alert.alert('Modifica non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      Alert.alert('Impossibile cambiare il tipo di giornata', 'Riprova.');
     }
     await load();
   }
@@ -468,8 +468,8 @@ export default function TodayScreen() {
     } catch (error: unknown) {
       console.error('Giornata non condivisa', error);
       Alert.alert(
-        'Giornata non condivisa',
-        "Il telefono non è riuscito a creare l'immagine. Riprova.",
+        'Impossibile condividere la giornata',
+        "Riprova.",
       );
     } finally {
       sharing.current = false;
@@ -561,9 +561,9 @@ export default function TodayScreen() {
         {waitingRestore ? (
           <View style={styles.restoring} accessibilityLiveRegion="polite" testID="recupero-dati">
             {/* Attesa di durata ignota: tratteggio che scorre e la fase in parole (design.md). */}
-            <ProgressTrack fraction={null} accessibilityLabel="Recupero i tuoi dati…" />
+            <ProgressTrack fraction={null} accessibilityLabel="Recupero dei dati in corso…" />
             <TaraText variant="caption" color="textSecondary">
-              Recupero i tuoi dati…
+              Recupero dei dati in corso…
             </TaraText>
           </View>
         ) : (
@@ -822,10 +822,10 @@ export default function TodayScreen() {
               ]}
             >
               <TaraText variant="section" accessibilityRole="header">
-                Salva come pasto
+                Crea pasto salvato
               </TaraText>
               <TextField
-                label="Nome del pasto"
+                label="Nome del pasto salvato"
                 value={savingMeal.name}
                 onChangeText={(name) => setSavingMeal({ slot: savingMeal.slot, name })}
                 autoCapitalize="sentences"

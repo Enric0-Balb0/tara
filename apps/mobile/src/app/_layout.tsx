@@ -111,7 +111,7 @@ function Screens() {
       </Stack.Protected>
       <Stack.Protected guard={gate === 'consenso'}>
         <Stack.Screen name="consenso" options={{ headerShown: false }} />
-        <Stack.Screen name="i-tuoi-dati" options={{ title: 'Scarica o elimina i dati' }} />
+        <Stack.Screen name="i-tuoi-dati" options={{ title: 'Scarica o elimina i tuoi dati' }} />
       </Stack.Protected>
       <Stack.Protected guard={gate === 'accesso'}>
         <Stack.Screen name="accesso" options={{ headerShown: false }} />

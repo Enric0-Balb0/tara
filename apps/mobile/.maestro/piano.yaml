@@ -85,13 +85,13 @@ tags:
       id: alimenti-nel-piano
     direction: UP
     centerElement: true
-- assertVisible: Se lo spegni gli alimenti restano salvati.
+- assertVisible: Gli alimenti restano salvati anche se l’opzione è disattivata.
 - tapOn:
     id: alimenti-nel-piano
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: 'Gli alimenti già scelti sono salvati: tornano quando lo riaccendi.'
+      ELEMENTO: 'Gli alimenti già scelti restano salvati e tornano visibili riattivando l’opzione.'
 - assertNotVisible: 'Aggiungi al piano: Cena'
 - takeScreenshot: screenshots/piano-senza-alimenti
 

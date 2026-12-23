@@ -35,7 +35,7 @@ export function WeekDaysCard({ week, types, showToday, onSwitch, onDay }: Props)
       <SwitchCard
         testID="giorni-della-settimana"
         title="Giorni della settimana"
-        purpose="Ogni giorno nuovo parte con il suo tipo. In Oggi puoi sempre cambiarlo."
+        purpose="Tipo di giornata assegnato in automatico a ogni nuovo giorno, modificabile in Oggi."
         on={week.enabled}
         onChange={onSwitch}
       />

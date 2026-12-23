@@ -88,7 +88,7 @@ interface Props {
   onClose: () => void;
   /** Toglie la voce dal diario; senza, il pulsante "Elimina" non c'è. */
   onDelete?: () => void;
-  /** Quantità pronte di una ricetta, come "1 porzione · 85 g" e "Tutta · 340 g" (RF-21). */
+  /** Quantità pronte di una ricetta, come "1 porzione · 85 g" e "Intera · 340 g" (RF-21). */
   shortcuts?: readonly { label: string; grams: number; count?: number }[];
   /** Unità della quantità: i prodotti liquidi si pesano in millilitri. */
   unit?: 'g' | 'ml';
@@ -343,12 +343,12 @@ function OpenSheet({
                 ) : (
                   <PressableScale
                     onPress={() => setAskingWeight(true)}
-                    accessibilityLabel={`${pieceWeightText(weight, unit).replace(/ (g|ml)$/, ` ${unitWord}`)}, cambia`}
+                    accessibilityLabel={`${pieceWeightText(weight, unit).replace(/ (g|ml)$/, ` ${unitWord}`)}, modifica`}
                     testID="cambia-pezzo"
                     style={styles.pieceWeight}
                   >
                     <TaraText variant="caption" style={styles.link}>
-                      {pieceWeightText(weight, unit)}, cambia
+                      {pieceWeightText(weight, unit)}, modifica
                     </TaraText>
                   </PressableScale>
                 )}
@@ -419,11 +419,11 @@ function OpenSheet({
           {onDelete ? (
             <PressableScale
               onPress={onDelete}
-              accessibilityLabel="Elimina dal diario"
+              accessibilityLabel="Rimuovi alimento"
               style={[styles.action, { borderColor: colors.error, borderWidth: 1 }]}
             >
               <TaraText variant="bodyStrong" color="error" style={styles.actionLabel}>
-                Elimina
+                Rimuovi
               </TaraText>
             </PressableScale>
           ) : null}

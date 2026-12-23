@@ -93,7 +93,7 @@ export default function TrendScreen() {
       setEditing(null);
     } catch (error: unknown) {
       console.error('Peso non salvato', error);
-      Alert.alert('Peso non salvato', 'Il telefono non è riuscito a salvarlo. Riprova.');
+      Alert.alert('Impossibile aggiornare il peso', 'Riprova.');
     } finally {
       saving.current = false;
     }
@@ -130,16 +130,16 @@ export default function TrendScreen() {
           </TaraText>
           {todayWeight === undefined ? (
             <Button
-              label="Pesati"
+              label="Registra peso"
               onPress={() => setEditing({ date: toLocalDate(new Date()) })}
-              accessibilityLabel="Pesati: registra il peso di oggi"
+              accessibilityLabel="Registra il peso di oggi"
               testID="pesati"
             />
           ) : (
             <PressableScale
               testID="peso-oggi"
               onPress={() => setEditing({ date: toLocalDate(new Date()), kg: todayWeight })}
-              accessibilityLabel={`Peso di oggi ${kgSpoken(todayWeight)}, tocca per modificarlo`}
+              accessibilityLabel={`Peso di oggi ${kgSpoken(todayWeight)}. Modifica`}
               style={styles.todayValue}
             >
               <TaraText variant="readout">{kgText(todayWeight)}</TaraText>
@@ -158,9 +158,9 @@ export default function TrendScreen() {
           {todayWeight === undefined ? null : (
             <Button
               kind="secondary"
-              label="Aggiungi una pesata"
+              label="Aggiungi pesata"
               onPress={() => setEditing({ date: today, kg: todayWeight, pick: true })}
-              accessibilityLabel="Aggiungi una pesata: scegli il giorno"
+              accessibilityLabel="Aggiungi pesata: scegli il giorno"
               testID="aggiungi-pesata"
             />
           )}
@@ -171,7 +171,7 @@ export default function TrendScreen() {
             Ultimi 30 giorni
           </TaraText>
           {series.points.length === 0 ? (
-            <TaraText color="textSecondary">Il grafico compare con la prima pesata.</TaraText>
+            <TaraText color="textSecondary">Nessuna pesata in questo periodo</TaraText>
           ) : (
             <>
               <WeightChart
@@ -198,7 +198,7 @@ export default function TrendScreen() {
               <PressableScale
                 key={entry.date}
                 onPress={() => setEditing({ date: entry.date, kg: entry.kg })}
-                accessibilityLabel={`${dayLabel(entry.date)}, ${kgSpoken(entry.kg)}, tocca per modificare`}
+                accessibilityLabel={`${dayLabel(entry.date)}, ${kgSpoken(entry.kg)}. Modifica`}
                 style={[styles.row, { borderColor: colors.border }]}
               >
                 <TaraText>{dayLabel(entry.date)}</TaraText>

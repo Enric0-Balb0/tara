@@ -86,10 +86,10 @@ describe('readDayTypeForm', () => {
   });
 
   it('dice cosa non va, un motivo alla volta', () => {
-    expect(read({ kcal: 'tante', water: 'x', name: '' }).error).toMatch(/Scrivi solo numeri/);
-    expect(read({ water: '3000', name: '' }).error).toMatch(/L’acqua si scrive in litri/);
+    expect(read({ kcal: 'tante', water: 'x', name: '' }).error).toMatch(/Inserisci solo numeri/);
+    expect(read({ water: '3000', name: '' }).error).toMatch(/Inserisci l’acqua in litri/);
     const unnamed = read({ name: '  ' });
-    expect(unnamed.error).toMatch(/bisogno di un nome/);
+    expect(unnamed.error).toMatch(/Inserisci il nome/);
     expect(unnamed.changed).toBe(true);
     expect([...unnamed.invalid]).toEqual(['name']);
     expect([...read({ kcal: '-1', fat_g: 'x' }).invalid]).toEqual(['kcal', 'fat_g']);

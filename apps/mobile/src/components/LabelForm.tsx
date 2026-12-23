@@ -36,7 +36,7 @@ export function LabelForm({ unit, texts, errors, values, onChange }: Props) {
             Valori nutrizionali medi
           </TaraText>
           <TaraText variant="caption" color="secondary">
-            copiali dalla confezione
+            riportati sulla confezione
           </TaraText>
         </View>
         <TaraText variant="caption" color="secondary">

@@ -29,13 +29,13 @@ const hhmm = (date: Date) =>
 
 describe('describeSync', () => {
   it('says everything is saved with the time of the last round', () => {
-    expect(describeSync(view(), NOW)).toBe(`Tutto salvato · ${hhmm(TODAY)}`);
+    expect(describeSync(view(), NOW)).toBe(`Dati aggiornati · ${hhmm(TODAY)}`);
   });
 
   it('adds the day when the last round was not today', () => {
     const before = new Date('2026-12-15T09:42:00.000Z');
     expect(describeSync(view({ lastSuccessAt: before.toISOString() }), NOW)).toBe(
-      `Tutto salvato · 15/12 ${hhmm(before)}`,
+      `Dati aggiornati · 15/12 ${hhmm(before)}`,
     );
   });
 
@@ -47,16 +47,16 @@ describe('describeSync', () => {
   it('says a failed round will be retried', () => {
     for (const reason of ['offline', 'server', 'invalid']) {
       expect(describeSync(view({ pending: 3, rejected: 1, lastFailure: reason }), NOW)).toBe(
-        'Non riuscita, riprovo tra poco',
+        'Non riuscita, nuovo tentativo a breve',
       );
     }
   });
 
   it('names the stops that a retry cannot fix', () => {
     const text = (reason: string) => describeSync(view({ lastFailure: reason }), NOW);
-    expect(text('consent')).toBe('Ferma: manca il consenso');
+    expect(text('consent')).toBe('Sospesa: consenso mancante');
     expect(text('upgrade')).toBe('Aggiorna l’app per sincronizzare');
-    expect(text('unauthorized')).toBe('Ferma: accesso da rinnovare');
+    expect(text('unauthorized')).toBe('Sospesa: accesso da rinnovare');
     expect(text('gone')).toBe('Account eliminato');
   });
 
@@ -69,9 +69,9 @@ describe('describeSync', () => {
 
   it('before the first round says what is happening', () => {
     expect(describeSync(view({ lastSuccessAt: null, phase: 'running' }), NOW)).toBe(
-      'Sincronizzo…',
+      'Sincronizzazione in corso…',
     );
-    expect(describeSync(view({ lastSuccessAt: null }), NOW)).toBe('Non ancora sincronizzato');
+    expect(describeSync(view({ lastSuccessAt: null }), NOW)).toBe('Dati non ancora sincronizzati');
   });
 });
 
@@ -92,18 +92,18 @@ describe('tableLabel and rejectionReason', () => {
   });
 
   it('names the tables in Italian', () => {
-    expect(tableLabel('diary_entry')).toBe('Voce di diario');
+    expect(tableLabel('diary_entry')).toBe('Registrazione del diario');
     expect(tableLabel('meal_slot')).toBe('Pasto');
     expect(tableLabel('sconosciuta')).toBe('Dato');
   });
 
   it('explains the server reasons', () => {
     expect(rejectionReason('unique:meal_slot_name_once')).toBe(
-      'C’è già un pasto con questo nome.',
+      'Esiste già un pasto con questo nome.',
     );
-    expect(rejectionReason('unique:altro')).toBe('Sul server c’è già un dato uguale.');
-    expect(rejectionReason('clock_ahead')).toMatch(/ora del telefono/);
-    expect(rejectionReason('sconosciuto')).toBe('Il server non l’ha accettata.');
+    expect(rejectionReason('unique:altro')).toBe('Sul server esiste già un dato uguale.');
+    expect(rejectionReason('clock_ahead')).toMatch(/ora del dispositivo/);
+    expect(rejectionReason('sconosciuto')).toBe('Modifica non accettata dal server.');
   });
 });
 
@@ -112,7 +112,7 @@ describe('UNSENT_PROMPT', () => {
     expect(UNSENT_PROMPT).toEqual({
       title: 'Modifiche non inviate',
       retry: 'Riprova',
-      leave: 'Esci lo stesso',
+      leave: 'Esci comunque',
       stay: 'Annulla',
     });
   });

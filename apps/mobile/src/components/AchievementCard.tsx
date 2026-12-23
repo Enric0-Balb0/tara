@@ -77,7 +77,7 @@ function Track({
     <>
       {next === null || goal === null ? (
         <TaraText variant="caption" color="textSecondary">
-          Tutti raggiunti: sei a {stepText(track, count)}.
+          Tutti raggiunti. Totale attuale: {stepText(track, count)}.
         </TaraText>
       ) : (
         <View

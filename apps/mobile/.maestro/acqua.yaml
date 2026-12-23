@@ -52,21 +52,21 @@ tags:
     id: tab-oggi
     retryTapIfNoChange: true
 - extendedWaitUntil:
-    visible: 0 di 3 l
+    visible: 0 di 3 litri
     timeout: 10000
 - tapOn:
     id: acqua-500
 - extendedWaitUntil:
-    visible: 0,5 di 3 l
+    visible: 0,5 di 3 litri
     timeout: 10000
 - tapOn:
     id: acqua-500
 - extendedWaitUntil:
-    visible: 1 di 3 l
+    visible: 1 di 3 litri
     timeout: 10000
 - takeScreenshot: screenshots/oggi-acqua
 - tapOn:
     id: acqua-annulla
 - extendedWaitUntil:
-    visible: 0,5 di 3 l
+    visible: 0,5 di 3 litri
     timeout: 10000

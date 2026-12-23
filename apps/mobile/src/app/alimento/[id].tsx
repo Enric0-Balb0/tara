@@ -225,18 +225,18 @@ export default function FoodScreen() {
         {back}
         <View style={styles.missing}>
           <TaraText variant="section">
-            {catalog?.foodCount === 0 ? 'Catalogo non ancora disponibile' : 'Alimento non trovato'}
+            {catalog?.foodCount === 0 ? 'Alimento non ancora scaricato' : 'Alimento non trovato'}
           </TaraText>
           {catalog?.foodCount === 0 ? (
             <TaraText color="textSecondary">
-              I valori dell’alimento compaiono al termine del download del catalogo.
+              I valori nutrizionali compaiono al termine del download degli alimenti.
             </TaraText>
           ) : null}
           <PressableScale
             onPress={() => router.back()}
             style={[styles.secondary, { borderColor: colors.borderStrong }]}
           >
-            <TaraText variant="bodyStrong">Torna alla ricerca</TaraText>
+            <TaraText variant="bodyStrong">Torna indietro</TaraText>
           </PressableScale>
         </View>
       </View>
@@ -267,7 +267,7 @@ export default function FoodScreen() {
 
   async function togglePantry() {
     if (await saveFavorite(!favorite)) return;
-    Alert.alert('Dispensa non aggiornata', 'Impossibile salvare la modifica. Riprova.');
+    Alert.alert('Impossibile aggiornare la Dispensa', 'Riprova.');
   }
 
   /** Dalla Dispensa: aggiunge e torna alla lista, dove l'alimento compare. */
@@ -277,7 +277,7 @@ export default function FoodScreen() {
     const saved = favorite || (await saveFavorite(true));
     saving.current = false;
     if (saved) router.dismissTo('/dispensa');
-    else Alert.alert('Alimento non aggiunto', 'Impossibile salvare la modifica. Riprova.');
+    else Alert.alert('Impossibile aggiungere l’alimento', 'Riprova.');
   }
 
   async function chooseGroup(next: FoodGroup) {
@@ -290,7 +290,7 @@ export default function FoodScreen() {
     } catch (error: unknown) {
       console.error('Categoria non salvata', error);
       setGroup(before);
-      Alert.alert('Categoria non modificata', 'Impossibile salvare la modifica. Riprova.');
+      Alert.alert('Impossibile modificare la categoria', 'Riprova.');
     }
   }
 
@@ -325,13 +325,13 @@ export default function FoodScreen() {
     try {
       const result = await setCookedWeight(db, userId, recipe.id, grams, new Date());
       if (result === 'not_found') {
-        Alert.alert('Peso non aggiornato', 'La ricetta non è più nel tuo catalogo.');
+        Alert.alert('Impossibile aggiornare il peso finale', 'La ricetta non è più disponibile.');
       }
       // Con 'missing_ingredients' la rilettura mostra l'avviso: il peso resta quello di prima.
       await load(() => true);
     } catch (error: unknown) {
-      console.error('Peso non aggiornato', error);
-      Alert.alert('Peso non aggiornato', 'Il telefono non è riuscito a salvarlo. Riprova.');
+      console.error('Impossibile aggiornare il peso finale', error);
+      Alert.alert('Peso non aggiornato', 'Riprova.');
     } finally {
       saving.current = false;
     }
@@ -340,7 +340,7 @@ export default function FoodScreen() {
   async function duplicate() {
     if (userId === undefined || !recipe || saving.current) return;
     if (missingIngredient) {
-      Alert.alert('Ricetta non duplicata', MISSING_INGREDIENT_TEXT);
+      Alert.alert('Impossibile duplicare la ricetta', MISSING_INGREDIENT_TEXT);
       return;
     }
     saving.current = true;
@@ -352,8 +352,8 @@ export default function FoodScreen() {
         router.push({ pathname: '/ricetta', params: { id: copy } });
       }
     } catch (error: unknown) {
-      console.error('Ricetta non duplicata', error);
-      Alert.alert('Ricetta non duplicata', 'Il telefono non è riuscito a copiarla. Riprova.');
+      console.error('Impossibile duplicare la ricetta', error);
+      Alert.alert('Ricetta non duplicata', 'Riprova.');
     } finally {
       saving.current = false;
     }
@@ -381,10 +381,10 @@ export default function FoodScreen() {
       saving.current = false;
       console.error('Voce non salvata nel pasto', error);
       Alert.alert(
-        'Voce non salvata',
+        'Impossibile aggiungere l’alimento',
         error instanceof Error && error.message.startsWith('Pasto salvato non trovato')
-          ? 'Il pasto salvato non c’è più.'
-          : 'Il telefono non è riuscito a salvarla. Riprova.',
+          ? 'Il pasto salvato non è più disponibile.'
+          : 'Riprova.',
       );
       return;
     }
@@ -425,8 +425,8 @@ export default function FoodScreen() {
       }
     } catch (error: unknown) {
       saving.current = false;
-      console.error('Voce non salvata', error);
-      Alert.alert('Voce non salvata', 'Il telefono non è riuscito a salvarla. Riprova.');
+      console.error('Impossibile aggiungere l’alimento', error);
+      Alert.alert('Voce non salvata', 'Riprova.');
       return;
     }
     setSheetOpen(false);
@@ -572,7 +572,7 @@ export default function FoodScreen() {
                 </View>
               ))}
               <TaraText variant="caption" color="textSecondary">
-                Peso degli ingredienti a crudo
+                Quantità prima della preparazione
               </TaraText>
               {missingIngredient ? (
                 <TaraText variant="caption" color="error" testID="ingrediente-mancante">
@@ -597,7 +597,7 @@ export default function FoodScreen() {
                 </TaraText>
               ) : null}
               <Button
-                label="Aggiorna il peso"
+                label="Aggiorna peso finale"
                 kind="secondary"
                 onPress={() => void updateCookedWeight()}
                 disabled={missingIngredient}

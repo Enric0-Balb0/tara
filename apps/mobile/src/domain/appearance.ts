@@ -36,7 +36,7 @@ export type AvatarColorId = (typeof AVATAR_COLOR_NAMES)[number]['key'];
 
 export const THEMES = [
   // Tre scelte in riga: per esteso non ci starebbe.
-  { key: 'system', label: 'Telefono', spoken: 'Come il telefono' },
+  { key: 'system', label: 'Sistema', spoken: 'Tema di sistema' },
   { key: 'dark', label: 'Scuro' },
   { key: 'light', label: 'Chiaro' },
 ] as const;

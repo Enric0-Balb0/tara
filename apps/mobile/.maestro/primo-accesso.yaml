@@ -3,7 +3,7 @@
 # 178 cm, 80 kg, 4–5 allenamenti, Cut: 2220 kcal, 160 g di proteine, 233 di carboidrati, 72 di
 # grassi. Confermati, si ritrovano in Oggi e nel Piano, con quattro pasti; al riavvio il
 # questionario non torna, e dal Profilo si riapre con i dati salvati: chiudere non cambia niente,
-# e "Salva solo le misure" cambia il nome ma non i target ritoccati nel Piano.
+# e "Salva solo i dati personali" cambia il nome ma non i target ritoccati nel Piano.
 appId: com.enricobalbo.tara
 name: Primo accesso guidato
 tags:
@@ -16,7 +16,7 @@ tags:
     visible:
       id: obiettivo-passo-1
     timeout: 120000
-- assertVisible: Partiamo da te
+- assertVisible: Nome e obiettivo
 
 # Senza obiettivo non si va avanti, e lo dice.
 - tapOn:
@@ -45,7 +45,7 @@ tags:
 
 # Le misure: un'età sotto i 18 anni si rifiuta.
 - extendedWaitUntil:
-    visible: Qualche misura
+    visible: Dati personali
     timeout: 10000
 - tapOn: Uomo
 - tapOn:
@@ -85,7 +85,7 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: Tara è solo per chi ha almeno 18 anni.
+      ELEMENTO: Tara è riservata a chi ha almeno 18 anni.
 - tapOn:
     id: campo-eta
 - eraseText: 3
@@ -107,7 +107,7 @@ tags:
     timeout: 10000
 - back
 - extendedWaitUntil:
-    visible: Qualche misura
+    visible: Dati personali
     timeout: 10000
 - runFlow:
     file: subflows/tocca.yaml
@@ -137,7 +137,7 @@ tags:
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: '0 kcal di 2220, mancano 2220'
+      ELEMENTO: '0 kcal di 2220, rimaste 2220'
 - runFlow:
     file: subflows/vedi.yaml
     env:
@@ -186,7 +186,7 @@ tags:
 - tapOn:
     id: chiudi-obiettivo
 - extendedWaitUntil:
-    visible: 'Obiettivo e misure: Marco · Cut'
+    visible: 'Obiettivo e dati personali: Marco · Cut'
     timeout: 10000
 
 # Un target ritoccato nel Piano resta, anche se si correggono nome e misure.
@@ -239,9 +239,9 @@ tags:
     env:
       ELEMENTO: Continua
 - extendedWaitUntil:
-    visible: Qualche misura
+    visible: Dati personali
     timeout: 10000
-- assertVisible: Il peso viene dalla pesata di .*
+- assertVisible: Il peso è quello della pesata di .*
 - runFlow:
     file: subflows/tocca.yaml
     env:
@@ -253,12 +253,12 @@ tags:
 - runFlow:
     file: subflows/tocca.yaml
     env:
-      ELEMENTO: Salva solo le misure, senza cambiare i target
+      ELEMENTO: Salva solo i dati personali, senza modificare i target
 - extendedWaitUntil:
-    visible: 'Obiettivo e misure: Anna · Cut'
+    visible: 'Obiettivo e dati personali: Anna · Cut'
     timeout: 10000
 - back
 - runFlow:
     file: subflows/vedi.yaml
     env:
-      ELEMENTO: '0 kcal di 2300, mancano 2300'
+      ELEMENTO: '0 kcal di 2300, rimaste 2300'

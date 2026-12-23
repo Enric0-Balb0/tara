@@ -61,7 +61,7 @@ export function PersonalDataActions({ askDelete = false }: { askDelete?: boolean
       deleting.current = false;
       setBusy(false);
       Alert.alert(
-        'Account non eliminato',
+        'Impossibile eliminare l’account',
         deleteAccountFailure({ kind: 'failed', reason: 'unauthorized' }),
       );
       return;
@@ -78,8 +78,8 @@ export function PersonalDataActions({ askDelete = false }: { askDelete?: boolean
     }
     Alert.alert(
       outcome.kind === 'deleted_local_failed'
-        ? 'Dati ancora su questo telefono'
-        : 'Account non eliminato',
+        ? 'Dati ancora presenti sul dispositivo'
+        : 'Impossibile eliminare l’account',
       deleteAccountFailure(outcome),
     );
   };
@@ -110,10 +110,10 @@ export function PersonalDataActions({ askDelete = false }: { askDelete?: boolean
       });
     } catch (error) {
       if (error instanceof SharingUnavailableError) {
-        Alert.alert('Condivisione non disponibile', 'Su questo telefono non posso condividere file.');
+        Alert.alert('Condivisione non disponibile', 'Il dispositivo non supporta la condivisione di file.');
       } else {
         console.error('Export dei dati non riuscito', error);
-        Alert.alert('Non sono riuscito a preparare i tuoi dati', 'Riprova.');
+        Alert.alert('Impossibile esportare i tuoi dati', 'Riprova.');
       }
     } finally {
       exporting.current = false;
@@ -131,7 +131,7 @@ export function PersonalDataActions({ askDelete = false }: { askDelete?: boolean
         testID="scarica-dati"
       />
       <TaraText variant="caption" color="textSecondary">
-        Un file JSON con tutti i dati che hai su questo telefono.
+        File JSON con tutti i tuoi dati presenti su questo dispositivo.
       </TaraText>
       {confirmingDelete ? (
         <View
@@ -153,7 +153,7 @@ export function PersonalDataActions({ askDelete = false }: { askDelete?: boolean
             autoFocus
           />
           <Button
-            label="Elimina per sempre"
+            label="Elimina definitivamente"
             onPress={() => void eraseAccount()}
             disabled={!isDeletionConfirmed(typed) || busy}
             loading={busy}

@@ -17,13 +17,13 @@ export function PlanFoodsCard({ foods, disabled, onChange }: Props) {
   const note = !hasItems
     ? null
     : enabled
-      ? 'Se lo spegni gli alimenti restano salvati.'
-      : 'Gli alimenti già scelti sono salvati: tornano quando lo riaccendi.';
+      ? 'Gli alimenti restano salvati anche se l’opzione è disattivata.'
+      : 'Gli alimenti già scelti restano salvati e tornano visibili riattivando l’opzione.';
   return (
     <SwitchCard
       testID="alimenti-nel-piano"
       title="Alimenti nel piano"
-      purpose="Prepari cosa mangi in ogni pasto: in Oggi lo confermi con un tocco."
+      purpose="Alimenti previsti per ogni pasto, da confermare in Oggi."
       note={note}
       on={enabled}
       disabled={disabled}

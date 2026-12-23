@@ -62,7 +62,7 @@ export function WaterIncrements({ testID, increments, onSave }: Props) {
       {open ? (
         <View style={styles.body}>
           <TaraText variant="caption" color="textSecondary">
-            I pulsanti di Oggi: da uno a tre valori in ml, da {MIN_INCREMENT} a {MAX_INCREMENT}.
+            Pulsanti in Oggi: da uno a tre valori, tra {MIN_INCREMENT} e {MAX_INCREMENT} ml.
           </TaraText>
           <View style={styles.row}>
             {texts.map((text, index) => (
@@ -84,7 +84,7 @@ export function WaterIncrements({ testID, increments, onSave }: Props) {
           </View>
           {parsed === undefined ? (
             <TaraText variant="caption" color="error">
-              Scrivi interi tra {MIN_INCREMENT} e {MAX_INCREMENT}, almeno uno.
+              Inserisci almeno un numero intero tra {MIN_INCREMENT} e {MAX_INCREMENT}.
             </TaraText>
           ) : null}
           <PressableScale

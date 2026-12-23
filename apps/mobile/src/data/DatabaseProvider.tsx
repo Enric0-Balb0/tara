@@ -178,10 +178,10 @@ function BootFailure({ onRetry }: { onRetry: () => void }) {
       testID="avvio-fallito"
     >
       <TaraText variant="section" accessibilityRole="header" style={styles.center}>
-        Non riesco ad aprire i dati sul telefono
+        Impossibile aprire i dati sul dispositivo
       </TaraText>
       <TaraText color="textSecondary" style={styles.center}>
-        I dati restano sul telefono, non si perde niente. Riprova tra un attimo.
+        I dati restano sul dispositivo e non vanno persi. Riprova tra qualche istante.
       </TaraText>
       <Button label="Riprova" onPress={onRetry} testID="avvio-riprova" />
     </View>

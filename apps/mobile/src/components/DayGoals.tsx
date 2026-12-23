@@ -60,7 +60,7 @@ export function DayGoals({
   totals,
   planned,
   target,
-  label = 'Obiettivi della giornata',
+  label = 'Target della giornata',
   dayTypeName,
   onSetTargets,
   averageKg = null,
@@ -146,7 +146,7 @@ export function DayGoals({
         {anyPlanned ? <Legend /> : null}
         {incomplete ? (
           <TaraText variant="caption" color="textSecondary">
-            Alcune voci non hanno tutti i valori: i totali sono un minimo.
+            Totali parziali: alcuni alimenti non hanno tutti i valori.
           </TaraText>
         ) : null}
         {footer}

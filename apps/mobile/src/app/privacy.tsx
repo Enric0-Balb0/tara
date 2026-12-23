@@ -39,7 +39,7 @@ export default function PrivacyScreen() {
   const status =
     granted === null
       ? 'Nessun consenso registrato'
-      : `Dato il ${formatDate(granted)} alle ${formatTime(granted)}`;
+      : `Fornito il ${formatDate(granted)} alle ${formatTime(granted)}`;
 
   const confirmRevoke = () =>
     showPrompt(REVOKE_PROMPT, {
@@ -49,7 +49,7 @@ export default function PrivacyScreen() {
         void revoke().catch((error: unknown) => {
           revoking.current = false;
           console.error('Revoca non salvata', error);
-          Alert.alert('Non sono riuscito a revocare il consenso', 'Riprova.');
+          Alert.alert('Impossibile revocare il consenso', 'Riprova.');
         });
       },
     });

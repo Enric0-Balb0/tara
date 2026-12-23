@@ -27,8 +27,8 @@ export const TRACKS = {
     first: 'Prima giornata registrata',
     suffix: ' registrate',
   },
-  protein: { ...DAYS, steps: [5, 25, 100], suffix: ' con il target di proteine' },
-  water: { ...DAYS, steps: [5, 25, 100], suffix: ' con il target d’acqua' },
+  protein: { ...DAYS, steps: [5, 25, 100], suffix: ' con il target di proteine raggiunto' },
+  water: { ...DAYS, steps: [5, 25, 100], suffix: ' con il target di acqua raggiunto' },
   weight: { one: 'pesata', many: 'pesate', steps: [1, 10, 50, 200], first: 'Prima pesata' },
   recipes: {
     one: 'ricetta',
@@ -56,23 +56,23 @@ export const ACHIEVEMENT_GROUPS: readonly {
 }[] = [
   {
     title: 'Diario',
-    note: 'Le giornate con almeno un alimento registrato, anche non di fila.',
+    note: 'Giornate con almeno un alimento registrato, anche non consecutive.',
     tracks: ['diary'],
   },
   {
     title: 'Proteine',
-    note: 'Le giornate in cui hai raggiunto il target di proteine. Senza target non contano.',
+    note: 'Giornate con il target di proteine raggiunto. Quelle senza target non contano.',
     tracks: ['protein'],
   },
   {
     title: 'Acqua',
-    note: 'Le giornate in cui hai raggiunto il target d’acqua. Senza target non contano.',
+    note: 'Giornate con il target di acqua raggiunto. Quelle senza target non contano.',
     tracks: ['water'],
   },
-  { title: 'Peso', note: 'Le pesate, qualunque sia il valore.', tracks: ['weight'] },
+  { title: 'Peso', note: 'Pesate registrate, indipendentemente dal valore.', tracks: ['weight'] },
   {
     title: 'Dispensa',
-    note: 'Le ricette e i pasti salvati che hai creato.',
+    note: 'Ricette create e pasti salvati.',
     tracks: ['recipes', 'meals'],
   },
 ];
@@ -137,8 +137,8 @@ export function milestoneText({ track, step }: Milestone): string {
 export function noticeLabels(milestones: readonly Milestone[]): { open: string; close: string } {
   const texts = milestones.map(milestoneText).join(', ');
   return milestones.length === 1
-    ? { open: `Traguardo raggiunto: ${texts}`, close: 'Chiudi il traguardo' }
-    : { open: `Traguardi raggiunti: ${texts}`, close: 'Chiudi i traguardi' };
+    ? { open: `Traguardo raggiunto: ${texts}`, close: 'Chiudi l’avviso del traguardo' }
+    : { open: `Traguardi raggiunti: ${texts}`, close: 'Chiudi l’avviso dei traguardi' };
 }
 
 /** "**37** / 100 giornate", come gli obiettivi di Oggi, e come lo legge lo schermo. */

@@ -201,12 +201,12 @@ export function CalendarSheet({ selected, today, loadMonth, onSelect, onClose }:
 
             <View style={styles.notes}>
               <TaraText variant="minimum" color="textSecondary">
-                La barretta dice quanto del target di calorie hai registrato.
-                {dots ? ' Il punto: voci in un giorno senza target.' : ''}
+                La barra indica la quota registrata del target di calorie.
+                {dots ? ' Il punto indica un giorno con registrazioni e senza target.' : ''}
               </TaraText>
               {failed === month ? (
                 <TaraText variant="caption" color="error">
-                  Il telefono non è riuscito a leggere questo mese.
+                  Impossibile caricare il mese. Riapri il calendario per riprovare.
                 </TaraText>
               ) : null}
             </View>

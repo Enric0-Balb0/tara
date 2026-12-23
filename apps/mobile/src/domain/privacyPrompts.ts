@@ -25,9 +25,9 @@ const CANCEL: PromptButton = { text: 'Annulla', style: 'cancel', action: 'cancel
  * consenso non si sincronizza: ciò che non era ancora partito esiste solo qui.
  */
 export const REFUSE_PROMPT: Prompt = {
-  title: 'Senza consenso non puoi usare Tara',
+  title: 'Il consenso è necessario per usare Tara',
   message:
-    'Puoi uscire e tenere i dati su questo telefono, oppure toglierli: quelli non ancora sincronizzati si perdono. Quelli già sincronizzati restano nel tuo account finché non lo elimini da «Scarica o elimina i tuoi dati».',
+    'Puoi uscire e mantenere i dati sul dispositivo, oppure uscire e cancellarli: in questo caso quelli non ancora sincronizzati vanno persi. Quelli già sincronizzati restano nel tuo account finché non lo elimini da «Scarica o elimina i tuoi dati».',
   buttons: [
     CANCEL,
     { text: 'Esci', style: 'default', action: 'signOut' },
@@ -36,14 +36,14 @@ export const REFUSE_PROMPT: Prompt = {
 };
 
 /**
- * "Esci e cancella i dati da questo telefono" nel Profilo. Con la sincronizzazione i dati restano
+ * "Esci e cancella i dati dal dispositivo" nel Profilo. Con la sincronizzazione i dati restano
  * sul server e tornano al prossimo accesso: l'avviso lo dice, così nessuno lo scambia per
  * l'eliminazione dell'account (successo a Enrico il 20/12/2026).
  */
 export const WIPE_PROMPT: Prompt = {
-  title: 'Esci e cancella i dati',
+  title: 'Uscire e cancellare i dati?',
   message:
-    'I tuoi dati spariscono da questo telefono, ma restano nel tuo account: li ritrovi quando rientri. Per cancellarli del tutto usa «Elimina l’account».',
+    'I tuoi dati vengono cancellati dal dispositivo, ma restano nel tuo account e tornano disponibili al prossimo accesso. Per eliminarli definitivamente usa «Elimina l’account».',
   buttons: [CANCEL, { text: 'Esci e cancella', style: 'destructive', action: 'signOutAndWipe' }],
 };
 
@@ -54,7 +54,7 @@ export const WIPE_PROMPT: Prompt = {
 export const REVOKE_PROMPT: Prompt = {
   title: 'Revocare il consenso?',
   message:
-    'Senza consenso Tara si ferma finché non lo dai di nuovo. I tuoi dati restano su questo telefono e sul server: dalla schermata successiva puoi scaricarli o eliminare l’account.',
+    'Senza consenso non puoi usare Tara finché non lo fornisci di nuovo. I tuoi dati restano sul dispositivo e sul server: dalla schermata successiva puoi scaricarli o eliminare l’account.',
   buttons: [CANCEL, { text: 'Revoca', style: 'destructive', action: 'revoke' }],
 };
 
@@ -65,6 +65,6 @@ export const REVOKE_PROMPT: Prompt = {
 export const DELETE_ACCOUNT_PROMPT: Prompt = {
   title: 'Eliminare l’account?',
   message:
-    'Cancelliamo il tuo account e tutti i dati collegati, sul server e su questo telefono. Non si possono recuperare. Se vuoi tenerli, prima scarica i tuoi dati.',
+    'Il tuo account e tutti i dati collegati vengono eliminati dal server e dal dispositivo e non si possono recuperare. Per conservarne una copia, scarica prima i tuoi dati.',
   buttons: [CANCEL, { text: 'Continua', style: 'destructive', action: 'deleteAccount' }],
 };

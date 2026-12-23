@@ -157,21 +157,21 @@ describe('runAccountDeletion', () => {
 describe('deleteAccountFailure', () => {
   it('401: dice di uscire e rientrare', () => {
     expect(deleteAccountFailure({ kind: 'failed', reason: 'unauthorized' })).toBe(
-      'Sessione scaduta: esci, rientra e riprova.',
+      'Sessione scaduta. Esci, accedi di nuovo e riprova.',
     );
   });
 
   it('dice sempre che l’account non è stato eliminato', () => {
     for (const reason of ['offline', 'server'] as const) {
       expect(deleteAccountFailure({ kind: 'failed', reason })).toBe(
-        'Non è stato possibile eliminare l’account, riprova.',
+        'L’account non è stato eliminato. Riprova.',
       );
     }
   });
 
   it('se il server non è configurato lo dice, perché riprovare non serve', () => {
     expect(deleteAccountFailure({ kind: 'failed', reason: 'not_configured' })).toBe(
-      'Cancellazione non configurata sul server: l’account non è stato eliminato.',
+      'Eliminazione non configurata sul server: l’account non è stato eliminato.',
     );
   });
 
@@ -181,7 +181,7 @@ describe('deleteAccountFailure', () => {
       cause: new Error('x'),
     });
     expect(message).toMatch(/account è stato eliminato/);
-    expect(message).toMatch(/riprova/);
+    expect(message).toMatch(/Riprova/);
     // Senza consenso il Profilo non si raggiunge: il nome del pulsante vale nei due posti.
     expect(message).not.toMatch(/Profilo/);
     const wipe = REFUSE_PROMPT.buttons.find(({ action }) => action === 'signOutAndWipe');

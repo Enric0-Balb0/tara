@@ -90,8 +90,8 @@ describe('testi', () => {
     const texts = [
       [{ track: 'diary', step: 1 }, 'Prima giornata registrata'],
       [{ track: 'diary', step: 30 }, '30 giornate registrate'],
-      [{ track: 'protein', step: 5 }, '5 giornate con il target di proteine'],
-      [{ track: 'water', step: 25 }, '25 giornate con il target d’acqua'],
+      [{ track: 'protein', step: 5 }, '5 giornate con il target di proteine raggiunto'],
+      [{ track: 'water', step: 25 }, '25 giornate con il target di acqua raggiunto'],
       [{ track: 'weight', step: 1 }, 'Prima pesata'],
       [{ track: 'weight', step: 10 }, '10 pesate'],
       [{ track: 'recipes', step: 1 }, 'Prima ricetta creata'],
@@ -106,11 +106,11 @@ describe('testi', () => {
     const first = { track: 'diary', step: 1 } as const;
     expect(noticeLabels([first])).toEqual({
       open: 'Traguardo raggiunto: Prima giornata registrata',
-      close: 'Chiudi il traguardo',
+      close: 'Chiudi l’avviso del traguardo',
     });
     expect(noticeLabels([first, { track: 'weight', step: 1 }])).toEqual({
       open: 'Traguardi raggiunti: Prima giornata registrata, Prima pesata',
-      close: 'Chiudi i traguardi',
+      close: 'Chiudi l’avviso dei traguardi',
     });
   });
 

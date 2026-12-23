@@ -36,9 +36,9 @@ export const EMPTY_PROFILE: Profile = {
 export const MAX_NAME = 40;
 
 export const GOALS: readonly { key: Goal; label: string; description: string }[] = [
-  { key: 'cut', label: 'Cut', description: 'Perdere grasso tenendo il muscolo' },
-  { key: 'maintenance', label: 'Mantenimento', description: 'Restare al peso di adesso' },
-  { key: 'bulk', label: 'Bulk', description: 'Crescere con un aumento lento del peso' },
+  { key: 'cut', label: 'Cut', description: 'Perdere grasso mantenendo la massa muscolare' },
+  { key: 'maintenance', label: 'Mantenimento', description: 'Mantenere il peso attuale' },
+  { key: 'bulk', label: 'Bulk', description: 'Aumentare gradualmente massa e peso' },
 ];
 
 export const SEXES: readonly { key: Sex; label: string }[] = [
@@ -99,9 +99,9 @@ export const birthYearFrom = (ageYears: number, year: number): number => year - 
 
 export const ageIn = (birthYear: number, year: number): number => year - birthYear;
 
-/** La riga "Obiettivo e misure" del Profilo: "Marco · Cut", o a cosa serve. */
+/** La riga "Obiettivo e dati personali" del Profilo: "Marco · Cut", o a cosa serve. */
 export function profileSummary(profile: Profile | null): string {
   const goal = GOALS.find(({ key }) => key === profile?.goal)?.label;
   const parts = [profile?.name, goal].filter((part) => part != null);
-  return goal === undefined ? 'Calcola i target dalle tue misure' : parts.join(' · ');
+  return goal === undefined ? 'Dati per il calcolo dei target' : parts.join(' · ');
 }

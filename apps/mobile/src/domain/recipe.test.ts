@@ -86,23 +86,23 @@ describe('recipeShortcuts', () => {
     expect(recipeShortcuts({ totalWeightG: 240, servingG: 60 })).toEqual([
       { label: '1 porzione · 60 g', grams: 60, count: 1 },
       { label: '2 porzioni · 120 g', grams: 120, count: 2 },
-      { label: 'Tutta · 240 g', grams: 240 },
+      { label: 'Intera · 240 g', grams: 240 },
     ]);
   });
 
   it('non offre due volte lo stesso peso né più della ricetta', () => {
     expect(recipeShortcuts({ totalWeightG: 225, servingG: 112.5 })).toEqual([
       { label: '1 porzione · 113 g', grams: 112.5, count: 1 },
-      { label: 'Tutta · 225 g', grams: 225 },
+      { label: 'Intera · 225 g', grams: 225 },
     ]);
     expect(recipeShortcuts({ totalWeightG: 240, servingG: 240 })).toEqual([
-      { label: 'Tutta · 240 g', grams: 240 },
+      { label: 'Intera · 240 g', grams: 240 },
     ]);
   });
 
   it('con il peso da cotto offre solo la ricetta intera', () => {
     expect(recipeShortcuts({ totalWeightG: 1150, servingG: null })).toEqual([
-      { label: 'Tutta · 1150 g', grams: 1150 },
+      { label: 'Intera · 1150 g', grams: 1150 },
     ]);
   });
 

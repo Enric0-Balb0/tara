@@ -93,7 +93,7 @@ export default function AvatarScreen() {
               />
             ))}
           </Choices>
-          <Choices label="Fondo" current={colorName ?? ''} testID="fondo-scelto">
+          <Choices label="Sfondo" current={colorName ?? ''} testID="fondo-scelto">
             {AVATAR_COLOR_NAMES.map(({ key, label }) => (
               <Option
                 key={key}
@@ -108,7 +108,7 @@ export default function AvatarScreen() {
             ))}
           </Choices>
           <TaraText variant="caption" color="textSecondary">
-            Nome e avatar si vedono solo nell’app: mai nell’immagine della giornata che condividi.
+            Nome e avatar sono visibili solo nell’app e non compaiono mai nell’immagine della giornata condivisa.
           </TaraText>
         </ScrollView>
       </KeyboardScreen>

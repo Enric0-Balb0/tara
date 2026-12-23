@@ -67,9 +67,9 @@ describe('readFoodForm', () => {
     const form = readFoodForm('  ', skyr({ protein_g: '', energy_kcal: '', energy_kj: '' }));
     expect(form.ok).toBe(false);
     expect(form.errors).toMatchObject({
-      name: 'Scrivi il nome',
-      energy_kcal: 'Servono le kcal',
-      protein_g: 'Servono le proteine',
+      name: 'Inserisci il nome',
+      energy_kcal: 'Inserisci le kcal',
+      protein_g: 'Inserisci le proteine',
     });
   });
 
@@ -85,17 +85,17 @@ describe('readFoodForm', () => {
   it('rifiuta un "di cui" più grande del totale', () => {
     const form = readFoodForm('Skyr', skyr({ sugars_g: '5' }));
     expect(form.ok).toBe(false);
-    expect(form.errors.sugars_g).toBe('Più dei carboidrati');
+    expect(form.errors.sugars_g).toBe('Supera i carboidrati');
   });
 
   it('rifiuta più di 100 g di nutrienti in 100 g', () => {
     const form = readFoodForm('Olio', skyr({ fat_g: '99', carbs_g: '4', sugars_g: '' }));
     expect(form.ok).toBe(false);
-    expect(form.errors.total).toBe('Più di 100 g di nutrienti in 100 g: ricontrolla i valori');
+    expect(form.errors.total).toBe('La somma dei nutrienti supera 100 g. Controlla i valori.');
   });
 
   it('rifiuta un numero non valido', () => {
-    expect(readFoodForm('Skyr', skyr({ carbs_g: '4..' })).errors.carbs_g).toBe('Numero non valido');
+    expect(readFoodForm('Skyr', skyr({ carbs_g: '4..' })).errors.carbs_g).toBe('Valore non valido');
   });
 });
 
@@ -103,7 +103,7 @@ describe('kcalCheckText (RF-15)', () => {
   it('dice se le calorie tornano con i macro', () => {
     expect(kcalCheckText(readFoodForm('Skyr', skyr()).values)).toEqual({
       ok: true,
-      text: 'Le calorie tornano con i macro: 63 dichiarate, 62 calcolate.',
+      text: 'Calorie coerenti con i macronutrienti: 63 dichiarate, 62 calcolate.',
     });
   });
 
@@ -111,7 +111,7 @@ describe('kcalCheckText (RF-15)', () => {
     const values = readFoodForm('Skyr', skyr({ energy_kcal: '90', energy_kj: '' })).values;
     expect(kcalCheckText(values)).toEqual({
       ok: false,
-      text: "Le calorie non tornano con i macro: 90 dichiarate, 62 calcolate. Ricontrolla l'etichetta.",
+      text: 'Calorie non coerenti con i macronutrienti: 90 dichiarate, 62 calcolate. Controlla l’etichetta.',
     });
   });
 

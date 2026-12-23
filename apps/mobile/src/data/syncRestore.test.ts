@@ -1290,7 +1290,7 @@ describe('restore after a wipe', () => {
     });
     expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok', pending: 0 });
 
-    // "Esci e cancella i dati da questo telefono", poi di nuovo dentro: consenso, ripristino.
+    // "Esci e cancella i dati dal dispositivo", poi di nuovo dentro: consenso, ripristino.
     await wipePersonalData(db, USER);
     expect(await ensureMealSlots(db, USER, NOW)).toEqual([]);
     await grantConsent(db, USER, NOW, '1.0.0');

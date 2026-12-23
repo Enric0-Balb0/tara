@@ -91,7 +91,7 @@ name: Consenso ai dati di salute
     id: stato-consenso
 - assertVisible: Informativa versione 2026-12-22
 - assertVisible: Scarica i miei dati
-- assertVisible: 'Dati sul telefono: cifrati'
+- assertVisible: 'Dati sul dispositivo: cifrati'
 - takeScreenshot: screenshots/privacy
 - tapOn: Revoca il consenso
 - extendedWaitUntil:
@@ -119,7 +119,7 @@ name: Consenso ai dati di salute
     visible:
       id: schermata-i-tuoi-dati
     timeout: 10000
-- assertVisible: Scarica o elimina i dati
+- assertVisible: Scarica o elimina i tuoi dati
 - assertVisible: Scarica i miei dati
 - assertVisible: Elimina l’account
 - assertNotVisible:
@@ -145,7 +145,7 @@ name: Consenso ai dati di salute
 # raggiunge, quindi la pulizia del telefono sta qui. "Annulla" resta sulla schermata.
 - tapOn: Rifiuto
 - extendedWaitUntil:
-    visible: Senza consenso non puoi usare Tara
+    visible: Il consenso è necessario per usare Tara
     timeout: 10000
 - assertVisible: Esci
 - assertVisible: Esci e cancella i dati
@@ -197,9 +197,9 @@ name: Consenso ai dati di salute
 - runFlow:
     file: subflows/tocca.yaml
     env:
-      ELEMENTO: Esci e cancella i dati da questo telefono
+      ELEMENTO: Esci e cancella i dati dal dispositivo
 - extendedWaitUntil:
-    visible: I tuoi dati spariscono da questo telefono, ma restano nel tuo account.*
+    visible: I tuoi dati vengono cancellati dal dispositivo, ma restano nel tuo account.*
     timeout: 10000
 - tapOn: Esci e cancella
 - extendedWaitUntil:
