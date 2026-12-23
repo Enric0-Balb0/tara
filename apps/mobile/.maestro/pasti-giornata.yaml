@@ -143,7 +143,7 @@ tags:
     below: Pre-workout
 - takeScreenshot: screenshots/oggi-pasti
 
-# Archivio: "Post-workout" (quinto pasto) si archivia e si ripristina, in coda.
+# Archivio: "Post-workout" (quinto pasto) si archivia e si ripristina al suo posto.
 - tapOn:
     id: tab-piano
     retryTapIfNoChange: true
@@ -186,6 +186,16 @@ tags:
     direction: UP
     timeout: 4000
     optional: true
+# Torna al posto del suo orario, le 18:00: prima di Cena, che ridiventa l'ultima.
 - copyTextFrom:
     id: pasto-nome-5
+- assertTrue: ${maestro.copiedText === 'Cena'}
+- scrollUntilVisible:
+    element:
+      id: pasto-nome-4
+    direction: UP
+    timeout: 4000
+    optional: true
+- copyTextFrom:
+    id: pasto-nome-4
 - assertTrue: ${maestro.copiedText === 'Post-workout'}
