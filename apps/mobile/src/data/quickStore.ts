@@ -127,12 +127,13 @@ export async function favorites(db: SqlDatabase, userId: string): Promise<QuickF
 
 /**
  * Copia le voci di un giorno (tutte, o di un pasto) in un altro, come voci nuove con gli stessi
- * pesi, pezzi e valori. Le copie non confermano il piano: sono registrate a mano. Restituisce quante.
+ * pesi, pezzi e valori. Le copie non confermano il piano: sono registrate a mano. Restituisce gli id
+ * creati, nell'ordine: servono ad annullare la copia (`entryUndo.ts`).
  */
 export async function copyEntries(
   db: SqlDatabase,
   input: { userId: string; fromDate: string; toDate: string; mealSlotId?: string; now: Date },
-): Promise<number> {
+): Promise<string[]> {
   const source = await db.getAllAsync<{ id: string }>(
     `SELECT e.id FROM diary_entry AS e
        JOIN meal_slot AS s ON s.id = e.meal_slot_id AND s.user_id = e.user_id AND s.deleted_at IS NULL
@@ -145,14 +146,14 @@ export async function copyEntries(
     input.mealSlotId ?? null,
     input.mealSlotId ?? null,
   );
-  if (source.length === 0) return 0;
+  if (source.length === 0) return [];
   // Una sola istruzione, atomica: una copia riesce tutta o per niente, così "Riprova" dopo un
   // errore non duplica le voci già copiate. Un millisecondo in più per voce tiene l'ordine.
-  const rows = source.map(({ id }, index) => [
-    newId(input.now.getTime() + index),
-    id,
-    new Date(input.now.getTime() + index).toISOString(),
-  ]);
+  const rows = source.map(({ id }, index) => ({
+    id: newId(input.now.getTime() + index),
+    source: id,
+    stamp: new Date(input.now.getTime() + index).toISOString(),
+  }));
   await db.runAsync(
     `INSERT INTO diary_entry (id, user_id, date, meal_slot_id, food_id, food_name, food_state,
        quantity, pieces, piece_name, unit, nutrients_snapshot, plan_item_id, created_at,
@@ -162,7 +163,7 @@ export async function copyEntries(
      FROM (VALUES ${rows.map(() => '(?, ?, ?)').join(', ')}) AS v
        JOIN diary_entry AS e ON e.id = v.column2`,
     input.toDate,
-    ...rows.flat(),
+    ...rows.flatMap((row) => [row.id, row.source, row.stamp]),
   );
-  return source.length;
+  return rows.map((row) => row.id);
 }

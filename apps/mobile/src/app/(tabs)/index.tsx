@@ -30,10 +30,12 @@ import { Segmented } from '@/components/Segmented';
 import { shareDayImage } from '@/components/shareDayImage';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { UndoNotice } from '@/components/UndoNotice';
 import { useAchievementNotice } from '@/components/useAchievementNotice';
 import { useEntryLayout } from '@/components/useEntryLayout';
 import { usePieceRules } from '@/components/usePieceRules';
 import { useReadView } from '@/components/useReadView';
+import { useUndoNotice } from '@/components/useUndoNotice';
 import { WaterRow } from '@/components/WaterRow';
 import { monthSummary } from '@/data/calendarStore';
 import { useDatabase } from '@/data/DatabaseProvider';
@@ -46,9 +48,16 @@ import {
   type MealSlot,
   updateEntryQuantity,
 } from '@/data/diaryStore';
+import { undoEntries } from '@/data/entryUndo';
 import { useFirstAccess } from '@/data/FirstAccessProvider';
 import { planFoods } from '@/data/planFoodsStore';
-import { confirmPlanItem, pendingPlan, type PlanItem, planFor } from '@/data/planStore';
+import {
+  confirmPlanItem,
+  confirmPlanItems,
+  pendingPlan,
+  type PlanItem,
+  planFor,
+} from '@/data/planStore';
 import { copyEntries } from '@/data/quickStore';
 import { saveMealFromDiary } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
@@ -87,6 +96,8 @@ import {
 import { isShown } from '@/domain/appearance';
 import { buildDayImage } from '@/domain/dayImage';
 import { type Amount, entryPieceRule } from '@/domain/pieces';
+import { createTapGuard } from '@/domain/tapGuard';
+import { type Undoable, undoRefusal } from '@/domain/undoNotice';
 import { movingAverage } from '@/domain/weight';
 import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
@@ -119,6 +130,13 @@ export default function TodayScreen() {
   } = useAchievementNotice(userId, appearance.achievements);
   const [today, setToday] = useState(() => toLocalDate(new Date()));
   const [date, setDate] = useState(today);
+  // Rimozione, "Conferma tutto" e copia si annullano da un avviso breve (RF-44).
+  const {
+    notice: undoable,
+    show: showUndo,
+    close: closeUndo,
+    reopen: reopenUndo,
+  } = useUndoNotice(date);
   const [slots, setSlots] = useState<MealSlot[]>([]);
   // Pasti archiviati con voci quel giorno: si modificano, ma non si aggiunge (RF-40).
   const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(new Set());
@@ -179,12 +197,14 @@ export default function TodayScreen() {
   }, [date]);
   const [isSharing, setIsSharing] = useState(false);
   const latest = useRef(0);
-  // Una conferma alla volta: un doppio tocco su "Conferma" non registra due voci.
-  const confirmingNow = useRef(false);
-  // Una copia alla volta: un doppio tocco non copia due volte.
-  const copying = useRef(false);
+  // Un doppio tocco non conferma né copia due volte, nemmeno mentre si rilegge la giornata.
+  const [guardConfirm] = useState(createTapGuard);
+  const [guardCopy] = useState(createTapGuard);
   // Un'acqua alla volta: due tocchi veloci non aggiungono due volte.
   const drinking = useRef(false);
+  // Una modifica dal foglio alla volta: un secondo "Rimuovi" chiuderebbe l'avviso del primo.
+  const writing = useRef(false);
+  const undoing = useRef(false);
 
   // La ricerca e lo scanner sotto Oggi registrano nel giorno in vista (RF-42).
   useEffect(() => {
@@ -332,10 +352,12 @@ export default function TodayScreen() {
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
+      // Altrove si scrive senza passare da qui: uscendo l'avviso si chiude.
       return () => {
         focused.current = false;
+        closeUndo();
       };
-    }, []),
+    }, [closeUndo]),
   );
 
   const loadMonth = useCallback(
@@ -350,16 +372,28 @@ export default function TodayScreen() {
     setCalendarOpen(true);
   }
 
+  // Le voci in vista stanno sempre in un pasto letto con loro.
+  const slotName = (id: string) => slots.find((slot) => slot.id === id)?.name ?? '';
+
+  // Dopo una scrittura riuscita su `day`; non se intanto si è usciti da Oggi.
+  function offerUndo(day: string, action: Undoable) {
+    if (focused.current) showUndo(day, action);
+  }
+
   // Il foglio si chiude solo a scrittura riuscita; se non riesce lo dice e resta aperto. `day` è
   // il giorno della voce, anche se intanto il titolo è cambiato.
   async function write(day: string, change: (owner: string) => Promise<void>) {
-    if (userId === undefined) return;
+    if (userId === undefined || writing.current) return;
+    writing.current = true;
+    closeUndo();
     try {
       await change(userId);
     } catch (error: unknown) {
       console.error('Diario non salvato', error);
       Alert.alert('Impossibile salvare la modifica', 'Riprova.');
       return;
+    } finally {
+      writing.current = false;
     }
     setEditing(null);
     await loadRef.current(day);
@@ -372,66 +406,117 @@ export default function TodayScreen() {
   }
 
   function remove(entry: DiaryEntry) {
-    return write(entry.date, (owner) => deleteEntry(db, owner, entry.id, new Date()));
+    const meal = slotName(entry.mealSlotId);
+    return write(entry.date, async (owner) => {
+      const removed = await deleteEntry(db, owner, entry.id, new Date());
+      if (removed) offerUndo(entry.date, { kind: 'removed', meal, ids: [entry.id] });
+    });
   }
 
   // `day` è il giorno per cui le voci sono previste, anche se intanto il titolo è cambiato.
-  async function confirm(day: string, items: readonly PlanItem[], amount?: Amount) {
-    if (userId === undefined || confirmingNow.current) return;
-    confirmingNow.current = true;
-    try {
-      for (const item of items) {
-        await confirmPlanItem(db, {
-          userId,
-          date: day,
-          item,
-          ...(amount ? { amount } : {}),
-          now: new Date(),
-        });
-      }
-      successHaptic();
-      setConfirming(null);
-    } catch (error: unknown) {
-      console.error('Voce prevista non confermata', error);
-      Alert.alert('Conferma non riuscita', 'Riprova.');
-    } finally {
-      confirmingNow.current = false;
-      // Anche dopo un errore: le voci già salvate non devono restare previste.
-      await loadRef.current(day);
-    }
+  async function confirm(
+    day: string,
+    items: readonly PlanItem[],
+    change: (owner: string) => Promise<void>,
+  ) {
+    if (userId === undefined) return;
+    await guardConfirm({
+      keys: items.map((item) => `${day}:${item.id}`),
+      write: async () => {
+        closeUndo();
+        try {
+          await change(userId);
+          successHaptic();
+          setConfirming(null);
+        } catch (error: unknown) {
+          console.error('Voce prevista non confermata', error);
+          Alert.alert('Conferma non riuscita', 'Riprova.');
+        }
+      },
+      // Anche dopo un errore: la voce può risultare già confermata da un altro telefono.
+      reread: () => loadRef.current(day),
+    });
   }
 
-  // "Conferma" sulla riga, senza foglio: solo se il giorno in vista è quello nel titolo.
-  async function confirmShown(items: readonly PlanItem[]) {
-    if (settled) await confirm(date, items);
+  function confirmItem(day: string, item: PlanItem, amount?: Amount) {
+    return confirm(day, [item], async (owner) => {
+      await confirmPlanItem(db, {
+        userId: owner,
+        date: day,
+        item,
+        ...(amount ? { amount } : {}),
+        now: new Date(),
+      });
+    });
+  }
+
+  // Dalla riga e da "Conferma tutto", senza foglio: solo se il giorno in vista è quello nel titolo.
+  async function confirmShown(item: PlanItem) {
+    if (settled) await confirmItem(date, item);
+  }
+
+  async function confirmAll(meal: string, items: readonly PlanItem[]) {
+    if (!settled) return;
+    await confirm(date, items, async (owner) => {
+      const ids = await confirmPlanItems(db, { userId: owner, date, items, now: new Date() });
+      offerUndo(date, { kind: 'confirmed', meal, ids });
+    });
   }
 
   // Copia dal giorno prima, un pasto o la giornata intera, come voci nuove (RF-44).
-  async function copyFromPrevious(mealSlotId?: string) {
-    if (userId === undefined || !settled || copying.current) return;
-    copying.current = true;
+  async function copyFromPrevious(slot?: MealSlot) {
+    if (userId === undefined || !settled) return;
+    await guardCopy({
+      keys: (slot ? [slot] : slots).map(({ id }) => `${date}:${id}`),
+      write: async () => {
+        closeUndo();
+        try {
+          const ids = await copyEntries(db, {
+            userId,
+            fromDate: addDays(date, -1),
+            toDate: date,
+            ...(slot ? { mealSlotId: slot.id } : {}),
+            now: new Date(),
+          });
+          if (ids.length > 0) successHaptic();
+          offerUndo(
+            date,
+            slot
+              ? { kind: 'copied', meal: slot.name, ids }
+              : { kind: 'copiedDay', skipped: skippedPrevious, ids },
+          );
+        } catch (error: unknown) {
+          console.error('Voci non copiate', error);
+          Alert.alert('Impossibile copiare gli alimenti', 'Riprova.');
+        }
+      },
+      reread: () => loadRef.current(date),
+    });
+  }
+
+  // Tutto o niente. Se la scrittura fallisce l'avviso resta, per riprovare; se non si può più
+  // annullare si dice perché e la giornata riletta mostra com'è davvero.
+  async function undoLast() {
+    if (userId === undefined || undoable === null || undoing.current) return;
+    undoing.current = true;
     try {
-      const copied = await copyEntries(db, {
-        userId,
-        fromDate: addDays(date, -1),
-        toDate: date,
-        ...(mealSlotId ? { mealSlotId } : {}),
-        now: new Date(),
-      });
-      if (copied > 0) successHaptic();
+      const outcome = await undoEntries(db, { userId, undo: undoable.undo, now: new Date() });
+      closeUndo();
+      if (outcome === 'done') {
+        AccessibilityInfo.announceForAccessibility('Modifica annullata');
+      } else {
+        Alert.alert('Impossibile annullare la modifica', undoRefusal(outcome));
+      }
     } catch (error: unknown) {
-      console.error('Voci non copiate', error);
-      Alert.alert('Impossibile copiare gli alimenti', 'Riprova.');
+      console.error('Modifica non annullata', error);
+      // Fuori da Oggi no: al ritorno sarebbe un "Annulla" vecchio.
+      if (focused.current) reopenUndo(undoable);
+      Alert.alert('Impossibile annullare la modifica', 'Riprova.');
+      return;
     } finally {
-      copying.current = false;
+      undoing.current = false;
     }
-    if (!mealSlotId && skippedPrevious > 0) {
-      Alert.alert(
-        'Copia incompleta',
-        `${skippedPrevious} ${skippedPrevious === 1 ? 'alimento' : 'alimenti'} di pasti archiviati non ${skippedPrevious === 1 ? 'copiato' : 'copiati'}.`,
-      );
-    }
-    await loadRef.current(date);
+    await loadRef.current(undoable.day);
   }
 
   // Salva le voci del pasto come pasto salvato; il foglio resta aperto se non riesce.
@@ -440,6 +525,7 @@ export default function TodayScreen() {
     const name = savingMeal.name.trim();
     if (name === '') return;
     savingNow.current = true;
+    closeUndo();
     try {
       const id = await saveMealFromDiary(db, {
         userId,
@@ -467,6 +553,7 @@ export default function TodayScreen() {
   async function drink(change: (owner: string) => Promise<unknown>) {
     if (userId === undefined || !settled || drinking.current) return;
     drinking.current = true;
+    closeUndo();
     try {
       await change(userId);
     } catch (error: unknown) {
@@ -484,6 +571,7 @@ export default function TodayScreen() {
 
   async function chooseDayType(id: string) {
     if (userId === undefined || !settled || id === dayTypeId) return;
+    closeUndo();
     setDayTypeId(id);
     try {
       await setDayType(db, userId, date, id, new Date());
@@ -502,7 +590,6 @@ export default function TodayScreen() {
   const { rules: pieceRules, remember: rememberPiece } = usePieceRules(
     [...entries, ...pending].map((item) => item.foodId),
   );
-  const editingSlot = editing ? slots.find((slot) => slot.id === editing.mealSlotId) : undefined;
   const dayImage = buildDayImage({
     date: shownDate,
     dayTypeName,
@@ -710,14 +797,14 @@ export default function TodayScreen() {
                             })
                         : undefined
                     }
-                    onConfirmAll={() => void confirmShown(ownPending)}
+                    onConfirmAll={() => void confirmAll(slot.name, ownPending)}
                     copy={
                       own.length === 0 &&
                       ownPending.length === 0 &&
                       previous.some((entry) => entry.mealSlotId === slot.id)
                         ? {
                             label: `Copia da ${previousName}`,
-                            onPress: () => void copyFromPrevious(slot.id),
+                            onPress: () => void copyFromPrevious(slot),
                           }
                         : undefined
                     }
@@ -728,7 +815,7 @@ export default function TodayScreen() {
                       unit: item.unit,
                       kcal: entryAmount(item.snapshot, 'energy_kcal', item.quantity),
                       macro: entryAmount(item.snapshot, column.code, item.quantity),
-                      onConfirm: () => void confirmShown([item]),
+                      onConfirm: () => void confirmShown(item),
                       onEdit: () => setConfirming({ item, day: shownDate }),
                     }))}
                     onSave={
@@ -776,6 +863,11 @@ export default function TodayScreen() {
           router.push('/traguardi');
         }}
         onClose={closeAchievement}
+      />
+      <UndoNotice
+        notice={undoable}
+        hidden={hidden || savingMeal !== null}
+        onUndo={() => void undoLast()}
       />
 
       {/* L'immagine da condividere: montata ma fuori schermo e nascosta a chi legge lo schermo. */}
@@ -830,7 +922,7 @@ export default function TodayScreen() {
               ),
               recipeWeightG: isRecipeSnapshot(editing.snapshot) ? null : undefined,
             }}
-            mealName={editingSlot?.name}
+            mealName={slotName(editing.mealSlotId)}
             start={editing}
             piece={entryPieceRule(
               pieceRules[editing.foodId],
@@ -869,7 +961,7 @@ export default function TodayScreen() {
               ),
               recipeWeightG: isRecipeSnapshot(confirming.item.snapshot) ? null : undefined,
             }}
-            mealName={slots.find((slot) => slot.id === confirming.item.mealSlotId)?.name}
+            mealName={slotName(confirming.item.mealSlotId)}
             start={confirming.item}
             piece={entryPieceRule(
               pieceRules[confirming.item.foodId],
@@ -879,7 +971,7 @@ export default function TodayScreen() {
             onPieceWeight={(...weights) => rememberPiece(confirming.item.foodId, ...weights)}
             unit={confirming.item.unit}
             confirmVerb="Conferma"
-            onConfirm={(amount) => void confirm(confirming.day, [confirming.item], amount)}
+            onConfirm={(amount) => void confirmItem(confirming.day, confirming.item, amount)}
             onClose={() => setConfirming(null)}
           />
         ) : null}

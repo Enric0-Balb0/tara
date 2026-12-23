@@ -228,8 +228,9 @@ describe('copia di voci da un altro giorno', () => {
       mealSlotId: pranzo,
       now: later(3),
     });
-    expect(copied).toBe(2);
     const today = await entriesForDay(db, USER, '2026-11-21');
+    // Gli id creati, nell'ordine: servono ad annullare la copia.
+    expect(copied).toEqual(today.map((e) => e.id));
     expect(today.map((e) => [e.foodName, e.quantity, e.mealSlotId, e.planItemId])).toEqual([
       ['Riso', 80, pranzo, null],
       ['Petto di pollo', 200, pranzo, null],
@@ -264,7 +265,7 @@ describe('copia di voci da un altro giorno', () => {
         toDate: '2026-11-21',
         now: later(2),
       }),
-    ).toBe(2);
+    ).toHaveLength(2);
     expect((await entriesForDay(db, USER, '2026-11-21')).map((e) => e.foodName)).toEqual([
       'Riso',
       "Fiocchi d'avena",
@@ -298,6 +299,6 @@ describe('copia di voci da un altro giorno', () => {
         toDate: '2026-11-21',
         now: later(3),
       }),
-    ).toBe(0);
+    ).toEqual([]);
   });
 });

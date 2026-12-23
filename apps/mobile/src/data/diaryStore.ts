@@ -274,14 +274,15 @@ export async function updateEntryQuantity(
   );
 }
 
+/** Rimuove la voce; false se non c'era già più, e allora non c'è niente da annullare. */
 export async function deleteEntry(
   db: SqlDatabase,
   userId: string,
   id: string,
   now: Date,
-): Promise<void> {
+): Promise<boolean> {
   const stamp = now.toISOString();
-  await db.runAsync(
+  const result = await db.runAsync(
     `UPDATE diary_entry SET deleted_at = ?, updated_at = ?
      WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
     stamp,
@@ -289,6 +290,7 @@ export async function deleteEntry(
     id,
     userId,
   );
+  return result.changes > 0;
 }
 
 /** L'ultima quantità registrata per l'alimento in quel pasto (RF-42); null se non c'è. */

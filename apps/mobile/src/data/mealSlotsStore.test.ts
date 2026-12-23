@@ -458,7 +458,7 @@ describe('archivio dei pasti (RF-40)', () => {
         toDate: '2026-11-25',
         now: NOW,
       }),
-    ).toBe(1);
+    ).toHaveLength(1);
   });
 
   it('si può eliminare un pasto archiviato senza voci', async () => {
