@@ -4,6 +4,9 @@ import { View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { SearchDock } from '@/components/SearchDock';
+import { getViewedDay } from '@/data/viewedDay';
+import { toLocalDate } from '@/domain/diary';
+import { searchDay } from '@/domain/registrationDay';
 import { textStyles } from '@/theme/typography';
 import { useTheme } from '@/theme/useTheme';
 
@@ -17,22 +20,28 @@ function tabIcon(name: IconName) {
 /**
  * Le quattro tab di docs/design.md. Ognuna disegna la sua intestazione (ScreenHeader, titolo
  * grande) al posto di quella nativa; il profilo si apre dall'intestazione di Oggi. La ricerca
- * sta sopra le tab, a un tocco da ogni schermata; accanto c'è lo scanner (RF-10).
+ * sta sopra le tab, a un tocco da ogni schermata; accanto c'è lo scanner (RF-10). Da Oggi
+ * registrano nel giorno in vista, dalle altre tab oggi.
  */
 export default function TabsLayout() {
   const { colors } = useTheme();
   const router = useRouter();
   return (
     <Tabs
-      tabBar={(props) => (
-        <View>
-          <SearchDock
-            onSearch={() => router.push('/cerca')}
-            onScan={() => router.push('/scansiona')}
-          />
-          <BottomTabBar {...props} />
-        </View>
-      )}
+      tabBar={(props) => {
+        // Letto al tocco, non qui: cambiare giorno in Oggi non ridisegna le tab.
+        const open = (pathname: '/cerca' | '/scansiona') => {
+          const tab = props.state.routes[props.state.index]?.name;
+          const date = searchDay(tab, getViewedDay(), toLocalDate(new Date()));
+          router.push({ pathname, params: date ? { date } : {} });
+        };
+        return (
+          <View>
+            <SearchDock onSearch={() => open('/cerca')} onScan={() => open('/scansiona')} />
+            <BottomTabBar {...props} />
+          </View>
+        );
+      }}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: colors.background },

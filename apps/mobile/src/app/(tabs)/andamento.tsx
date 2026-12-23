@@ -23,6 +23,7 @@ import {
   type WeightPoint,
   weeklyChange,
 } from '@/domain/weight';
+import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
 import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
@@ -255,7 +256,10 @@ export default function TrendScreen() {
                 : undefined
             }
             onConfirm={(kg) =>
-              void write((owner) => setWeight(db, owner, editing.date, kg, new Date()))
+              void write(async (owner) => {
+                await setWeight(db, owner, editing.date, kg, new Date());
+                successHaptic();
+              })
             }
             onDelete={
               editing.kg === undefined

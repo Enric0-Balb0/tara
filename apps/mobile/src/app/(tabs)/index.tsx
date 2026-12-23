@@ -63,6 +63,7 @@ import {
   setDayType,
   targetOn,
 } from '@/data/targetsStore';
+import { setViewedDay } from '@/data/viewedDay';
 import {
   addWater,
   lastWater,
@@ -87,6 +88,7 @@ import { isShown } from '@/domain/appearance';
 import { buildDayImage } from '@/domain/dayImage';
 import { type Amount, entryPieceRule } from '@/domain/pieces';
 import { movingAverage } from '@/domain/weight';
+import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
 import { useAppearance, useFoodColumn } from '@/theme/AppearanceProvider';
 import { useTheme } from '@/theme/useTheme';
@@ -183,6 +185,12 @@ export default function TodayScreen() {
   const copying = useRef(false);
   // Un'acqua alla volta: due tocchi veloci non aggiungono due volte.
   const drinking = useRef(false);
+
+  // La ricerca e lo scanner sotto Oggi registrano nel giorno in vista (RF-42).
+  useEffect(() => {
+    setViewedDay({ date, today });
+    return () => setViewedDay(null);
+  }, [date, today]);
 
   // Dopo mezzanotte, con l'app rimasta aperta, "oggi" va avanti: chi guardava oggi passa
   // al giorno nuovo, chi guardava un altro giorno resta lì.
@@ -381,6 +389,7 @@ export default function TodayScreen() {
           now: new Date(),
         });
       }
+      successHaptic();
       setConfirming(null);
     } catch (error: unknown) {
       console.error('Voce prevista non confermata', error);
@@ -402,13 +411,14 @@ export default function TodayScreen() {
     if (userId === undefined || !settled || copying.current) return;
     copying.current = true;
     try {
-      await copyEntries(db, {
+      const copied = await copyEntries(db, {
         userId,
         fromDate: addDays(date, -1),
         toDate: date,
         ...(mealSlotId ? { mealSlotId } : {}),
         now: new Date(),
       });
+      if (copied > 0) successHaptic();
     } catch (error: unknown) {
       console.error('Voci non copiate', error);
       Alert.alert('Impossibile copiare gli alimenti', 'Riprova.');
@@ -569,7 +579,7 @@ export default function TodayScreen() {
               </PressableScale>
               <PressableScale
                 onPress={() => void shareDay()}
-                disabled={!dayImage.canShare || !settled || isSharing}
+                disabled={!dayImage.canShare || isSharing}
                 accessibilityLabel="Condividi la giornata"
                 style={styles.iconButton}
                 testID="condividi-giornata"

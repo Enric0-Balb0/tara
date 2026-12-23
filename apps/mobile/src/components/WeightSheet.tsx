@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -207,7 +206,6 @@ function OpenSheet({ dayKey, title, startKg, picker, onConfirm, onDelete, onClos
             disabled={kg === null}
             onPress={() => {
               if (kg === null) return;
-              void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               onConfirm(kg);
             }}
             accessibilityLabel={kg === null ? 'Salva' : `Salva ${shown} chili`}

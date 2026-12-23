@@ -1,6 +1,7 @@
 # Diario (RF-40, RF-41, RF-42, RF-45; serve il backend per il primo download): da "Aggiungi"
 # sotto Pranzo cerco albume e ne registro 200 g; la voce compare nel pasto con i valori giusti.
-# Poi la porto a 250 g, ritrovo 250 g come ultima quantità a pranzo, la elimino e passo a ieri.
+# Poi la porto a 250 g, ritrovo 250 g come ultima quantità a pranzo, la elimino, provo "Aggiungi e
+# continua", passo a ieri e da lì registro con la barra di ricerca: la voce va in ieri.
 appId: com.enricobalbo.tara
 name: Diario di oggi
 tags:
@@ -111,7 +112,8 @@ tags:
     notVisible: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"
     timeout: 10000
 
-# "Aggiungi e continua" torna ai risultati con il pasto scelto sulla scheda.
+# "Aggiungi e continua" torna alla ricerca vuota con il pasto scelto sulla scheda: dice che cosa è
+# entrato, e l'albume si ritrova tra i recenti.
 - runFlow:
     file: subflows/tocca.yaml
     env:
@@ -134,12 +136,18 @@ tags:
     id: tasto-0
 - tapOn: Aggiungi e continua
 - extendedWaitUntil:
-    visible: "Albume d'uovo in polvere"
+    visible: "Alimento aggiunto a Cena: Albume d'uovo, 100 grammi"
     timeout: 10000
-- tapOn:
-    text: "Albume d'uovo"
-    index: 0
-- assertVisible: Aggiungi a Cena
+# Il pulsante per svuotare il campo c'è solo se c'è del testo.
+- assertNotVisible: Cancella la ricerca
+- assertNotVisible: "Albume d'uovo in polvere"
+- takeScreenshot: screenshots/diario-aggiungi-e-continua
+- tapOn: "Albume d'uovo, ultima volta .*"
+- extendedWaitUntil:
+    visible: Aggiungi a Cena
+    timeout: 10000
+# Oggi non si scrive: il giorno compare sulla scheda solo se è un altro.
+- assertNotVisible: 'Registrazione per .*'
 - tapOn: Indietro
 - back
 - extendedWaitUntil:
@@ -159,8 +167,41 @@ tags:
     env:
       ELEMENTO: Giorno precedente
 - assertVisible: Ieri
+
+# Dalla barra di ricerca si registra nel giorno in vista: la scheda lo scrive e la voce è in ieri.
+- tapOn: Cerca un alimento
+- extendedWaitUntil:
+    visible: "Albume d'uovo, ultima volta .*"
+    timeout: 10000
+- tapOn: "Albume d'uovo, ultima volta .*"
+- extendedWaitUntil:
+    visible: Registrazione per ieri
+    timeout: 10000
+- takeScreenshot: screenshots/scheda-registrazione-ieri
+- tapOn: Colazione
+- tapOn: Aggiungi a Colazione
+- tapOn:
+    id: tasto-1
+- tapOn:
+    id: tasto-5
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 150 grammi
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 10000
+- assertVisible: Ieri
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 150 grammi, .*"
+
 - runFlow:
     file: subflows/tocca.yaml
     env:
       ELEMENTO: Torna a oggi
+# Il titolo e la tab si chiamano tutti e due "Oggi": si controlla che ieri non ci sia più.
+- assertNotVisible: Ieri
 - assertVisible: Oggi
+- assertNotVisible: "Albume d'uovo, 150 grammi, .*"

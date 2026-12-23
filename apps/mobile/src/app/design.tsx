@@ -144,7 +144,7 @@ export default function DesignScreen() {
         last={{ quantity: 500, pieces: null }}
         piece={{ kind: 'free', weight: { grams: 33, name: 'uovo' } }}
         onConfirm={() => setSheet(null)}
-        onConfirmAndContinue={() => undefined}
+        onConfirmAndContinue={() => setSheet(null)}
         onClose={() => setSheet(null)}
       />
 

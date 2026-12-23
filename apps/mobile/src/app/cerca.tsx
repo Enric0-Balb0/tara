@@ -1,8 +1,15 @@
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  type NativeStackNavigationProp,
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+} from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, FlatList, Modal, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { CheckNotice } from '@/components/CheckNotice';
 import { GramSheet } from '@/components/GramSheet';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
@@ -10,7 +17,7 @@ import { ProgressTrack } from '@/components/ProgressTrack';
 import { QuickRow } from '@/components/QuickRow';
 import { ResultRow } from '@/components/ResultRow';
 import { SavedMealSheet } from '@/components/SavedMealSheet';
-import { SearchField } from '@/components/SearchField';
+import { SearchField, type SearchFieldHandle } from '@/components/SearchField';
 import { TaraText } from '@/components/TaraText';
 import { usePieceRules } from '@/components/usePieceRules';
 import { useCatalog } from '@/data/CatalogProvider';
@@ -34,17 +41,21 @@ import {
   unavailableFoodIds,
 } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
+import { type AddedNotice, parseAdded } from '@/domain/addedNotice';
 import { toLocalDate } from '@/domain/diary';
 import { savedMealContentLabel } from '@/domain/pantry';
 import { type Amount, amountText, entryPieceRule } from '@/domain/pieces';
 import { catalogReadyNotice, downloadProgress, searchStatus } from '@/domain/searchStatus';
+import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
-import { durations, ROW_PRESS_DELAY_MS } from '@/theme/motion';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 /**
  * "Cerca un alimento": a ogni lettera cerca nel catalogo sul telefono, anche offline. Pasto e
- * giorno, se arrivano da "Aggiungi" in Oggi, passano alla scheda per la voce del diario.
+ * giorno, se arrivano da "Aggiungi" in Oggi, passano alla scheda per la voce del diario; dalla
+ * barra sotto Oggi arriva solo il giorno in vista. Dopo "Aggiungi e continua" la scheda torna qui
+ * con `aggiunto`: la ricerca riparte vuota, con i recenti e l'avviso di che cosa è entrato.
  * Con `ricetta=1` si scelgono gli ingredienti di una ricetta (RF-20): la ricetta in modifica e
  * quelle che la contengono non si offrono, per non chiudere un giro. Con `pasto` si sceglie una
  * voce di quel pasto salvato (RF-33), alimento o ricetta: `nomePasto` c'è se è ancora da creare.
@@ -53,7 +64,8 @@ import { useTheme } from '@/theme/useTheme';
 export default function SearchScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { slot, date, plan, ricetta, pasto, nomePasto, dispensa } = useLocalSearchParams<{
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
+  const { slot, date, plan, ricetta, pasto, nomePasto, dispensa, aggiunto } = useLocalSearchParams<{
     slot?: string;
     date?: string;
     plan?: string;
@@ -61,12 +73,24 @@ export default function SearchScreen() {
     pasto?: string;
     nomePasto?: string;
     dispensa?: string;
+    aggiunto?: string;
   }>();
   const db = useDatabase();
   const { info, syncing, progress, refresh } = useCatalog();
   const [query, setQuery] = useState('');
   // I risultati restano legati alla ricerca che li ha prodotti.
   const [results, setResults] = useState<{ query: string; hits: FoodHit[] } | null>(null);
+  // L'ultima aggiunta: il suo avviso resta finché si scrive o si aggiunge altro.
+  const arrived = useMemo(() => parseAdded(aggiunto), [aggiunto]);
+  const [seenId, setSeenId] = useState(arrived?.id);
+  const [added, setAdded] = useState<AddedNotice | null>(arrived);
+  if (arrived !== null && arrived.id !== seenId) {
+    setSeenId(arrived.id);
+    setAdded(arrived);
+    setQuery('');
+    // Subito i recenti, senza rivedere i risultati di prima.
+    setResults(null);
+  }
   const latest = useRef(0);
   const retried = useRef(false);
   const catalogSize = info?.foodCount;
@@ -105,6 +129,32 @@ export default function SearchScreen() {
   const [logging, setLogging] = useState(false);
   const loggingNow = useRef(false);
   const opening = useRef(false);
+
+  const field = useRef<SearchFieldHandle>(null);
+  const list = useRef<FlatList<FoodHit>>(null);
+  // Una ricerca nuova si legge dall'inizio, anche se la lista era scorsa.
+  useEffect(() => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [query, arrived?.id]);
+
+  // Il fuoco torna sul campo a transizione finita: aprire la tastiera mentre la schermata si
+  // muove la fa scattare. Se Cerca era sotto la scheda, `autoFocus` non vale più e serve
+  // `focus`; se è stata montata adesso (scheda aperta dallo scanner o dalla Dispensa) ha già
+  // fatto `autoFocus`, e un secondo `focus` non serve.
+  const [mountedWithId] = useState(arrived?.id);
+  const settledId = useRef<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (arrived === null || settledId.current === arrived.id) return undefined;
+      return navigation.addListener('transitionEnd', ({ data }) => {
+        if (data.closing || settledId.current === arrived.id) return;
+        settledId.current = arrived.id;
+        if (arrived.id !== mountedWithId) field.current?.focus();
+        // A transizione in corso la live region dell'avviso non si sente.
+        AccessibilityInfo.announceForAccessibility(arrived.spoken);
+      });
+    }, [arrived, mountedWithId, navigation]),
+  );
 
   // Ricette da non offrire come ingredienti: quella in modifica e chi la contiene.
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
@@ -214,6 +264,7 @@ export default function SearchScreen() {
         Alert.alert('Impossibile registrare il pasto salvato', 'Gli alimenti che contiene non sono più disponibili.');
         return;
       }
+      successHaptic();
       const skipped = openMeal.items.length - logged;
       if (skipped > 0) {
         Alert.alert(
@@ -273,7 +324,7 @@ export default function SearchScreen() {
     setWaitedForCatalog(false);
     setReady({ foodCount: catalogSize, query });
   }
-  const notice =
+  const catalogNotice =
     ready !== null && ready.query === query ? catalogReadyNotice(ready.foodCount) : null;
 
   useEffect(() => {
@@ -403,27 +454,28 @@ export default function SearchScreen() {
       {dispensa ? <Stack.Screen options={{ title: 'Aggiungi alla Dispensa' }} /> : null}
       <View style={styles.top}>
         <SearchField
+          ref={field}
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(text) => {
+            // Solo se si scrive davvero, non per il campo svuotato al ritorno.
+            if (text !== query) setAdded(null);
+            setQuery(text);
+          }}
           autoFocus
           label={pasto ? 'Cerca alimento o ricetta' : undefined}
         />
       </View>
       <FlatList
+        ref={list}
         data={hits}
         keyExtractor={(hit) => hit.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         ListHeaderComponent={
-          notice ? (
-            <Animated.View
-              entering={FadeIn.duration(durations.entry)}
-              accessibilityLiveRegion="polite"
-              style={[styles.notice, { borderColor: colors.border }]}
-            >
-              <Icon name="check" color="text" size={20} />
-              <TaraText variant="bodyStrong">{notice}</TaraText>
-            </Animated.View>
+          added ? (
+            <CheckNotice key={added.id} text={added.text} spoken={added.spoken} />
+          ) : catalogNotice ? (
+            <CheckNotice key="catalogo" text={catalogNotice} spoken={catalogNotice} />
           ) : undefined
         }
         renderItem={({ item }) => (
@@ -545,14 +597,6 @@ function Download({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   top: { paddingHorizontal: space.l, paddingBottom: space.m },
-  notice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s,
-    paddingHorizontal: space.l,
-    paddingVertical: space.m,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
   download: {
     paddingHorizontal: space.l,
     paddingVertical: space.xl,
