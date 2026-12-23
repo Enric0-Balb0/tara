@@ -23,6 +23,7 @@ import { amountFor } from '@/domain/label';
 import { PANTRY_SECTIONS, type PantrySectionKey, savedMealContentLabel } from '@/domain/pantry';
 import { recipeSizeText } from '@/domain/recipeSummary';
 import { space, touch } from '@/theme/layout';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 interface Pantry {
@@ -250,6 +251,7 @@ function Row({
   return (
     <PressableScale
       onPress={onPress}
+      unstable_pressDelay={ROW_PRESS_DELAY_MS}
       accessibilityLabel={spoken}
       style={[styles.row, { borderBottomColor: colors.border }]}
     >

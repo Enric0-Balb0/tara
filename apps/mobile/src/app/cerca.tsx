@@ -39,7 +39,7 @@ import { savedMealContentLabel } from '@/domain/pantry';
 import { type Amount, amountText, entryPieceRule } from '@/domain/pieces';
 import { catalogReadyNotice, downloadProgress, searchStatus } from '@/domain/searchStatus';
 import { radius, space, touch } from '@/theme/layout';
-import { durations } from '@/theme/motion';
+import { durations, ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 /**
@@ -332,6 +332,7 @@ export default function SearchScreen() {
               <PressableScale
                 key={`m-${meal.id}`}
                 onPress={() => void openSavedMeal(meal)}
+                unstable_pressDelay={ROW_PRESS_DELAY_MS}
                 accessibilityLabel={`${meal.name}, pasto salvato, ${savedMealContentLabel(meal)}`}
                 style={styles.mealRow}
               >

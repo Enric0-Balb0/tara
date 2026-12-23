@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { NutritionLabel } from '@/components/NutritionLabel';
 import { PressableScale } from '@/components/PressableScale';
+import { ReadNotice } from '@/components/ReadNotice';
 import { RecipeSummary } from '@/components/RecipeSummary';
 import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
@@ -16,6 +17,7 @@ import { TextField } from '@/components/TextField';
 import { type FoodDetail, getFood } from '@/data/catalogStore';
 import { useCatalog } from '@/data/CatalogProvider';
 import { usePieceRules } from '@/components/usePieceRules';
+import { useReadView } from '@/components/useReadView';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { addEntry, ensureMealSlots, lastAmount, type MealSlot } from '@/data/diaryStore';
 import { lastUse } from '@/data/piecesStore';
@@ -74,8 +76,9 @@ export default function FoodScreen() {
   const userId = session?.user.id;
   const { info: catalog } = useCatalog();
   const catalogVersion = catalog?.version;
-  // undefined: si sta leggendo; null: l'alimento non c'è.
-  const [food, setFood] = useState<FoodDetail | null | undefined>(undefined);
+  // null: l'alimento non c'è. Vale solo dopo la lettura di questo `id`: lo dice `view`.
+  const [food, setFood] = useState<FoodDetail | null>(null);
+  const { view, succeed, fail, retry } = useReadView(id);
   const [slots, setSlots] = useState<MealSlot[]>([]);
   const [slotId, setSlotId] = useState<string | undefined>(params.slot);
   // L'ultima quantità vale solo per l'alimento e il pasto per cui è stata letta: cambiando
@@ -112,29 +115,42 @@ export default function FoodScreen() {
         found !== null && userId !== undefined ? await foodGroup(db, userId, found) : null;
       if (!isCurrent()) return;
       setFood(found);
+      succeed(id);
       setGroup(foundGroup);
       setRecipe(detail);
       if (detail?.yield.mode === 'weight') {
         setCookedText(String(detail.yield.cookedWeightG).replace('.', ','));
       }
     },
-    [db, id, userId],
+    [db, id, userId, succeed],
+  );
+
+  const read = useCallback(
+    async (isCurrent: () => boolean) => {
+      try {
+        await load(isCurrent);
+      } catch (error: unknown) {
+        console.error('Alimento non letto', error);
+        if (isCurrent()) fail(id);
+      }
+    },
+    [load, fail, id],
   );
 
   // Alla scheda si torna anche dal form di modifica: si rilegge a ogni ritorno.
   useFocusEffect(
     useCallback(() => {
       let current = true;
-      void load(() => current);
+      void read(() => current);
       return () => {
         current = false;
       };
-    }, [load]),
+    }, [read]),
   );
 
   // Un alimento aperto dalla Dispensa prima che il catalogo arrivi compare da solo. Solo se
   // manca: rileggere una scheda già aperta cancellerebbe il peso finale che si sta scrivendo.
-  const missing = food === null;
+  const missing = view === 'data' && food === null;
   useEffect(() => {
     if (!missing || !catalogVersion) return undefined;
     let current = true;
@@ -218,7 +234,22 @@ export default function FoodScreen() {
     { backgroundColor: colors.background, paddingTop: insets.top },
   ];
 
-  if (food === undefined) return <View style={screenStyle} />;
+  // Anche mentre si legge, o se non si riesce, si torna indietro.
+  if (view !== 'data') {
+    return (
+      <View style={screenStyle}>
+        {back}
+        <View style={styles.content}>
+          <ReadNotice
+            view={view}
+            waiting="Caricamento dell’alimento in corso…"
+            error="Impossibile caricare l’alimento."
+            onRetry={() => void retry(() => read(() => true))}
+          />
+        </View>
+      </View>
+    );
+  }
   if (food === null) {
     return (
       <View style={screenStyle}>

@@ -5,6 +5,7 @@ import { type Amount, amountText, spokenAmount } from '@/domain/pieces';
 import type { FoodColumn } from '@/domain/appearance';
 import { useFoodColumn } from '@/theme/AppearanceProvider';
 import { columns, radius, space, touch } from '@/theme/layout';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 import { PressableScale } from './PressableScale';
@@ -48,6 +49,7 @@ export function PlannedRow({ item }: { item: PlannedItem }) {
     <View style={[styles.row, { borderColor: colors.borderStrong }]}>
       <PressableScale
         onPress={item.onEdit}
+        unstable_pressDelay={ROW_PRESS_DELAY_MS}
         accessibilityLabel={spoken}
         accessibilityHint="Modifica la quantità prima della conferma"
         style={styles.text}
@@ -82,6 +84,7 @@ export function PlannedLine({ item }: { item: PlannedItem }) {
   return (
     <PressableScale
       onPress={item.onEdit}
+      unstable_pressDelay={ROW_PRESS_DELAY_MS}
       accessibilityLabel={spoken}
       accessibilityHint="Conferma l’alimento, anche con una quantità diversa"
       style={styles.line}

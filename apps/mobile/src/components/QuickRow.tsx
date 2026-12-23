@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { FoodState } from '@/domain/food';
 import { space, touch } from '@/theme/layout';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 
 import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
@@ -21,6 +22,7 @@ export function QuickRow({ name, state, detail, onPress }: Props) {
   return (
     <PressableScale
       onPress={onPress}
+      unstable_pressDelay={ROW_PRESS_DELAY_MS}
       accessibilityLabel={`${name}${state === 'cooked' ? ', cotto' : ''}${detail ? `, ${detail}` : ''}`}
       style={styles.row}
     >

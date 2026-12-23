@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { formatTotal, type Total } from '@/domain/diary';
 import { columns, radius, space, touch } from '@/theme/layout';
-import { curves, durations } from '@/theme/motion';
+import { durations, ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 import { Icon } from './Icon';
@@ -12,6 +12,7 @@ import { MealLegend, MealTotals } from './MealColumns';
 import { type PlannedItem, PlannedLine, PlannedRow } from './PlannedRow';
 import { PressableScale } from './PressableScale';
 import { TaraText } from './TaraText';
+import { useEntryLayout } from './useEntryLayout';
 
 // Azioni secondarie del pasto: icona piccola accanto al testo normale, tocco sempre da 44.
 const ACTION_ICON = 18;
@@ -62,18 +63,15 @@ export function MealSection({
   copy,
   onSave,
 }: Props) {
-  const { colors, reduceMotion } = useTheme();
-  // "voce": la riga nuova compare e le altre si spostano; con il movimento ridotto solo
-  // la dissolvenza.
-  const layout = reduceMotion
-    ? undefined
-    : LinearTransition.duration(durations.entry).easing(Easing.bezier(...curves.standard));
+  const { colors } = useTheme();
+  const layout = useEntryLayout();
 
   if (collapsed) {
     return (
       <Animated.View layout={layout}>
         <PressableScale
           onPress={onToggle}
+          unstable_pressDelay={ROW_PRESS_DELAY_MS}
           accessibilityLabel={`${name}, ${progress ?? ''}, ${formatTotal(kcal, 'kcal')} kcal`}
           accessibilityHint="Mostra gli alimenti del pasto"
           style={[
@@ -157,6 +155,7 @@ export function MealSection({
       {onToggle ? (
         <PressableScale
           onPress={onToggle}
+          unstable_pressDelay={ROW_PRESS_DELAY_MS}
           accessibilityHint="Nasconde gli alimenti del pasto"
           style={styles.header}
         >

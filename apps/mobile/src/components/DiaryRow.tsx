@@ -5,6 +5,7 @@ import { formatAmount } from '@/domain/format';
 import { type Amount, amountText, spokenAmount } from '@/domain/pieces';
 import { useFoodColumn } from '@/theme/AppearanceProvider';
 import { columns, space, touch } from '@/theme/layout';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 
 import { PressableScale } from './PressableScale';
 import { StateTag } from './StateTag';
@@ -52,6 +53,7 @@ export function DiaryRow({
   return (
     <PressableScale
       onPress={onPress}
+      unstable_pressDelay={ROW_PRESS_DELAY_MS}
       accessibilityLabel={spoken}
       accessibilityHint="Modifica o rimuove l’alimento"
       style={styles.row}

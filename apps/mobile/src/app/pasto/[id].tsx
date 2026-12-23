@@ -26,6 +26,7 @@ import { useSession } from '@/data/SessionProvider';
 import { SAVED_MEAL_TEXT, spokenItemName } from '@/domain/pantry';
 import { entryPieceRule, fullAmountText, spokenAmount } from '@/domain/pieces';
 import { space, touch } from '@/theme/layout';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 /**
@@ -251,6 +252,7 @@ export default function SavedMealScreen() {
                   <View key={item.id} style={[styles.item, { borderBottomColor: colors.border }]}>
                     <PressableScale
                       onPress={() => setEditing(item)}
+                      unstable_pressDelay={ROW_PRESS_DELAY_MS}
                       accessibilityLabel={`${spokenItemName(item)}, ${spokenAmount(item, item.unit)}. Modifica`}
                       style={styles.itemMain}
                     >

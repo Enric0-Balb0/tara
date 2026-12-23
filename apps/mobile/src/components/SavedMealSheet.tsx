@@ -12,7 +12,7 @@ import type { SavedMealItem } from '@/data/savedMealsStore';
 import { contentOf, savedMealContentLabel, spokenItemName } from '@/domain/pantry';
 import { type Amount, fullAmountText, spokenAmount } from '@/domain/pieces';
 import { radius, space, touch } from '@/theme/layout';
-import { curves, durations } from '@/theme/motion';
+import { curves, durations, ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 import { Button } from './Button';
@@ -123,6 +123,7 @@ export function SavedMealSheet({
               <PressableScale
                 key={item.id}
                 onPress={() => onEditItem(item)}
+                unstable_pressDelay={ROW_PRESS_DELAY_MS}
                 accessibilityLabel={`${spokenItemName(item)}, ${spokenAmount(amount, item.unit)}. Modifica`}
                 style={[styles.item, { borderBottomColor: colors.border }]}
               >
