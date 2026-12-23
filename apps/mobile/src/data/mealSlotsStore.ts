@@ -137,8 +137,8 @@ export async function addMealSlot(
   now: Date,
 ): Promise<MealSlot> {
   let added: MealSlot | undefined;
-  await db.withTransactionAsync(async () => {
-    added = await insertMealSlot(db, userId, name, expectedTime, now);
+  await db.withTransactionAsync(async (txn) => {
+    added = await insertMealSlot(txn, userId, name, expectedTime, now);
   });
   if (added === undefined) throw new Error('Pasto non aggiunto');
   return added;
@@ -187,9 +187,9 @@ export async function setMealSlotTime(
   now: Date,
 ): Promise<void> {
   const time = checkTime(expectedTime);
-  await db.withTransactionAsync(async () => {
-    await update(db, userId, id, 'expected_time', time, now);
-    if (time !== null) await settleByTime(db, userId, id, now);
+  await db.withTransactionAsync(async (txn) => {
+    await update(txn, userId, id, 'expected_time', time, now);
+    if (time !== null) await settleByTime(txn, userId, id, now);
   });
 }
 
@@ -377,6 +377,6 @@ export async function restoreMealSlot(
       id,
       userId,
     );
-    await settleByTime(db, userId, id, now);
+    await settleByTime(txn, userId, id, now);
   });
 }
