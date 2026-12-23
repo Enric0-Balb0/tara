@@ -32,6 +32,7 @@ import {
   setDayType,
   setTarget,
   targetOn,
+  writeDayType,
 } from './targetsStore';
 import { trainingAndRest } from './testing/dayTypes';
 import { openTestDatabase } from './testing/nodeDatabase';
@@ -250,7 +251,7 @@ describe('le regole di Oggi', () => {
       for (const [index, date] of dates.entries()) {
         // Un giorno su sette senza tipo assegnato, uno su nove senza voci.
         if (index % 7 !== 0) {
-          await setDayType(txn, USER, date, index % 3 === 0 ? high.id : training.id, NOW);
+          await writeDayType(txn, USER, date, index % 3 === 0 ? high.id : training.id, NOW);
         }
         if (index % 9 !== 0) {
           for (let n = 0; n < entriesPerDay; n++) {

@@ -171,8 +171,11 @@ export async function renameMealSlot(
   now: Date,
 ): Promise<void> {
   const clean = cleanName(name);
-  await assertFreeName(db, userId, clean, id);
-  await update(db, userId, id, 'name', clean, now);
+  // Insieme: tra il controllo e la scrittura un pull può portare un pasto con questo nome.
+  await db.withTransactionAsync(async (txn) => {
+    await assertFreeName(txn, userId, clean, id);
+    await update(txn, userId, id, 'name', clean, now);
+  });
 }
 
 /**

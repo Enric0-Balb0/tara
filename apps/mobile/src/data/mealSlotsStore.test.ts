@@ -26,6 +26,7 @@ import type { SqlDatabase } from './sql';
 import { deleteDayType } from './targetsStore';
 import { trainingAndRest } from './testing/dayTypes';
 import { openTestDatabase } from './testing/nodeDatabase';
+import { pullAfterRead } from './testing/pullAfterRead';
 import { markRestored } from './testing/restored';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';
@@ -522,5 +523,50 @@ describe('vincolo meal_slot_name_once', () => {
       code: 'duplicate',
       message: 'Esiste già un pasto attivo con questo nome. Rinominalo prima di ripristinare questo.',
     });
+  });
+});
+
+describe('un pull porta un pasto con lo stesso nome tra il controllo e la scrittura', () => {
+  const race = () =>
+    pullAfterRead(db, {
+      read: 'SELECT id, name FROM meal_slot',
+      userId: USER,
+      rows: [
+        {
+          table: 'meal_slot',
+          row: {
+            id: '0195f1a2-0000-7000-8000-0000000000cc',
+            user_id: USER,
+            name: 'Merenda notturna',
+            position: 9,
+            expected_time: null,
+            updated_at: new Date(NOW.getTime() - 600_000).toISOString(),
+            deleted_at: null,
+            archived_at: null,
+          },
+        },
+      ],
+      now: NOW,
+    });
+  const names = async () => (await ensureMealSlots(db, USER, NOW)).map((slot) => slot.name);
+
+  it('addMealSlot riesce, e quello arrivato prende un altro nome', async () => {
+    await ensureMealSlots(db, USER, NOW);
+    const { db: racing, pulled } = race();
+    const added = await addMealSlot(racing, USER, 'Merenda notturna', null, NOW);
+    await pulled;
+    expect(added.position).toBe(5);
+    expect(await names()).toEqual(
+      expect.arrayContaining(['Merenda notturna', 'Merenda notturna (2)']),
+    );
+  });
+
+  it('renameMealSlot riesce, e quello arrivato prende un altro nome', async () => {
+    const [first] = await ensureMealSlots(db, USER, NOW);
+    const { db: racing, pulled } = race();
+    await renameMealSlot(racing, USER, first!.id, 'Merenda notturna', NOW);
+    await pulled;
+    expect((await names())[0]).toBe('Merenda notturna');
+    expect(await names()).toContain('Merenda notturna (2)');
   });
 });
