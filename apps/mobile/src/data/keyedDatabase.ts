@@ -3,8 +3,8 @@
  * `withExclusiveTransactionAsync` di expo-sqlite apre una connessione nativa nuova e non le
  * passa nessuna chiave: sul database cifrato fallirebbe. Qui la connessione nuova la apre
  * chi chiama (`openConnection`) e riceve `PRAGMA key` come prima istruzione. Anche le
- * transazioni normali passano da qui, in coda con quelle esclusive (`transactions.ts`). Il resto
- * va al database principale così com'è.
+ * transazioni normali e le scritture singole passano da qui, in coda con quelle esclusive
+ * (`transactions.ts`). Le letture vanno al database principale così come sono.
  *
  * Solo tipi strutturali: il modulo non importa expo-sqlite, così gira anche nei test in Node.
  */
@@ -35,14 +35,13 @@ export interface KeyedDatabaseOptions {
 /** Lo stesso `busy_timeout` della connessione principale (`schema.ts`). */
 const BUSY_TIMEOUT_PRAGMA = 'PRAGMA busy_timeout = 5000';
 
-/** Dentro una transazione esclusiva SQLite non apre un'altra transazione. */
+/** Dentro una transazione SQLite non ne apre un'altra. */
 function nestedTransaction(): Promise<never> {
-  return Promise.reject(
-    new Error('Transazione dentro una transazione esclusiva: non supportata da SQLite.'),
-  );
+  return Promise.reject(new Error('Transazione dentro una transazione: non supportata da SQLite.'));
 }
 
-function transactionView(conn: KeyedConnection): SqlDatabase {
+/** Il `txn` di un compito: va dritto alla connessione, senza passare dalla coda. */
+function transactionView(conn: KeyedSource): SqlDatabase {
   return {
     execAsync: (source) => conn.execAsync(source),
     runAsync: (source, ...params) => conn.runAsync(source, ...params),
@@ -59,21 +58,23 @@ function transactionView(conn: KeyedConnection): SqlDatabase {
  * (connessione nuova, quindi foreign_keys spento: vedi `sql.ts`): chiave, `busy_timeout`, poi
  * `runTransaction`. La connessione si chiude sempre.
  *
- * Tutte le transazioni, normali ed esclusive, stanno in una coda sola: ne è aperta una alla
- * volta. Aspettare in coda e non dentro SQLite lascia libera la connessione principale: mentre
- * si salva il catalogo le schermate leggono, anche se un salvataggio è in attesa. La coda vale
- * per questo oggetto, quindi per ogni database se ne usa uno solo alla volta.
+ * Tutte le scritture, singole o in una transazione normale o esclusiva, stanno in una coda sola:
+ * una alla volta, nell'ordine in cui sono chieste. Aspettare in coda e non dentro SQLite lascia
+ * libera la connessione principale (mentre si salva il catalogo le schermate leggono, anche se un
+ * salvataggio è in attesa) e non ha il limite di `busy_timeout`. La coda vale per questo oggetto,
+ * quindi per ogni database se ne usa uno solo alla volta.
  */
 export function keyedDatabase(db: KeyedSource, options: KeyedDatabaseOptions): SqlDatabase {
   const { keyPragma, openConnection } = options;
   const inQueue = taskQueue();
   return {
-    execAsync: (source) => db.execAsync(source),
-    runAsync: (source, ...params) => db.runAsync(source, ...params),
+    execAsync: (source) => inQueue(() => db.execAsync(source)),
+    runAsync: (source, ...params) => inQueue(() => db.runAsync(source, ...params)),
     getAllAsync: (source, ...params) => db.getAllAsync(source, ...params),
     getFirstAsync: (source, ...params) => db.getFirstAsync(source, ...params),
     getFirstSync: (source, ...params) => db.getFirstSync(source, ...params),
-    withTransactionAsync: (task) => inQueue(() => runTransaction(db, task)),
+    withTransactionAsync: (task) =>
+      inQueue(() => runTransaction(db, () => task(transactionView(db)))),
     withExclusiveTransactionAsync: (task) =>
       inQueue(async () => {
         const conn = await openConnection();

@@ -67,13 +67,23 @@ export async function runSignOut(options: {
    * corso e non ne fa partire altri, così nessuna sua scrittura arriva dopo la pulizia.
    */
   exclusive?: Exclusive;
+  /**
+   * Con la pulizia, pulizia e uscita girano anche qui dentro, dopo l'attesa di `exclusive`: le
+   * scritture personali chieste nel frattempo sono rifiutate (`WriteGate.closeWhile`).
+   */
+  refuseWrites?: Exclusive;
 }): Promise<void> {
-  const { wipe, userId, exclusive } = options;
-  if (wipe && userId !== null && exclusive) return exclusive(() => signOutNow(options));
-  return signOutNow(options);
+  const { wipe, userId, exclusive = runNow, refuseWrites = runNow } = options;
+  if (!wipe || userId === null) return signOutNow(options);
+  return exclusive(() => refuseWrites(() => signOutNow(options)));
 }
 
-/** Chi esegue un compito senza giri di sincronizzazione in corso (`SyncScheduler.exclusive`). */
+const runNow: Exclusive = (task) => task();
+
+/**
+ * Chi esegue un compito tenendo fermo qualcos'altro: i giri di sincronizzazione
+ * (`SyncScheduler.exclusive`) o le scritture personali (`WriteGate.closeWhile`).
+ */
 export type Exclusive = <T>(task: () => Promise<T>) => Promise<T>;
 
 async function signOutNow(options: {

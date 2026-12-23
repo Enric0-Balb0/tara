@@ -608,8 +608,8 @@ export async function initDatabase(
     }
     await db.getFirstAsync('SELECT count(*) FROM sqlite_master');
   }
-  // busy_timeout: il download del catalogo tiene il database in una transazione esclusiva
-  // per qualche secondo; chi scrive nel frattempo aspetta invece di fallire (SQLITE_BUSY).
+  // Le scritture dell'app si aspettano già in coda (`keyedDatabase.ts`). busy_timeout serve per chi
+  // non passa dalla coda, un'altra connessione allo stesso file: aspetta invece di fallire (SQLITE_BUSY).
   await db.execAsync(
     'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;',
   );

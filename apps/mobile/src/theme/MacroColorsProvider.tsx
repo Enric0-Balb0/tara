@@ -5,6 +5,7 @@ import { useDatabase } from '@/data/DatabaseProvider';
 import { macroColorChoice, setMacroColorChoice } from '@/data/macroColorsStore';
 import { useSession } from '@/data/SessionProvider';
 import { useSync } from '@/data/SyncProvider';
+import { WritesClosedError } from '@/data/writeGate';
 
 import type { MacroToken } from './colors';
 import type { MacroColorChoice } from './macroColors';
@@ -42,6 +43,8 @@ export function MacroColorsProvider({ children }: { children: ReactNode }) {
           console.error('Colori dei macro non letti', error);
           return;
         }
+        // Un colore ancora in coda mentre si cancella tutto: non c'è niente da riprovare.
+        if (error instanceof WritesClosedError) return;
         console.error('Colori dei macro non salvati', error);
         Alert.alert('Colore non salvato', 'Il telefono non è riuscito a salvarlo. Riprova.');
       },

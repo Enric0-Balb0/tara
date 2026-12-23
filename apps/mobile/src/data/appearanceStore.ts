@@ -66,8 +66,8 @@ type FlatChange = Readonly<
  * questa versione non conosce, scritti da una più nuova su un altro telefono, restano; un valore
  * illeggibile si sostituisce.
  *
- * È una sola istruzione, senza leggere prima: così aspetta chi sta scrivendo (`busy_timeout`)
- * invece di fallire subito, e il ripristino non può finire tra la lettura e la scrittura. La riga
+ * È una sola istruzione, senza leggere prima: così il ripristino non può finire tra la lettura e
+ * la scrittura. La riga
  * si scrive intera e vince la più recente: prima del primo ripristino quella vera può essere
  * ancora sul server, quindi si tiene l'istante che c'è, o il più vecchio possibile
  * (`IMPLICIT_AT`), e se arriva quella del server vince lei.

@@ -139,8 +139,8 @@ export async function moveMealSlot(
   direction: 'up' | 'down',
   now: Date,
 ): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    const slots = await db.getAllAsync<{ id: string; position: number }>(
+  await db.withTransactionAsync(async (txn) => {
+    const slots = await txn.getAllAsync<{ id: string; position: number }>(
       `SELECT id, position FROM meal_slot
        WHERE user_id = ? AND deleted_at IS NULL AND archived_at IS NULL ORDER BY position, id`,
       userId,
@@ -161,7 +161,7 @@ export async function moveMealSlot(
       [second.id, low],
       [first.id, high],
     ] as const) {
-      await db.runAsync(
+      await txn.runAsync(
         'UPDATE meal_slot SET position = ?, updated_at = ? WHERE id = ? AND user_id = ?',
         position,
         stamp,
@@ -182,8 +182,8 @@ export async function deleteMealSlot(
   id: string,
   now: Date,
 ): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    const counts = await db.getFirstAsync<{ mine: number; others: number; used: number }>(
+  await db.withTransactionAsync(async (txn) => {
+    const counts = await txn.getFirstAsync<{ mine: number; others: number; used: number }>(
       `SELECT
          (SELECT count(*) FROM meal_slot WHERE id = ? AND user_id = ? AND deleted_at IS NULL) AS mine,
          (SELECT count(*) FROM meal_slot
@@ -213,7 +213,7 @@ export async function deleteMealSlot(
     if (counts.others === 0) {
       throw new MealSlotError('last', 'Deve restare almeno un pasto.');
     }
-    await db.runAsync(
+    await txn.runAsync(
       'UPDATE meal_slot SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
       now.toISOString(),
       now.toISOString(),
@@ -249,7 +249,7 @@ export async function archiveMealSlot(
   id: string,
   now: Date,
 ): Promise<void> {
-  await db.withTransactionAsync(() => setAsideMealSlot(db, userId, id, now));
+  await db.withTransactionAsync((txn) => setAsideMealSlot(txn, userId, id, now));
 }
 
 /** Come `archiveMealSlot`, dentro la transazione di chi la chiama. */
@@ -290,8 +290,8 @@ export async function restoreMealSlot(
   id: string,
   now: Date,
 ): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    const slot = await db.getFirstAsync<{ name: string }>(
+  await db.withTransactionAsync(async (txn) => {
+    const slot = await txn.getFirstAsync<{ name: string }>(
       `SELECT name FROM meal_slot
        WHERE id = ? AND user_id = ? AND deleted_at IS NULL AND archived_at IS NOT NULL`,
       id,
@@ -299,13 +299,13 @@ export async function restoreMealSlot(
     );
     if (slot === null) throw new MealSlotError('missing', 'Il pasto non è archiviato.');
     await assertFreeName(
-      db,
+      txn,
       userId,
       slot.name,
       id,
       'Esiste già un pasto attivo con questo nome: rinominalo, poi ripristina.',
     );
-    await db.runAsync(
+    await txn.runAsync(
       `UPDATE meal_slot SET archived_at = NULL, updated_at = ?,
          position = (SELECT coalesce(max(position), -1) + 1 FROM meal_slot
                      WHERE user_id = ? AND deleted_at IS NULL)

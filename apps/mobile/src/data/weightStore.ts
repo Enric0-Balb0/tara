@@ -16,7 +16,7 @@ export async function setWeight(
   kg: number,
   now: Date,
 ): Promise<void> {
-  await db.withTransactionAsync(() => writeWeight(db, userId, date, kg, now));
+  await db.withTransactionAsync((txn) => writeWeight(txn, userId, date, kg, now));
 }
 
 /** Come `setWeight`, dentro la transazione di chi la chiama. */

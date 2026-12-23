@@ -12,7 +12,7 @@ import { catalogInfo, replaceCatalog } from './catalogStore';
 import { keyPragma } from './dbKey';
 import { keyedDatabase, type KeyedConnection, type KeyedSource } from './keyedDatabase';
 import { initDatabase } from './schema';
-import type { SqlValue } from './sql';
+import type { SqlDatabase, SqlValue } from './sql';
 import { snapshotText } from './testing/snapshot';
 
 // Chiave finta a bassa entropia: valida per la forma, e gitleaks non la scambia per un segreto.
@@ -99,8 +99,8 @@ describe('keyedDatabase', () => {
     expect(await db.getAllAsync('A', 2)).toEqual([{ all: true }]);
     expect(await db.getFirstAsync('F', 3)).toEqual({ first: true });
     expect(db.getFirstSync('S', 4)).toEqual({ sync: true });
-    await db.withTransactionAsync(async () => {
-      await db.execAsync('IN');
+    await db.withTransactionAsync(async (txn) => {
+      await txn.execAsync('IN');
     });
     expect(log).toEqual([
       'exec E',
@@ -124,9 +124,9 @@ describe('keyedDatabase', () => {
     const conn = fakeConnection(log, (s) => failing && (s === broken || s === 'ROLLBACK'));
     const db = keyedDatabase(conn, { keyPragma: null, openConnection: async () => conn });
     let started = false;
-    const task = async () => {
+    const task = async (txn: SqlDatabase) => {
       started = true;
-      await db.execAsync('IN');
+      await txn.execAsync('IN');
     };
     await expect(db.withTransactionAsync(task)).rejects.toThrow(`fallita: ${broken}`);
     expect(log).toEqual(expected);
@@ -135,6 +135,96 @@ describe('keyedDatabase', () => {
     log.length = 0;
     await db.withTransactionAsync(task);
     expect(log).toEqual(['BEGIN IMMEDIATE', 'IN', 'COMMIT']);
+  });
+
+  it('nel compito di una transazione normale txn scrive e legge subito, sulla connessione principale', async () => {
+    const log: string[] = [];
+    const db = keyedDatabase(fakeSource(log), {
+      keyPragma: PRAGMA,
+      openConnection: async () => fakeConnection([]),
+    });
+    await db.withTransactionAsync(async (txn) => {
+      await txn.execAsync('E');
+      expect(await txn.runAsync('R', 1, null)).toEqual({ changes: 7 });
+      expect(await txn.getAllAsync('A', 2)).toEqual([{ all: true }]);
+      expect(await txn.getFirstAsync('F', 3)).toEqual({ first: true });
+      expect(txn.getFirstSync('S', 4)).toEqual({ sync: true });
+    });
+    expect(log).toEqual([
+      'exec BEGIN IMMEDIATE',
+      'exec E',
+      'run R [1,null]',
+      'all A [2]',
+      'first F [3]',
+      'sync S [4]',
+      'exec COMMIT',
+    ]);
+  });
+
+  it('una transazione aperta su txn è rifiutata invece di aspettare per sempre, e la coda va avanti', async () => {
+    const log: string[] = [];
+    const conn = fakeConnection(log);
+    const db = keyedDatabase(conn, {
+      keyPragma: null,
+      openConnection: async () => conn,
+    });
+    await expect(
+      db.withTransactionAsync((txn) => txn.withTransactionAsync(async () => {})),
+    ).rejects.toThrow(/dentro una transazione/);
+    await expect(
+      db.withTransactionAsync((txn) => txn.withExclusiveTransactionAsync(async () => {})),
+    ).rejects.toThrow(/dentro una transazione/);
+    log.length = 0;
+    await db.execAsync('DOPO');
+    expect(log).toEqual(['DOPO']);
+  });
+
+  it('runAsync ed execAsync aspettano la transazione aperta, nell’ordine in cui sono chiesti', async () => {
+    const log: string[] = [];
+    const db = keyedDatabase(fakeSource(log), {
+      keyPragma: null,
+      openConnection: async () => fakeConnection([]),
+    });
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const saving = db.withTransactionAsync(async (txn) => {
+      await released;
+      await txn.runAsync('IN');
+    });
+    const loose = [db.runAsync('R'), db.execAsync('E')];
+    const last = db.withTransactionAsync(async (txn) => void (await txn.runAsync('ULTIMA')));
+    // La transazione è aperta e le scritture sono in attesa: le letture non fanno la coda.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await db.getFirstAsync('F');
+    release();
+    await Promise.all([saving, ...loose, last]);
+    expect(log).toEqual([
+      'exec BEGIN IMMEDIATE',
+      'first F []',
+      'run IN []',
+      'exec COMMIT',
+      'run R []',
+      'exec E',
+      'exec BEGIN IMMEDIATE',
+      'run ULTIMA []',
+      'exec COMMIT',
+    ]);
+  });
+
+  it('una scrittura singola che fallisce dà il suo errore e non ferma le successive', async () => {
+    const log: string[] = [];
+    const conn = fakeConnection(log, (source) => source === 'ROTTA');
+    const db = keyedDatabase(conn, {
+      keyPragma: null,
+      openConnection: async () => conn,
+    });
+    const results = await Promise.allSettled([db.execAsync('ROTTA'), db.runAsync('BUONA')]);
+    expect(results).toEqual([
+      { status: 'rejected', reason: new Error('fallita: ROTTA') },
+      { status: 'fulfilled', value: { changes: 1 } },
+    ]);
   });
 
   it('la transazione esclusiva gira su una connessione nuova, con la chiave per prima e poi busy_timeout', async () => {

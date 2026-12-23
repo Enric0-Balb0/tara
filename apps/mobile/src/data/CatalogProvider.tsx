@@ -14,7 +14,7 @@ import type { CatalogProgress } from '@/domain/searchStatus';
 
 import { type CatalogInfo, catalogInfo, clearCatalog } from './catalogStore';
 import { type SyncResult, syncCatalog } from './catalogSync';
-import { useDatabase } from './DatabaseProvider';
+import { useWriteGate } from './DatabaseProvider';
 
 interface CatalogState {
   info: CatalogInfo | null;
@@ -32,7 +32,8 @@ const CatalogContext = createContext<CatalogState | null>(null);
 
 /** All'avvio controlla il catalogo con il server; nel frattempo l'app usa quello che ha. */
 export function CatalogProvider({ children }: { children: ReactNode }) {
-  const db = useDatabase();
+  // Senza cancello: il catalogo non è personale e si salva anche durante la pulizia.
+  const { direct: db } = useWriteGate();
   const [info, setInfo] = useState<CatalogInfo | null>(null);
   const [last, setLast] = useState<SyncResult | null>(null);
   const [syncing, setSyncing] = useState(true);

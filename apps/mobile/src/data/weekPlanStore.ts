@@ -52,17 +52,17 @@ async function change(
   now: Date,
   next: (view: WeekPlanView) => WeekDays | null,
 ): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    const view = await weekPlan(db, userId, now);
+  await db.withTransactionAsync(async (txn) => {
+    const view = await weekPlan(txn, userId, now);
     if (view.days.length === 0) return;
     const date = toLocalDate(now);
-    const plan = await readWeekPlan(db, userId);
+    const plan = await readWeekPlan(txn, userId);
     const changed = changeWeek(plan, date, next(view));
     if (JSON.stringify(changed) === JSON.stringify(plan)) return;
     // Un giorno già iniziato tiene il suo tipo: di solito l'ha già fissato Oggi, ma le voci
     // possono essere appena arrivate da un altro telefono.
-    if (await hasEntries(db, userId, date)) await keepDayType(db, userId, date, now);
-    await writeWeekPlan(db, userId, changed, now);
+    if (await hasEntries(txn, userId, date)) await keepDayType(txn, userId, date, now);
+    await writeWeekPlan(txn, userId, changed, now);
   });
 }
 

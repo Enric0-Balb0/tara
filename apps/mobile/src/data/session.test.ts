@@ -132,6 +132,32 @@ describe('runSignOut', () => {
     expect(plain.calls).toEqual(['clearFiles', 'signOut']);
   });
 
+  it('rifiuta le scritture solo quando la sincronizzazione è ferma, e solo con wipe', async () => {
+    const s = steps();
+    const around =
+      (name: string) =>
+      async <T,>(task: () => Promise<T>) => {
+        s.calls.push(`${name} start`);
+        const result = await task();
+        s.calls.push(`${name} end`);
+        return result;
+      };
+    const guards = { exclusive: around('sync'), refuseWrites: around('writes') };
+    await runSignOut({ wipe: true, userId: 'u-1', ...guards, ...s });
+    expect(s.calls).toEqual([
+      'sync start',
+      'writes start',
+      'wipe u-1',
+      'clearFiles',
+      'signOut',
+      'writes end',
+      'sync end',
+    ]);
+    s.calls.length = 0;
+    await runSignOut({ wipe: false, userId: 'u-1', ...guards, ...s });
+    expect(s.calls).toEqual(['clearFiles', 'signOut']);
+  });
+
   it('senza wipe, o senza utente, toglie i file condivisi ed esce', async () => {
     const a = steps();
     await runSignOut({ wipe: false, userId: 'u-1', ...a });

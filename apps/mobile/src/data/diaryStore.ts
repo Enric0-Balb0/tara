@@ -86,8 +86,7 @@ export async function ensureMealSlots(
   if (existing.length > 0) return existing;
   if (!(await defaultsAllowed(db, userId))) return [];
   // Una sola istruzione, atomica da sola: se due schermate li chiedono insieme, la seconda
-  // trova già i pasti e non ne aggiunge altri. Niente transazione esclusiva, che durante il
-  // download del catalogo troverebbe il database occupato.
+  // trova già i pasti e non ne aggiunge altri. Una transazione non serve.
   const rows = DEFAULT_MEAL_SLOTS.map((slot, position) => [
     newId(now.getTime()),
     userId,

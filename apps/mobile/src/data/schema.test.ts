@@ -203,7 +203,7 @@ function recordingDatabase(cipherVersion: string | null = null) {
       },
       withExclusiveTransactionAsync: (task) =>
         target.withExclusiveTransactionAsync((txn) => task(record(txn))),
-      withTransactionAsync: (task) => target.withTransactionAsync(task),
+      withTransactionAsync: (task) => target.withTransactionAsync((txn) => task(record(txn))),
     };
   }
   const inner = openTestDatabase();

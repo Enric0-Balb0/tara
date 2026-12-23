@@ -78,8 +78,22 @@ beforeEach(async () => {
   rest = types[1]!;
 });
 
-const log = (date: string, item: EntryFood, quantity: number, now = NOW, slot = slots[0]!) =>
-  addEntry(db, { userId: USER, date, mealSlotId: slot.id, food: item, quantity, now });
+const log = (
+  date: string,
+  item: EntryFood,
+  quantity: number,
+  now = NOW,
+  slot = slots[0]!,
+  conn = db,
+) =>
+  addEntry(conn, {
+    userId: USER,
+    date,
+    mealSlotId: slot.id,
+    food: item,
+    quantity,
+    now,
+  });
 
 const read = (today = TODAY, user = USER) => achievementDates(db, user, today);
 
@@ -232,19 +246,19 @@ describe('le regole di Oggi', () => {
     await setWaterTarget(db, USER, training.id, 3000, NOW);
     await setWaterTarget(db, USER, high.id, 2500, NOW);
     const dates = dayRange(START, 354);
-    await db.withTransactionAsync(async () => {
+    await db.withTransactionAsync(async (txn) => {
       for (const [index, date] of dates.entries()) {
         // Un giorno su sette senza tipo assegnato, uno su nove senza voci.
         if (index % 7 !== 0) {
-          await setDayType(db, USER, date, index % 3 === 0 ? high.id : training.id, NOW);
+          await setDayType(txn, USER, date, index % 3 === 0 ? high.id : training.id, NOW);
         }
         if (index % 9 !== 0) {
           for (let n = 0; n < entriesPerDay; n++) {
             const amount = (140 + ((index * 37) % 120)) / entriesPerDay;
-            await log(date, item, amount, NOW, slots[n % slots.length]);
+            await log(date, item, amount, NOW, slots[n % slots.length], txn);
           }
         }
-        await addWater(db, USER, date, 2000 + ((index * 250) % 1500), NOW);
+        await addWater(txn, USER, date, 2000 + ((index * 250) % 1500), NOW);
       }
     });
     return dates;
