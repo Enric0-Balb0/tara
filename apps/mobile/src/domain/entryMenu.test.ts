@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { copiedInto, steppedText, stepSpoken, stepText } from './entryMenu';
+import { copiedInto, planCopies, steppedText, stepSpoken, stepText } from './entryMenu';
 
 const grams = (quantity: number) => ({ quantity, pieces: null });
 const eggs = (count: number) => ({ quantity: count * 60, pieces: { count, name: 'uovo' } });
@@ -42,5 +42,34 @@ describe('i pasti in cui la voce è già stata copiata', () => {
 
   it('valgono solo le copie della voce aperta', () => {
     expect(copiedInto([copy('copia', 'cena', 'altra')], 'voce', entries)).toEqual(new Set());
+  });
+});
+
+describe('dove un alimento c’è già nel piano', () => {
+  const spot = (dayTypeId: string, mealSlotId: string, foodId = 'albume') => ({
+    foodId,
+    dayTypeId,
+    mealSlotId,
+  });
+  const item = spot('allenamento', 'pranzo');
+
+  it('segna i pasti dello stesso tipo e i tipi che lo hanno nello stesso pasto', () => {
+    const { meals, types } = planCopies(item, [
+      item,
+      spot('allenamento', 'cena'),
+      spot('riposo', 'pranzo'),
+    ]);
+    expect(meals).toEqual(new Set(['pranzo', 'cena']));
+    expect(types).toEqual(new Set(['allenamento', 'riposo']));
+  });
+
+  it('non conta un altro alimento, né un altro pasto di un altro tipo', () => {
+    const { meals, types } = planCopies(item, [
+      spot('allenamento', 'cena', 'riso'),
+      spot('riposo', 'pranzo', 'riso'),
+      spot('riposo', 'cena'),
+    ]);
+    expect(meals).toEqual(new Set());
+    expect(types).toEqual(new Set());
   });
 });

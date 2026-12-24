@@ -1,7 +1,8 @@
 # Piano alimentare (RF-130; serve il backend per il primo download): nel Piano accendo "Alimenti
 # nel piano", aggiungo 300 g di albume a Pranzo, lo ritrovo nel piano con i valori e il totale,
-# poi lo porto a 250 g. Spento l'interruttore l'albume sparisce dal Piano ma resta salvato:
-# riacceso, torna. Le voci previste in Oggi sono nel flusso previste.yaml.
+# poi dal suo menù lo porto a 250 g e lo copio a Cena e in un altro tipo di giornata, da cui lo
+# rimuovo. Spento l'interruttore l'albume sparisce dal Piano ma resta salvato: riacceso, torna. Le
+# voci previste in Oggi sono nel flusso previste.yaml.
 appId: com.enricobalbo.tara
 name: Piano alimentare
 tags:
@@ -57,9 +58,9 @@ tags:
     direction: UP
 - takeScreenshot: screenshots/piano-albume
 
-# Un tocco sulla voce del piano: si cambiano i grammi.
+# Dal menù della voce, "Altra quantità": si cambiano i grammi.
 - runFlow:
-    file: subflows/tocca.yaml
+    file: subflows/modifica-voce.yaml
     env:
       ELEMENTO: "Albume d'uovo, 300 grammi, 144 kcal, 32,7 grammi di proteine"
 - tapOn:
@@ -79,11 +80,147 @@ tags:
     visible: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"
     timeout: 10000
 
+# Dal foglio si torna al menù. Con un tipo di giornata solo "Copia" propone solo gli altri pasti.
+- extendedWaitUntil:
+    visible: Copia in un altro pasto
+    timeout: 5000
+- tapOn:
+    text: Copia in un altro pasto
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Copia in Cena
+    timeout: 5000
+- assertNotVisible: Copia in Pranzo
+- assertNotVisible: Tipi di giornata
+
+# Con un secondo tipo l'albume si copia a Cena e nell'altro tipo; il menù resta aperto con le spunte.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi tipo di giornata
+- scrollUntilVisible:
+    element:
+      id: tipo-1-nome
+    direction: UP
+    centerElement: true
+- scrollUntilVisible:
+    element: Ogni giorno
+    direction: UP
+- tapOn: Ogni giorno
+- extendedWaitUntil:
+    visible:
+      text: Ogni giorno
+      checked: true
+    timeout: 10000
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"
+- extendedWaitUntil:
+    visible: Copia in un altro pasto o tipo di giornata
+    timeout: 5000
+- tapOn:
+    text: Copia in un altro pasto o tipo di giornata
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Copia in Nuovo tipo, Pranzo
+    timeout: 5000
+- assertVisible: Tipi di giornata
+- tapOn:
+    text: Copia in Cena
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Già in Cena
+    timeout: 5000
+- tapOn:
+    text: Copia in Nuovo tipo, Pranzo
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Già in Nuovo tipo, Pranzo
+    timeout: 5000
+- assertVisible: Già in Cena
+- takeScreenshot: screenshots/piano-copia
+
+# Con il menù ancora aperto accendo i giorni della settimana: entrano sette righe, ma l'interruttore
+# resta sullo schermo (nessuno scorrimento prima della verifica) e il menù si chiude.
+- scrollUntilVisible:
+    element:
+      id: giorni-della-settimana
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: giorni-della-settimana
+- extendedWaitUntil:
+    visible:
+      id: giorni-della-settimana
+      checked: true
+    timeout: 5000
+- tapOn:
+    id: giorni-della-settimana
+- extendedWaitUntil:
+    visible:
+      id: giorni-della-settimana
+      checked: false
+    timeout: 5000
+
+# L'albume è anche a Cena, l'ultimo pasto: vedi.yaml non fa in tempo ad arrivarci.
+- scrollUntilVisible:
+    element: 'Aggiungi al piano: Cena'
+    direction: DOWN
+- assertNotVisible: Già in Cena
+- assertVisible:
+    text: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"
+    below: 'Cena, .*'
+
+# Nell'altro tipo c'è, e da lì risulta già in "Ogni giorno"; tolto lì, in "Ogni giorno" resta.
+- scrollUntilVisible:
+    element: Nuovo tipo
+    direction: UP
+- tapOn: Nuovo tipo
+- extendedWaitUntil:
+    visible:
+      text: Nuovo tipo
+      checked: true
+    timeout: 10000
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"
+- extendedWaitUntil:
+    visible: Copia in un altro pasto o tipo di giornata
+    timeout: 5000
+- tapOn:
+    text: Copia in un altro pasto o tipo di giornata
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Già in Ogni giorno, Pranzo
+    timeout: 5000
+- assertVisible: Copia in Cena
+- back
+- extendedWaitUntil:
+    visible: Rimuovi alimento
+    timeout: 5000
+- tapOn:
+    text: Rimuovi alimento
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    notVisible: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"
+    timeout: 5000
+- scrollUntilVisible:
+    element: Ogni giorno
+    direction: UP
+- tapOn: Ogni giorno
+- extendedWaitUntil:
+    visible:
+      text: Ogni giorno
+      checked: true
+    timeout: 10000
+
 # Spento, il Piano ha solo target e pasti, e dice che gli alimenti restano salvati.
 - scrollUntilVisible:
     element:
       id: alimenti-nel-piano
-    direction: UP
+    direction: DOWN
     centerElement: true
 - assertVisible: Gli alimenti restano salvati anche se l’opzione è disattivata.
 - tapOn:

@@ -1,11 +1,28 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  type ComponentRef,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  AccessibilityInfo,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { DayGoals } from '@/components/DayGoals';
 import { DayTypeCard } from '@/components/DayTypeCard';
 import { WaterIncrements } from '@/components/WaterIncrements';
 import { DiaryRow } from '@/components/DiaryRow';
+import { EntryMenu } from '@/components/EntryMenu';
 import { GramSheet } from '@/components/GramSheet';
 import { Icon } from '@/components/Icon';
 import { PlanFoodsCard } from '@/components/PlanFoodsCard';
@@ -15,11 +32,18 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Segmented } from '@/components/Segmented';
 import { TaraText } from '@/components/TaraText';
 import { usePieceRules } from '@/components/usePieceRules';
+import { useRowMenu } from '@/components/useRowMenu';
 import { WeekDaysCard } from '@/components/WeekDaysCard';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { ensureMealSlots, type MealSlot } from '@/data/diaryStore';
 import { type PlanFoods, planFoods, setPlanFoods } from '@/data/planFoodsStore';
-import { deletePlanItem, type PlanItem, planFor, updatePlanQuantity } from '@/data/planStore';
+import {
+  copyPlanItem,
+  deletePlanItem,
+  type PlanItem,
+  planFor,
+  updatePlanQuantity,
+} from '@/data/planStore';
 import { useSession } from '@/data/SessionProvider';
 import { useSync } from '@/data/SyncProvider';
 import {
@@ -40,9 +64,13 @@ import {
   NO_TARGET,
 } from '@/domain/dayTypeForm';
 import { entryAmount, isRecipeSnapshot, toLocalDate, totals } from '@/domain/diary';
-import { entryPieceRule } from '@/domain/pieces';
+import { createEditQueue } from '@/domain/editQueue';
+import { planCopies, type PlanSpot, steppedText } from '@/domain/entryMenu';
+import { type Amount, amountSteps, entryPieceRule, type PieceWeight } from '@/domain/pieces';
 import { deleteDayTypeText } from '@/domain/weekPlan';
+import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
+import { STEP_REREAD_MS } from '@/theme/motion';
 import { useFoodColumn } from '@/theme/AppearanceProvider';
 import { useTheme } from '@/theme/useTheme';
 
@@ -62,8 +90,8 @@ interface Loaded {
  * Piano (RF-40, RF-50, RF-53, RF-130, RF-164), come in docs/design.md: i target del tipo di
  * giornata scelto (uno solo per chi comincia), con più tipi i giorni della settimana, i pasti, e
  * solo se l'utente lo accende gli alimenti di ogni pasto, con il loro totale contro i target. Un
- * target cambiato vale da oggi: i giorni passati restano confrontati con il loro. In Oggi gli
- * alimenti del piano sono voci previste.
+ * target cambiato vale da oggi: i giorni passati restano confrontati con il loro. Un tocco su un
+ * alimento ne apre il menù; in Oggi gli alimenti del piano sono voci previste.
  */
 export default function PlanScreen() {
   const db = useDatabase();
@@ -76,6 +104,22 @@ export default function PlanScreen() {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   // In un ref per load: come dipendenza farebbe rileggere tutto a ogni cambio di tipo.
   const selected = useRef<string | undefined>(undefined);
+  const list = useRef<ScrollViewInstance>(null);
+  const rowMenu = useRowMenu(list);
+  // Qui le righe vanno a posto senza scorrere, e il menù con loro.
+  const entryMenu = { ...rowMenu, still: true };
+  // Gli alimenti di adesso, anche tra un tocco e il disegno dopo, come in Oggi.
+  const shownPlan = useRef<PlanItem[]>([]);
+  useLayoutEffect(() => {
+    shownPlan.current = loaded?.plan ?? [];
+  }, [loaded]);
+  // Le modifiche agli alimenti, in fila: la schermata le mostra subito e si rilegge alla fine.
+  const [edits] = useState(createEditQueue);
+  // Nel menù di una voce: quanto pesa un pezzo, fermo come in Oggi; le copie fatte; gli alimenti
+  // degli altri tipi di giornata, letti aprendo "Copia".
+  const [pieceWeight, setPieceWeight] = useState<PieceWeight | null>(null);
+  const [copies, setCopies] = useState<readonly PlanSpot[]>([]);
+  const [otherPlans, setOtherPlans] = useState<readonly PlanItem[] | null>(null);
   const [editing, setEditing] = useState<PlanItem | null>(null);
   // Ciò che si è scritto nelle schede e non ancora salvato, per tipo: resta quando la schermata
   // si rilegge o si passa a un altro tipo.
@@ -105,6 +149,8 @@ export default function PlanScreen() {
       // Subito: se una sincronizzazione fa rileggere tutto prima della fine, la scelta resta.
       if (wanted !== undefined) selected.current = wanted;
       const today = toLocalDate(new Date());
+      // Una lettura a cavallo di una modifica non vale: la fila rilegge quando ha finito.
+      const valid = edits.reading();
       try {
         const [types, slots, foods] = await Promise.all([
           ensureDayTypes(db, userId, new Date()),
@@ -121,7 +167,7 @@ export default function PlanScreen() {
         const week = await weekPlan(db, userId, new Date());
         const chosen = types.find((type) => type.id === selected.current) ?? types[0];
         const plan = chosen && foods.enabled ? await planFor(db, userId, chosen.id) : [];
-        if (request !== latest.current) return false;
+        if (request !== latest.current || !valid()) return false;
         setLoaded({ types, targets, waters, increments, week, slots, foods, plan });
         selected.current = chosen?.id;
         setSelectedId(chosen?.id);
@@ -131,7 +177,7 @@ export default function PlanScreen() {
         return false;
       }
     },
-    [db, userId],
+    [db, userId, edits],
   );
 
   useFocusEffect(
@@ -194,6 +240,8 @@ export default function PlanScreen() {
   /** Mostra subito la modifica, la salva e rilegge: se non riesce torna com'era. */
   function changeWeek(shown: Partial<WeekPlanView>, write: (owner: string) => Promise<void>) {
     if (userId === undefined) return;
+    // Dopo una copia il menù resta fermo: con i giorni che entrano sopra la lista salterebbe.
+    rowMenu.close();
     setWeekChanged(true);
     setLoaded((current) => current && { ...current, week: { ...current.week, ...shown } });
     weekWrites.current = weekWrites.current.then(async () => {
@@ -255,18 +303,111 @@ export default function PlanScreen() {
     }
   }
 
-  // Il foglio si chiude solo a scrittura riuscita; se non riesce lo dice e resta aperto.
-  async function write(change: (owner: string) => Promise<void>) {
+  /** Una modifica agli alimenti, in fila; falso se non è riuscita, e allora un avviso lo dice. */
+  async function edit(
+    write: (owner: string) => Promise<void>,
+    { failure = 'Impossibile salvare la modifica', settleMs = 0 } = {},
+  ): Promise<boolean> {
+    if (userId === undefined) return false;
+    return edits.add({
+      write: () => write(userId),
+      failed: (error) => {
+        console.error('Piano non salvato', error);
+        Alert.alert(failure, 'Riprova.');
+      },
+      reread: async () => {
+        await load();
+      },
+      settleMs,
+    });
+  }
+
+  function showPlan(plan: PlanItem[]) {
+    shownPlan.current = plan;
+    setLoaded((current) => current && { ...current, plan });
+  }
+
+  const showAmount = (id: string, amount: Amount) =>
+    showPlan(shownPlan.current.map((item) => (item.id === id ? { ...item, ...amount } : item)));
+
+  // Dal foglio, che si chiude solo a scrittura riuscita; sotto c'è ancora il menù.
+  function saveQuantity(id: string, amount: Amount, weight: PieceWeight | null) {
+    return edit(async (owner) => {
+      await updatePlanQuantity(db, owner, id, amount, new Date());
+      setEditing(null);
+      showAmount(id, amount);
+      setPieceWeight(weight);
+    });
+  }
+
+  function removeItem(id: string) {
+    return edit(async (owner) => {
+      await deletePlanItem(db, owner, id, new Date());
+      setEditing(null);
+      // La riga e il suo menù se ne vanno insieme.
+      rowMenu.close();
+      showPlan(shownPlan.current.filter((item) => item.id !== id));
+    });
+  }
+
+  const itemRule = (item: PlanItem) =>
+    entryPieceRule(pieceRules[item.foodId], item, isRecipeSnapshot(item.snapshot));
+
+  // Il peso tenuto vale finché dà gli stessi grammi.
+  const itemSteps = (item: PlanItem) =>
+    amountSteps(item, entryPieceRule({ kind: 'free', weight: pieceWeight }, item).weight);
+
+  function pressItem(item: PlanItem) {
+    if (!rowMenu.toggle(item.id)) return;
+    setPieceWeight(itemRule(item).weight);
+    setCopies([]);
+    setOtherPlans(null);
+  }
+
+  // "−" e "+": si vede subito e si scrive in fila, un tocco dopo l'altro.
+  function step(id: string, direction: 'less' | 'more') {
+    const item = shownPlan.current.find((shown) => shown.id === id);
+    const amount = item && itemSteps(item)[direction];
+    if (!amount) return;
+    showAmount(id, amount);
+    AccessibilityInfo.announceForAccessibility(
+      steppedText({ name: item.foodName, state: item.foodState }, amount, item.unit),
+    );
+    void edit((owner) => updatePlanQuantity(db, owner, id, amount, new Date()), {
+      settleMs: STEP_REREAD_MS,
+    });
+  }
+
+  async function readOtherPlans(others: readonly DayType[]) {
     if (userId === undefined) return;
     try {
-      await change(userId);
+      const plans = await Promise.all(others.map((other) => planFor(db, userId, other.id)));
+      setOtherPlans(plans.flat());
     } catch (error: unknown) {
-      console.error('Piano non salvato', error);
-      Alert.alert('Impossibile salvare la modifica', 'Riprova.');
-      return;
+      console.error('Altri tipi di giornata non letti', error);
+      Alert.alert('Impossibile caricare gli altri tipi di giornata', 'Riprova.');
     }
-    setEditing(null);
-    await load();
+  }
+
+  // Il menù resta aperto e fermo, con la spunta. `place` è per il lettore dello schermo: la copia
+  // può essere fuori dallo schermo, o in un altro tipo di giornata.
+  async function copyTo(
+    item: PlanItem,
+    to: { dayTypeId: string; mealSlotId: string },
+    place: string,
+  ) {
+    const copy = { foodId: item.foodId, ...to };
+    setCopies((current) => [...current, copy]);
+    const written = await edit(
+      async (owner) => {
+        await copyPlanItem(db, { userId: owner, item, ...to, now: new Date() });
+        rowMenu.hold();
+        successHaptic();
+        AccessibilityInfo.announceForAccessibility(`Aggiunto a ${place}`);
+      },
+      { failure: 'Impossibile copiare l’alimento' },
+    );
+    if (!written) setCopies((current) => current.filter((other) => other !== copy));
   }
 
   if (loaded === null)
@@ -286,8 +427,42 @@ export default function PlanScreen() {
     ? loaded.slots.find((slot) => slot.id === editing.mealSlotId)
     : undefined;
 
+  const others = loaded.types.filter((other) => other.id !== type?.id);
+  const itemMenu = (item: PlanItem, slot: MealSlot) => {
+    const already = planCopies(item, [...loaded.plan, ...(otherPlans ?? []), ...copies]);
+    return (
+      <EntryMenu
+        menu={entryMenu}
+        amount={item}
+        unit={item.unit}
+        steps={itemSteps(item)}
+        meals={loaded.slots.filter(({ id }) => id !== slot.id)}
+        copied={already.meals}
+        onStep={(direction) => step(item.id, direction)}
+        onEdit={() => setEditing(item)}
+        onCopy={(meal) =>
+          void copyTo(item, { dayTypeId: item.dayTypeId, mealSlotId: meal.id }, meal.name)
+        }
+        onRemove={() => void removeItem(item.id)}
+        plan={{
+          mealName: slot.name,
+          types: others,
+          copied: otherPlans && already.types,
+          onOpenCopy: () => void readOtherPlans(others),
+          onCopy: (other) =>
+            void copyTo(
+              item,
+              { dayTypeId: other.id, mealSlotId: slot.id },
+              `${other.name}, ${slot.name}`,
+            ),
+        }}
+      />
+    );
+  };
+
   return (
-    <View style={styles.screen}>
+    // I tocchi nel foglio risalgono fin qui anche se sta in un Modal: non chiudono il menù sotto.
+    <View style={styles.screen} {...(editing ? null : rowMenu.outside)}>
       <ScreenHeader title="Piano" />
       <View
         ref={frame}
@@ -296,8 +471,14 @@ export default function PlanScreen() {
       >
         <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top} style={styles.screen}>
           <ScrollView
+            ref={list}
             testID="piano"
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: space.xxxl + rowMenu.bottomSpace },
+            ]}
+            onScroll={rowMenu.onScroll}
+            scrollEventThrottle={16}
             keyboardShouldPersistTaps="handled"
             importantForAccessibility={editing ? 'no-hide-descendants' : 'auto'}
             accessibilityElementsHidden={editing !== null}
@@ -310,7 +491,10 @@ export default function PlanScreen() {
                   label: candidate.name,
                 }))}
                 selectedKey={type?.id}
-                onSelect={(id) => void load(id)}
+                onSelect={(id) => {
+                  rowMenu.close();
+                  void load(id);
+                }}
               />
             ) : null}
 
@@ -332,12 +516,14 @@ export default function PlanScreen() {
                     waterMl: loaded.waters[type.id] ?? null,
                   }}
                   draft={drafts[type.id] ?? {}}
-                  onDraft={(change) =>
+                  onDraft={(change) => {
+                    // La scheda cambia altezza, come in changeWeek.
+                    rowMenu.close();
                     setDrafts((current) => ({
                       ...current,
                       [type.id]: { ...current[type.id], ...change },
-                    }))
-                  }
+                    }));
+                  }}
                   saving={saving}
                   onSave={(values, shown) => void save(type, values, shown)}
                   onDelete={several ? () => remove(type, loaded) : undefined}
@@ -428,11 +614,14 @@ export default function PlanScreen() {
                           ? {
                               kcal: sum.energy_kcal,
                               macro: sum[column.code],
-                              onAdd: () =>
+                              // Un menù appena chiuso sposta le righe: il doppio tocco non vale.
+                              onAdd: () => {
+                                if (!rowMenu.settled()) return;
                                 router.push({
                                   pathname: '/cerca',
                                   params: { slot: slot.id, plan: type.id },
-                                }),
+                                });
+                              },
                               entries: own.map((item) => ({
                                 key: item.id,
                                 row: (
@@ -444,9 +633,12 @@ export default function PlanScreen() {
                                     unit={item.unit}
                                     kcal={entryAmount(item.snapshot, 'energy_kcal', item.quantity)}
                                     macro={entryAmount(item.snapshot, column.code, item.quantity)}
-                                    onPress={() => setEditing(item)}
+                                    onPress={() => pressItem(item)}
+                                    menu={rowMenu.openKey === item.id ? 'open' : 'closed'}
                                   />
                                 ),
+                                menu:
+                                  rowMenu.openKey === item.id ? itemMenu(item, slot) : undefined,
                               })),
                             }
                           : undefined
@@ -506,20 +698,12 @@ export default function PlanScreen() {
               }}
               mealName={editingSlot?.name}
               start={editing}
-              piece={entryPieceRule(
-                pieceRules[editing.foodId],
-                editing,
-                isRecipeSnapshot(editing.snapshot),
-              )}
+              piece={itemRule(editing)}
               onPieceWeight={(...weights) => rememberPiece(editing.foodId, ...weights)}
               unit={editing.unit}
               confirmVerb="Salva"
-              onConfirm={(amount) =>
-                void write((owner) => updatePlanQuantity(db, owner, editing.id, amount, new Date()))
-              }
-              onDelete={() =>
-                void write((owner) => deletePlanItem(db, owner, editing.id, new Date()))
-              }
+              onConfirm={(amount, weight) => void saveQuantity(editing.id, amount, weight)}
+              onDelete={() => void removeItem(editing.id)}
               onClose={() => setEditing(null)}
             />
           ) : null}
@@ -531,7 +715,7 @@ export default function PlanScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: space.l, gap: space.xl, paddingBottom: space.xxxl },
+  content: { padding: space.l, gap: space.xl },
   section: { gap: space.m },
   heading: {
     flexDirection: 'row',

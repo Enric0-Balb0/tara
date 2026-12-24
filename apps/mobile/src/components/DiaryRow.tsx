@@ -23,14 +23,14 @@ interface Props {
   /** I grammi del macro scelto per la seconda colonna (`useFoodColumn`). */
   macro: number | null;
   onPress: () => void;
-  /** In Oggi il tocco apre un menù sotto la riga (`EntryMenu`); senza, apre il foglio. */
+  /** Il menù sotto la riga (`EntryMenu`), che il tocco apre e chiude; senza, è un esempio. */
   menu?: 'closed' | 'open';
 }
 
 /**
  * Voce di diario registrata (docs/design.md, "Componenti"): nome, quantità, kcal e il macro
  * scelto (RF-162) nelle colonne fisse, le stesse dell'intestazione del pasto. A pezzi la quantità è "2 uova",
- * con i grammi sotto. Un tocco la modifica, o in Oggi ne apre il menù.
+ * con i grammi sotto. Un tocco ne apre il menù, in Oggi e nel Piano.
  */
 export function DiaryRow({
   name,
@@ -59,13 +59,7 @@ export function DiaryRow({
       unstable_pressDelay={ROW_PRESS_DELAY_MS}
       accessibilityLabel={spoken}
       {...(menu ? { accessibilityState: { expanded: menu === 'open' } } : null)}
-      accessibilityHint={
-        menu === undefined
-          ? 'Modifica o rimuove l’alimento'
-          : menu === 'closed'
-            ? 'Mostra le azioni'
-            : undefined
-      }
+      accessibilityHint={menu === 'closed' ? 'Mostra le azioni' : undefined}
       style={styles.row}
     >
       <View style={styles.name}>

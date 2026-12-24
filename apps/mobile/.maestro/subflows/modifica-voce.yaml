@@ -1,4 +1,4 @@
-# Apre il foglio della quantità di una voce registrata in Oggi: tocca ELEMENTO, che apre il suo menù,
+# Apre il foglio della quantità di una voce, in Oggi o nel Piano: tocca ELEMENTO, che apre il suo menù,
 # e poi "Altra quantità". Salvando si torna al menù, ancora aperto.
 appId: com.enricobalbo.tara
 ---

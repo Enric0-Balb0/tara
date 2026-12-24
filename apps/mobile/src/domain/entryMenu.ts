@@ -1,4 +1,4 @@
-/** Il menù di una voce registrata in Oggi (docs/design.md, "Menù della voce"): testi e spunte. */
+/** Il menù di una voce, in Oggi e nel Piano (docs/design.md, "Menù della voce"): testi e spunte. */
 
 import type { BaseUnit, FoodState } from './food';
 import { formatAmount } from './format';
@@ -42,4 +42,30 @@ export function copiedInto(
       )
       .map((copy) => copy.slotId),
   );
+}
+
+/** Un alimento in un pasto del piano di un tipo di giornata. */
+export interface PlanSpot {
+  foodId: string;
+  dayTypeId: string;
+  mealSlotId: string;
+}
+
+/**
+ * Dove l'alimento di una voce del Piano c'è già, per le spunte di "Copia": i pasti del suo tipo di
+ * giornata e i tipi che lo hanno nel suo stesso pasto.
+ */
+export function planCopies(
+  { foodId, dayTypeId, mealSlotId }: PlanSpot,
+  spots: readonly PlanSpot[],
+): { meals: Set<string>; types: Set<string> } {
+  const same = spots.filter((spot) => spot.foodId === foodId);
+  return {
+    meals: new Set(
+      same.filter((spot) => spot.dayTypeId === dayTypeId).map((spot) => spot.mealSlotId),
+    ),
+    types: new Set(
+      same.filter((spot) => spot.mealSlotId === mealSlotId).map((spot) => spot.dayTypeId),
+    ),
+  };
 }

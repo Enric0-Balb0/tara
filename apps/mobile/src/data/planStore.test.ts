@@ -5,6 +5,7 @@ import {
   addPlanItem,
   confirmPlanItem,
   confirmPlanItems,
+  copyPlanItem,
   deletePlanItem,
   pendingPlan,
   planFor,
@@ -166,6 +167,65 @@ describe('piano alimentare (RF-130)', () => {
     }).catch(() => undefined);
     const rows = await db.getAllAsync('SELECT id FROM plan_item');
     expect(rows).toEqual([]);
+  });
+});
+
+describe('copia di una voce del piano (RF-130)', () => {
+  it('va in un altro pasto e in un altro tipo, con la quantità, i pezzi e i valori della voce', async () => {
+    const { pranzo, cena, allenamento, riposo } = await setup();
+    const item = await addPlanItem(db, {
+      userId: USER,
+      dayTypeId: allenamento,
+      mealSlotId: pranzo,
+      food: POLLO,
+      quantity: 300,
+      pieces: { count: 2, name: 'fetta' },
+      now: NOW,
+    });
+    const copy = (dayTypeId: string, mealSlotId: string) =>
+      copyPlanItem(db, { userId: USER, item, dayTypeId, mealSlotId, now: later(1) });
+    const dinner = await copy(allenamento, cena);
+    const rest = await copy(riposo, pranzo);
+    expect(dinner).toEqual({ ...item, id: dinner.id, mealSlotId: cena });
+    expect(await planFor(db, USER, allenamento)).toEqual([item, dinner]);
+    expect(await planFor(db, USER, riposo)).toEqual([{ ...item, id: rest.id, dayTypeId: riposo }]);
+  });
+
+  it('cambiare la copia non tocca la voce di partenza', async () => {
+    const { pranzo, cena, allenamento } = await setup();
+    const item = await addPlanItem(db, {
+      userId: USER,
+      dayTypeId: allenamento,
+      mealSlotId: pranzo,
+      food: RISO,
+      quantity: 100,
+      now: NOW,
+    });
+    const place = { dayTypeId: allenamento, mealSlotId: cena };
+    const { id } = await copyPlanItem(db, { userId: USER, item, ...place, now: later(1) });
+    await updatePlanQuantity(db, USER, id, { quantity: 80 }, later(2));
+    expect((await planFor(db, USER, allenamento)).map((i) => i.quantity)).toEqual([100, 80]);
+  });
+});
+
+describe('modifiche con l’orologio indietro', () => {
+  it('quantità e rimozione sono comunque più nuove della versione di prima', async () => {
+    const { pranzo, allenamento } = await setup();
+    const { id } = await addPlanItem(db, {
+      userId: USER,
+      dayTypeId: allenamento,
+      mealSlotId: pranzo,
+      food: RISO,
+      quantity: 100,
+      now: NOW,
+    });
+    const row = () =>
+      db.getFirstAsync('SELECT quantity, updated_at, deleted_at FROM plan_item WHERE id = ?', id);
+    const above = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
+    await updatePlanQuantity(db, USER, id, { quantity: 120 }, later(-60));
+    expect(await row()).toEqual({ quantity: 120, updated_at: above(1), deleted_at: null });
+    await deletePlanItem(db, USER, id, later(-60));
+    expect(await row()).toEqual({ quantity: 120, updated_at: above(2), deleted_at: above(2) });
   });
 });
 

@@ -13,6 +13,7 @@ import { type Amount, type Pieces, piecesOf } from '@/domain/pieces';
 import { addEntry, type DiaryEntry, type EntryFood } from './diaryStore';
 import { keepPlanFoods } from './planFoodsStore';
 import type { SqlDatabase } from './sql';
+import { stampAbove } from './syncApply';
 
 export interface PlanItem {
   id: string;
@@ -120,6 +121,34 @@ export async function addPlanItem(
   return toItem(row);
 }
 
+/** L'alimento di una voce del piano, con i valori salvati nella voce. */
+const foodOf = (item: PlanItem): EntryFood => ({
+  id: item.foodId,
+  name: item.foodName,
+  state: item.foodState,
+  baseUnit: item.unit,
+  nutrients: Object.entries(item.snapshot).map(([code, value]) => ({
+    code,
+    amountPer100: value.amount,
+    provenance: value.provenance,
+    confidence: value.confidence,
+  })),
+});
+
+/** Copia una voce in un altro pasto o tipo di giornata, con la sua quantità e i suoi valori. */
+export function copyPlanItem(
+  db: SqlDatabase,
+  input: { userId: string; item: PlanItem; dayTypeId: string; mealSlotId: string; now: Date },
+): Promise<PlanItem> {
+  const { item, ...place } = input;
+  return addPlanItem(db, {
+    ...place,
+    food: foodOf(item),
+    quantity: item.quantity,
+    pieces: item.pieces,
+  });
+}
+
 /** Il piano di un tipo di giornata, nell'ordine dei pasti e poi di inserimento. */
 export async function planFor(
   db: SqlDatabase,
@@ -139,7 +168,13 @@ export async function planFor(
   return rows.map(toItem);
 }
 
-/** Cambia la quantità; senza `pieces` la voce è in grammi, mai con i pezzi di prima. */
+const UPDATED_AT =
+  'SELECT updated_at FROM plan_item WHERE id = ? AND user_id = ? AND deleted_at IS NULL';
+
+/**
+ * Cambia la quantità; senza `pieces` la voce è in grammi, mai con i pezzi di prima. L'`updated_at`
+ * sta sopra quello che c'era, come in `updateEntryQuantity`.
+ */
 export async function updatePlanQuantity(
   db: SqlDatabase,
   userId: string,
@@ -147,16 +182,20 @@ export async function updatePlanQuantity(
   { quantity, pieces = null }: { quantity: number; pieces?: Pieces | null },
   now: Date,
 ): Promise<void> {
-  await db.runAsync(
-    `UPDATE plan_item SET quantity = ?, pieces = ?, piece_name = ?, updated_at = ?
-     WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
-    quantity,
-    pieces?.count ?? null,
-    pieces?.name ?? null,
-    now.toISOString(),
-    id,
-    userId,
-  );
+  await db.withTransactionAsync(async (txn) => {
+    const item = await txn.getFirstAsync<{ updated_at: string }>(UPDATED_AT, id, userId);
+    if (item === null) return;
+    await txn.runAsync(
+      `UPDATE plan_item SET quantity = ?, pieces = ?, piece_name = ?, updated_at = ?
+       WHERE id = ? AND user_id = ?`,
+      quantity,
+      pieces?.count ?? null,
+      pieces?.name ?? null,
+      stampAbove(now.toISOString(), item.updated_at),
+      id,
+      userId,
+    );
+  });
 }
 
 export async function deletePlanItem(
@@ -165,16 +204,19 @@ export async function deletePlanItem(
   id: string,
   now: Date,
 ): Promise<void> {
-  await keepPlanFoods(db, userId);
-  const stamp = now.toISOString();
-  await db.runAsync(
-    `UPDATE plan_item SET deleted_at = ?, updated_at = ?
-     WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
-    stamp,
-    stamp,
-    id,
-    userId,
-  );
+  await db.withTransactionAsync(async (txn) => {
+    const item = await txn.getFirstAsync<{ updated_at: string }>(UPDATED_AT, id, userId);
+    if (item === null) return;
+    await keepPlanFoods(txn, userId);
+    const stamp = stampAbove(now.toISOString(), item.updated_at);
+    await txn.runAsync(
+      'UPDATE plan_item SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+      stamp,
+      stamp,
+      id,
+      userId,
+    );
+  });
 }
 
 /** Le voci del piano del tipo non ancora confermate in quella data: le voci previste. */
@@ -217,18 +259,7 @@ export async function confirmPlanItem(
     userId: input.userId,
     date: input.date,
     mealSlotId: item.mealSlotId,
-    food: {
-      id: item.foodId,
-      name: item.foodName,
-      state: item.foodState,
-      baseUnit: item.unit,
-      nutrients: Object.entries(item.snapshot).map(([code, value]) => ({
-        code,
-        amountPer100: value.amount,
-        provenance: value.provenance,
-        confidence: value.confidence,
-      })),
-    },
+    food: foodOf(item),
     quantity,
     pieces,
     now: input.now,
