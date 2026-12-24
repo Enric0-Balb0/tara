@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Alert,
@@ -7,12 +7,11 @@ import {
   KeyboardAvoidingView,
   Modal,
   Pressable,
-  ScrollView,
   type ScrollViewInstance,
   StyleSheet,
   View,
 } from 'react-native';
-import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useAnimatedRef } from 'react-native-reanimated';
 
 import { AchievementNotice } from '@/components/AchievementNotice';
 import { AddMenu } from '@/components/AddMenu';
@@ -21,6 +20,8 @@ import { CalendarSheet } from '@/components/CalendarSheet';
 import { DayGoals } from '@/components/DayGoals';
 import { DayImage, type DayImageHandle } from '@/components/DayImage';
 import { DiaryRow } from '@/components/DiaryRow';
+import { DragLayer, DragRow, DropTarget } from '@/components/EntryDrag';
+import { EntryMenu } from '@/components/EntryMenu';
 import { GramSheet } from '@/components/GramSheet';
 import { Icon } from '@/components/Icon';
 import { MealSection } from '@/components/MealSection';
@@ -34,6 +35,7 @@ import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { UndoNotice } from '@/components/UndoNotice';
 import { useAchievementNotice } from '@/components/useAchievementNotice';
+import { useEntryDrag } from '@/components/useEntryDrag';
 import { useEntryLayout } from '@/components/useEntryLayout';
 import { usePieceRules } from '@/components/usePieceRules';
 import { useReadView } from '@/components/useReadView';
@@ -51,6 +53,7 @@ import {
   ensureMealSlots,
   entriesForDay,
   type MealSlot,
+  moveEntry,
   updateEntryQuantity,
 } from '@/data/diaryStore';
 import { undoEntries } from '@/data/entryUndo';
@@ -96,27 +99,34 @@ import {
   entryAmount,
   isRecipeSnapshot,
   mealPlanStatus,
+  moveToMeal,
   toLocalDate,
   totals,
 } from '@/domain/diary';
 import { addedNotice } from '@/domain/addedNotice';
 import { isShown } from '@/domain/appearance';
 import { buildDayImage } from '@/domain/dayImage';
-import { type Amount, entryPieceRule } from '@/domain/pieces';
+import { createEditQueue } from '@/domain/editQueue';
+import { copiedInto, type EntryCopy, steppedText } from '@/domain/entryMenu';
+import { type Amount, amountSteps, entryPieceRule, type PieceWeight } from '@/domain/pieces';
 import { recipeShortcuts } from '@/domain/recipe';
 import { createTapGuard } from '@/domain/tapGuard';
 import { type Undoable, undoRefusal } from '@/domain/undoNotice';
 import { movingAverage } from '@/domain/weight';
 import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
+import { STEP_REREAD_MS } from '@/theme/motion';
 import { useAppearance, useFoodColumn } from '@/theme/AppearanceProvider';
 import { useTheme } from '@/theme/useTheme';
+
+const entryKey = (entry: DiaryEntry) => `voce:${entry.id}`;
 
 /**
  * Oggi (RF-40, RF-45, RF-48, RF-50, RF-51, RF-60, RF-130), come in docs/design.md:
  * intestazione con il giorno, che apre il calendario, le frecce, il profilo e il tipo di
  * giornata; la scheda degli obiettivi con l'acqua in fondo; i pasti con le voci registrate e
- * quelle previste dal piano. Un tocco su una voce la modifica o la elimina.
+ * quelle previste dal piano. Un tocco su una voce registrata ne apre il menù; tenendola premuta
+ * si trascina in un altro pasto (RF-44).
  */
 export default function TodayScreen() {
   const db = useDatabase();
@@ -129,11 +139,11 @@ export default function TodayScreen() {
   // "Personalizza" (RF-162): registrato o rimanente, righe in vista, macro accanto alle kcal.
   const { appearance, refresh: refreshAppearance } = useAppearance();
   const column = useFoodColumn();
-  // Il menù di "Aggiungi" (RF-44): uno aperto alla volta, sotto il pasto.
-  const list = useRef<ScrollViewInstance>(null);
-  const addMenu = useRowMenu(list);
-  const { settled: menuSettled, close: closeMenu, hold: holdMenu, onScroll: menuScroll } = addMenu;
-  const mealsLayout = useEntryLayout(addMenu.still);
+  // Il menù di "Aggiungi", sotto il pasto, e quello di una voce (RF-44): uno aperto alla volta.
+  const list = useAnimatedRef<ScrollViewInstance>();
+  const rowMenu = useRowMenu(list);
+  const { settled: menuSettled, close: closeMenu, hold: holdMenu, onScroll: menuScroll } = rowMenu;
+  const mealsLayout = useEntryLayout(rowMenu.still);
   // Un traguardo raggiunto con il gesto appena fatto (RF-163), detto una volta sola.
   const {
     milestones,
@@ -153,6 +163,17 @@ export default function TodayScreen() {
   // Pasti archiviati con voci quel giorno: si modificano, ma non si aggiunge (RF-40).
   const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(new Set());
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
+  // Le voci di adesso, anche tra un tocco e il disegno dopo: "+" due volte in fretta vale due passi.
+  const shownEntries = useRef(entries);
+  useLayoutEffect(() => {
+    shownEntries.current = entries;
+  }, [entries]);
+  const showEntries = useCallback((next: DiaryEntry[]) => {
+    shownEntries.current = next;
+    setEntries(next);
+  }, []);
+  // Le modifiche alle voci, in fila: la schermata le mostra subito e si rilegge alla fine.
+  const [edits] = useState(createEditQueue);
   // Il giorno dei dati in vista cambia insieme a loro: le barre saltano senza passaggio e i
   // pasti si sostituiscono.
   const { view, loaded: loadedDate, succeed, fail, retry } = useReadView(date);
@@ -166,6 +187,10 @@ export default function TodayScreen() {
   const [previous, setPrevious] = useState<DiaryEntry[]>([]);
   const [skippedPrevious, setSkippedPrevious] = useState(0);
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
+  // Nel menù di una voce: quanto pesa un pezzo, fermo finché non si salva dal foglio (ricavarlo a
+  // ogni passo dai grammi arrotondati lo farebbe scivolare), e i pasti in cui è già stata copiata.
+  const [pieceWeight, setPieceWeight] = useState<PieceWeight | null>(null);
+  const [copies, setCopies] = useState<readonly EntryCopy[]>([]);
   // Che cosa propone "Aggiungi" in ogni pasto, e gli abituali di quando si è aperto il menù: finché
   // resta aperto non cambiano ordine.
   const [menus, setMenus] = useState<Record<string, MealMenu>>({});
@@ -257,6 +282,8 @@ export default function TodayScreen() {
     // Solo l'ultima lettura conta: con le frecce toccate in fretta una lettura più lenta,
     // arrivata dopo, mostrerebbe le voci di un altro giorno.
     const request = ++latest.current;
+    // Una lettura a cavallo di una modifica non vale: la fila rilegge quando ha finito.
+    const valid = edits.reading();
     try {
       const [activeSlots, archivedSlots, dayEntries, types, previousEntries, foods, history] =
         await Promise.all([
@@ -303,7 +330,7 @@ export default function TodayScreen() {
       // Senza pasti e senza il permesso di crearli il ripristino non è finito: non è una
       // giornata vuota né una lettura fallita. Che cosa mostrare lo dice il ripristino.
       const restored = activeSlots.length > 0 || (await defaultsAllowed(db, userId));
-      if (request !== latest.current || !restored) return;
+      if (request !== latest.current || !valid() || !restored) return;
       // I pasti archiviati compaiono solo nei giorni in cui hanno voci, dopo gli attivi.
       setSlots([...activeSlots, ...archivedSlots]);
       setArchivedIds(new Set(archivedSlots.map((slot) => slot.id)));
@@ -324,9 +351,9 @@ export default function TodayScreen() {
       setMenus(dayMenus);
     } catch (error: unknown) {
       console.error('Diario non letto', error);
-      if (request === latest.current) fail(date);
+      if (request === latest.current && valid()) fail(date);
     }
-  }, [db, userId, date, checkAchievements, succeed, fail]);
+  }, [db, userId, date, edits, checkAchievements, succeed, fail]);
 
   // Dopo una scrittura si rilegge il giorno nel titolo adesso, non quello di quando è partita:
   // la sua lettura, arrivando per ultima, scarterebbe quella del giorno scelto intanto.
@@ -407,9 +434,19 @@ export default function TodayScreen() {
   // Le voci in vista stanno sempre in un pasto letto con loro.
   const slotName = (id: string) => slots.find((slot) => slot.id === id)?.name ?? '';
 
+  const showAmount = (id: string, amount: Amount) =>
+    showEntries(
+      shownEntries.current.map((shown) => (shown.id === id ? { ...shown, ...amount } : shown)),
+    );
+
   // Dopo una scrittura riuscita su `day`; non se intanto si è usciti da Oggi.
   function offerUndo(day: string, action: Undoable) {
     if (focused.current) showUndo(day, action);
+  }
+
+  function editFailed(error: unknown) {
+    console.error('Diario non salvato', error);
+    Alert.alert('Impossibile salvare la modifica', 'Riprova.');
   }
 
   // Il foglio si chiude solo a scrittura riuscita; se non riesce lo dice e resta aperto. `day` è
@@ -418,31 +455,149 @@ export default function TodayScreen() {
     if (userId === undefined || writing.current) return;
     writing.current = true;
     closeUndo();
-    try {
-      await change(userId);
-    } catch (error: unknown) {
-      console.error('Diario non salvato', error);
-      Alert.alert('Impossibile salvare la modifica', 'Riprova.');
-      return;
-    } finally {
-      writing.current = false;
-    }
-    setEditing(null);
-    await loadRef.current(day);
+    await edits.add({
+      write: async () => {
+        try {
+          await change(userId);
+          setEditing(null);
+        } finally {
+          writing.current = false;
+        }
+      },
+      failed: editFailed,
+      reread: () => loadRef.current(day),
+    });
+    // Scartata senza partire, perché quella prima non è riuscita.
+    writing.current = false;
   }
 
-  function saveQuantity(entry: DiaryEntry, amount: Amount) {
-    return write(entry.date, (owner) =>
-      updateEntryQuantity(db, owner, entry.id, amount, new Date()),
-    );
+  function saveQuantity(entry: DiaryEntry, amount: Amount, weight: PieceWeight | null) {
+    return write(entry.date, async (owner) => {
+      await updateEntryQuantity(db, owner, entry.id, amount, new Date());
+      // Sotto il foglio c'è il menù: "−" e "+" ripartono da qui, senza aspettare la rilettura.
+      showAmount(entry.id, amount);
+      setPieceWeight(weight);
+    });
   }
 
   function remove(entry: DiaryEntry) {
-    const meal = slotName(entry.mealSlotId);
     return write(entry.date, async (owner) => {
       const removed = await deleteEntry(db, owner, entry.id, new Date());
+      // La riga e il suo menù se ne vanno insieme.
+      closeMenu();
+      showEntries(shownEntries.current.filter(({ id }) => id !== entry.id));
+      const meal = slotName(entry.mealSlotId);
       if (removed) offerUndo(entry.date, { kind: 'removed', meal, ids: [entry.id] });
     });
+  }
+
+  // Un tocco su una voce registrata: il suo menù, uno per schermata.
+  function pressEntry(entry: DiaryEntry) {
+    if (!settled || !rowMenu.toggle(entryKey(entry))) return;
+    setPieceWeight(entryRule(entry).weight);
+    setCopies([]);
+  }
+
+  const entryRule = (entry: DiaryEntry) =>
+    entryPieceRule(pieceRules[entry.foodId], entry, isRecipeSnapshot(entry.snapshot));
+
+  // Il peso tenuto vale finché dà gli stessi grammi.
+  const entrySteps = (entry: DiaryEntry) =>
+    amountSteps(entry, entryPieceRule({ kind: 'free', weight: pieceWeight }, entry).weight);
+
+  // "−" e "+" nel menù: si vede subito e si scrive in fila, un tocco dopo l'altro.
+  function step(id: string, direction: 'less' | 'more') {
+    const entry = shownEntries.current.find((shown) => shown.id === id);
+    if (userId === undefined || !settled || entry === undefined) return;
+    const amount = entrySteps(entry)[direction];
+    if (amount === null) return;
+    closeUndo();
+    showAmount(id, amount);
+    AccessibilityInfo.announceForAccessibility(
+      steppedText({ name: entry.foodName, state: entry.foodState }, amount, entry.unit),
+    );
+    void edits.add({
+      write: () => updateEntryQuantity(db, userId, id, amount, new Date()),
+      failed: editFailed,
+      reread: () => loadRef.current(entry.date),
+      settleMs: STEP_REREAD_MS,
+    });
+  }
+
+  // Dal menù o trascinando: la voce è subito nell'altro pasto, poi si scrive (RF-44).
+  function moveTo(id: string, slotId: string) {
+    const entry = shownEntries.current.find((shown) => shown.id === id);
+    if (userId === undefined || !settled || entry === undefined) return;
+    if (entry.mealSlotId === slotId) return;
+    const meal = slotName(slotId);
+    closeUndo();
+    closeMenu();
+    showEntries(moveToMeal(shownEntries.current, id, slotId));
+    void edits.add({
+      write: async () => {
+        const outcome = await moveEntry(db, { userId, id, mealSlotId: slotId, now: new Date() });
+        if (outcome.kind === 'refused') {
+          Alert.alert('Impossibile spostare l’alimento', undoRefusal(outcome.reason));
+        } else if (outcome.from !== slotId) {
+          const { from } = outcome;
+          offerUndo(entry.date, { kind: 'moved', meal, ids: [id], from, to: slotId });
+        }
+      },
+      failed: editFailed,
+      reread: () => loadRef.current(entry.date),
+    });
+  }
+
+  // Una copia in un altro pasto dello stesso giorno. Il menù resta aperto e fermo, con la spunta.
+  async function copyTo(entry: DiaryEntry, slot: MealSlot) {
+    if (userId === undefined || !settled) return;
+    const same = (copy: EntryCopy) => copy.entryId === entry.id && copy.slotId === slot.id;
+    closeUndo();
+    setCopies((current) => [
+      ...current.filter((copy) => !same(copy)),
+      { entryId: entry.id, slotId: slot.id, id: null },
+    ]);
+    let created: string | null = null;
+    await edits.add({
+      write: async () => {
+        const ids = await copyEntries(db, {
+          userId,
+          ids: [entry.id],
+          toDate: entry.date,
+          toMealSlotId: slot.id,
+          now: new Date(),
+        });
+        created = ids[0] ?? null;
+        if (created === null) {
+          Alert.alert(
+            'Impossibile copiare l’alimento',
+            'L’alimento o il pasto non è più disponibile.',
+          );
+          return;
+        }
+        holdMenu();
+        successHaptic();
+        offerUndo(entry.date, { kind: 'copied', meal: slot.name, ids });
+      },
+      failed: (error) => {
+        console.error('Voce non copiata', error);
+        Alert.alert('Impossibile copiare l’alimento', 'Riprova.');
+      },
+      reread: () => loadRef.current(entry.date),
+    });
+    const id = created;
+    setCopies((current) =>
+      id === null
+        ? current.filter((copy) => !same(copy))
+        : current.map((copy) => (same(copy) ? { ...copy, id } : copy)),
+    );
+  }
+
+  // Per le protezioni dal doppio tocco: se intanto si è cambiata una voce la prima lettura può
+  // essere scartata, e i dati nuovi arrivano con quella della fila.
+  async function rereadShown(day: string) {
+    await loadRef.current(day);
+    await edits.idle();
   }
 
   // `day` è il giorno per cui le voci sono previste, anche se intanto il titolo è cambiato.
@@ -466,7 +621,7 @@ export default function TodayScreen() {
         }
       },
       // Anche dopo un errore: la voce può risultare già confermata da un altro telefono.
-      reread: () => loadRef.current(day),
+      reread: () => rereadShown(day),
     });
   }
 
@@ -523,7 +678,7 @@ export default function TodayScreen() {
           Alert.alert('Impossibile copiare gli alimenti', 'Riprova.');
         }
       },
-      reread: () => loadRef.current(date),
+      reread: () => rereadShown(date),
     });
   }
 
@@ -532,11 +687,11 @@ export default function TodayScreen() {
 
   // "Aggiungi" apre il menù se c'è qualcosa da proporre, altrimenti subito la ricerca.
   function pressAdd(slot: MealSlot, key: string) {
-    if (addMenu.openKey !== key && menus[slot.id] === undefined) {
+    if (rowMenu.openKey !== key && menus[slot.id] === undefined) {
       if (menuSettled()) openSearch(slot);
       return;
     }
-    if (settled && addMenu.toggle(key)) setHabits(menus[slot.id]?.habits ?? []);
+    if (settled && rowMenu.toggle(key)) setHabits(menus[slot.id]?.habits ?? []);
   }
 
   // Un abituale, con la quantità del menù o del foglio e i valori di adesso. Il menù resta aperto e
@@ -581,7 +736,7 @@ export default function TodayScreen() {
           Alert.alert('Impossibile aggiungere l’alimento', 'Riprova.');
         }
       },
-      reread: () => loadRef.current(day),
+      reread: () => rereadShown(day),
     });
   }
 
@@ -614,6 +769,7 @@ export default function TodayScreen() {
       reread: async () => {
         await loadRef.current(date);
         if (added) closeMenu();
+        await edits.idle();
       },
     });
   }
@@ -745,6 +901,27 @@ export default function TodayScreen() {
     }
   }
   const hidden = editing !== null || confirming !== null || picking !== null || calendarOpen;
+  const drag = useEntryDrag({
+    list,
+    day: date,
+    entries,
+    canLift: () => settled && !hidden && savingMeal === null,
+    onLift: closeMenu,
+    onDrop: moveTo,
+  });
+  const lifted = entries.find((entry) => entry.id === drag.lifted);
+  const entryRow = (entry: DiaryEntry, menu: 'open' | 'closed' = 'closed') => (
+    <DiaryRow
+      name={entry.foodName}
+      state={entry.foodState}
+      amount={entry}
+      unit={entry.unit}
+      kcal={entryAmount(entry.snapshot, 'energy_kcal', entry.quantity)}
+      macro={entryAmount(entry.snapshot, column.code, entry.quantity)}
+      onPress={() => pressEntry(entry)}
+      menu={menu}
+    />
+  );
   const waitingRestore = restoring && slots.length === 0;
   // Prima della prima lettura e dopo un errore non c'è una giornata da mostrare: solo
   // l'intestazione, senza zeri né "Nessun target".
@@ -758,7 +935,7 @@ export default function TodayScreen() {
 
   return (
     // I tocchi nei fogli risalgono fin qui anche se stanno in un Modal: non chiudono il menù sotto.
-    <View style={styles.screen} {...(hidden || savingMeal !== null ? null : addMenu.outside)}>
+    <View style={styles.screen} {...(hidden || savingMeal !== null ? null : rowMenu.outside)}>
       <View
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={hidden}
@@ -828,12 +1005,14 @@ export default function TodayScreen() {
           }
         />
       </View>
-      <ScrollView
+      <Animated.ScrollView
         ref={list}
+        onLayout={drag.onLayout}
+        onContentSizeChange={drag.onContentSizeChange}
         testID="diario"
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: space.xxxl + addMenu.bottomSpace },
+          { paddingBottom: space.xxxl + rowMenu.bottomSpace },
         ]}
         onScroll={(event) => {
           setScrolled(event.nativeEvent.contentOffset.y > 0);
@@ -908,9 +1087,11 @@ export default function TodayScreen() {
                 const status = mealPlanStatus(
                   plan.filter((item) => item.mealSlotId === slot.id).map((item) => item.id),
                   own.map((entry) => entry.planItemId),
+                  // Anche quelle spostate in un altro pasto.
+                  entries.map((entry) => entry.planItemId),
                 );
                 const openKey = `${shownDate}:${slot.id}`;
-                const menuOpen = addMenu.openKey === openKey;
+                const menuOpen = rowMenu.openKey === openKey;
                 return (
                   <MealSection
                     key={slot.id}
@@ -967,11 +1148,11 @@ export default function TodayScreen() {
                     addMenu={
                       menuOpen ? 'open' : menus[slot.id] === undefined ? undefined : 'closed'
                     }
-                    still={addMenu.still}
+                    still={rowMenu.still}
                     menu={
                       menuOpen ? (
                         <AddMenu
-                          menu={addMenu}
+                          menu={rowMenu}
                           mealName={slot.name}
                           today={today}
                           habits={habits}
@@ -998,27 +1179,44 @@ export default function TodayScreen() {
                         />
                       ) : null
                     }
-                    entries={own.map((entry) => ({
-                      key: entry.id,
-                      row: (
-                        <DiaryRow
-                          name={entry.foodName}
-                          state={entry.foodState}
-                          amount={entry}
-                          unit={entry.unit}
-                          kcal={entryAmount(entry.snapshot, 'energy_kcal', entry.quantity)}
-                          macro={entryAmount(entry.snapshot, column.code, entry.quantity)}
-                          onPress={() => setEditing(entry)}
-                        />
-                      ),
-                    }))}
+                    backdrop={
+                      archivedIds.has(slot.id) ? undefined : <DropTarget drag={drag} id={slot.id} />
+                    }
+                    entries={own.map((entry) => {
+                      const menuOpened = rowMenu.openKey === entryKey(entry);
+                      return {
+                        key: entry.id,
+                        row: (
+                          <DragRow drag={drag} id={entry.id}>
+                            {entryRow(entry, menuOpened ? 'open' : 'closed')}
+                          </DragRow>
+                        ),
+                        menu: menuOpened ? (
+                          <EntryMenu
+                            menu={rowMenu}
+                            amount={entry}
+                            unit={entry.unit}
+                            steps={entrySteps(entry)}
+                            meals={slots.filter(
+                              ({ id }) => id !== slot.id && !archivedIds.has(id),
+                            )}
+                            copied={copiedInto(copies, entry.id, entries)}
+                            onStep={(direction) => step(entry.id, direction)}
+                            onEdit={() => setEditing(entry)}
+                            onMove={(meal) => moveTo(entry.id, meal.id)}
+                            onCopy={(meal) => void copyTo(entry, meal)}
+                            onRemove={() => void remove(entry)}
+                          />
+                        ) : undefined,
+                      };
+                    })}
                   />
                 );
               })}
             </Animated.View>
           </LayoutAnimationConfig>
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <AchievementNotice
         milestones={milestones}
@@ -1034,6 +1232,7 @@ export default function TodayScreen() {
         hidden={hidden || savingMeal !== null}
         onUndo={() => void undoLast()}
       />
+      <DragLayer drag={drag}>{lifted ? entryRow(lifted) : null}</DragLayer>
 
       {/* L'immagine da condividere: montata ma fuori schermo e nascosta a chi legge lo schermo. */}
       <View
@@ -1097,7 +1296,7 @@ export default function TodayScreen() {
             onPieceWeight={(...weights) => rememberPiece(editing.foodId, ...weights)}
             unit={editing.unit}
             confirmVerb="Salva"
-            onConfirm={(amount) => void saveQuantity(editing, amount)}
+            onConfirm={(amount, weight) => void saveQuantity(editing, amount, weight)}
             onDelete={() => void remove(editing)}
             onClose={() => setEditing(null)}
           />

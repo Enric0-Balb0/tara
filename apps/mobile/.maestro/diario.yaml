@@ -58,9 +58,9 @@ tags:
 - assertVisible: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'
 - takeScreenshot: screenshots/diario-voce
 
-# Un tocco sulla voce: si cambia il peso.
+# Un tocco sulla voce e "Altra quantità": si cambia il peso.
 - runFlow:
-    file: subflows/tocca.yaml
+    file: subflows/modifica-voce.yaml
     env:
       ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'
 - tapOn:
@@ -110,7 +110,9 @@ tags:
     file: subflows/tocca.yaml
     env:
       ELEMENTO: 'Albume d''uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine'
-- tapOn: Rimuovi alimento
+- tapOn:
+    text: Rimuovi alimento
+    retryTapIfNoChange: true
 - tapOn: 'Annulla: alimento rimosso da Pranzo'
 - extendedWaitUntil:
     notVisible:
@@ -126,7 +128,9 @@ tags:
     file: subflows/tocca.yaml
     env:
       ELEMENTO: 'Albume d''uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine'
-- tapOn: Rimuovi alimento
+- tapOn:
+    text: Rimuovi alimento
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: Alimento rimosso da Pranzo
     timeout: 5000

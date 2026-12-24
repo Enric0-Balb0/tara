@@ -12,7 +12,10 @@ export interface GuardedTap {
   keys: readonly string[];
   /** Gestisce da sé i propri errori. */
   write: () => Promise<void>;
-  /** Si rilegge anche dopo un errore: la schermata deve dire com'è davvero. */
+  /**
+   * Si rilegge anche dopo un errore: la schermata deve dire com'è davvero. Risponde quando i dati
+   * nuovi sono a schermo: una lettura scartata non basta, il pulsante è ancora lì.
+   */
   reread: () => Promise<void>;
 }
 

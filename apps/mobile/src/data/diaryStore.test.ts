@@ -7,10 +7,12 @@ import {
   ensureMealSlots,
   entriesForDay,
   lastAmounts,
+  moveEntry,
   updateEntryQuantity,
 } from './diaryStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
+import { queuedKeys } from './syncOutbox';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
 import { snapshotText } from './testing/snapshot';
@@ -211,6 +213,114 @@ describe('voci del diario', () => {
       { mealSlotId: cena.id, amount: { quantity: 500, pieces: null } },
       { mealSlotId: pranzo.id, amount: { quantity: 200, pieces: null } },
     ]);
+  });
+});
+
+describe('moveEntry', () => {
+  const DAY = '2026-11-21';
+  const add = async (slot: string, minutes = 0, userId = USER) =>
+    addEntry(db, {
+      userId,
+      date: DAY,
+      mealSlotId: (await slotNamed(slot, userId)).id,
+      food: ALBUME,
+      quantity: 200,
+      now: later(minutes),
+      planItemId: `piano-${minutes}`,
+    });
+  const move = (id: string, mealSlotId: string, minutes: number, userId = USER) =>
+    moveEntry(db, { userId, id, mealSlotId, now: later(minutes) });
+  const queued = async () =>
+    (await queuedKeys(db, USER, 'diary_entry')).map(({ rowKey }) => JSON.parse(rowKey)[0]);
+
+  it('cambia solo il pasto e updated_at, dice da dove viene e accoda la modifica', async () => {
+    const pranzo = await slotNamed('Pranzo');
+    const cena = await slotNamed('Cena');
+    const entry = await add('Pranzo');
+    await db.runAsync('DELETE FROM sync_outbox');
+    expect(await move(entry.id, cena.id, 5)).toEqual({ kind: 'moved', from: pranzo.id });
+    // Anche la voce del piano resta: senza tornerebbe prevista e si registrerebbe due volte.
+    expect(await entriesForDay(db, USER, DAY)).toEqual([
+      { ...entry, mealSlotId: cena.id, updatedAt: later(5).toISOString() },
+    ]);
+    expect(await queued()).toEqual([entry.id]);
+  });
+
+  it('nel pasto nuovo sta al posto della sua ora di inserimento', async () => {
+    const cena = await slotNamed('Cena');
+    const first = await add('Cena', 1);
+    const moved = await add('Pranzo', 2);
+    const last = await add('Cena', 3);
+    await move(moved.id, cena.id, 9);
+    const ids = (await entriesForDay(db, USER, DAY)).map(({ id }) => id);
+    expect(ids).toEqual([first.id, moved.id, last.id]);
+  });
+
+  it('con l’orologio indietro è comunque più nuova della versione di prima', async () => {
+    const cena = await slotNamed('Cena');
+    const entry = await add('Pranzo', 10);
+    await move(entry.id, cena.id, 1);
+    const [moved] = await entriesForDay(db, USER, DAY);
+    expect(moved?.updatedAt).toBe(new Date(later(10).getTime() + 1).toISOString());
+  });
+
+  it('una quantità cambiata dopo lo spostamento non torna sotto la versione del server', async () => {
+    const cena = await slotNamed('Cena');
+    // Arrivata da un telefono con l'orologio avanti.
+    const entry = await add('Pranzo', 10);
+    await move(entry.id, cena.id, 1);
+    await updateEntryQuantity(db, USER, entry.id, { quantity: 210 }, later(2));
+    const [changed] = await entriesForDay(db, USER, DAY);
+    expect(changed).toMatchObject({
+      mealSlotId: cena.id,
+      quantity: 210,
+      updatedAt: new Date(later(10).getTime() + 2).toISOString(),
+    });
+  });
+
+  it('anche una rimozione resta sopra la versione del server', async () => {
+    const entry = await add('Pranzo', 10);
+    await deleteEntry(db, USER, entry.id, later(2));
+    const row = await db.getFirstAsync<{ updated_at: string; deleted_at: string }>(
+      'SELECT updated_at, deleted_at FROM diary_entry WHERE id = ?',
+      entry.id,
+    );
+    const above = new Date(later(10).getTime() + 1).toISOString();
+    expect(row).toEqual({ updated_at: above, deleted_at: above });
+  });
+
+  it('nello stesso pasto non scrive niente', async () => {
+    const pranzo = await slotNamed('Pranzo');
+    const entry = await add('Pranzo');
+    expect(await move(entry.id, pranzo.id, 5)).toEqual({ kind: 'moved', from: pranzo.id });
+    expect(await entriesForDay(db, USER, DAY)).toEqual([entry]);
+  });
+
+  it('una voce che non c’è più, o di un altro utente, non si sposta', async () => {
+    const cena = await slotNamed('Cena');
+    const entry = await add('Pranzo');
+    const gone = { kind: 'refused', reason: 'entryGone' };
+    expect(await move(entry.id, (await slotNamed('Cena', OTHER)).id, 1, OTHER)).toEqual(gone);
+    await deleteEntry(db, USER, entry.id, later(2));
+    expect(await move(entry.id, cena.id, 3)).toEqual(gone);
+  });
+
+  it('si sposta solo in un pasto attivo e proprio, ma si può togliere da uno archiviato', async () => {
+    const pranzo = await slotNamed('Pranzo');
+    const cena = await slotNamed('Cena');
+    const entry = await add('Pranzo');
+    const refused = { kind: 'refused', reason: 'mealGone' };
+    const change = (column: string, id: string) =>
+      db.runAsync(`UPDATE meal_slot SET ${column} = ? WHERE id = ?`, later(1).toISOString(), id);
+    await change('archived_at', cena.id);
+    expect(await move(entry.id, cena.id, 2)).toEqual(refused);
+    expect(await move(entry.id, (await slotNamed('Pranzo', OTHER)).id, 2)).toEqual(refused);
+    const merenda = await slotNamed('Merenda');
+    await change('archived_at', pranzo.id);
+    expect(await move(entry.id, merenda.id, 3)).toEqual({ kind: 'moved', from: pranzo.id });
+    await change('deleted_at', cena.id);
+    expect(await move(entry.id, cena.id, 4)).toEqual(refused);
+    expect((await entriesForDay(db, USER, DAY))[0]?.mealSlotId).toBe(merenda.id);
   });
 });
 

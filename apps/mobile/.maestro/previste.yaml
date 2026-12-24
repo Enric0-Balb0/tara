@@ -103,7 +103,9 @@ tags:
     file: subflows/tocca.yaml
     env:
       ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'
-- tapOn: Rimuovi alimento
+- tapOn:
+    text: Rimuovi alimento
+    retryTapIfNoChange: true
 - runFlow:
     file: subflows/vedi.yaml
     env:

@@ -222,19 +222,39 @@ export function totals(
 /**
  * Un pasto rispetto al piano (RF-130, docs/design.md "Intestazione del pasto"): "2 di 3" le
  * voci del piano confermate; completo quando il piano è tutto confermato e il pasto non ha
- * altre voci, e allora si chiude in una riga ("3 di 3, come da piano").
+ * altre voci, e allora si chiude in una riga ("3 di 3, come da piano"). `dayPlanIds`: le voci del
+ * piano confermate in tutta la giornata, perché una spostata in un altro pasto resta confermata.
  */
 export function mealPlanStatus(
   planIds: readonly string[],
   entryPlanIds: readonly (string | null)[],
+  dayPlanIds: readonly (string | null)[] = entryPlanIds,
 ): { progress: string | null; complete: boolean } {
   if (planIds.length === 0) return { progress: null, complete: false };
-  // Una voce del piano conta se una voce del pasto la conferma: si guarda voce per voce, non
+  // Una voce del piano conta se una voce della giornata la conferma: si guarda voce per voce, non
   // per numeri, così le conferme di un altro piano (tipo cambiato) restano voci in più.
-  const confirmed = planIds.filter((id) => entryPlanIds.includes(id)).length;
-  const complete = confirmed === planIds.length && entryPlanIds.length === confirmed;
+  const confirmed = planIds.filter((id) => dayPlanIds.includes(id)).length;
+  const complete =
+    confirmed === planIds.length &&
+    entryPlanIds.length > 0 &&
+    entryPlanIds.every((id) => id !== null && planIds.includes(id));
   return {
     progress: `${confirmed} di ${planIds.length}${complete ? ', come da piano' : ''}`,
     complete,
   };
+}
+
+/**
+ * Le voci di un giorno con una spostata in un altro pasto, com'è già scritta e prima di rileggere:
+ * in un pasto stanno per ora di inserimento, come le restituisce il database.
+ */
+export function moveToMeal<T extends { id: string; mealSlotId: string; createdAt: string }>(
+  entries: readonly T[],
+  id: string,
+  mealSlotId: string,
+): T[] {
+  const key = (entry: T) => `${entry.createdAt} ${entry.id}`;
+  return entries
+    .map((entry) => (entry.id === id ? { ...entry, mealSlotId } : entry))
+    .sort((a, b) => (key(a) < key(b) ? -1 : 1));
 }

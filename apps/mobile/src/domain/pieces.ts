@@ -211,3 +211,37 @@ export function entryPieceRule(
   }
   return rule;
 }
+
+/** Di quanto cambia un tocco: sotto 20 g uno per volta, sotto 100 cinque, poi dieci. */
+const gramStep = (quantity: number) => (quantity < 20 ? 1 : quantity < 100 ? 5 : 10);
+
+/**
+ * Le quantità a un tocco da quella di una voce (RF-41): un passo in meno e uno in più; null se non
+ * si può andare oltre, cioè sotto 1 g o mezzo pezzo, o sopra le cifre del tastierino. A pezzi il
+ * passo è 1, mezzo sotto l'unità, e i grammi seguono `weight` (`entryPieceRule`).
+ */
+export function amountSteps(
+  { quantity, pieces }: Amount,
+  weight: PieceWeight | null,
+): { less: Amount | null; more: Amount | null } {
+  if (pieces === null) {
+    const less = quantity > 1 ? Math.max(1, quantity - gramStep(quantity - 1)) : null;
+    const more = quantity + gramStep(quantity);
+    return {
+      less: less === null ? null : { quantity: less, pieces: null },
+      more: more <= MAX_PIECE_GRAMS ? { quantity: more, pieces: null } : null,
+    };
+  }
+  const { count, name } = pieces;
+  const each = weight ?? { grams: quantity / count, name };
+  const at = (next: number): Amount | null => {
+    const grams = quantityFor(next, each);
+    // Un pezzo leggerissimo arrotonda a zero grammi, che non è una quantità.
+    if (grams < 1 || grams > MAX_PIECE_GRAMS) return null;
+    return { quantity: grams, pieces: { count: next, name } };
+  };
+  return {
+    less: count > 0.5 ? at(Math.max(0.5, count - (count <= 1 ? 0.5 : 1))) : null,
+    more: at(count + (count < 1 ? 0.5 : 1)),
+  };
+}

@@ -2,6 +2,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { firstScreenReady } from '@/components/splash';
 import { CatalogProvider } from '@/data/CatalogProvider';
@@ -24,9 +25,10 @@ export default function RootLayout() {
   // Finché non è pronto tutto resta la schermata di avvio (`splash.ts`); sotto c'è già il fondo
   // del tema, mai la finestra bianca. Se i caratteri non si caricano si usa quello di sistema.
   return (
-    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+    // I gesti fuori dai fogli, come trascinare un alimento, funzionano solo qui dentro.
+    <GestureHandlerRootView style={[styles.fill, { backgroundColor: colors.background }]}>
       {fontsLoaded || fontError ? <Providers /> : null}
-    </View>
+    </GestureHandlerRootView>
   );
 }
 

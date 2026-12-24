@@ -34,7 +34,12 @@ beforeEach(async () => {
 async function slots(user = USER) {
   const all = await ensureMealSlots(db, user, NOW);
   const id = (name: string) => all.find((slot) => slot.name === name)?.id ?? '';
-  return { colazione: id('Colazione'), pranzo: id('Pranzo'), cena: id('Cena') };
+  return {
+    colazione: id('Colazione'),
+    pranzo: id('Pranzo'),
+    merenda: id('Merenda'),
+    cena: id('Cena'),
+  };
 }
 
 describe('recenti', () => {
@@ -315,6 +320,43 @@ describe('copia di voci da un altro giorno', () => {
       await deleteEntry(db, USER, pollo, later(5));
       expect(await copy([riso, pollo])).toEqual([]);
       expect(await today()).toEqual([]);
+    });
+
+    it('in un altro pasto dello stesso giorno, senza confermare il piano', async () => {
+      const { pranzo, cena, merenda } = await slots();
+      const entry = await addEntry(db, {
+        userId: USER,
+        date: '2026-11-21',
+        mealSlotId: pranzo,
+        food: RISO,
+        quantity: 80,
+        planItemId: 'piano',
+        now: NOW,
+      });
+      const copyInto = (toMealSlotId: string) =>
+        copyEntries(db, {
+          userId: USER,
+          ids: [entry.id],
+          toDate: '2026-11-21',
+          toMealSlotId,
+          now: later(1),
+        });
+      const archive = (id: string) =>
+        db.runAsync(
+          'UPDATE meal_slot SET archived_at = ? WHERE id = ?',
+          later(2).toISOString(),
+          id,
+        );
+      // Conta il pasto di arrivo: da uno archiviato si copia, in uno archiviato no.
+      await archive(pranzo);
+      const copied = await copyInto(cena);
+      expect(await entriesForDay(db, USER, '2026-11-21')).toMatchObject([
+        { id: entry.id, mealSlotId: pranzo, planItemId: 'piano' },
+        { id: copied[0], mealSlotId: cena, planItemId: null, quantity: 80 },
+      ]);
+      await archive(merenda);
+      expect(await copyInto(merenda)).toEqual([]);
+      expect(await copyInto((await slots(OTHER)).cena)).toEqual([]);
     });
 
     it('un pasto archiviato, un elenco vuoto o un altro utente non copiano niente', async () => {

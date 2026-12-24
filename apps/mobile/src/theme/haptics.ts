@@ -8,3 +8,8 @@ import * as Haptics from 'expo-haptics';
 export function successHaptic(): void {
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 }
+
+/** Un alimento si è sollevato e segue il dito: leggera, nello stesso istante in cui si vede. */
+export function liftHaptic(): void {
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+}

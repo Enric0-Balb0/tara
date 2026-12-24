@@ -43,7 +43,7 @@ I limiti numerici vengono sempre dal codice, non da questi esempi.
 | **registrare** | Segnare come consumato o misurato: pasto salvato, peso, acqua. Stato: «registrato» | scrivere, segnare |
 | **previsto / confermare** | Previsto: alimento del piano non ancora registrato. Confermare: registrarlo («Conferma», «Conferma tutto») | pianificato, registra come da piano |
 | **abituale** | Alimento registrato in quel pasto nei 14 giorni prima: «Abituali a pranzo» | frequente, suggerito, consigliato |
-| **copiare** | Ripetere un pasto o una giornata interi: «Copia da ieri». Gli alimenti scelti con «Da un altro giorno» si aggiungono | duplicare (resta per le ricette) |
+| **copiare** | Ripetere un pasto o una giornata interi: «Copia da ieri»; o un alimento in un altro pasto: «Copia in Cena». Gli alimenti scelti con «Da un altro giorno» si aggiungono | duplicare (resta per le ricette) |
 | **pasto / pasto salvato** | Pasto: Colazione, Pranzo… Pasto salvato: gruppo riutilizzabile, sempre per esteso fuori dalla sua sezione | |
 | **Dispensa** | La raccolta personale: alimenti, ricette, pasti salvati | il mio catalogo, database |
 | **preferito** | Alimento personale o ricetta con la stella, in cima alla ricerca vuota. Per un alimento trovato con la ricerca si dice «Aggiungi alla Dispensa» | |
@@ -58,6 +58,7 @@ I limiti numerici vengono sempre dal codice, non da questi esempi.
 | **dispositivo** | Solo se conta dove sono i dati. Nel tema: «Sistema» | questo telefono |
 | **sincronizzazione** | L’invio e la ricezione dei dati. «Nuovo tentativo automatico» | giro, riprovo da solo |
 | **inserire** | Compilare un campo | scrivere (tranne la parola di conferma ELIMINA) |
+| **spostare** | Passare un alimento da un pasto a un altro: «Sposta in Cena», «Alimento spostato a Cena» | cambiare pasto |
 
 Invariati: Oggi, Piano, Dispensa, Andamento, Cut, Bulk, Grammi, Pezzi, Età, unità e numeri.
 

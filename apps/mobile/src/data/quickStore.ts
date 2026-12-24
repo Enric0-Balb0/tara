@@ -133,13 +133,15 @@ type CopySource =
 /**
  * Copia delle voci in un altro giorno, come voci nuove nello stesso pasto con gli stessi pesi,
  * pezzi e valori. Le copie non confermano il piano: sono registrate a mano. Con `ids` copia tutte
- * quelle voci o nessuna, se una non c'è più. Restituisce gli id creati, nell'ordine: servono ad
- * annullare la copia (`entryUndo.ts`).
+ * quelle voci o nessuna, se una non c'è più; con `toMealSlotId` vanno tutte in quel pasto. Conta
+ * che sia attivo il pasto di arrivo. Restituisce gli id creati, nell'ordine: servono ad annullare
+ * la copia (`entryUndo.ts`).
  */
 export async function copyEntries(
   db: SqlDatabase,
-  input: { userId: string; toDate: string; now: Date } & CopySource,
+  input: { userId: string; toDate: string; toMealSlotId?: string; now: Date } & CopySource,
 ): Promise<string[]> {
+  const toSlot = input.toMealSlotId ?? null;
   const [where, params] = input.ids
     ? ['e.id IN (SELECT value FROM json_each(?))', [JSON.stringify(input.ids)]]
     : [
@@ -148,10 +150,11 @@ export async function copyEntries(
       ];
   const source = await db.getAllAsync<{ id: string }>(
     `SELECT e.id FROM diary_entry AS e
-       JOIN meal_slot AS s ON s.id = e.meal_slot_id AND s.user_id = e.user_id AND s.deleted_at IS NULL
-         AND s.archived_at IS NULL
+       JOIN meal_slot AS s ON s.id = coalesce(?, e.meal_slot_id) AND s.user_id = e.user_id
+         AND s.deleted_at IS NULL AND s.archived_at IS NULL
      WHERE e.user_id = ? AND e.deleted_at IS NULL AND ${where}
      ORDER BY s.position, e.created_at, e.id`,
+    toSlot,
     input.userId,
     ...params,
   );
@@ -167,11 +170,12 @@ export async function copyEntries(
     `INSERT INTO diary_entry (id, user_id, date, meal_slot_id, food_id, food_name, food_state,
        quantity, pieces, piece_name, unit, nutrients_snapshot, plan_item_id, created_at,
        updated_at)
-     SELECT v.column1, e.user_id, ?, e.meal_slot_id, e.food_id, e.food_name, e.food_state,
+     SELECT v.column1, e.user_id, ?, coalesce(?, e.meal_slot_id), e.food_id, e.food_name, e.food_state,
             e.quantity, e.pieces, e.piece_name, e.unit, e.nutrients_snapshot, NULL, v.column3, v.column3
      FROM (VALUES ${rows.map(() => '(?, ?, ?)').join(', ')}) AS v
        JOIN diary_entry AS e ON e.id = v.column2`,
     input.toDate,
+    toSlot,
     ...rows.flatMap((row) => [row.id, row.source, row.stamp]),
   );
   return rows.map((row) => row.id);

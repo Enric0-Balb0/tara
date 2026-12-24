@@ -1,0 +1,173 @@
+# Menù di una voce registrata in Oggi (RF-44; serve il backend per il primo download): 200 g di albume a
+# pranzo, "+" e "−", poi lo sposto a cena e annullo, lo sposto davvero, lo copio a pranzo e annullo,
+# e infine lo copio. In quale pasto sta la voce lo dicono i pasti proposti, che sono gli altri. Il
+# trascinamento non è qui: si prova con adb.
+appId: com.enricobalbo.tara
+name: Menù della voce
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+# Il primo download comprende circa 3500 alimenti: la ricerca riparte quando arrivano.
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 90000
+- tapOn:
+    text: "Albume d'uovo"
+    index: 0
+- extendedWaitUntil:
+    visible: Aggiungi a Pranzo
+    timeout: 10000
+- tapOn: Aggiungi a Pranzo
+- tapOn:
+    id: tasto-2
+- tapOn:
+    id: tasto-0
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 200 grammi
+
+# La quantità cambia a ogni tocco, e i pulsanti dicono sempre quella di arrivo.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 200 grammi, .*"
+- extendedWaitUntil:
+    visible: Porta a 190 grammi
+    timeout: 5000
+- assertVisible: Porta a 210 grammi
+- assertVisible: Altra quantità
+- assertVisible: Rimuovi alimento
+- takeScreenshot: screenshots/menu-voce
+- tapOn:
+    text: Porta a 210 grammi
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Porta a 220 grammi
+    timeout: 5000
+- tapOn:
+    text: Porta a 220 grammi
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Albume d'uovo, 220 grammi, .*"
+    timeout: 5000
+- tapOn:
+    text: Porta a 210 grammi
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Albume d'uovo, 210 grammi, .*"
+    timeout: 5000
+
+# Sposta a cena e annulla. L'avviso resta 6 secondi: si tocca subito.
+- tapOn:
+    text: Sposta in un altro pasto
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Sposta in Cena
+    timeout: 5000
+- assertNotVisible: Sposta in Pranzo
+- takeScreenshot: screenshots/menu-voce-sposta
+- tapOn:
+    text: Sposta in Cena
+    retryTapIfNoChange: true
+- tapOn: 'Annulla: alimento spostato a Cena'
+- extendedWaitUntil:
+    notVisible:
+      id: avviso-annulla
+    timeout: 5000
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 210 grammi, .*"
+- extendedWaitUntil:
+    visible: Sposta in un altro pasto
+    timeout: 5000
+- tapOn:
+    text: Sposta in un altro pasto
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Sposta in Cena
+    timeout: 5000
+- assertNotVisible: Sposta in Pranzo
+
+# Il tasto indietro torna al primo livello del menù; poi lo sposto davvero.
+- back
+- extendedWaitUntil:
+    visible: Porta a 220 grammi
+    timeout: 5000
+- tapOn:
+    text: Sposta in un altro pasto
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Sposta in Cena
+    timeout: 5000
+- tapOn:
+    text: Sposta in Cena
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Alimento spostato a Cena
+    timeout: 5000
+- takeScreenshot: screenshots/voce-spostata
+
+# Copia a pranzo: il menù resta aperto e, annullata la copia, il pasto si può scegliere di nuovo.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 210 grammi, .*"
+- extendedWaitUntil:
+    visible: Copia in un altro pasto
+    timeout: 5000
+- tapOn:
+    text: Copia in un altro pasto
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Copia in Pranzo
+    timeout: 5000
+- assertNotVisible: Copia in Cena
+- tapOn:
+    text: Copia in Pranzo
+    retryTapIfNoChange: true
+- tapOn: 'Annulla: alimento copiato in Pranzo'
+- extendedWaitUntil:
+    notVisible:
+      id: avviso-annulla
+    timeout: 5000
+- extendedWaitUntil:
+    visible: Copia in Pranzo
+    timeout: 5000
+- tapOn:
+    text: Copia in Pranzo
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Copiato in Pranzo
+    timeout: 5000
+- extendedWaitUntil:
+    visible: Alimento copiato in Pranzo
+    timeout: 5000
+- takeScreenshot: screenshots/voce-copiata
+
+# Due volte indietro chiude il menù e resta in Oggi.
+- back
+- extendedWaitUntil:
+    visible: Porta a 220 grammi
+    timeout: 5000
+- back
+- extendedWaitUntil:
+    notVisible: Altra quantità
+    timeout: 5000
+- assertVisible:
+    id: diario

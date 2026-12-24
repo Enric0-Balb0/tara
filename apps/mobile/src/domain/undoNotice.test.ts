@@ -36,6 +36,17 @@ describe('il testo dell’avviso', () => {
     expect(text(2)).toBe('2 alimenti copiati in Pranzo');
   });
 
+  it('uno spostamento dice dove è finito, e si annulla riportandolo al pasto di prima', () => {
+    expect(
+      undoNotice(DAY, { kind: 'moved', meal: 'Cena', ids: ids(1), from: 'pranzo', to: 'cena' }),
+    ).toEqual({
+      day: DAY,
+      text: 'Alimento spostato a Cena',
+      undoLabel: 'Annulla: alimento spostato a Cena',
+      undo: { kind: 'move', ids: ['id-0'], back: 'pranzo', now: 'cena' },
+    });
+  });
+
   it('gli alimenti presi da un altro giorno, dal menù di "Aggiungi"', () => {
     const notice = (count: number) =>
       undoNotice(DAY, { kind: 'added', meal: 'Pranzo', ids: ids(count) });
@@ -77,6 +88,7 @@ describe('che cosa si annulla', () => {
 
   const row = (id: string, changes: Partial<UndoableRow> = {}): UndoableRow => ({
     id,
+    mealSlotId: 'cena',
     removed: false,
     edited: false,
     mealGone: false,
@@ -118,8 +130,34 @@ describe('che cosa si annulla', () => {
     expect(refused([])).toBe('entryGone');
   });
 
+  describe('uno spostamento', () => {
+    const MOVE = { kind: 'move', ids: ['a'], back: 'pranzo', now: 'cena' } as const;
+    const refused = (rows: UndoableRow[]) => {
+      const decision = undoDecision(MOVE, rows);
+      return decision.kind === 'refused' ? decision.reason : null;
+    };
+
+    it('la voce torna al pasto di prima, anche se intanto è cambiata la quantità', () => {
+      expect(undoDecision(MOVE, [row('a', { edited: true })])).toEqual({ kind: 'write', ids: ['a'] });
+    });
+
+    it('se è già tornata lì non c’è niente da scrivere', () => {
+      expect(undoDecision(MOVE, [row('a', { mealSlotId: 'pranzo', mealGone: true })])).toEqual({
+        kind: 'write',
+        ids: [],
+      });
+    });
+
+    it('non si annulla se la voce non c’è più, è in un terzo pasto o il pasto di prima è eliminato', () => {
+      expect(refused([])).toBe('entryGone');
+      expect(refused([row('a', { removed: true })])).toBe('entryGone');
+      expect(refused([row('a', { mealSlotId: 'merenda' })])).toBe('movedAgain');
+      expect(refused([row('a', { mealGone: true })])).toBe('mealGone');
+    });
+  });
+
   it('ogni rifiuto ha la sua causa', () => {
-    const reasons = ['edited', 'reconfirmed', 'mealGone', 'entryGone'] as const;
+    const reasons = ['edited', 'reconfirmed', 'mealGone', 'entryGone', 'movedAgain'] as const;
     const texts = reasons.map(undoRefusal);
     expect(new Set(texts).size).toBe(reasons.length);
     expect(undoRefusal('reconfirmed')).toBe('L’alimento previsto è già stato confermato.');
