@@ -86,7 +86,10 @@ tags:
 
 # La porzione dichiarata è già il peso di un pezzo (RF-41): dalla scheda dello skyr il foglio
 # offre "1 vasetto · 170 g" e lo registra a pezzi, senza usare il tastierino.
-- tapOn: 'Skyr bianco, Milbona, 63 kcal per 100 grammi'
+- runFlow:
+    file: subflows/apri-scheda.yaml
+    env:
+      ELEMENTO: 'Skyr bianco, Milbona, 63 kcal per 100 grammi'
 - extendedWaitUntil:
     visible: 'Fonte: Inserito a mano'
     timeout: 10000

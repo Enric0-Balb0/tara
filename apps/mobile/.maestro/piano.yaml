@@ -34,9 +34,10 @@ tags:
 - extendedWaitUntil:
     visible: "Albume d'uovo in polvere"
     timeout: 90000
-- tapOn:
-    text: "Albume d'uovo"
-    index: 0
+- runFlow:
+    file: subflows/apri-scheda.yaml
+    env:
+      ELEMENTO: "Albume d'uovo"
 - tapOn: 'Aggiungi al piano: Pranzo'
 - tapOn:
     id: tasto-3

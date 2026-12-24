@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -12,8 +13,9 @@ import { TaraText } from './TaraText';
 /**
  * Un esito positivo in cima a una lista, con la spunta: "Alimento aggiunto a Pranzo: …". Resta
  * finché la schermata lo tiene, senza timer; con una `key` nuova ricompare in dissolvenza.
+ * `children`: un'azione a destra, come "Annulla".
  */
-export function CheckNotice({ text, spoken }: Notice) {
+export function CheckNotice({ text, spoken, children }: Notice & { children?: ReactNode }) {
   const { colors } = useTheme();
   return (
     <Animated.View
@@ -25,6 +27,7 @@ export function CheckNotice({ text, spoken }: Notice) {
       <TaraText variant="bodyStrong" accessibilityLabel={spoken} style={styles.text}>
         {text}
       </TaraText>
+      {children}
     </Animated.View>
   );
 }
@@ -39,5 +42,5 @@ const styles = StyleSheet.create({
     marginBottom: space.m,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  text: { flexShrink: 1 },
+  text: { flex: 1 },
 });

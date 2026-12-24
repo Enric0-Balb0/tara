@@ -8,6 +8,7 @@ import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 import { PressableScale } from './PressableScale';
+import { menuRowProps } from './RowMenu';
 import { StateTag } from './StateTag';
 import { TaraText } from './TaraText';
 
@@ -23,6 +24,8 @@ interface Props {
   /** Il peso intero, se è una ricetta: kcal e proteine sono di tutta, non per 100 g (RF-26). */
   recipeWeightG?: number | null;
   onPress: () => void;
+  /** Il tocco apre un menù sotto la riga (`FoodMenu`); senza, apre la scheda. */
+  menu?: 'closed' | 'open';
 }
 
 /**
@@ -38,6 +41,7 @@ export function ResultRow({
   proteinPer100,
   recipeWeightG = null,
   onPress,
+  menu,
 }: Props) {
   const { colors } = useTheme();
   const grams = recipeWeightG ?? 100;
@@ -54,6 +58,7 @@ export function ResultRow({
       onPress={onPress}
       unstable_pressDelay={ROW_PRESS_DELAY_MS}
       accessibilityLabel={`${name}${brand ? `, ${brand}` : ''}${label ? `, ${label}` : ''}, ${kcal} kcal e ${protein} grammi di proteine ${basis}`}
+      {...menuRowProps(menu)}
       style={[styles.row, { borderBottomColor: colors.border }]}
     >
       <View style={styles.text}>

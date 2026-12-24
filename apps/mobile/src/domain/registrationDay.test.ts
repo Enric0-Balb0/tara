@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { registrationDayLabel, searchDay } from './registrationDay';
+import { registrationDayLabel, registrationNow, searchDay } from './registrationDay';
 
 const TODAY = '2026-12-23';
 
@@ -20,6 +20,21 @@ describe('searchDay: il giorno per ricerca e scanner', () => {
     const now = '2026-12-24';
     expect(searchDay('index', { date: TODAY, today: TODAY }, now)).toBe(now);
     expect(searchDay('index', { date: '2026-12-20', today: TODAY }, now)).toBe('2026-12-20');
+  });
+});
+
+describe('registrationNow: il giorno del menù di un alimento', () => {
+  const evening = new Date(2026, 11, 23, 23, 50);
+  const morning = new Date(2026, 11, 24, 7, 30);
+
+  it('senza un giorno scelto segue oggi, anche passata la mezzanotte', () => {
+    expect(registrationNow(undefined, evening)).toEqual({ date: '2026-12-23', label: null });
+    expect(registrationNow(undefined, morning)).toEqual({ date: '2026-12-24', label: null });
+  });
+
+  it('un giorno scelto resta quello, e dopo mezzanotte si dice che è ieri', () => {
+    expect(registrationNow(TODAY, evening)).toEqual({ date: TODAY, label: null });
+    expect(registrationNow(TODAY, morning)).toEqual({ date: TODAY, label: 'ieri' });
   });
 });
 

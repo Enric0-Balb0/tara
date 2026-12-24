@@ -28,6 +28,12 @@ describe('addedNotice: che cosa è entrato e dove', () => {
     });
   });
 
+  it('in una ricetta', () => {
+    expect(addedNotice({ kind: 'recipe' }, EGG_WHITE, GRAMS, 'g').text).toBe(
+      "Alimento aggiunto alla ricetta: Albume d'uovo, 200 g",
+    );
+  });
+
   it('dice cotto, e i millilitri di un liquido', () => {
     const cooked = { name: 'Brodo', state: 'cooked' } as const;
     const { text, spoken } = addedNotice({ kind: 'meal', name: 'Cena' }, cooked, GRAMS, 'ml');

@@ -17,6 +17,15 @@ const ICON = 18;
 const fadeIn = FadeIn.duration(durations.entry).reduceMotion(ReduceMotion.Never);
 const fadeOut = FadeOut.duration(durations.quick).reduceMotion(ReduceMotion.Never);
 
+/** Che cosa dice al lettore dello schermo una riga che apre un menù; senza menù, niente. */
+export function menuRowProps(menu: 'closed' | 'open' | undefined) {
+  if (menu === undefined) return null;
+  return {
+    accessibilityState: { expanded: menu === 'open' },
+    accessibilityHint: menu === 'closed' ? 'Mostra le azioni' : undefined,
+  };
+}
+
 interface Props {
   menu: Pick<RowMenuControls, 'attach' | 'still'>;
   children: ReactNode;

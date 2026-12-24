@@ -8,17 +8,21 @@ import {
 } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, FlatList, Modal, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckNotice } from '@/components/CheckNotice';
+import { FoodMenu, FoodMenuSheet } from '@/components/FoodMenu';
 import { GramSheet } from '@/components/GramSheet';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
 import { ProgressTrack } from '@/components/ProgressTrack';
 import { QuickRow } from '@/components/QuickRow';
 import { ResultRow } from '@/components/ResultRow';
+import { MenuButton } from '@/components/RowMenu';
 import { SavedMealSheet } from '@/components/SavedMealSheet';
 import { SearchField, type SearchFieldHandle } from '@/components/SearchField';
 import { TaraText } from '@/components/TaraText';
+import { useFoodMenu } from '@/components/useFoodMenu';
 import { usePieceRules } from '@/components/usePieceRules';
 import { useCatalog } from '@/data/CatalogProvider';
 import { type FoodHit, searchFoods } from '@/data/catalogStore';
@@ -41,19 +45,22 @@ import {
   unavailableFoodIds,
 } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
-import { type AddedNotice, parseAdded } from '@/domain/addedNotice';
+import { type AddedNotice, addedNotice, parseAdded } from '@/domain/addedNotice';
 import { toLocalDate } from '@/domain/diary';
+import { type MenuAdded, undoAddedLabel } from '@/domain/foodMenu';
+import { newId } from '@/domain/ids';
 import { savedMealContentLabel } from '@/domain/pantry';
 import { type Amount, amountText, entryPieceRule } from '@/domain/pieces';
 import { catalogReadyNotice, downloadProgress, searchStatus } from '@/domain/searchStatus';
 import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
-import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
+import { durations, ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 /**
- * "Cerca un alimento": a ogni lettera cerca nel catalogo sul telefono, anche offline. Pasto e
- * giorno, se arrivano da "Aggiungi" in Oggi, passano alla scheda per la voce del diario; dalla
+ * "Cerca un alimento": a ogni lettera cerca nel catalogo sul telefono, anche offline. Aggiungendo
+ * al diario o al piano un tocco su una riga ne apre il menù (`FoodMenu`); altrimenti apre la scheda.
+ * Pasto e giorno, se arrivano da "Aggiungi" in Oggi, valgono per il menù e per la scheda; dalla
  * barra sotto Oggi arriva solo il giorno in vista. Dopo "Aggiungi e continua" la scheda torna qui
  * con `aggiunto`: la ricerca riparte vuota, con i recenti e l'avviso di che cosa è entrato.
  * Con `ricetta=1` si scelgono gli ingredienti di una ricetta (RF-20): la ricetta in modifica e
@@ -64,6 +71,7 @@ import { useTheme } from '@/theme/useTheme';
 export default function SearchScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
   const { slot, date, plan, ricetta, pasto, nomePasto, dispensa, aggiunto } = useLocalSearchParams<{
     slot?: string;
@@ -83,10 +91,14 @@ export default function SearchScreen() {
   // L'ultima aggiunta: il suo avviso resta finché si scrive o si aggiunge altro.
   const arrived = useMemo(() => parseAdded(aggiunto), [aggiunto]);
   const [seenId, setSeenId] = useState(arrived?.id);
-  const [added, setAdded] = useState<AddedNotice | null>(arrived);
+  // `undo`: aggiunto dal menù, si annulla da qui; dalla scheda no.
+  const [added, setAdded] = useState<(AddedNotice & { undo?: MenuAdded }) | null>(arrived);
+  // Il pasto in cui si aggiunge: si cambia anche dal menù di un alimento o dalla scheda.
+  const [mealId, setMealId] = useState(slot);
   if (arrived !== null && arrived.id !== seenId) {
     setSeenId(arrived.id);
     setAdded(arrived);
+    setMealId(slot);
     setQuery('');
     // Subito i recenti, senza rivedere i risultati di prima.
     setResults(null);
@@ -188,35 +200,41 @@ export default function SearchScreen() {
       // Al primo focus la ricerca è appena partita: si ripete solo tornando alla schermata.
       if (focusedOnce.current) setFocusCount((count) => count + 1);
       focusedOnce.current = true;
-      if (userId === undefined) return undefined;
-      let current = true;
-      void Promise.all([
-        loadFavorites(db, userId),
-        recentFoods(db, userId, 10),
-        canLogMeals ? loadSavedMeals(db, userId) : Promise.resolve([]),
-      ])
-        .then(([favorites, recent, meals]) => {
-          if (!current) return;
-          setQuick({ favorites, recent });
-          setSavedMeals(meals);
-        })
-        .catch((error: unknown) => console.error('Recenti non letti', error));
-      return () => {
-        current = false;
-      };
-    }, [db, userId, canLogMeals]),
+    }, []),
   );
+  const readQuick = useCallback(() => {
+    if (userId === undefined) return undefined;
+    let current = true;
+    void Promise.all([
+      loadFavorites(db, userId),
+      recentFoods(db, userId, 10),
+      canLogMeals ? loadSavedMeals(db, userId) : Promise.resolve([]),
+    ])
+      .then(([favorites, recent, meals]) => {
+        if (!current) return;
+        setQuick({ favorites, recent });
+        setSavedMeals(meals);
+      })
+      .catch((error: unknown) => console.error('Recenti non letti', error));
+    return () => {
+      current = false;
+    };
+  }, [db, userId, canLogMeals]);
+  // Anche quando il campo si svuota: dal menù può essere entrato un alimento.
+  const empty = query === '';
+  useFocusEffect(useCallback(() => (empty ? readQuick() : undefined), [empty, readQuick]));
 
   // Il foglio "Registra «nome»": le voci del pasto salvato e il nome del pasto di Oggi.
   async function openSavedMeal(meal: SavedMealSummary) {
-    if (userId === undefined || slot === undefined || opening.current) return;
+    if (userId === undefined || mealId === undefined || opening.current) return;
     opening.current = true;
+    foodMenu.menu.close();
     try {
       const [items, slots] = await Promise.all([
         savedMealItems(db, userId, meal.id),
         ensureMealSlots(db, userId, new Date()),
       ]);
-      const mealName = slots.find((candidate) => candidate.id === slot)?.name;
+      const mealName = slots.find((candidate) => candidate.id === mealId)?.name;
       if (mealName === undefined) {
         Alert.alert('Impossibile aprire il pasto salvato', 'Il pasto scelto in Oggi non è più disponibile. Torna indietro e riprova.');
         return;
@@ -245,7 +263,7 @@ export default function SearchScreen() {
   }
 
   async function logMeal() {
-    if (userId === undefined || slot === undefined || openMeal === null || loggingNow.current) {
+    if (userId === undefined || mealId === undefined || openMeal === null || loggingNow.current) {
       return;
     }
     loggingNow.current = true;
@@ -255,7 +273,7 @@ export default function SearchScreen() {
         userId,
         savedMealId: openMeal.meal.id,
         date: date ?? toLocalDate(new Date()),
-        mealSlotId: slot,
+        mealSlotId: mealId,
         amounts,
         now: new Date(),
       });
@@ -292,7 +310,7 @@ export default function SearchScreen() {
 
   // Dove andrà la voce scelta: passa intatto alla scheda e al form di un alimento nuovo.
   const target = {
-    ...(slot ? { slot } : {}),
+    ...(mealId ? { slot: mealId } : {}),
     ...(date ? { date } : {}),
     ...(plan ? { plan } : {}),
     ...(ricetta ? { ricetta } : {}),
@@ -311,8 +329,57 @@ export default function SearchScreen() {
       },
     });
 
-  const open = (id: string) =>
-    router.push({ pathname: '/alimento/[id]', params: { id, ...target } });
+  const open = (id: string, meal = mealId) =>
+    router.push({
+      pathname: '/alimento/[id]',
+      params: { id, ...target, ...(meal ? { slot: meal } : {}) },
+    });
+
+  // Scegliendo un ingrediente, un alimento di un pasto salvato o della Dispensa non c'è un pasto
+  // del giorno: la riga apre la scheda.
+  const withMenu = !ricetta && !pasto && !dispensa;
+  const foodMenu = useFoodMenu(list, {
+    mealId,
+    onMeal: setMealId,
+    date,
+    planId: plan,
+    bottomInset: insets.bottom,
+    onCard: open,
+    onAdded: (done) => {
+      // Un esito solo: con il campo vuoto sta al posto del menù.
+      if (query.trim() === '') {
+        setAdded(null);
+        return false;
+      }
+      const to = done.meals[0]?.name ?? '';
+      setAdded({
+        id: newId(),
+        ...addedNotice(
+          plan ? { kind: 'plan', mealName: to } : { kind: 'meal', name: to },
+          done.food,
+          done.amount,
+          done.food.baseUnit,
+        ),
+        undo: done,
+      });
+      setQuery('');
+      setResults(null);
+      // Dopo il foglio, che finché c'è tiene per sé la tastiera.
+      setTimeout(() => field.current?.focus(), durations.sheetOut);
+      return true;
+    },
+  });
+  /** Le proprietà di una riga che apre il menù, o la scheda. */
+  const rowProps = (key: string, id: string) =>
+    withMenu
+      ? { menu: foodMenu.state(key), onPress: () => void foodMenu.press(key, id) }
+      : { onPress: () => open(id) };
+
+  async function undoNotice() {
+    if (!added?.undo || !(await foodMenu.undo(added.undo))) return;
+    setAdded(null);
+    readQuick();
+  }
   const catalogVersion = info?.version;
 
   // Se la schermata ha visto il telefono senza alimenti, quando arrivano lo dice: l'avviso
@@ -406,12 +473,14 @@ export default function SearchScreen() {
             {quick.favorites
               .filter((food) => !excluded.has(food.foodId))
               .map((food) => (
-                <QuickRow
-                  key={`p-${food.foodId}`}
-                  name={food.foodName}
-                  state={food.foodState}
-                  onPress={() => open(food.foodId)}
-                />
+                <View key={`p-${food.foodId}`}>
+                  <QuickRow
+                    name={food.foodName}
+                    state={food.foodState}
+                    {...rowProps(`p-${food.foodId}`, food.foodId)}
+                  />
+                  <FoodMenu controls={foodMenu} rowKey={`p-${food.foodId}`} />
+                </View>
               ))}
           </View>
         ) : null}
@@ -421,13 +490,15 @@ export default function SearchScreen() {
               Recenti
             </TaraText>
             {recent.map((food) => (
-              <QuickRow
-                key={`r-${food.foodId}`}
-                name={food.foodName}
-                state={food.foodState}
-                detail={`ultima volta ${amountText(food.last, food.unit)}`}
-                onPress={() => open(food.foodId)}
-              />
+              <View key={`r-${food.foodId}`}>
+                <QuickRow
+                  name={food.foodName}
+                  state={food.foodState}
+                  detail={`ultima volta ${amountText(food.last, food.unit)}`}
+                  {...rowProps(`r-${food.foodId}`, food.foodId)}
+                />
+                <FoodMenu controls={foodMenu} rowKey={`r-${food.foodId}`} />
+              </View>
             ))}
           </View>
         ) : null}
@@ -449,7 +520,10 @@ export default function SearchScreen() {
     ) : null;
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+    <View
+      style={[styles.screen, { backgroundColor: colors.background }]}
+      {...(openMeal === null ? foodMenu.outside : null)}
+    >
       {pasto ? <Stack.Screen options={{ title: 'Aggiungi al pasto salvato' }} /> : null}
       {dispensa ? <Stack.Screen options={{ title: 'Aggiungi alla Dispensa' }} /> : null}
       <View style={styles.top}>
@@ -458,7 +532,10 @@ export default function SearchScreen() {
           value={query}
           onChangeText={(text) => {
             // Solo se si scrive davvero, non per il campo svuotato al ritorno.
-            if (text !== query) setAdded(null);
+            if (text !== query) {
+              setAdded(null);
+              foodMenu.restart();
+            }
             setQuery(text);
           }}
           autoFocus
@@ -471,24 +548,39 @@ export default function SearchScreen() {
         keyExtractor={(hit) => hit.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        onScroll={foodMenu.onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingBottom: foodMenu.bottomSpace }}
         ListHeaderComponent={
           added ? (
-            <CheckNotice key={added.id} text={added.text} spoken={added.spoken} />
+            <CheckNotice key={added.id} text={added.text} spoken={added.spoken}>
+              {added.undo ? (
+                <MenuButton
+                  label="Annulla"
+                  spoken={undoAddedLabel(added.undo)}
+                  onPress={() => foodMenu.menu.tap(undoNotice)}
+                  testID="annulla-aggiunta"
+                />
+              ) : null}
+            </CheckNotice>
           ) : catalogNotice ? (
             <CheckNotice key="catalogo" text={catalogNotice} spoken={catalogNotice} />
           ) : undefined
         }
         renderItem={({ item }) => (
-          <ResultRow
-            name={item.name}
-            state={item.state}
-            cooking={item.cooking}
-            brand={item.brand}
-            kcalPer100={item.per100.energy_kcal}
-            proteinPer100={item.per100.protein_g}
-            recipeWeightG={item.recipeWeightG}
-            onPress={() => open(item.id)}
-          />
+          <>
+            <ResultRow
+              name={item.name}
+              state={item.state}
+              cooking={item.cooking}
+              brand={item.brand}
+              kcalPer100={item.per100.energy_kcal}
+              proteinPer100={item.per100.protein_g}
+              recipeWeightG={item.recipeWeightG}
+              {...rowProps(`h-${item.id}`, item.id)}
+            />
+            <FoodMenu controls={foodMenu} rowKey={`h-${item.id}`} />
+          </>
         )}
         ListFooterComponent={
           <>
@@ -502,6 +594,7 @@ export default function SearchScreen() {
           </>
         }
       />
+      <FoodMenuSheet controls={foodMenu} />
       <Modal
         visible={openMeal !== null}
         transparent

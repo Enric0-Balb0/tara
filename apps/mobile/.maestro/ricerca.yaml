@@ -26,9 +26,10 @@ tags:
     timeout: 90000
 - assertVisible: cotto
 - takeScreenshot: screenshots/ricerca-albume
-- tapOn:
-    text: "Albume d'uovo"
-    index: 0
+- runFlow:
+    file: subflows/apri-scheda.yaml
+    env:
+      ELEMENTO: "Albume d'uovo"
 - extendedWaitUntil:
     visible: per 100 g
     timeout: 10000
@@ -48,7 +49,10 @@ tags:
 
 # Il cotto è l'altro risultato, sotto il crudo: scheda e foglio lo dicono accanto al nome.
 - tapOn: Indietro
-- tapOn: "Albume d'uovo, cotto, .*"
+- runFlow:
+    file: subflows/apri-scheda.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, cotto, .*"
 - extendedWaitUntil:
     visible: per 100 g
     timeout: 10000
