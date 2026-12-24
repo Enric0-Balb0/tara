@@ -125,28 +125,37 @@ export async function favorites(db: SqlDatabase, userId: string): Promise<QuickF
   );
 }
 
+/** Che cosa copiare: un giorno, un suo pasto, o le voci scelte. */
+type CopySource =
+  | { fromDate: string; mealSlotId?: string; ids?: undefined }
+  | { ids: readonly string[] };
+
 /**
- * Copia le voci di un giorno (tutte, o di un pasto) in un altro, come voci nuove con gli stessi
- * pesi, pezzi e valori. Le copie non confermano il piano: sono registrate a mano. Restituisce gli id
- * creati, nell'ordine: servono ad annullare la copia (`entryUndo.ts`).
+ * Copia delle voci in un altro giorno, come voci nuove nello stesso pasto con gli stessi pesi,
+ * pezzi e valori. Le copie non confermano il piano: sono registrate a mano. Con `ids` copia tutte
+ * quelle voci o nessuna, se una non c'è più. Restituisce gli id creati, nell'ordine: servono ad
+ * annullare la copia (`entryUndo.ts`).
  */
 export async function copyEntries(
   db: SqlDatabase,
-  input: { userId: string; fromDate: string; toDate: string; mealSlotId?: string; now: Date },
+  input: { userId: string; toDate: string; now: Date } & CopySource,
 ): Promise<string[]> {
+  const [where, params] = input.ids
+    ? ['e.id IN (SELECT value FROM json_each(?))', [JSON.stringify(input.ids)]]
+    : [
+        'e.date = ? AND (? IS NULL OR e.meal_slot_id = ?)',
+        [input.fromDate, input.mealSlotId ?? null, input.mealSlotId ?? null],
+      ];
   const source = await db.getAllAsync<{ id: string }>(
     `SELECT e.id FROM diary_entry AS e
        JOIN meal_slot AS s ON s.id = e.meal_slot_id AND s.user_id = e.user_id AND s.deleted_at IS NULL
          AND s.archived_at IS NULL
-     WHERE e.user_id = ? AND e.date = ? AND e.deleted_at IS NULL
-       AND (? IS NULL OR e.meal_slot_id = ?)
+     WHERE e.user_id = ? AND e.deleted_at IS NULL AND ${where}
      ORDER BY s.position, e.created_at, e.id`,
     input.userId,
-    input.fromDate,
-    input.mealSlotId ?? null,
-    input.mealSlotId ?? null,
+    ...params,
   );
-  if (source.length === 0) return [];
+  if (source.length === 0 || (input.ids && source.length < input.ids.length)) return [];
   // Una sola istruzione, atomica: una copia riesce tutta o per niente, così "Riprova" dopo un
   // errore non duplica le voci già copiate. Un millisecondo in più per voce tiene l'ordine.
   const rows = source.map(({ id }, index) => ({

@@ -272,6 +272,67 @@ describe('copia di voci da un altro giorno', () => {
     ]);
   });
 
+  describe('per id', () => {
+    /** Riso e pollo a pranzo, avena a cena, il 20/11. */
+    async function yesterday(user = USER) {
+      const { pranzo, cena } = await slots(user);
+      const ids: string[] = [];
+      for (const [index, [slot, item]] of (
+        [
+          [pranzo, RISO],
+          [pranzo, POLLO],
+          [cena, AVENA],
+        ] as const
+      ).entries()) {
+        const { id } = await addEntry(db, {
+          userId: user,
+          date: '2026-11-20',
+          mealSlotId: slot,
+          food: item,
+          quantity: 100,
+          now: later(index),
+        });
+        ids.push(id);
+      }
+      return ids as [string, string, string];
+    }
+    const copy = (ids: readonly string[], userId = USER) =>
+      copyEntries(db, { userId, ids, toDate: '2026-11-21', now: later(10) });
+    const today = async () =>
+      (await entriesForDay(db, USER, '2026-11-21')).map((e) => [e.id, e.foodName]);
+
+    it('copia solo quelle scelte, nell’ordine del pasto, e dice gli id creati', async () => {
+      const [riso, pollo] = await yesterday();
+      const copied = await copy([pollo, riso]);
+      expect(await today()).toEqual([
+        [copied[0], 'Riso'],
+        [copied[1], 'Petto di pollo'],
+      ]);
+    });
+
+    it('tutte o nessuna: se una non c’è più non copia le altre', async () => {
+      const [riso, pollo] = await yesterday();
+      await deleteEntry(db, USER, pollo, later(5));
+      expect(await copy([riso, pollo])).toEqual([]);
+      expect(await today()).toEqual([]);
+    });
+
+    it('un pasto archiviato, un elenco vuoto o un altro utente non copiano niente', async () => {
+      const [riso] = await yesterday();
+      const [other] = await yesterday(OTHER);
+      expect(await copy([])).toEqual([]);
+      expect(await copy([riso, other])).toEqual([]);
+      await db.runAsync(
+        'UPDATE meal_slot SET archived_at = ? WHERE name = ? AND user_id = ?',
+        later(5).toISOString(),
+        'Pranzo',
+        USER,
+      );
+      expect(await copy([riso])).toEqual([]);
+      expect(await today()).toEqual([]);
+    });
+  });
+
   it('non copia voci eliminate né quelle di un altro utente', async () => {
     const { pranzo } = await slots();
     const other = await slots(OTHER);

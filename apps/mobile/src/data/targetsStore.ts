@@ -12,7 +12,7 @@ import {
 import { toLocalDate } from '@/domain/diary';
 import { newId } from '@/domain/ids';
 import { DEFAULT_DAY_TYPES, type MacroTargets, targetFor } from '@/domain/targets';
-import { resolveWeek, weekDaysOn, weekdayOf } from '@/domain/weekPlan';
+import { resolveWeek, weekDaysOn, weekdayOf, type WeekPlan } from '@/domain/weekPlan';
 
 import { keepPlanFoods } from './planFoodsStore';
 import type { SqlDatabase } from './sql';
@@ -167,12 +167,14 @@ export async function usualDayType(
 ): Promise<string | undefined> {
   const types = await activeDayTypes(db, userId);
   if (types.length === 0) return undefined;
-  const days = weekDaysOn(await readWeekPlan(db, userId), date);
-  return resolveWeek(
-    days,
+  return weekDayType(await readWeekPlan(db, userId), types, date);
+}
+
+const weekDayType = (plan: WeekPlan, types: readonly DayType[], date: string) =>
+  resolveWeek(
+    weekDaysOn(plan, date),
     types.map((type) => type.id),
   )[weekdayOf(date)];
-}
 
 /**
  * Il tipo del giorno, la regola unica dell'app: quello assegnato, altrimenti quello della
@@ -184,6 +186,30 @@ export async function dayTypeFor(
   date: string,
 ): Promise<string | undefined> {
   return (await assignedDayType(db, userId, date)) ?? (await usualDayType(db, userId, date));
+}
+
+/** Come `dayTypeFor`, per più giorni con tre letture in tutto. */
+export async function dayTypesFor(
+  db: SqlDatabase,
+  userId: string,
+  dates: readonly string[],
+): Promise<Record<string, string | undefined>> {
+  const [assigned, types, plan] = await Promise.all([
+    db.getAllAsync<{ date: string; day_type_id: string }>(
+      `SELECT p.date, p.day_type_id FROM day_plan AS p
+         JOIN day_type AS t ON t.id = p.day_type_id AND t.deleted_at IS NULL
+       WHERE p.user_id = ? AND p.date IN (SELECT value FROM json_each(?))
+         AND p.deleted_at IS NULL`,
+      userId,
+      JSON.stringify(dates),
+    ),
+    activeDayTypes(db, userId),
+    readWeekPlan(db, userId),
+  ]);
+  const byDate = new Map(assigned.map((row) => [row.date, row.day_type_id]));
+  return Object.fromEntries(
+    dates.map((date) => [date, byDate.get(date) ?? weekDayType(plan, types, date)]),
+  );
 }
 
 async function ownsType(db: SqlDatabase, userId: string, dayTypeId: string): Promise<boolean> {

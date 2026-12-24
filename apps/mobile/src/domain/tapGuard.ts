@@ -5,13 +5,19 @@
  */
 
 export interface GuardedTap {
-  /** Che cosa scrive il tocco: finché non è riletto, un altro tocco sulle stesse cose non vale. */
+  /**
+   * Che cosa scrive il tocco: finché non è riletto, un altro tocco sulle stesse cose non vale.
+   * `giorno:pasto` comprende ogni `giorno:pasto:alimento`.
+   */
   keys: readonly string[];
   /** Gestisce da sé i propri errori. */
   write: () => Promise<void>;
   /** Si rilegge anche dopo un errore: la schermata deve dire com'è davvero. */
   reread: () => Promise<void>;
 }
+
+const overlaps = (one: string, other: string) =>
+  one === other || one.startsWith(`${other}:`) || other.startsWith(`${one}:`);
 
 /**
  * Una scrittura alla volta. Durante la rilettura si può già toccare altro, per esempio la voce
@@ -22,7 +28,7 @@ export function createTapGuard(): (tap: GuardedTap) => Promise<void> {
   let running = 0;
   const stale = new Set<string>();
   return async ({ keys, write, reread }) => {
-    if (writing || keys.some((key) => stale.has(key))) return;
+    if (writing || keys.some((key) => [...stale].some((held) => overlaps(key, held)))) return;
     writing = true;
     running += 1;
     keys.forEach((key) => stale.add(key));

@@ -16,14 +16,16 @@ const timing = { duration: durations.press, easing: Easing.bezier(...curves.stan
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
+  /** Disattivato resta leggibile: chi lo usa cambia già colore, per esempio con una spunta. */
+  readable?: boolean;
 }
 
 /** Tasto o riga che si abbassa al tocco; con il movimento ridotto cambia solo l'opacità. */
-export function PressableScale({ style, children, disabled, ...rest }: Props) {
+export function PressableScale({ style, children, disabled, readable, ...rest }: Props) {
   const { reduceMotion } = useTheme();
   const pressed = useSharedValue(0);
   // L'opacità da disattivato sta nello stile animato: uno stile statico verrebbe coperto.
-  const base = disabled ? 0.4 : 1;
+  const base = disabled && !readable ? 0.4 : 1;
   const animated = useAnimatedStyle(() =>
     reduceMotion
       ? { opacity: base * (1 - pressed.get() * 0.3) }

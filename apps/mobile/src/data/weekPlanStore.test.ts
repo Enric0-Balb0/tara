@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { addDays } from '@/domain/diary';
 
@@ -12,6 +12,7 @@ import { runSync } from './syncEngine';
 import {
   addDayType,
   dayTypeFor,
+  dayTypesFor,
   deleteDayType,
   ensureDayTypes,
   keepDayType,
@@ -328,5 +329,24 @@ describe('con il diario', () => {
     await keepDayType(db, USER, '2026-12-22', at(1));
     expect(await typeOn(TODAY)).toBe(on);
     expect(await typeOn('2026-12-22')).toBe(off);
+  });
+});
+
+describe('dayTypesFor: il tipo di più giorni insieme', () => {
+  it('dà per ogni giorno quello di `dayTypeFor`, con tre letture', async () => {
+    await restOnTuesdayAndSunday(at(-10));
+    await setDayType(db, USER, addDays(TODAY, -3), off, MONDAY);
+    await setWeekDay(db, USER, 1, on, at(-2));
+    const gone = await addDayType(db, USER, 'Ricarica', MONDAY);
+    await setDayType(db, USER, addDays(TODAY, -6), gone.id, MONDAY);
+    await deleteDayType(db, USER, gone.id, MONDAY);
+    await setDayType(db, OTHER, addDays(TODAY, -4), (await trainingAndRest(db, OTHER, MONDAY))[1]!.id, MONDAY);
+
+    const dates = Array.from({ length: 21 }, (_, index) => addDays(TODAY, index - 18));
+    const spies = [vi.spyOn(db, 'getAllAsync'), vi.spyOn(db, 'getFirstAsync')];
+    const types = await dayTypesFor(db, USER, dates);
+    expect(spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0)).toBe(3);
+    for (const date of dates) expect(types[date], date).toBe(await typeOn(date));
+    expect(new Set(Object.values(types))).toEqual(new Set([on, off]));
   });
 });

@@ -36,6 +36,14 @@ describe('il testo dell’avviso', () => {
     expect(text(2)).toBe('2 alimenti copiati in Pranzo');
   });
 
+  it('gli alimenti presi da un altro giorno, dal menù di "Aggiungi"', () => {
+    const notice = (count: number) =>
+      undoNotice(DAY, { kind: 'added', meal: 'Pranzo', ids: ids(count) });
+    expect(notice(3)?.text).toBe('3 alimenti aggiunti a Pranzo');
+    expect(notice(1)?.text).toBe('Alimento aggiunto a Pranzo');
+    expect(notice(3)?.undo).toEqual({ kind: 'remove', ids: ['id-0', 'id-1', 'id-2'] });
+  });
+
   it('la giornata copiata dice anche gli alimenti esclusi, se ce ne sono', () => {
     const text = (count: number, skipped: number) =>
       undoNotice(DAY, { kind: 'copiedDay', skipped, ids: ids(count) })?.text;

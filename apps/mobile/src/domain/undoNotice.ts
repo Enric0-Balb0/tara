@@ -13,6 +13,7 @@ export type EntryUndo =
 const MEAL_ACTIONS = {
   removed: { one: 'rimosso', many: 'rimossi', to: 'da', undo: 'restore' },
   confirmed: { one: 'registrato', many: 'registrati', to: 'a', undo: 'remove' },
+  added: { one: 'aggiunto', many: 'aggiunti', to: 'a', undo: 'remove' },
   copied: { one: 'copiato', many: 'copiati', to: 'in', undo: 'remove' },
 } as const;
 
