@@ -1,13 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeOut,
-  SlideInDown,
-  SlideOutDown,
-} from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { FoodState } from '@/domain/food';
 import { formatAmount } from '@/domain/format';
@@ -40,10 +32,10 @@ import { gramSheetCaption } from '@/domain/recipeSummary';
 import { servingShortcuts } from '@/domain/serving';
 import type { ColorToken } from '@/theme/colors';
 import { radius, space, touch } from '@/theme/layout';
-import { curves, durations } from '@/theme/motion';
 import { textStyles } from '@/theme/typography';
 import { useTheme } from '@/theme/useTheme';
 
+import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
 import { Keypad } from './Keypad';
 import { PieceForm } from './PieceForm';
@@ -102,7 +94,7 @@ const PREVIEW: readonly { code: string; label: string; color: ColorToken; kcal?:
 /**
  * Foglio della quantità (RF-41, RF-42): in grammi con la tara, o a pezzi con i decimali; lettura,
  * macro per la quantità e tastierino. Conferma sempre i grammi, e i pezzi se si è contato così.
- * Va messo come ultimo figlio della schermata: si apre sopra di lei e il tasto indietro lo chiude.
+ * Va messo in un Modal o come ultimo figlio della schermata; il tasto indietro lo chiude.
  */
 export function GramSheet(props: Props) {
   const { visible, onClose } = props;
@@ -137,8 +129,7 @@ function OpenSheet({
   shortcuts: recipeShortcuts,
   unit = 'g',
 }: Props) {
-  const { colors, reduceMotion } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   // Il peso scritto adesso vince su quello ricordato, anche prima che sia salvato.
   const [written, setWritten] = useState<PieceWeight | null>(null);
   const weight = written ?? piece?.weight ?? null;
@@ -147,15 +138,6 @@ function OpenSheet({
     // Se il pezzo è cambiato dall'ultima volta si apre a pezzi, vuoto.
     openQuantity({ start, last, openInPieces, weight }),
   );
-
-  const fadeIn = FadeIn.duration(durations.quick);
-  const fadeOut = FadeOut.duration(durations.quick);
-  const sheetIn = reduceMotion
-    ? fadeIn
-    : SlideInDown.duration(durations.sheetIn).easing(Easing.bezier(...curves.standard));
-  const sheetOut = reduceMotion
-    ? fadeOut
-    : SlideOutDown.duration(durations.sheetOut).easing(Easing.bezier(...curves.exit));
 
   const inPieces = entry.unit === 'pieces' && weight !== null;
   const amount = amountOf(entry, weight);
@@ -200,43 +182,23 @@ function OpenSheet({
 
   return (
     <>
-      <Animated.View entering={fadeIn} exiting={fadeOut} style={StyleSheet.absoluteFill}>
-        {/* Lo sfondo chiude al tocco ma non è un controllo per il lettore dello schermo: c'è
-            già il pulsante "Chiudi", e due controlli con lo stesso nome confonderebbero. */}
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
-          onPress={onClose}
-          accessible={false}
-          importantForAccessibility="no"
-        />
-      </Animated.View>
-      <Animated.View
-        entering={sheetIn}
-        exiting={sheetOut}
-        accessibilityViewIsModal
-        style={[
-          styles.sheet,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.borderStrong,
-            paddingBottom: space.l + insets.bottom,
-          },
-        ]}
+      <BottomSheet
+        onClose={onClose}
+        header={
+          <View style={styles.headerRow}>
+            {mealName ? (
+              <View style={[styles.meal, { backgroundColor: colors.raised }]}>
+                <TaraText variant="bodyStrong">{mealName}</TaraText>
+              </View>
+            ) : (
+              <View />
+            )}
+            <PressableScale onPress={onClose} accessibilityLabel="Chiudi" style={styles.close}>
+              <Icon name="close" color="textSecondary" />
+            </PressableScale>
+          </View>
+        }
       >
-        <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
-        <View style={styles.headerRow}>
-          {mealName ? (
-            <View style={[styles.meal, { backgroundColor: colors.raised }]}>
-              <TaraText variant="bodyStrong">{mealName}</TaraText>
-            </View>
-          ) : (
-            <View />
-          )}
-          <PressableScale onPress={onClose} accessibilityLabel="Chiudi" style={styles.close}>
-            <Icon name="close" color="textSecondary" />
-          </PressableScale>
-        </View>
-
         <ScrollView
           style={styles.middle}
           contentContainerStyle={styles.middleContent}
@@ -455,7 +417,7 @@ function OpenSheet({
             </TaraText>
           </PressableScale>
         </View>
-      </Animated.View>
+      </BottomSheet>
       {askingWeight ? (
         <PieceForm
           foodName={food.name}
@@ -470,21 +432,6 @@ function OpenSheet({
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    // Mai più alto dello spazio della schermata: in caso scorre la parte centrale.
-    maxHeight: '100%',
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderTopWidth: 1,
-    paddingHorizontal: space.l,
-    paddingTop: space.s,
-    gap: space.m,
-  },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   meal: { borderRadius: radius.field, paddingHorizontal: space.m, paddingVertical: space.xs },
   close: {

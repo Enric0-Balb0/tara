@@ -1,0 +1,21 @@
+<!-- L'icona di Tara, "righello" (scelta da Enrico): una T fatta con il righello della bilancia e
+     la lancetta rossa. È il sorgente di tutti i PNG: dopo una modifica, npm run icon.
+     Lo script cerca gli id e i colori così come sono scritti qui. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <defs>
+    <!-- Le tacche sono fori: ci si vede attraverso il fondo, qualunque sia. -->
+    <mask id="ticks" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="96">
+      <rect width="96" height="96" fill="#fff"/>
+      <path d="M24 27v10M30 27v6M36 27v6M42 27v6M48 27v10M54 27v6M60 27v6M66 27v6" stroke="#000" stroke-width="2" fill="none"/>
+      <!-- Serve solo alla sagoma in un colore: il righello finisce prima della lancetta. -->
+      <rect id="pointer-gap" x="67.5" width="28.5" height="96" fill="none"/>
+    </mask>
+  </defs>
+  <rect id="ground" width="96" height="96" fill="#F6F1E7"/>
+  <g fill="#15191C" mask="url(#ticks)">
+    <rect x="18" y="24" width="60" height="16" rx="3"/>
+    <path d="M40 38h16v33a3 3 0 0 1-3 3h-10a3 3 0 0 1-3-3z"/>
+  </g>
+  <!-- Al posto dell'ultima tacca lunga, che copre. -->
+  <rect x="70" y="18" width="4" height="28" rx="1.5" fill="#D7263D"/>
+</svg>

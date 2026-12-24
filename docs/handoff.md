@@ -149,7 +149,7 @@ Trovati con la prima verifica sull'emulatore, da risolvere con il design system 
 
 - Le tab non hanno icone: compare un `?` al posto del glifo, perché lo scheletro non definisce `tabBarIcon`.
 - Quel `?` entra nell'etichetta di accessibilità ("?, Alimenti").
-- Manca `expo-splash-screen`: il dev launcher registra `ClassNotFoundException: SplashScreenManager`. Non blocca nulla, ma va aggiunto con la prossima build nativa.
+- ~~Manca `expo-splash-screen`~~: aggiunto il 24/12/2026 con l'icona nuova, insieme a `react-native-gesture-handler` (trascinamento dei fogli). Servono una development build e un APK nuovi.
 
 ### Azioni manuali in sospeso
 

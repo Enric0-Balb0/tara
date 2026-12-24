@@ -1,20 +1,13 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeOut,
-  SlideInDown,
-  SlideOutDown,
-} from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import type { SavedMealItem } from '@/data/savedMealsStore';
 import { contentOf, savedMealContentLabel, spokenItemName } from '@/domain/pantry';
 import { type Amount, fullAmountText, spokenAmount } from '@/domain/pieces';
-import { radius, space, touch } from '@/theme/layout';
-import { curves, durations, ROW_PRESS_DELAY_MS } from '@/theme/motion';
+import { space, touch } from '@/theme/layout';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
+import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
 import { PressableScale } from './PressableScale';
 import { SavedMealItemName } from './SavedMealItemName';
@@ -50,43 +43,14 @@ export function SavedMealSheet({
   onConfirm,
   onClose,
 }: Props) {
-  const { colors, reduceMotion } = useTheme();
-  const insets = useSafeAreaInsets();
-  // Entra e esce come il foglio dei grammi; con il movimento ridotto solo la dissolvenza.
-  const fadeIn = FadeIn.duration(durations.quick);
-  const fadeOut = FadeOut.duration(durations.quick);
-  const sheetIn = reduceMotion
-    ? fadeIn
-    : SlideInDown.duration(durations.sheetIn).easing(Easing.bezier(...curves.standard));
-  const sheetOut = reduceMotion
-    ? fadeOut
-    : SlideOutDown.duration(durations.sheetOut).easing(Easing.bezier(...curves.exit));
+  const { colors } = useTheme();
   const isMissing = (item: SavedMealItem) => missingFoodIds?.has(item.foodId) ?? false;
   const available = items.filter((item) => !isMissing(item)).length;
   return (
-    <>
-      <Animated.View entering={fadeIn} exiting={fadeOut} style={StyleSheet.absoluteFill}>
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
-          onPress={onClose}
-          accessible={false}
-          importantForAccessibility="no"
-        />
-      </Animated.View>
-      <Animated.View
-        entering={sheetIn}
-        exiting={sheetOut}
-        accessibilityViewIsModal
-        style={[
-          styles.sheet,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.borderStrong,
-            paddingBottom: space.l + insets.bottom,
-          },
-        ]}
-      >
-        <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
+    <BottomSheet
+      onClose={onClose}
+      maxHeight="85%"
+      header={
         <View>
           <TaraText variant="section" accessibilityRole="header" numberOfLines={2}>
             Registra «{name}»
@@ -97,75 +61,62 @@ export function SavedMealSheet({
             </TaraText>
           ) : null}
         </View>
-        <ScrollView style={styles.list}>
-          {items.length === 0 ? (
-            <TaraText color="textSecondary">Nessun alimento nel pasto salvato</TaraText>
-          ) : null}
-          {items.map((item) => {
-            const amount = amounts[item.id] ?? item;
-            if (isMissing(item)) {
-              // Senza alimento non si registra né si corregge: solo l'avviso.
-              return (
-                <View
-                  key={item.id}
-                  accessible
-                  accessibilityLabel={`${spokenItemName(item)}, non disponibile: questo alimento non verrà registrato`}
-                  style={[styles.item, { borderBottomColor: colors.border }]}
-                >
-                  <SavedMealItemName item={item} missing />
-                  <TaraText variant="caption" color="review">
-                    non disponibile
-                  </TaraText>
-                </View>
-              );
-            }
+      }
+    >
+      <ScrollView style={styles.list}>
+        {items.length === 0 ? (
+          <TaraText color="textSecondary">Nessun alimento nel pasto salvato</TaraText>
+        ) : null}
+        {items.map((item) => {
+          const amount = amounts[item.id] ?? item;
+          if (isMissing(item)) {
+            // Senza alimento non si registra né si corregge: solo l'avviso.
             return (
-              <PressableScale
+              <View
                 key={item.id}
-                onPress={() => onEditItem(item)}
-                unstable_pressDelay={ROW_PRESS_DELAY_MS}
-                accessibilityLabel={`${spokenItemName(item)}, ${spokenAmount(amount, item.unit)}. Modifica`}
+                accessible
+                accessibilityLabel={`${spokenItemName(item)}, non disponibile: questo alimento non verrà registrato`}
                 style={[styles.item, { borderBottomColor: colors.border }]}
               >
-                <SavedMealItemName item={item} />
-                <TaraText variant="bodyStrong" style={styles.itemAmount}>
-                  {fullAmountText(amount, item.unit)}
+                <SavedMealItemName item={item} missing />
+                <TaraText variant="caption" color="review">
+                  non disponibile
                 </TaraText>
-              </PressableScale>
+              </View>
             );
-          })}
-        </ScrollView>
-        {items.length > 0 && available === 0 ? (
-          <TaraText color="review">Gli alimenti di questo pasto salvato non sono più disponibili.</TaraText>
-        ) : null}
-        <Button
-          label={`Registra a ${mealName}`}
-          onPress={onConfirm}
-          disabled={available === 0}
-          loading={busy}
-          testID="registra-pasto-salvato"
-        />
-        <Button label="Chiudi" kind="quiet" onPress={onClose} />
-      </Animated.View>
-    </>
+          }
+          return (
+            <PressableScale
+              key={item.id}
+              onPress={() => onEditItem(item)}
+              unstable_pressDelay={ROW_PRESS_DELAY_MS}
+              accessibilityLabel={`${spokenItemName(item)}, ${spokenAmount(amount, item.unit)}. Modifica`}
+              style={[styles.item, { borderBottomColor: colors.border }]}
+            >
+              <SavedMealItemName item={item} />
+              <TaraText variant="bodyStrong" style={styles.itemAmount}>
+                {fullAmountText(amount, item.unit)}
+              </TaraText>
+            </PressableScale>
+          );
+        })}
+      </ScrollView>
+      {items.length > 0 && available === 0 ? (
+        <TaraText color="review">Gli alimenti di questo pasto salvato non sono più disponibili.</TaraText>
+      ) : null}
+      <Button
+        label={`Registra a ${mealName}`}
+        onPress={onConfirm}
+        disabled={available === 0}
+        loading={busy}
+        testID="registra-pasto-salvato"
+      />
+      <Button label="Chiudi" kind="quiet" onPress={onClose} />
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    maxHeight: '85%',
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderWidth: 1,
-    paddingHorizontal: space.l,
-    paddingTop: space.s,
-    gap: space.m,
-  },
-  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2 },
   list: { flexGrow: 0 },
   item: {
     minHeight: touch.min,

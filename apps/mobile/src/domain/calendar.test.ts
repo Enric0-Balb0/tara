@@ -48,7 +48,6 @@ describe('mesi', () => {
 describe('monthWeeks', () => {
   it('parte da lunedì e lascia vuoti i giorni degli altri mesi', () => {
     const weeks = monthWeeks('2026-12');
-    expect(weeks).toHaveLength(5);
     // Il 1° dicembre 2026 è un martedì, il 31 un giovedì.
     expect(weeks[0]).toEqual([
       null,
@@ -70,12 +69,20 @@ describe('monthWeeks', () => {
     ]);
   });
 
-  it('va da quattro a sei settimane', () => {
-    // Febbraio 2027 comincia di lunedì e ha 28 giorni: quattro settimane piene.
-    expect(monthWeeks('2027-02')).toHaveLength(4);
-    expect(monthWeeks('2027-02').flat()).not.toContain(null);
-    // Agosto 2026 comincia di sabato: sei.
-    expect(monthWeeks('2026-08')).toHaveLength(6);
+  it('ha sempre sei settimane: la griglia non cambia altezza tra un mese e l altro', () => {
+    const empty = Array.from({ length: 7 }, () => null);
+    // Febbraio 2027 comincia di lunedì e ha 28 giorni: quattro settimane piene e due vuote.
+    const february = monthWeeks('2027-02');
+    expect(february.slice(0, 4).flat()).not.toContain(null);
+    expect(february.slice(4)).toEqual([empty, empty]);
+    // Dicembre 2026 ne occupa cinque, agosto 2026 comincia di sabato e ne occupa sei.
+    expect(monthWeeks('2026-12')[5]).toEqual(empty);
+    expect(monthWeeks('2026-08')[5]?.[0]).toBe('2026-08-31');
+    for (let month = '2026-01'; month < '2030-01'; month = addMonths(month, 1)) {
+      const weeks = monthWeeks(month);
+      expect(weeks).toHaveLength(6);
+      expect(weeks.every((week) => week.length === 7)).toBe(true);
+    }
     // Novembre 2026 comincia di domenica: il primo giorno è l'ultimo della riga.
     expect(monthWeeks('2026-11')[0]).toEqual([null, null, null, null, null, null, '2026-11-01']);
   });
