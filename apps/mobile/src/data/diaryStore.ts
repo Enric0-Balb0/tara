@@ -12,7 +12,8 @@ import {
   type SlotRef,
 } from '@/domain/diary';
 import { newId } from '@/domain/ids';
-import { type Amount, type Pieces, piecesOf } from '@/domain/pieces';
+import type { MealAmount } from '@/domain/lastAmount';
+import { type Pieces, piecesOf } from '@/domain/pieces';
 
 import type { SqlDatabase } from './sql';
 import { defaultsAllowed } from './syncRestore';
@@ -293,24 +294,33 @@ export async function deleteEntry(
   return result.changes > 0;
 }
 
-/** L'ultima quantità registrata per l'alimento in quel pasto (RF-42); null se non c'è. */
-export async function lastAmount(
+/**
+ * L'ultima quantità registrata per l'alimento in ogni pasto, dalla più recente (RF-42): quale
+ * proporre lo decide `lastAmountFor`. Solo il diario: piano, pasti salvati e ricette non contano.
+ */
+export async function lastAmounts(
   db: SqlDatabase,
   userId: string,
   foodId: string,
-  mealSlotId: string,
-): Promise<Amount | null> {
-  const row = await db.getFirstAsync<{
+): Promise<MealAmount[]> {
+  const rows = await db.getAllAsync<{
+    meal_slot_id: string;
     quantity: number;
     pieces: number | null;
     piece_name: string | null;
   }>(
-    `SELECT quantity, pieces, piece_name FROM diary_entry
-     WHERE user_id = ? AND food_id = ? AND meal_slot_id = ? AND deleted_at IS NULL
-     ORDER BY created_at DESC, id DESC LIMIT 1`,
+    `SELECT meal_slot_id, quantity, pieces, piece_name FROM (
+       SELECT *, ROW_NUMBER() OVER (
+         PARTITION BY meal_slot_id ORDER BY created_at DESC, id DESC
+       ) AS recency
+       FROM diary_entry WHERE user_id = ? AND food_id = ? AND deleted_at IS NULL
+     ) WHERE recency = 1
+     ORDER BY created_at DESC, id DESC`,
     userId,
     foodId,
-    mealSlotId,
   );
-  return row && { quantity: row.quantity, pieces: piecesOf(row.pieces, row.piece_name) };
+  return rows.map((row) => ({
+    mealSlotId: row.meal_slot_id,
+    amount: { quantity: row.quantity, pieces: piecesOf(row.pieces, row.piece_name) },
+  }));
 }

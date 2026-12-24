@@ -1,26 +1,20 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Linking,
-  StyleSheet,
-  Vibration,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Linking, StyleSheet, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
+import { ProgressTrack } from '@/components/ProgressTrack';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { freshAccessToken } from '@/data/accountDeletion';
 import { resolveBarcode } from '@/data/barcodeChain';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { setPendingBarcode } from '@/data/pendingBarcode';
-import { lookupProduct } from '@/data/productLookup';
+import { lookupProduct, MANUAL_ENTRY_AFTER_MS } from '@/data/productLookup';
 import { useSession } from '@/data/SessionProvider';
 import { supabase } from '@/data/supabase';
 import { API_URL } from '@/config';
@@ -30,14 +24,16 @@ import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 const INVALID_CODE = 'Inserisci un codice a barre da 8 a 14 cifre.';
+const WAITING = 'Ricerca del prodotto in corso…';
 
 /**
  * Scanner del codice a barre (RF-10). Legge un codice (EAN-13, EAN-8, UPC-A, UPC-E) e segue la
- * catena di `resolveBarcode`: scheda dell'alimento personale, form precompilato da Open Food
- * Facts, oppure form vuoto con il codice già scritto. Il codice si può anche scrivere a mano,
- * senza fotocamera. Con `collega` (dal form del nuovo alimento) non cerca niente: restituisce
- * il codice al form. `date` è il giorno in vista in Oggi: passa alla scheda e al form. Unica
- * schermata che importa expo-camera.
+ * catena di `resolveBarcode`: scheda dell'alimento personale con il foglio della quantità già
+ * aperto, form precompilato da Open Food Facts, oppure form vuoto con il codice già scritto. Se la
+ * ricerca si fa aspettare, il form vuoto si apre anche con "Compila a mano". Il codice si può anche
+ * scrivere a mano, senza fotocamera. Con `collega` (dal form del nuovo alimento) non cerca niente:
+ * restituisce il codice al form. `date` è il giorno in vista in Oggi: passa alla scheda e al form.
+ * Unica schermata che importa expo-camera.
  */
 export default function ScanScreen() {
   const params = useLocalSearchParams<{ collega?: string; date?: string }>();
@@ -53,17 +49,29 @@ export default function ScanScreen() {
   const [manual, setManual] = useState(false);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [searching, setSearching] = useState(false);
+  // Il codice che si sta cercando; null quando non si cerca.
+  const [searching, setSearching] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
   // Una sola lettura per volta: la fotocamera ripete lo stesso codice a ogni fotogramma.
   const busy = useRef(false);
-  // Se si esce mentre il prodotto si cerca, il risultato non deve cambiare la schermata dopo.
-  const left = useRef(false);
+  // La ricerca in corso: uscendo o compilando a mano si interrompe, e una risposta arrivata lo
+  // stesso non cambia la schermata dopo.
+  const search = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      search.current?.abort();
+      search.current = null;
+    },
+    [],
+  );
   useEffect(() => {
-    left.current = false;
+    if (searching === null) return undefined;
+    const timer = setTimeout(() => setSlow(true), MANUAL_ENTRY_AFTER_MS);
     return () => {
-      left.current = true;
+      clearTimeout(timer);
+      setSlow(false);
     };
-  }, []);
+  }, [searching]);
   // Il permesso si chiede una volta, all'apertura, se si può ancora chiedere.
   const asked = useRef(false);
   useEffect(() => {
@@ -94,17 +102,25 @@ export default function ScanScreen() {
       busy.current = false;
       return;
     }
-    setSearching(true);
+    const running = new AbortController();
+    search.current = running;
+    setSearching(barcode);
     try {
       const outcome = await resolveBarcode(db, userId, barcode, (b) =>
         lookupProduct(b, {
           apiUrl: API_URL,
           getToken: () => freshAccessToken(() => supabase.auth.getSession()),
+          signal: running.signal,
         }),
       );
-      if (left.current) return;
+      if (running.signal.aborted) return;
+      // Da qui la schermata cambia da sola: "Compila a mano" non vale più.
+      search.current = null;
       if (outcome.kind === 'own') {
-        router.replace({ pathname: '/alimento/[id]', params: { id: outcome.foodId, ...day } });
+        router.replace({
+          pathname: '/alimento/[id]',
+          params: { id: outcome.foodId, foglio: '1', ...day },
+        });
       } else if (outcome.kind === 'product') {
         router.replace({
           pathname: '/nuovo-alimento',
@@ -128,15 +144,26 @@ export default function ScanScreen() {
       } else {
         setError(INVALID_CODE);
         busy.current = false;
-        setSearching(false);
+        setSearching(null);
       }
     } catch (cause: unknown) {
-      if (left.current) return;
+      if (running.signal.aborted) return;
       console.error('Barcode non risolto', cause);
       setError('Impossibile cercare il codice. Riprova.');
       busy.current = false;
-      setSearching(false);
+      setSearching(null);
     }
+  }
+
+  /** Il form vuoto con il codice già scritto, senza aspettare la risposta. */
+  function compileByHand() {
+    if (search.current === null || searching === null) return;
+    search.current.abort();
+    search.current = null;
+    router.replace({
+      pathname: '/nuovo-alimento',
+      params: { from: 'scansiona', barcode: searching, ...day },
+    });
   }
 
   const granted = permission?.granted === true;
@@ -154,7 +181,7 @@ export default function ScanScreen() {
           facing="back"
           barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a'] }}
           onBarcodeScanned={
-            searching || manualVisible
+            searching !== null || manualVisible
               ? undefined
               : ({ data }) => {
                   void handle(data);
@@ -207,10 +234,20 @@ export default function ScanScreen() {
           },
         ]}
       >
-        {searching ? (
+        {searching !== null ? (
           <View style={styles.searching} accessibilityLiveRegion="polite" testID="cerco-prodotto">
-            <ActivityIndicator color={colors.text} />
-            <TaraText variant="bodyStrong">Ricerca del prodotto in corso…</TaraText>
+            <ProgressTrack fraction={null} accessibilityLabel={WAITING} />
+            <TaraText variant="bodyStrong" style={styles.center}>
+              {WAITING}
+            </TaraText>
+            {slow ? (
+              <Button
+                label="Compila a mano"
+                kind="secondary"
+                onPress={compileByHand}
+                testID="compila-a-mano"
+              />
+            ) : null}
           </View>
         ) : manualVisible ? (
           <>
@@ -293,5 +330,5 @@ const styles = StyleSheet.create({
     padding: space.l,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  searching: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.m },
+  searching: { gap: space.m },
 });

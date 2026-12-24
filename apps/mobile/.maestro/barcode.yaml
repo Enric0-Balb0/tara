@@ -1,8 +1,10 @@
 # Barcode (RF-10, RF-11, RF-12): senza fotocamera (emulatore) si scrive il codice a mano.
 # Codice di prova: 3017620422003, la Nutella di Ferrero, stabile su Open Food Facts da anni.
 # Prima lettura: nessun alimento tuo con quel codice, il backend risponde e il form si apre
-# precompilato; si salva e la scheda si apre. Seconda lettura: l'alimento è già nel catalogo
-# personale e si apre direttamente la scheda, senza rete.
+# precompilato; si salva e la scheda si apre con il foglio della quantità già su: lo chiudo, resta
+# la scheda, e registro 15 g. Seconda lettura: l'alimento è già nel catalogo personale e si apre
+# direttamente la scheda, senza rete, con il foglio che parte dai 15 g.
+# "Compila a mano" compare solo se la risposta tarda più di 3 secondi: qui non si può provare.
 # Gira solo sulla development build con expo-camera e con il backend raggiungibile.
 appId: com.enricobalbo.tara
 name: Barcode
@@ -77,13 +79,30 @@ tags:
 - assertTrue: ${maestro.copiedText === '3017620422003'}
 - takeScreenshot: screenshots/barcode-form
 - tapOn: Salva nella Dispensa
+# Il foglio si apre da solo; chiuso, resta la scheda.
+- extendedWaitUntil:
+    visible:
+      id: pasto-foglio
+    timeout: 15000
+- takeScreenshot: screenshots/barcode-foglio
+- tapOn: Chiudi
 - extendedWaitUntil:
     visible: 'Fonte: Open Food Facts'
-    timeout: 15000
+    timeout: 10000
 - takeScreenshot: screenshots/barcode-scheda
-- back
+- tapOn:
+    id: aggiungi-alimento
+- tapOn:
+    id: tasto-1
+- tapOn:
+    id: tasto-5
+- tapOn: Aggiungi 15 grammi
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 10000
 
-# Seconda lettura: lo stesso codice apre subito la scheda dal catalogo personale.
+# Seconda lettura: lo stesso codice apre subito la scheda dal catalogo personale, con il foglio.
 - tapOn: Scansiona un codice a barre
 - extendedWaitUntil:
     visible:
@@ -110,6 +129,12 @@ tags:
 - assertTrue: ${maestro.copiedText === '3017620422003'}
 - tapOn:
     id: cerca-codice
+# Si apre solo a letture finite: la quantità di prima c'è già. Il pasto dipende dall'ora.
+- extendedWaitUntil:
+    visible: 'Ultima volta.*: 15 g'
+    timeout: 5000
+- assertVisible: Aggiungi 15 grammi
+- tapOn: Chiudi
 - extendedWaitUntil:
     visible: 'Fonte: Open Food Facts'
     timeout: 5000

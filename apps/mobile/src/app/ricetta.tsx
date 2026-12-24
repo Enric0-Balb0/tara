@@ -13,6 +13,7 @@ import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { usePieceRules } from '@/components/usePieceRules';
+import { useUnsavedGuard } from '@/components/useUnsavedGuard';
 import { useDatabase } from '@/data/DatabaseProvider';
 import {
   clearDraft,
@@ -24,6 +25,7 @@ import {
   setYieldMode,
   setYieldText,
   startDraft,
+  useDraftChanged,
   useRecipeDraft,
 } from '@/data/recipeDraft';
 import {
@@ -54,7 +56,7 @@ const typed = (value: number) => String(value).replace('.', ',');
 /**
  * Nuova ricetta (RF-20), o la modifica di una esistente con `id` (la bozza si carica da
  * sola). Gli ingredienti si scelgono dalla ricerca (`ricetta=1`) e tornano nella bozza in
- * memoria; si scrive nel database solo con "Salva la ricetta".
+ * memoria; si scrive nel database solo con "Salva la ricetta", e uscendo prima lo si chiede.
  */
 export default function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -75,6 +77,7 @@ export default function RecipeScreen() {
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  const allowLeaving = useUnsavedGuard(useDraftChanged(), saving);
   // La ricetta già caricata nella bozza: si carica una volta per id, non a ogni cambio della
   // bozza, così un altro editor non la riporta indietro.
   const loadedId = useRef<string | null>(null);
@@ -206,11 +209,13 @@ export default function RecipeScreen() {
       if (draft.recipeId !== null) {
         if (!(await updateRecipe(db, userId, draft.recipeId, input, new Date()))) {
           Alert.alert('Impossibile salvare le modifiche', 'La ricetta non è più disponibile.');
+          allowLeaving();
           router.back();
           return;
         }
       } else await createRecipe(db, userId, input, new Date());
       // La bozza la butta lo smontaggio: toglierla ora svuoterebbe la schermata che sta uscendo.
+      allowLeaving();
       router.back();
     } catch (error: unknown) {
       console.error('Ricetta non salvata', error);
@@ -234,7 +239,10 @@ export default function RecipeScreen() {
           onPress: () => {
             void deleteRecipe(db, userId, recipeId, new Date())
               // Una ricetta esistente si apre solo dalla sua scheda: via l'editor e la scheda.
-              .then(() => router.dismiss(2))
+              .then(() => {
+                allowLeaving();
+                router.dismiss(2);
+              })
               .catch((error: unknown) => {
                 console.error('Ricetta non eliminata', error);
                 Alert.alert('Impossibile eliminare la ricetta', 'Riprova.');

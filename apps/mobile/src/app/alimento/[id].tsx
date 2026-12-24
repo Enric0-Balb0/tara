@@ -19,7 +19,7 @@ import { useCatalog } from '@/data/CatalogProvider';
 import { usePieceRules } from '@/components/usePieceRules';
 import { useReadView } from '@/components/useReadView';
 import { useDatabase } from '@/data/DatabaseProvider';
-import { addEntry, ensureMealSlots, lastAmount, type MealSlot } from '@/data/diaryStore';
+import { addEntry, ensureMealSlots, lastAmounts, type MealSlot } from '@/data/diaryStore';
 import { lastUse } from '@/data/piecesStore';
 import { addItem as addRecipeItem, getDraft } from '@/data/recipeDraft';
 import {
@@ -39,6 +39,7 @@ import { parseLabelValue } from '@/domain/foodForm';
 import { FOOD_GROUPS, type FoodGroup, foodGroupLabel } from '@/domain/foodGroup';
 import { formatTime } from '@/domain/format';
 import { newId } from '@/domain/ids';
+import { lastAmountFor, type MealAmount } from '@/domain/lastAmount';
 import { type Amount, fullAmountText, ingredientAmount, spokenAmount } from '@/domain/pieces';
 import { MISSING_INGREDIENT_TEXT, recipeShortcuts } from '@/domain/recipe';
 import { registrationDayLabel } from '@/domain/registrationDay';
@@ -51,8 +52,8 @@ import { useTheme } from '@/theme/useTheme';
  * Scheda alimento: etichetta per 100 g con la fonte, o il riepilogo di tutta la ricetta
  * (RF-26), il pasto a cui va e il foglio dei grammi (RF-41). Pasto e giorno arrivano da
  * "Aggiungi" in Oggi; dalla barra di ricerca e dallo scanner il giorno è quello in vista in Oggi
- * (dalle altre tab oggi) e il pasto quello con l'orario più vicino, sempre modificabile. Se il
- * giorno non è oggi la scheda lo scrive.
+ * (dalle altre tab oggi) e il pasto quello con l'orario più vicino, sempre modificabile, anche dal
+ * foglio. Se il giorno non è oggi la scheda lo scrive.
  * Dopo un'aggiunta riuscita il foglio non si chiude: se ne va con la schermata, in un movimento
  * solo.
  * L'intestazione nativa è nascosta perché il foglio copra tutta la schermata.
@@ -62,6 +63,7 @@ export default function FoodScreen() {
   // ricetta: si sta scegliendo un ingrediente per la ricetta in modifica (RF-20).
   // pasto: id del pasto salvato a cui va la voce (RF-33); con nomePasto è ancora da creare.
   // dispensa: si sta scegliendo un alimento da tenere in Dispensa, senza registrarlo.
+  // foglio: dopo un codice a barre o un alimento nuovo il foglio della quantità si apre da solo.
   const params = useLocalSearchParams<{
     id: string;
     slot?: string;
@@ -71,6 +73,7 @@ export default function FoodScreen() {
     pasto?: string;
     nomePasto?: string;
     dispensa?: string;
+    foglio?: string;
   }>();
   const { id } = params;
   // L'alimento va in una ricetta o in un pasto salvato: niente pasto del giorno da scegliere, e
@@ -89,15 +92,18 @@ export default function FoodScreen() {
   const { view, succeed, fail, retry } = useReadView(id);
   const [slots, setSlots] = useState<MealSlot[]>([]);
   const [slotId, setSlotId] = useState<string | undefined>(params.slot);
-  // L'ultima quantità vale solo per l'alimento e il pasto per cui è stata letta: cambiando
-  // pasto, finché non arriva la nuova, la scorciatoia non compare.
-  const [last, setLast] = useState<{ key: string; amount: Amount | null } | null>(null);
-  const lastKey = `${id}:${slotId ?? ''}`;
-  const lastHere = last?.key === lastKey ? last.amount : null;
+  // Le ultime quantità dell'alimento in ogni pasto (RF-42), lette insieme: cambiando pasto quella
+  // giusta c'è già. Valgono solo per l'alimento per cui sono state lette.
+  const [lasts, setLasts] = useState<{ id: string; amounts: MealAmount[] } | null>(null);
+  const last = lasts?.id === id ? lastAmountFor(lasts.amounts, slotId) : null;
   // Il foglio si apre nell'unità usata l'ultima volta per l'alimento, in qualunque pasto (RF-41).
-  const [openInPieces, setOpenInPieces] = useState(false);
+  const [usedPieces, setUsedPieces] = useState<{ id: string; yes: boolean } | null>(null);
   const { rules: pieceRules, remember: rememberPiece } = usePieceRules([id]);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // 'waiting': si apre da solo appena c'è tutto ciò che propone, altrimenti partirebbe da zero.
+  const [sheet, setSheet] = useState<'closed' | 'waiting' | 'open'>(
+    params.foglio ? 'waiting' : 'closed',
+  );
+  const sheetOpen = sheet === 'open';
   // Solo per una ricetta: ingredienti e resa, riletti dopo ogni aggiornamento del peso.
   const [recipe, setRecipe] = useState<RecipeDetail | null>(null);
   const [cookedText, setCookedText] = useState('');
@@ -114,6 +120,21 @@ export default function FoodScreen() {
   const date = params.date ?? today;
   // Il piano non ha un giorno.
   const dayNote = params.plan ? null : registrationDayLabel(date, today);
+
+  const sheetReady =
+    view === 'data' &&
+    food !== null &&
+    pieceRules[id] !== undefined &&
+    usedPieces?.id === id &&
+    (choosing || (lasts?.id === id && slots.some((candidate) => candidate.id === slotId)));
+  if (sheet === 'waiting' && sheetReady) setSheet('open');
+  // Se una lettura non riesce, o intanto si passa ad altro, resta la scheda: aprirsi dopo
+  // sorprenderebbe.
+  const stopWaiting = useCallback(
+    () => setSheet((current) => (current === 'waiting' ? 'closed' : current)),
+    [],
+  );
+  useFocusEffect(useCallback(() => stopWaiting, [stopWaiting]));
 
   const load = useCallback(
     async (isCurrent: () => boolean) => {
@@ -142,10 +163,13 @@ export default function FoodScreen() {
         await load(isCurrent);
       } catch (error: unknown) {
         console.error('Alimento non letto', error);
-        if (isCurrent()) fail(id);
+        if (isCurrent()) {
+          fail(id);
+          stopWaiting();
+        }
       }
     },
-    [load, fail, id],
+    [load, fail, id, stopWaiting],
   );
 
   // Alla scheda si torna anche dal form di modifica: si rilegge a ogni ritorno.
@@ -188,11 +212,14 @@ export default function FoodScreen() {
             ? chosen
             : slotForTime(mealSlots, minutesOfDay(formatTime(new Date())))?.id,
         );
-      })().catch((error: unknown) => console.error('Pasti non letti', error));
+      })().catch((error: unknown) => {
+        console.error('Pasti non letti', error);
+        if (current) stopWaiting();
+      });
       return () => {
         current = false;
       };
-    }, [db, userId]),
+    }, [db, userId, stopWaiting]),
   );
 
   useEffect(() => {
@@ -209,31 +236,24 @@ export default function FoodScreen() {
     };
   }, [db, userId, id]);
 
-  // "Ultima volta a pranzo: 300 g" (RF-42): dipende da alimento e pasto.
-  useEffect(() => {
-    if (userId === undefined || slotId === undefined) return undefined;
-    let current = true;
-    const key = `${id}:${slotId}`;
-    void lastAmount(db, userId, id, slotId).then((amount) => {
-      if (current) setLast({ key, amount });
-    });
-    return () => {
-      current = false;
-    };
-  }, [db, userId, id, slotId]);
-
+  // "Ultima volta a pranzo: 300 g" (RF-42), e l'unità dell'ultimo uso (RF-41).
   useEffect(() => {
     if (userId === undefined) return undefined;
     let current = true;
-    void lastUse(db, userId, id)
-      .then((use) => {
-        if (current) setOpenInPieces(use?.pieces != null);
+    void Promise.all([lastAmounts(db, userId, id), lastUse(db, userId, id)])
+      .then(([amounts, use]) => {
+        if (!current) return;
+        setLasts({ id, amounts });
+        setUsedPieces({ id, yes: use?.pieces != null });
       })
-      .catch((error: unknown) => console.error('Ultimo uso non letto', error));
+      .catch((error: unknown) => {
+        console.error('Ultima quantità non letta', error);
+        if (current) stopWaiting();
+      });
     return () => {
       current = false;
     };
-  }, [db, userId, id]);
+  }, [db, userId, id, stopWaiting]);
 
   const back = (
     <PressableScale onPress={() => router.back()} accessibilityLabel="Indietro" style={styles.back}>
@@ -288,6 +308,7 @@ export default function FoodScreen() {
   const per100 = Object.fromEntries(food.nutrients.map((n) => [n.code, n.amountPer100]));
   const source = sourceLabel(food.source);
   const slot = slots.find((candidate) => candidate.id === slotId);
+  const meals = slots.map((candidate) => ({ key: candidate.id, label: candidate.name }));
 
   // Un generico del catalogo sta in Dispensa quando è tra i preferiti; i propri ci sono sempre.
   const generic = !food.personal && food.source !== 'recipe';
@@ -697,7 +718,7 @@ export default function FoodScreen() {
               ) : null}
               <Segmented
                 label="Pasto"
-                options={slots.map((candidate) => ({ key: candidate.id, label: candidate.name }))}
+                options={meals}
                 selectedKey={slotId}
                 onSelect={setSlotId}
               />
@@ -712,7 +733,7 @@ export default function FoodScreen() {
             />
           ) : (
             <PressableScale
-              onPress={() => setSheetOpen(true)}
+              onPress={() => setSheet('open')}
               disabled={slot === undefined && !choosing}
               testID="aggiungi-alimento"
               style={[styles.primary, { backgroundColor: colors.action }]}
@@ -742,9 +763,13 @@ export default function FoodScreen() {
           recipeWeightG: recipe?.totalWeightG,
         }}
         mealName={choosing ? undefined : slot?.name}
-        last={choosing ? undefined : (lastHere ?? undefined)}
+        mealChoice={
+          choosing ? undefined : { options: meals, selectedKey: slotId, onSelect: setSlotId }
+        }
+        last={choosing ? undefined : last?.amount}
+        lastElsewhere={last?.sameMeal === false}
         piece={pieceRules[id]}
-        openInPieces={openInPieces}
+        openInPieces={usedPieces?.id === id && usedPieces.yes}
         onPieceWeight={(...weights) => rememberPiece(id, ...weights)}
         confirmVerb="Aggiungi"
         unit={food.baseUnit}
@@ -759,7 +784,7 @@ export default function FoodScreen() {
             ? undefined
             : (amount) => void (params.pasto ? addToMeal(amount, true) : add(amount, true))
         }
-        onClose={() => setSheetOpen(false)}
+        onClose={() => setSheet('closed')}
       />
     </View>
   );

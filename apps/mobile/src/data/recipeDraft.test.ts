@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addItem,
   clearDraft,
+  draftChanged,
   getDraft,
   readYield,
   removeItem,
@@ -132,5 +133,39 @@ describe('readYield', () => {
     for (const text of ['', '0', 'abc', '-1']) {
       expect(readYield({ mode: 'portions', text })).toBeNull();
     }
+  });
+});
+
+describe('bozza da salvare', () => {
+  it('una ricetta nuova è cambiata appena si scrive qualcosa', () => {
+    expect(draftChanged()).toBe(false);
+    setName('Pancake');
+    expect(draftChanged()).toBe(true);
+    setName('');
+    expect(draftChanged()).toBe(false);
+    addItem(OATS, grams(50));
+    expect(draftChanged()).toBe(true);
+  });
+
+  it("una ricetta esistente si confronta con com'era all'apertura", () => {
+    const item = {
+      key: 'r1',
+      foodId: 'avena',
+      foodName: 'Avena',
+      foodState: 'raw' as const,
+      baseUnit: 'g' as const,
+      gramsRaw: 40,
+      pieces: null,
+    };
+    startDraft({ recipeId: 'r', name: 'Pancake', items: [item] });
+    expect(draftChanged()).toBe(false);
+    setItemAmount('r1', grams(60));
+    expect(draftChanged()).toBe(true);
+    setItemAmount('r1', grams(40));
+    expect(draftChanged()).toBe(false);
+    setYieldText('4');
+    expect(draftChanged()).toBe(true);
+    clearDraft();
+    expect(draftChanged()).toBe(false);
   });
 });

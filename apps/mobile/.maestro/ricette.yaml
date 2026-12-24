@@ -1,4 +1,5 @@
 # Ricette (RF-20, RF-21, RF-24, RF-26; serve il backend per l'accesso e il primo download):
+# uscendo da una ricetta non salvata l'app lo chiede, da una non cambiata no;
 # dalla Dispensa creo "Pancake" con albume (200 g) e fiocchi d'avena (40 g) in 4 porzioni da
 # 60 g; la scheda mostra i valori di tutta la ricetta e di una porzione, mai per 100 g, e gli
 # ingredienti; la registro a pranzo con la scorciatoia "1 porzione"; la modifico aggiungendo un ingrediente (l'editor resta in
@@ -29,6 +30,43 @@ tags:
     timeout: 10000
 - assertVisible: Nuova ricetta
 - assertVisible: Piatti con più ingredienti e valori nutrizionali calcolati.
+
+# Uscire senza salvare: la domanda compare con "Indietro" e con il tasto di Android; restando il
+# testo c'è ancora, uscendo la bozza si perde.
+- tapOn:
+    id: campo-nome-ricetta
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-nome-ricetta
+      TESTO: Prova
+- hideKeyboard
+- tapOn: Indietro
+- extendedWaitUntil:
+    visible: Uscire senza salvare?
+    timeout: 5000
+- assertVisible: Le modifiche inserite vanno perse.
+- takeScreenshot: screenshots/ricetta-uscire
+- tapOn: '(?i)continua a modificare'
+- copyTextFrom:
+    id: campo-nome-ricetta
+- assertTrue: ${maestro.copiedText === 'Prova'}
+- back
+- extendedWaitUntil:
+    visible: Uscire senza salvare?
+    timeout: 5000
+- tapOn: '(?i)esci'
+- extendedWaitUntil:
+    notVisible:
+      id: campo-nome-ricetta
+    timeout: 10000
+- assertNotVisible: 'Prova, ricetta, .*'
+- tapOn: Nuova ricetta
+- extendedWaitUntil:
+    visible:
+      id: campo-nome-ricetta
+    timeout: 10000
+- assertNotVisible: Prova
 - tapOn:
     id: campo-nome-ricetta
 - runFlow:
@@ -298,7 +336,8 @@ tags:
     id: campo-nome-ricetta
 - assertTrue: ${maestro.copiedText === 'Pancake (copia)'}
 
-# Indietro dall'editor si arriva alla scheda della copia, non a quella dell'originale.
+# Indietro dall'editor si arriva alla scheda della copia, non a quella dell'originale: la bozza non è
+# cambiata, quindi nessuna domanda.
 - tapOn: Indietro
 - extendedWaitUntil:
     visible:
