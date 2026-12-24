@@ -54,7 +54,7 @@ import { type Amount, amountText, entryPieceRule } from '@/domain/pieces';
 import { catalogReadyNotice, downloadProgress, searchStatus } from '@/domain/searchStatus';
 import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
-import { durations, ROW_PRESS_DELAY_MS } from '@/theme/motion';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 /**
@@ -345,7 +345,7 @@ export default function SearchScreen() {
     planId: plan,
     bottomInset: insets.bottom,
     onCard: open,
-    onAdded: (done) => {
+    onAdded: (done, ready) => {
       // Un esito solo: con il campo vuoto sta al posto del menù.
       if (query.trim() === '') {
         setAdded(null);
@@ -364,8 +364,7 @@ export default function SearchScreen() {
       });
       setQuery('');
       setResults(null);
-      // Dopo il foglio, che finché c'è tiene per sé la tastiera.
-      setTimeout(() => field.current?.focus(), durations.sheetOut);
+      void ready.then(() => field.current?.focus());
       return true;
     },
   });

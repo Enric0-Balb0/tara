@@ -42,6 +42,28 @@ function keyboardHidden(): Promise<void> {
   });
 }
 
+/** Se la finestra sotto il foglio non dice di aver ripreso il fuoco si prosegue lo stesso. */
+const WINDOW_MS = 1000;
+/** Il margine per l'ordine con cui Android nasconde la tastiera della finestra che torna. */
+const WINDOW_SETTLE_MS = 100;
+
+/**
+ * Finché la finestra del foglio è davanti, Android dà il fuoco a un campo ma non gli apre la
+ * tastiera. `focus` di AppState (solo Android) arriva quando la schermata torna in primo piano;
+ * pochi millisecondi dopo il sistema chiude la tastiera, anche se l'app l'ha appena chiesta.
+ */
+function windowBack(): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      subscription.remove();
+      clearTimeout(timer);
+      setTimeout(resolve, WINDOW_SETTLE_MS);
+    };
+    const subscription = AppState.addEventListener('focus', finish);
+    const timer = setTimeout(finish, WINDOW_MS);
+  });
+}
+
 /** Tutto ciò che il menù mostra, letto prima di aprirlo: non è mai vuoto. */
 interface OpenFood {
   key: string;
@@ -96,8 +118,11 @@ interface Options {
   bottomInset?: number;
   /** "Scheda alimento"; `mealId` è il pasto del menù. */
   onCard: (foodId: string, mealId: string | undefined) => void;
-  /** Dopo un'aggiunta: true se l'esito lo mostra la schermata, e il menù si chiude. */
-  onAdded?: (added: MenuAdded) => boolean;
+  /**
+   * Dopo un'aggiunta: true se l'esito lo mostra la schermata, e il menù si chiude. `ready` arriva
+   * quando un campo può aprire la tastiera: dal foglio, solo dopo che è sparito.
+   */
+  onAdded?: (added: MenuAdded, ready: Promise<void>) => boolean;
 }
 
 /**
@@ -192,6 +217,8 @@ export function useFoodMenu(
       writing.current = false;
     }
     successHaptic();
+    // Prima di chiudere il foglio, per non perdere il ritorno della finestra.
+    const ready = sheetOpen && !leave ? windowBack() : Promise.resolve();
     setSheetOpen(false);
     if (leave) {
       router.dismissTo(planId ? '/piano' : '/');
@@ -207,7 +234,7 @@ export function useFoodMenu(
       ids: [...(before?.ids ?? []), id],
     };
     menu.hold();
-    if (onAdded?.(next)) menu.restart();
+    if (onAdded?.(next, ready)) menu.restart();
     else setAdded({ ...next, key });
   }
 
