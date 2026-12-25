@@ -41,3 +41,49 @@ md5 = "5469598d6b4811672b65e1644dfc6485"
 id = 666748
 name = "Table Ciqual 2025 doc FR_2025_11_19.pdf"
 md5 = "d174cac6f44ca7fca83f5aa4b0b75840"
+
+# Le tre fonti qui sotto integrano e controllano CIQUAL; non entrano nel catalogo per intero.
+# Che cosa se ne prende: data/aggiunte.csv e data/correzioni.csv.
+
+[bls]
+title = "Bundeslebensmittelschlüssel (BLS) 4.0"
+publisher = "Max Rubner-Institut"
+released = "2025-12-16"
+license = "CC BY 4.0"
+attribution = "Max Rubner-Institut. 2025. Bundeslebensmittelschlüssel (BLS) 4.0"
+folder = "bls-4.0"
+download_url = "https://www.blsdb.de/assets/uploads/{id}"
+
+[[bls.files]]
+id = "BLS_4_0_2025_DE.zip"
+name = "BLS_4_0_2025_DE.zip"
+md5 = "3d5ad928187fc62a00e00a0de8f7b7c1"
+
+# Solo per il confronto: nessun suo valore finisce nel catalogo.
+[svizzera]
+title = "Banca dati svizzera dei valori nutritivi 7.1"
+publisher = "Ufficio federale della sicurezza alimentare e di veterinaria (USAV)"
+released = "2026-07-15"
+license = "Uso gratuito, anche commerciale, con l'indicazione della fonte"
+attribution = "USAV. Banca dati svizzera dei valori nutritivi, versione 7.1"
+folder = "svizzera-7.1"
+download_url = "https://naehrwertdaten.ch/wp-content/uploads/2026/07/{id}"
+
+[[svizzera.files]]
+id = "Banca_dati_svizzera_dei_valori_nutritivi.xlsx"
+name = "Banca_dati_svizzera_dei_valori_nutritivi.xlsx"
+md5 = "15e422af2a7ff45a726fb6ce163306a3"
+
+[usda]
+title = "USDA FoodData Central, SR Legacy"
+publisher = "U.S. Department of Agriculture"
+released = "2018-04-01"
+license = "CC0 1.0"
+attribution = "USDA FoodData Central, SR Legacy (2018)"
+folder = "usda-sr-legacy"
+download_url = "https://fdc.nal.usda.gov/fdc-datasets/{id}"
+
+[[usda.files]]
+id = "FoodData_Central_sr_legacy_food_csv_2018-04.zip"
+name = "FoodData_Central_sr_legacy_food_csv_2018-04.zip"
+md5 = "b35951cc9dae0e0d9d1dce93c4532442"

@@ -1,0 +1,110 @@
+# Mappatura delle tabelle che integrano CIQUAL → nutrienti di Tara (data/nutrienti.csv).
+# Le unità coincidono (per 100 g). Energia e proteine seguono la stessa convenzione di
+# CIQUAL dove la tabella la offre: proteine = azoto × 6,25.
+
+[comune]
+# Tracce e valori sotto il limite di rilevazione: 0 noto, con confidenza ridotta (come CIQUAL).
+tracce = 0.5
+
+[bls.nutrienti]
+energy_kcal = "ENERCC"
+energy_kj = "ENERCJ"
+protein_g = "PROT625"
+carbs_g = "CHO"
+sugars_g = "SUGAR"
+fat_g = "FAT"
+sat_fat_g = "FASAT"
+fiber_g = "FIBT"
+salt_g = "NACL"
+sodium_mg = "NA"
+potassium_mg = "K"
+calcium_mg = "CA"
+magnesium_mg = "MG"
+phosphorus_mg = "P"
+iron_mg = "FE"
+zinc_mg = "ZN"
+vit_a_ug = "VITA"
+vit_d_ug = "VITD"
+vit_e_mg = "VITE"
+vit_c_mg = "VITC"
+vit_b12_ug = "VITB12"
+folate_ug = "FOL"
+water_g = "WATER"
+alcohol_g = "ALC"
+
+[bls.confidenza]
+# Colonna "Datenherkunft": misurato, preso da letteratura o altre tabelle, oppure calcolato.
+"Analyse" = 0.85
+"Aggregation" = 0.85
+"Logische Null" = 0.85
+"Nährstoffdatenbank" = 0.7
+"Literatur" = 0.7
+"Formelberechnung" = 0.7
+"Spuren" = 0.7
+"Übernommener Wert" = 0.55
+"Reskalierung" = 0.55
+"Rezeptberechnung" = 0.55
+"Musterberechnung" = 0.55
+"Labelangabe" = 0.55
+"Logische Annahme" = 0.55
+# Valore presente ma origine non dichiarata.
+"-" = 0.4
+
+[svizzera.nutrienti]
+# Titoli delle colonne, spazi normalizzati.
+energy_kcal = "Energia, kilocalorie (kcal)"
+energy_kj = "Energia, kilojoules (kJ)"
+protein_g = "Proteine (g)"
+carbs_g = "Glucidi, disponibili (g)"
+sugars_g = "Zuccheri (g)"
+fat_g = "Lipidi, totali (g)"
+sat_fat_g = "Acidi grassi, saturi (g)"
+fiber_g = "Fibra alimentare (g)"
+salt_g = "Sale (NaCl) (g)"
+sodium_mg = "Sodio (Na) (mg)"
+potassium_mg = "Potassio (K) (mg)"
+calcium_mg = "Calcio (Ca) (mg)"
+magnesium_mg = "Magnesio (Mg) (mg)"
+phosphorus_mg = "Fosforo (P) (mg)"
+iron_mg = "Ferro (Fe) (mg)"
+zinc_mg = "Zinco (Zn) (mg)"
+vit_a_ug = "Attività di vitamina A, RE (µg)"
+vit_d_ug = "Vitamina D (calciferolo) (µg)"
+vit_e_mg = "Vitamina E (α-tocoferolo) (mg)"
+vit_c_mg = "Vitamina C (acido ascorbico) (mg)"
+vit_b12_ug = "Vitamina B12 (cobalamina) (µg)"
+folate_ug = "Folati (µg)"
+water_g = "Acqua (g)"
+alcohol_g = "Alcool (g)"
+
+[svizzera.confidenza]
+# Serve solo al confronto: un valore unico basta.
+predefinita = 0.7
+
+[usda.nutrienti]
+# ID di nutrient.csv. I carboidrati USDA comprendono le fibre: la lettura le sottrae.
+# Il sale non è pubblicato: si ricava dal sodio (× 2,5), come in etichetta.
+energy_kcal = "1008"
+energy_kj = "1062"
+protein_g = "1003"
+carbs_g = "1005"
+sugars_g = "2000"
+fat_g = "1004"
+sat_fat_g = "1258"
+fiber_g = "1079"
+sodium_mg = "1093"
+potassium_mg = "1092"
+calcium_mg = "1087"
+magnesium_mg = "1090"
+phosphorus_mg = "1091"
+iron_mg = "1089"
+zinc_mg = "1095"
+vit_c_mg = "1162"
+vit_b12_ug = "1178"
+folate_ug = "1190"
+water_g = "1051"
+alcohol_g = "1018"
+
+[usda.confidenza]
+# SR Legacy è fermo al 2018 e le proteine usano fattori propri dell'alimento.
+predefinita = 0.55

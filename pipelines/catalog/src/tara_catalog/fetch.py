@@ -30,7 +30,7 @@ class ChecksumError(RuntimeError):
 
 @dataclass(frozen=True)
 class SourceFile:
-    id: int
+    id: int | str
     name: str
     md5: str
 
