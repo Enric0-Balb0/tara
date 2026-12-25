@@ -49,6 +49,42 @@ describe('createTapGuard', () => {
     await first;
   });
 
+  it('un’aggiunta ferma la copia del suo pasto, non un altro alimento', async () => {
+    const guard = createTapGuard();
+    const write = vi.fn(now);
+    const reading = pause();
+    const first = guard({ keys: ['ieri:pranzo:albume'], write, reread: () => reading.promise });
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+
+    await guard({ keys: ['ieri:pranzo'], write, reread: now });
+    await guard({ keys: ['ieri:colazione', 'ieri:pranzo'], write, reread: now });
+    await guard({ keys: ['ieri:pranzo:albume'], write, reread: now });
+    expect(write).toHaveBeenCalledTimes(1);
+
+    await guard({ keys: ['ieri:pranzo:riso'], write, reread: now });
+    await guard({ keys: ['ieri:pranzo2'], write, reread: now });
+    expect(write).toHaveBeenCalledTimes(3);
+    reading.end();
+    await first;
+  });
+
+  it('una copia ferma le aggiunte nel suo pasto', async () => {
+    const guard = createTapGuard();
+    const write = vi.fn(now);
+    const reading = pause();
+    const first = guard({ keys: ['ieri:pranzo'], write, reread: () => reading.promise });
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+
+    await guard({ keys: ['ieri:pranzo:albume'], write, reread: now });
+    expect(write).toHaveBeenCalledTimes(1);
+    await guard({ keys: ['ieri:cena:albume'], write, reread: now });
+    expect(write).toHaveBeenCalledTimes(2);
+    reading.end();
+    await first;
+  });
+
   it('una rilettura superata non libera ciò che è ancora a schermo', async () => {
     const guard = createTapGuard();
     const write = vi.fn(now);

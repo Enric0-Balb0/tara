@@ -8,12 +8,14 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   View,
 } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { AchievementNotice } from '@/components/AchievementNotice';
+import { AddMenu } from '@/components/AddMenu';
 import { Button } from '@/components/Button';
 import { CalendarSheet } from '@/components/CalendarSheet';
 import { DayGoals } from '@/components/DayGoals';
@@ -35,11 +37,14 @@ import { useAchievementNotice } from '@/components/useAchievementNotice';
 import { useEntryLayout } from '@/components/useEntryLayout';
 import { usePieceRules } from '@/components/usePieceRules';
 import { useReadView } from '@/components/useReadView';
+import { useRowMenu } from '@/components/useRowMenu';
 import { useUndoNotice } from '@/components/useUndoNotice';
 import { WaterRow } from '@/components/WaterRow';
 import { monthSummary } from '@/data/calendarStore';
+import { getFood } from '@/data/catalogStore';
 import { useDatabase } from '@/data/DatabaseProvider';
 import {
+  addEntry,
   type DiaryEntry,
   deleteEntry,
   archivedSlotsWithEntries,
@@ -50,6 +55,7 @@ import {
 } from '@/data/diaryStore';
 import { undoEntries } from '@/data/entryUndo';
 import { useFirstAccess } from '@/data/FirstAccessProvider';
+import { type Habit, mealHistory, type MealMenu, mealMenus } from '@/data/mealMenuStore';
 import { planFoods } from '@/data/planFoodsStore';
 import {
   confirmPlanItem,
@@ -93,9 +99,11 @@ import {
   toLocalDate,
   totals,
 } from '@/domain/diary';
+import { addedNotice } from '@/domain/addedNotice';
 import { isShown } from '@/domain/appearance';
 import { buildDayImage } from '@/domain/dayImage';
 import { type Amount, entryPieceRule } from '@/domain/pieces';
+import { recipeShortcuts } from '@/domain/recipe';
 import { createTapGuard } from '@/domain/tapGuard';
 import { type Undoable, undoRefusal } from '@/domain/undoNotice';
 import { movingAverage } from '@/domain/weight';
@@ -121,7 +129,11 @@ export default function TodayScreen() {
   // "Personalizza" (RF-162): registrato o rimanente, righe in vista, macro accanto alle kcal.
   const { appearance, refresh: refreshAppearance } = useAppearance();
   const column = useFoodColumn();
-  const mealsLayout = useEntryLayout();
+  // Il menù di "Aggiungi" (RF-44): uno aperto alla volta, sotto il pasto.
+  const list = useRef<ScrollViewInstance>(null);
+  const addMenu = useRowMenu(list);
+  const { settled: menuSettled, close: closeMenu, hold: holdMenu, onScroll: menuScroll } = addMenu;
+  const mealsLayout = useEntryLayout(addMenu.still);
   // Un traguardo raggiunto con il gesto appena fatto (RF-163), detto una volta sola.
   const {
     milestones,
@@ -154,6 +166,12 @@ export default function TodayScreen() {
   const [previous, setPrevious] = useState<DiaryEntry[]>([]);
   const [skippedPrevious, setSkippedPrevious] = useState(0);
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
+  // Che cosa propone "Aggiungi" in ogni pasto, e gli abituali di quando si è aperto il menù: finché
+  // resta aperto non cambiano ordine.
+  const [menus, setMenus] = useState<Record<string, MealMenu>>({});
+  const [habits, setHabits] = useState<readonly Habit[]>([]);
+  // Un abituale di cui si sceglie la quantità nel foglio.
+  const [picking, setPicking] = useState<{ habit: Habit; slot: MealSlot; day: string } | null>(null);
   const [dayTypes, setDayTypes] = useState<DayType[]>([]);
   const [dayTypeId, setDayTypeId] = useState<string | undefined>(undefined);
   const [target, setTarget] = useState<DayTarget | undefined>(undefined);
@@ -199,7 +217,9 @@ export default function TodayScreen() {
   const latest = useRef(0);
   // Un doppio tocco non conferma né copia due volte, nemmeno mentre si rilegge la giornata.
   const [guardConfirm] = useState(createTapGuard);
-  const [guardCopy] = useState(createTapGuard);
+  // Aggiunte e copie insieme: finché la giornata non è riletta la copia proporrebbe ancora
+  // l'alimento appena aggiunto.
+  const [guardAdd] = useState(createTapGuard);
   // Un'acqua alla volta: due tocchi veloci non aggiungono due volte.
   const drinking = useRef(false);
   // Una modifica dal foglio alla volta: un secondo "Rimuovi" chiuderebbe l'avviso del primo.
@@ -238,7 +258,7 @@ export default function TodayScreen() {
     // arrivata dopo, mostrerebbe le voci di un altro giorno.
     const request = ++latest.current;
     try {
-      const [activeSlots, archivedSlots, dayEntries, types, previousEntries, foods] =
+      const [activeSlots, archivedSlots, dayEntries, types, previousEntries, foods, history] =
         await Promise.all([
           ensureMealSlots(db, userId, new Date()),
           archivedSlotsWithEntries(db, userId, date),
@@ -246,6 +266,7 @@ export default function TodayScreen() {
           ensureDayTypes(db, userId, new Date()),
           entriesForDay(db, userId, addDays(date, -1)),
           planFoods(db, userId),
+          mealHistory(db, userId, date),
         ]);
       // Un giorno con voci fissa il suo tipo: cambiare i tipi dopo non riscrive il passato.
       if (dayEntries.length > 0) await keepDayType(db, userId, date, new Date());
@@ -265,8 +286,18 @@ export default function TodayScreen() {
       // previste, e cambiare il piano oggi non riapre i pasti di ieri. Con "Alimenti nel piano"
       // spento il giorno è come senza piano: le voci già confermate restano voci normali.
       const planned = foods.enabled && typeId !== undefined && date >= toLocalDate(new Date());
-      const dayPlan = planned ? await planFor(db, userId, typeId) : [];
-      const dayPending = planned ? await pendingPlan(db, userId, date, typeId) : [];
+      const [dayPlan, dayPending] = planned
+        ? await Promise.all([planFor(db, userId, typeId), pendingPlan(db, userId, date, typeId)])
+        : [[], []];
+      const dayMenus = await mealMenus(db, {
+        userId,
+        date,
+        history,
+        entries: dayEntries,
+        pending: dayPending,
+        typeId,
+        withTypes: types.length > 1,
+      });
       // Guarda i dati, non lo schermo: vale anche se intanto si è passati a un altro giorno.
       checkAchievements([date, written, toLocalDate(new Date())]);
       // Senza pasti e senza il permesso di crearli il ripristino non è finito: non è una
@@ -290,6 +321,7 @@ export default function TodayScreen() {
       setWater({ ml: dayWater, last: dayLast, target: dayWaterTarget, increments: steps });
       setPlan(dayPlan);
       setPending(dayPending);
+      setMenus(dayMenus);
     } catch (error: unknown) {
       console.error('Diario non letto', error);
       if (request === latest.current) fail(date);
@@ -451,12 +483,13 @@ export default function TodayScreen() {
   }
 
   // Dalla riga e da "Conferma tutto", senza foglio: solo se il giorno in vista è quello nel titolo.
+  // Un menù appena aperto o chiuso sposta le righe: il doppio tocco non registra quella arrivata lì.
   async function confirmShown(item: PlanItem) {
-    if (settled) await confirmItem(date, item);
+    if (settled && menuSettled()) await confirmItem(date, item);
   }
 
   async function confirmAll(meal: string, items: readonly PlanItem[]) {
-    if (!settled) return;
+    if (!settled || !menuSettled()) return;
     await confirm(date, items, async (owner) => {
       const ids = await confirmPlanItems(db, { userId: owner, date, items, now: new Date() });
       offerUndo(date, { kind: 'confirmed', meal, ids });
@@ -465,8 +498,8 @@ export default function TodayScreen() {
 
   // Copia dal giorno prima, un pasto o la giornata intera, come voci nuove (RF-44).
   async function copyFromPrevious(slot?: MealSlot) {
-    if (userId === undefined || !settled) return;
-    await guardCopy({
+    if (userId === undefined || !settled || !menuSettled()) return;
+    await guardAdd({
       keys: (slot ? [slot] : slots).map(({ id }) => `${date}:${id}`),
       write: async () => {
         closeUndo();
@@ -491,6 +524,97 @@ export default function TodayScreen() {
         }
       },
       reread: () => loadRef.current(date),
+    });
+  }
+
+  const openSearch = (slot: MealSlot) =>
+    router.push({ pathname: '/cerca', params: { slot: slot.id, date } });
+
+  // "Aggiungi" apre il menù se c'è qualcosa da proporre, altrimenti subito la ricerca.
+  function pressAdd(slot: MealSlot, key: string) {
+    if (addMenu.openKey !== key && menus[slot.id] === undefined) {
+      if (menuSettled()) openSearch(slot);
+      return;
+    }
+    if (settled && addMenu.toggle(key)) setHabits(menus[slot.id]?.habits ?? []);
+  }
+
+  // Un abituale, con la quantità del menù o del foglio e i valori di adesso. Il menù resta aperto e
+  // fermo, per aggiungerne un altro; `day` è il giorno del menù. `sheet` è il foglio che ha
+  // confermato: si chiude solo lui, non uno aperto mentre si scriveva.
+  async function addHabit(
+    day: string,
+    slot: MealSlot,
+    habit: Habit,
+    amount: Amount,
+    sheet?: typeof picking,
+  ) {
+    if (userId === undefined) return;
+    await guardAdd({
+      keys: [`${day}:${slot.id}:${habit.foodId}`],
+      write: async () => {
+        closeUndo();
+        try {
+          const food = await getFood(db, habit.foodId);
+          if (food === null) {
+            Alert.alert('Impossibile aggiungere l’alimento', 'L’alimento non è più disponibile.');
+            return;
+          }
+          const { quantity, pieces } = amount;
+          await addEntry(db, {
+            userId,
+            date: day,
+            mealSlotId: slot.id,
+            food,
+            quantity,
+            pieces,
+            now: new Date(),
+          });
+          holdMenu();
+          successHaptic();
+          setPicking((current) => (current === sheet ? null : current));
+          AccessibilityInfo.announceForAccessibility(
+            addedNotice({ kind: 'meal', name: slot.name }, food, amount, food.baseUnit).spoken,
+          );
+        } catch (error: unknown) {
+          console.error('Alimento abituale non aggiunto', error);
+          Alert.alert('Impossibile aggiungere l’alimento', 'Riprova.');
+        }
+      },
+      reread: () => loadRef.current(day),
+    });
+  }
+
+  // Gli alimenti di un altro giorno in un pasto: tutti insieme, con "Annulla" (RF-44).
+  async function addPastDay(slot: MealSlot, ids: readonly string[]) {
+    if (userId === undefined || !settled) return;
+    let added = false;
+    await guardAdd({
+      keys: [`${date}:${slot.id}`],
+      write: async () => {
+        closeUndo();
+        try {
+          const copied = await copyEntries(db, { userId, ids, toDate: date, now: new Date() });
+          added = copied.length > 0;
+          if (!added) {
+            Alert.alert(
+              'Impossibile copiare gli alimenti',
+              'Gli alimenti di quel giorno sono cambiati. Riprova.',
+            );
+            return;
+          }
+          successHaptic();
+          offerUndo(date, { kind: 'added', meal: slot.name, ids: copied });
+        } catch (error: unknown) {
+          console.error('Alimenti di un altro giorno non copiati', error);
+          Alert.alert('Impossibile copiare gli alimenti', 'Riprova.');
+        }
+      },
+      // Il menù si chiude insieme alle righe nuove, in un movimento solo.
+      reread: async () => {
+        await loadRef.current(date);
+        if (added) closeMenu();
+      },
     });
   }
 
@@ -588,7 +712,7 @@ export default function TodayScreen() {
 
   // Anche delle voci previste: si possono confermare a pezzi.
   const { rules: pieceRules, remember: rememberPiece } = usePieceRules(
-    [...entries, ...pending].map((item) => item.foodId),
+    [...entries, ...pending, ...(picking ? [picking.habit] : [])].map((item) => item.foodId),
   );
   const dayImage = buildDayImage({
     date: shownDate,
@@ -620,7 +744,7 @@ export default function TodayScreen() {
       setIsSharing(false);
     }
   }
-  const hidden = editing !== null || confirming !== null || calendarOpen;
+  const hidden = editing !== null || confirming !== null || picking !== null || calendarOpen;
   const waitingRestore = restoring && slots.length === 0;
   // Prima della prima lettura e dopo un errore non c'è una giornata da mostrare: solo
   // l'intestazione, senza zeri né "Nessun target".
@@ -633,7 +757,8 @@ export default function TodayScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    // I tocchi nei fogli risalgono fin qui anche se stanno in un Modal: non chiudono il menù sotto.
+    <View style={styles.screen} {...(hidden || savingMeal !== null ? null : addMenu.outside)}>
       <View
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={hidden}
@@ -704,9 +829,16 @@ export default function TodayScreen() {
         />
       </View>
       <ScrollView
+        ref={list}
         testID="diario"
-        contentContainerStyle={styles.content}
-        onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: space.xxxl + addMenu.bottomSpace },
+        ]}
+        onScroll={(event) => {
+          setScrolled(event.nativeEvent.contentOffset.y > 0);
+          menuScroll(event);
+        }}
         scrollEventThrottle={16}
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={hidden}
@@ -778,6 +910,7 @@ export default function TodayScreen() {
                   own.map((entry) => entry.planItemId),
                 );
                 const openKey = `${shownDate}:${slot.id}`;
+                const menuOpen = addMenu.openKey === openKey;
                 return (
                   <MealSection
                     key={slot.id}
@@ -829,9 +962,41 @@ export default function TodayScreen() {
                         : undefined
                     }
                     onAdd={
-                      archivedIds.has(slot.id)
-                        ? undefined
-                        : () => router.push({ pathname: '/cerca', params: { slot: slot.id, date } })
+                      archivedIds.has(slot.id) ? undefined : () => pressAdd(slot, openKey)
+                    }
+                    addMenu={
+                      menuOpen ? 'open' : menus[slot.id] === undefined ? undefined : 'closed'
+                    }
+                    still={addMenu.still}
+                    menu={
+                      menuOpen ? (
+                        <AddMenu
+                          menu={addMenu}
+                          mealName={slot.name}
+                          today={today}
+                          habits={habits}
+                          added={(foodId) =>
+                            own.findLast((entry) => entry.foodId === foodId) ?? null
+                          }
+                          days={menus[slot.id]?.days ?? []}
+                          typeName={(id) =>
+                            dayTypes.length > 1
+                              ? dayTypes.find((type) => type.id === id)?.name
+                              : undefined
+                          }
+                          onAdd={(habit) => {
+                            if (settled) void addHabit(date, slot, habit, habit);
+                          }}
+                          onPick={(habit) => setPicking({ habit, slot, day: shownDate })}
+                          onDay={(day) =>
+                            void addPastDay(
+                              slot,
+                              day.entries.map((entry) => entry.id),
+                            )
+                          }
+                          onSearch={() => openSearch(slot)}
+                        />
+                      ) : null
                     }
                     entries={own.map((entry) => ({
                       key: entry.id,
@@ -978,6 +1143,46 @@ export default function TodayScreen() {
       </Modal>
 
       <Modal
+        visible={picking !== null}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setPicking(null)}
+      >
+        {picking ? (
+          <GramSheet
+            visible
+            food={{
+              name: picking.habit.foodName,
+              state: picking.habit.foodState,
+              per100: picking.habit.per100,
+              recipeWeightG: picking.habit.recipeWeightG,
+            }}
+            mealName={picking.slot.name}
+            last={picking.habit}
+            piece={pieceRules[picking.habit.foodId] ?? picking.habit.piece}
+            openInPieces={picking.habit.pieces !== null}
+            onPieceWeight={(...weights) => rememberPiece(picking.habit.foodId, ...weights)}
+            shortcuts={
+              picking.habit.recipeWeightG === undefined
+                ? undefined
+                : recipeShortcuts({
+                    totalWeightG: picking.habit.recipeWeightG,
+                    servingG: picking.habit.piece?.weight?.grams ?? null,
+                  })
+            }
+            unit={picking.habit.unit}
+            confirmVerb="Aggiungi"
+            onConfirm={(amount) =>
+              void addHabit(picking.day, picking.slot, picking.habit, amount, picking)
+            }
+            onClose={() => setPicking(null)}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
         visible={savingMeal !== null}
         transparent
         animationType="fade"
@@ -1040,7 +1245,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.l,
     paddingTop: space.xs,
     gap: space.m,
-    paddingBottom: space.xxxl,
   },
   // Tra un pasto e l'altro poco spazio, come nelle tavole: i pasti vuoti sono una riga.
   meals: { gap: space.m },

@@ -35,6 +35,9 @@ export const SHEET_SPRING = { duration: 300, dampingRatio: 1, overshootClamping:
 /** Il trascinamento del foglio parte dopo questi punti verso il basso: un tocco resta un tocco. */
 export const SHEET_DRAG_START = 10;
 
+/** Dopo questo tempo uno scorrimento animato chiesto alla lista è finito (Android: 250 ms). */
+export const SCROLL_SETTLE_MS = 350;
+
 /** Una lettura più lunga di così si dice a parole; sotto, le parole lampeggerebbero. */
 export const WAIT_WORDS_MS = 500;
 

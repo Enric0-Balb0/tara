@@ -1,0 +1,177 @@
+# Menù di "Aggiungi" in Oggi (RF-44; serve il backend per il primo download): ieri a pranzo registro
+# due alimenti; oggi li copio con "Da un altro giorno" e annullo, poi dagli abituali ne aggiungo
+# uno con un tocco e ne peso un altro dal nome, e chiudo il menù con il tasto indietro.
+appId: com.enricobalbo.tara
+name: Menù di Aggiungi
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+
+# Ieri non ci sono abituali: "Aggiungi" apre subito la ricerca.
+- tapOn: Giorno precedente
+- assertVisible: Ieri
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+# Il primo download comprende circa 3500 alimenti: la ricerca riparte quando arrivano.
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 90000
+- tapOn:
+    text: "Albume d'uovo"
+    index: 0
+- extendedWaitUntil:
+    visible: Aggiungi a Pranzo
+    timeout: 10000
+- tapOn: Aggiungi a Pranzo
+- tapOn:
+    id: tasto-2
+- tapOn:
+    id: tasto-0
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi e continua
+- extendedWaitUntil:
+    visible: "Alimento aggiunto a Pranzo: Albume d'uovo, 200 grammi"
+    timeout: 10000
+- tapOn:
+    id: campo-ricerca
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 20000
+- tapOn: "Albume d'uovo in polvere"
+- extendedWaitUntil:
+    visible: Aggiungi a Pranzo
+    timeout: 10000
+- tapOn: Aggiungi a Pranzo
+- tapOn:
+    id: tasto-1
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 10 grammi
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: "Albume d'uovo in polvere, 10 grammi, .*"
+- assertVisible: Ieri
+
+# Oggi il menù si apre sotto il pasto, senza lasciare la schermata.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Torna a oggi
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Copia la giornata di ieri
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- extendedWaitUntil:
+    visible: Abituali a pranzo
+    timeout: 5000
+- assertVisible: Chiudi il menù di Pranzo
+- assertVisible: "Aggiungi 200 grammi di albume d'uovo a Pranzo, 96 kcal"
+- takeScreenshot: screenshots/menu-aggiungi
+
+# "Da un altro giorno": il tasto indietro torna agli abituali, un giorno si copia intero.
+- tapOn:
+    id: menu-altro-giorno
+- extendedWaitUntil:
+    visible:
+      id: menu-indietro
+    timeout: 5000
+- back
+- extendedWaitUntil:
+    visible: Abituali a pranzo
+    timeout: 5000
+- tapOn:
+    id: menu-altro-giorno
+- extendedWaitUntil:
+    visible: "Aggiungi a Pranzo gli alimenti di ieri: albume d'uovo 200 grammi, .*"
+    timeout: 5000
+- takeScreenshot: screenshots/menu-altro-giorno
+- tapOn: "Aggiungi a Pranzo gli alimenti di ieri: .*"
+# L'avviso resta 6 secondi: si tocca subito.
+- tapOn: 'Annulla: 2 alimenti aggiunti a Pranzo'
+- extendedWaitUntil:
+    notVisible:
+      id: avviso-annulla
+    timeout: 5000
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Copia la giornata di ieri
+
+# Un tocco registra 200 g e il menù resta aperto, con la spunta.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- extendedWaitUntil:
+    visible: Abituali a pranzo
+    timeout: 5000
+- tapOn: "Aggiungi 200 grammi di albume d'uovo a Pranzo, 96 kcal"
+- extendedWaitUntil:
+    visible: "Alimento aggiunto a Pranzo: Albume d'uovo, 200 grammi"
+    timeout: 10000
+- assertVisible: Abituali a pranzo
+- takeScreenshot: screenshots/menu-aggiunto
+
+# Il nome apre il foglio, con l'ultima quantità; alla conferma si torna al menù.
+- tapOn: "Albume d'uovo in polvere, scegli la quantità"
+- extendedWaitUntil:
+    visible: 'Ultima volta a pranzo: 10 g'
+    timeout: 5000
+- tapOn:
+    id: tasto-1
+- tapOn:
+    id: tasto-5
+- tapOn: Aggiungi 15 grammi
+- extendedWaitUntil:
+    visible: "Alimento aggiunto a Pranzo: Albume d'uovo in polvere, 15 grammi"
+    timeout: 10000
+- assertVisible: Chiudi il menù di Pranzo
+
+# Il tasto indietro chiude il menù e resta in Oggi.
+- back
+- extendedWaitUntil:
+    notVisible: Abituali a pranzo
+    timeout: 5000
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: "Albume d'uovo in polvere, 15 grammi, .*"
+- takeScreenshot: screenshots/menu-chiuso
+
+# Non resta niente da proporre: "Aggiungi" apre di nuovo la ricerca.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- extendedWaitUntil:
+    visible:
+      id: campo-ricerca
+    timeout: 10000

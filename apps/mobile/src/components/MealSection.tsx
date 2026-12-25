@@ -35,6 +35,12 @@ interface Props {
   onToggle?: () => void;
   /** Senza, niente "Aggiungi": un pasto archiviato si modifica ma non si riempie (RF-40). */
   onAdd?: () => void;
+  /** Il menù di "Aggiungi", in fondo al pasto: chiuso o aperto; senza, si apre la ricerca. */
+  addMenu?: 'closed' | 'open';
+  /** `<AddMenu>`, quando è aperto. */
+  menu?: ReactNode;
+  /** Con un menù tenuto fermo il pasto cambia misura di colpo (`useRowMenu`). */
+  still?: boolean;
   /** Copia il pasto da un altro giorno (RF-44), es. "Copia da ieri"; senza, niente pulsante. */
   copy?: { label: string; onPress: () => void };
   /** Salva le voci del pasto come pasto salvato (RF-30); senza, niente pulsante. */
@@ -47,7 +53,8 @@ interface Props {
  * tratteggiate, con due o più voci la riga "Totale" nelle colonne di kcal e macro, e in
  * fondo le azioni con "Aggiungi" sempre a destra. Un pasto vuoto sta in una riga (con il testo
  * grande le azioni vanno sotto, il nome resta intero); uno tutto da piano in un contenitore
- * tratteggiato con "Conferma tutto"; uno completo come da piano si chiude in una riga.
+ * tratteggiato con "Conferma tutto"; uno completo come da piano si chiude in una riga. Quando una
+ * voce entra o esce, totale e azioni si spostano insieme alle righe.
  */
 export function MealSection({
   name,
@@ -60,11 +67,14 @@ export function MealSection({
   collapsed = false,
   onToggle,
   onAdd,
+  addMenu,
+  menu,
+  still = false,
   copy,
   onSave,
 }: Props) {
   const { colors } = useTheme();
-  const layout = useEntryLayout();
+  const layout = useEntryLayout(still);
 
   if (collapsed) {
     return (
@@ -106,10 +116,26 @@ export function MealSection({
     </TaraText>
   );
   const title = renderTitle(styles.name);
+  const isOpen = addMenu === 'open';
   const addButton = onAdd ? (
-    <PressableScale onPress={onAdd} accessibilityLabel={`Aggiungi a ${name}`} style={styles.action}>
-      <Icon name="plus" color="textSecondary" size={ACTION_ICON} />
-      <TaraText color="textSecondary">Aggiungi</TaraText>
+    <PressableScale
+      onPress={onAdd}
+      accessibilityLabel={isOpen ? `Chiudi il menù di ${name}` : `Aggiungi a ${name}`}
+      accessibilityState={addMenu ? { expanded: isOpen } : undefined}
+      accessibilityHint={addMenu === 'closed' ? 'Mostra le azioni' : undefined}
+      style={styles.action}
+    >
+      <Icon
+        name={isOpen ? 'close' : 'plus'}
+        color={isOpen ? 'text' : 'textSecondary'}
+        size={ACTION_ICON}
+      />
+      <TaraText
+        variant={isOpen ? 'bodyStrong' : 'body'}
+        color={isOpen ? 'text' : 'textSecondary'}
+      >
+        {isOpen ? 'Chiudi' : 'Aggiungi'}
+      </TaraText>
     </PressableScale>
   ) : null;
   const copyButton = copy ? (
@@ -126,12 +152,16 @@ export function MealSection({
   // le azioni vanno a capo a destra invece di tagliarlo.
   if (entries.length === 0 && planned.length === 0) {
     return (
-      <Animated.View layout={layout} style={styles.emptyRow}>
-        {renderTitle(styles.emptyName)}
-        <View style={styles.emptyActions}>
-          {copyButton}
-          {addButton}
+      <Animated.View layout={layout}>
+        <View style={styles.emptyRow}>
+          {renderTitle(styles.emptyName)}
+          <View style={styles.emptyActions}>
+            {copyButton}
+            {addButton}
+          </View>
         </View>
+        {/* Fuori dal contenuto, qui e sotto: resta montato quando arriva la prima voce. */}
+        {menu}
       </Animated.View>
     );
   }
@@ -140,98 +170,118 @@ export function MealSection({
   const legend = entries.length > 0 || allPlanned ? <MealLegend /> : null;
   const confirmAll =
     planned.length > 1 && onConfirmAll ? (
-      <PressableScale
-        onPress={onConfirmAll}
-        accessibilityLabel={`Conferma tutto: ${name}`}
-        style={[styles.confirmAll, { backgroundColor: colors.raised }]}
+      <Animated.View
+        entering={FadeIn.duration(durations.entry)}
+        exiting={FadeOut.duration(durations.quick)}
+        layout={layout}
       >
-        <TaraText variant="bodyStrong">Conferma tutto</TaraText>
-      </PressableScale>
+        <PressableScale
+          onPress={onConfirmAll}
+          accessibilityLabel={`Conferma tutto: ${name}`}
+          style={[styles.confirmAll, { backgroundColor: colors.raised }]}
+        >
+          <TaraText variant="bodyStrong">Conferma tutto</TaraText>
+        </PressableScale>
+      </Animated.View>
     ) : null;
 
   return (
     <Animated.View layout={layout}>
-      {/* Si tocca solo un pasto completo, per richiuderlo; altrimenti è un'intestazione. */}
-      {onToggle ? (
-        <PressableScale
-          onPress={onToggle}
-          unstable_pressDelay={ROW_PRESS_DELAY_MS}
-          accessibilityHint="Nasconde gli alimenti del pasto"
-          style={styles.header}
-        >
-          {title}
-          {legend}
-        </PressableScale>
-      ) : (
-        <View style={styles.header}>
-          {title}
-          {legend}
-        </View>
-      )}
-
-      {entries.map(({ key, row }) => (
-        <Animated.View
-          key={key}
-          entering={FadeIn.duration(durations.entry)}
-          exiting={FadeOut.duration(durations.quick)}
-          layout={layout}
-          style={[styles.divider, { borderColor: colors.border }]}
-        >
-          {row}
-        </Animated.View>
-      ))}
-
-      {/* Con una voce sola il totale ripeterebbe la riga: compare da due voci in su,
-          subito sotto le voci che somma (le previste non contano). */}
-      {entries.length > 1 ? <MealTotals name={name} kcal={kcal} macro={macro} /> : null}
-
-      {allPlanned ? (
-        <View style={[styles.plannedBox, { borderColor: colors.borderStrong }]}>
-          {planned.map((item) => (
-            <Animated.View
-              key={item.key}
-              entering={FadeIn.duration(durations.entry)}
-              exiting={FadeOut.duration(durations.quick)}
-              layout={layout}
-              style={styles.plannedLine}
-            >
-              <PlannedLine item={item} />
-            </Animated.View>
-          ))}
-          {confirmAll}
-        </View>
-      ) : (
-        <>
-          {planned.map((item) => (
-            <Animated.View
-              key={item.key}
-              entering={FadeIn.duration(durations.entry)}
-              exiting={FadeOut.duration(durations.quick)}
-              layout={layout}
-              style={styles.planned}
-            >
-              <PlannedRow item={item} />
-            </Animated.View>
-          ))}
-          {confirmAll}
-        </>
-      )}
-
-      {/* "Aggiungi" sempre a destra, come nei pasti vuoti; le altre azioni a sinistra. */}
-      <View style={styles.footer}>
-        {copyButton}
-        {onSave ? (
+      <>
+        {/* Si tocca solo un pasto completo, per richiuderlo; altrimenti è un'intestazione. */}
+        {onToggle ? (
           <PressableScale
-            onPress={onSave}
-            accessibilityLabel={`Crea pasto salvato: ${name}`}
-            testID={`salva-pasto-${name.toLowerCase()}`}
-            style={styles.action}
+            onPress={onToggle}
+            unstable_pressDelay={ROW_PRESS_DELAY_MS}
+            accessibilityHint="Nasconde gli alimenti del pasto"
+            style={styles.header}
           >
-            <TaraText color="textSecondary">Crea pasto salvato</TaraText>
+            {title}
+            {legend}
           </PressableScale>
+        ) : (
+          <View style={styles.header}>
+            {title}
+            {legend}
+          </View>
+        )}
+
+        {entries.map(({ key, row }) => (
+          <Animated.View
+            key={key}
+            entering={FadeIn.duration(durations.entry)}
+            exiting={FadeOut.duration(durations.quick)}
+            layout={layout}
+            style={[styles.divider, { borderColor: colors.border }]}
+          >
+            {row}
+          </Animated.View>
+        ))}
+
+        {/* Con una voce sola il totale ripeterebbe la riga: compare da due voci in su,
+            subito sotto le voci che somma (le previste non contano). */}
+        {entries.length > 1 ? (
+          <Animated.View
+            entering={FadeIn.duration(durations.entry)}
+            exiting={FadeOut.duration(durations.quick)}
+            layout={layout}
+          >
+            <MealTotals name={name} kcal={kcal} macro={macro} />
+          </Animated.View>
         ) : null}
-        <View style={styles.footerEnd}>{addButton}</View>
-      </View>
+
+        {allPlanned ? (
+          <Animated.View
+            layout={layout}
+            style={[styles.plannedBox, { borderColor: colors.borderStrong }]}
+          >
+            {planned.map((item) => (
+              <Animated.View
+                key={item.key}
+                entering={FadeIn.duration(durations.entry)}
+                exiting={FadeOut.duration(durations.quick)}
+                layout={layout}
+                style={styles.plannedLine}
+              >
+                <PlannedLine item={item} />
+              </Animated.View>
+            ))}
+            {confirmAll}
+          </Animated.View>
+        ) : (
+          <>
+            {planned.map((item) => (
+              <Animated.View
+                key={item.key}
+                entering={FadeIn.duration(durations.entry)}
+                exiting={FadeOut.duration(durations.quick)}
+                layout={layout}
+                style={styles.planned}
+              >
+                <PlannedRow item={item} />
+              </Animated.View>
+            ))}
+            {confirmAll}
+          </>
+        )}
+
+        {/* "Aggiungi" sempre a destra, come nei pasti vuoti; le altre azioni a sinistra. */}
+        <Animated.View layout={layout} style={styles.footer}>
+          {copyButton}
+          {onSave ? (
+            <PressableScale
+              onPress={onSave}
+              accessibilityLabel={`Crea pasto salvato: ${name}`}
+              testID={`salva-pasto-${name.toLowerCase()}`}
+              style={styles.action}
+            >
+              <TaraText color="textSecondary">Crea pasto salvato</TaraText>
+            </PressableScale>
+          ) : null}
+          <View style={styles.footerEnd}>{addButton}</View>
+        </Animated.View>
+      </>
+      {menu}
     </Animated.View>
   );
 }

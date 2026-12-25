@@ -5,11 +5,12 @@ import { useTheme } from '@/theme/useTheme';
 
 /**
  * "voce" (docs/design.md): quando una riga compare o sparisce le altre si spostano. Con il
- * movimento ridotto niente spostamento, solo la dissolvenza della riga.
+ * movimento ridotto niente spostamento, solo la dissolvenza della riga; nemmeno con `still`, quando
+ * la lista scorre insieme alla riga nuova per tenere fermo il menù aperto (`useRowMenu`).
  */
-export function useEntryLayout() {
+export function useEntryLayout(still = false) {
   const { reduceMotion } = useTheme();
-  return reduceMotion
+  return reduceMotion || still
     ? undefined
     : LinearTransition.duration(durations.entry).easing(Easing.bezier(...curves.standard));
 }
