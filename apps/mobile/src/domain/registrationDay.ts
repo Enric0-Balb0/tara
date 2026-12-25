@@ -3,7 +3,7 @@
  * dalle altre tab oggi.
  */
 
-import { addDays, dayLabel } from './diary';
+import { addDays, dayLabel, toLocalDate } from './diary';
 
 /** Il giorno in vista in Oggi e quale giorno era "oggi" quando lo si è scelto. */
 export interface ViewedDay {
@@ -28,15 +28,30 @@ export function searchDay(
   return viewed.date === viewed.today ? now : viewed.date;
 }
 
-/** "Registrazione per ieri", con la data per gli altri giorni; null se è oggi. */
-export function registrationDayLabel(date: string, today: string): string | null {
+/** "ieri", "domani" o la data, con l'anno se è un altro; null se è oggi. */
+export function registrationDay(date: string, today: string): string | null {
   if (date === today) return null;
+  if (date === addDays(today, -1)) return 'ieri';
+  if (date === addDays(today, 1)) return 'domani';
   const year = date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${date.slice(0, 4)}`;
-  const day =
-    date === addDays(today, -1)
-      ? 'ieri'
-      : date === addDays(today, 1)
-        ? 'domani'
-        : `${dayLabel(date)}${year}`;
-  return `Registrazione per ${day}`;
+  return `${dayLabel(date)}${year}`;
+}
+
+/**
+ * Il giorno in cui si registra adesso, e come si dice. `date` è quello scelto; senza vale oggi,
+ * anche se la schermata era aperta da prima di mezzanotte.
+ */
+export function registrationNow(
+  date: string | undefined,
+  now: Date,
+): { date: string; label: string | null } {
+  const today = toLocalDate(now);
+  const chosen = date ?? today;
+  return { date: chosen, label: registrationDay(chosen, today) };
+}
+
+/** "Registrazione per ieri", sulla scheda; null se è oggi. */
+export function registrationDayLabel(date: string, today: string): string | null {
+  const day = registrationDay(date, today);
+  return day === null ? null : `Registrazione per ${day}`;
 }

@@ -1,0 +1,19 @@
+# Apre la scheda di un alimento o di una ricetta da una riga di Cerca (aggiungendo al diario o al
+# piano) o della Dispensa: tocca ELEMENTO, che apre il suo menù, e poi "Scheda alimento".
+appId: com.enricobalbo.tara
+---
+- tapOn:
+    text: ${ELEMENTO}
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: menu-scheda
+    timeout: 5000
+# Per 400 ms dopo l'apertura il menù ignora i tocchi.
+- tapOn:
+    id: menu-scheda
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: aggiungi-alimento
+    timeout: 10000

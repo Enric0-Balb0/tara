@@ -32,9 +32,10 @@ tags:
 - extendedWaitUntil:
     visible: "Albume d'uovo in polvere"
     timeout: 90000
-- tapOn:
-    text: "Albume d'uovo"
-    index: 0
+- runFlow:
+    file: subflows/apri-scheda.yaml
+    env:
+      ELEMENTO: "Albume d'uovo"
 - extendedWaitUntil:
     visible: Aggiungi a Pranzo
     timeout: 10000
@@ -91,9 +92,10 @@ tags:
     env:
       CAMPO: campo-ricerca
       TESTO: albume
-- tapOn:
-    text: "Albume d'uovo"
-    index: 0
+- runFlow:
+    file: subflows/apri-scheda.yaml
+    env:
+      ELEMENTO: "Albume d'uovo"
 - tapOn: Aggiungi a Pranzo
 - assertVisible: 'Ultima volta a pranzo: 250 g'
 - tapOn: Chiudi
@@ -152,9 +154,10 @@ tags:
     env:
       CAMPO: campo-ricerca
       TESTO: albume
-- tapOn:
-    text: "Albume d'uovo"
-    index: 0
+- runFlow:
+    file: subflows/apri-scheda.yaml
+    env:
+      ELEMENTO: "Albume d'uovo"
 - tapOn: Cena
 - tapOn: Aggiungi a Cena
 - tapOn:
@@ -171,7 +174,10 @@ tags:
 - assertNotVisible: Cancella la ricerca
 - assertNotVisible: "Albume d'uovo in polvere"
 - takeScreenshot: screenshots/diario-aggiungi-e-continua
-- tapOn: "Albume d'uovo, ultima volta .*"
+- runFlow:
+    file: subflows/apri-scheda.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, ultima volta .*"
 - extendedWaitUntil:
     visible: Aggiungi a Cena
     timeout: 10000
@@ -202,7 +208,10 @@ tags:
 - extendedWaitUntil:
     visible: "Albume d'uovo, ultima volta .*"
     timeout: 10000
-- tapOn: "Albume d'uovo, ultima volta .*"
+- runFlow:
+    file: subflows/apri-scheda.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, ultima volta .*"
 - extendedWaitUntil:
     visible: Registrazione per ieri
     timeout: 10000

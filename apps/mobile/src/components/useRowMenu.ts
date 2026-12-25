@@ -43,13 +43,26 @@ type ScrollableRef = RefObject<{
   getScrollResponder: () => ScrollResponderType | null | undefined;
 } | null>;
 
+interface Options {
+  /**
+   * La riga che al posto del menù mostra un esito: con lei aperta il tasto indietro non è del menù
+   * ed esce subito dalla schermata.
+   */
+  doneKey?: string | null;
+  /** Quanto del fondo della lista sta sotto la barra di sistema: il menù si vede sopra. */
+  bottomInset?: number;
+}
+
 /**
  * Il menù che si apre sotto una riga (docs/design.md, "Menù di riga"): uno solo per schermata. Tiene
  * quale è aperto e a che livello, il tasto indietro, il doppio tocco e lo scorrimento. La schermata
  * mette `<RowMenu>` sotto la riga con `openKey` e passa alla lista `onScroll` e `bottomSpace`. Chi
  * cambia giorno, sezione o ricerca chiama `close`; uscendo dalla schermata si chiude da solo.
  */
-export function useRowMenu(listRef: ScrollableRef) {
+export function useRowMenu(
+  listRef: ScrollableRef,
+  { doneKey = null, bottomInset = 0 }: Options = {},
+) {
   const { reduceMotion } = useTheme();
   const [open, setOpen] = useState<OpenMenu | null>(null);
   const [still, setStill] = useState(false);
@@ -126,16 +139,24 @@ export function useRowMenu(listRef: ScrollableRef) {
     if (box.current !== null) change(null);
   }, [change]);
 
+  /** Chiude quando la lista riparte dall'alto con righe nuove: niente scorrimento da accompagnare. */
+  const restart = useCallback(() => {
+    offset.current = 0;
+    if (box.current === null) return;
+    change(null);
+    setLeaving(0);
+  }, [change]);
+
   useFocusEffect(useCallback(() => close, [close]));
 
   useEffect(() => {
-    if (open === null) return undefined;
+    if (open === null || open.key === doneKey) return undefined;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       change(backMenu(open));
       return true;
     });
     return () => subscription.remove();
-  }, [open, change]);
+  }, [open, doneKey, change]);
 
   // Appena aperto, o cambiato livello: si scorre quanto basta per vederlo tutto, con la sua riga.
   useLayoutEffect(() => {
@@ -144,7 +165,7 @@ export function useRowMenu(listRef: ScrollableRef) {
     if (at === null) return undefined;
     const target = revealOffset({
       offset: offset.current,
-      viewport: at.viewport,
+      viewport: at.viewport - bottomInset,
       top: at.top - MENU_MARGIN.top - touch.min,
       bottom: at.top + at.height + MENU_MARGIN.bottom,
     });
@@ -156,7 +177,7 @@ export function useRowMenu(listRef: ScrollableRef) {
     // Senza animazione si aspetta che la lista si sia allungata: Android scorre solo fin dove c'è.
     const frame = requestAnimationFrame(() => at.scrollTo(target, false));
     return () => cancelAnimationFrame(frame);
-  }, [open, measure, reduceMotion]);
+  }, [open, measure, reduceMotion, bottomInset]);
 
   // Appena chiuso: accorciando la lista il telefono salterebbe alla nuova fine, quindi ci si scorre e
   // poi si accorcia. Si misura qui, dopo il disegno, perché insieme possono essere entrate righe.
@@ -205,14 +226,24 @@ export function useRowMenu(listRef: ScrollableRef) {
       if (settled()) change(backMenu(open));
     },
     close,
-    /** Un pulsante del menù che agisce: il secondo tocco di un doppio tocco non vale. */
-    tap: (action: () => void) => {
+    restart,
+    /**
+     * Un pulsante del menù che agisce: il secondo tocco di un doppio tocco non vale. Se l'azione
+     * scrive, nemmeno appena finita: sotto il dito può esserci già l'esito.
+     */
+    tap: (action: () => void | Promise<void>) => {
       if (!settled()) return;
       changedAt.current = Date.now();
-      action();
+      void Promise.resolve(action()).then(() => {
+        changedAt.current = Date.now();
+      });
     },
-    /** Da chiamare prima di un'aggiunta sopra il menù: finché non cambia resta sotto il dito. */
+    /**
+     * Da chiamare prima di un'aggiunta sopra il menù: finché non cambia resta sotto il dito. I 400
+     * ms ripartono, anche se l'aggiunta viene dal foglio.
+     */
     hold: () => {
+      changedAt.current = Date.now();
       heldTop.current = measure()?.top ?? null;
       setStill(true);
     },

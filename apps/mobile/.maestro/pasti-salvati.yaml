@@ -29,9 +29,10 @@ tags:
 - extendedWaitUntil:
     visible: "Albume d'uovo in polvere"
     timeout: 90000
-- tapOn:
-    text: "Albume d'uovo, .*kcal e .*"
-    index: 0
+- runFlow:
+    file: subflows/apri-scheda.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, .*kcal e .*"
 - extendedWaitUntil:
     visible:
       id: aggiungi-alimento

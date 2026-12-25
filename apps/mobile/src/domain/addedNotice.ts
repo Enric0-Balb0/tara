@@ -9,7 +9,8 @@ import { type Amount, amountText, spokenAmount } from './pieces';
 export type AddedTo =
   | { kind: 'meal'; name: string }
   | { kind: 'plan'; mealName: string }
-  | { kind: 'savedMeal' };
+  | { kind: 'savedMeal' }
+  | { kind: 'recipe' };
 
 export interface Notice {
   text: string;
@@ -36,10 +37,8 @@ export function addedNotice(
     const head = `Alimento aggiunto al piano: ${to.mealName}`;
     return { text: `${head} · ${written}`, spoken: `${head}. ${spoken}` };
   }
-  const head =
-    to.kind === 'meal'
-      ? `Alimento aggiunto a ${to.name}`
-      : 'Alimento aggiunto al pasto salvato';
+  const where = to.kind === 'recipe' ? 'alla ricetta' : 'al pasto salvato';
+  const head = `Alimento aggiunto ${to.kind === 'meal' ? `a ${to.name}` : where}`;
   return { text: `${head}: ${written}`, spoken: `${head}: ${spoken}` };
 }
 

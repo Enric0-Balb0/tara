@@ -104,11 +104,11 @@ interface NamedFood {
   unit: BaseUnit;
 }
 
-const spokenName = ({ name, state }: Pick<NamedFood, 'name' | 'state'>) =>
+export const spokenName = ({ name, state }: Pick<NamedFood, 'name' | 'state'>) =>
   `${name}${state === 'cooked' ? ', cotto' : ''}`;
 
 /** Un nome in mezzo alla frase: minuscolo, tranne le sigle ("BCAA"). */
-const inSentence = (name: string) =>
+export const inSentence = (name: string) =>
   /^\p{Lu}\p{Lu}/u.test(name) ? name : `${name.charAt(0).toLowerCase()}${name.slice(1)}`;
 
 /** Il pulsante della quantità, per il lettore dello schermo. */
