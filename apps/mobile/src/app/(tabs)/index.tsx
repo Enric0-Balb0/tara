@@ -11,6 +11,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { AchievementNotice } from '@/components/AchievementNotice';
 import { Button } from '@/components/Button';
@@ -23,13 +24,16 @@ import { Icon } from '@/components/Icon';
 import { MealSection } from '@/components/MealSection';
 import { PressableScale } from '@/components/PressableScale';
 import { ProgressTrack } from '@/components/ProgressTrack';
+import { ReadNotice } from '@/components/ReadNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Segmented } from '@/components/Segmented';
 import { shareDayImage } from '@/components/shareDayImage';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { useAchievementNotice } from '@/components/useAchievementNotice';
+import { useEntryLayout } from '@/components/useEntryLayout';
 import { usePieceRules } from '@/components/usePieceRules';
+import { useReadView } from '@/components/useReadView';
 import { WaterRow } from '@/components/WaterRow';
 import { monthSummary } from '@/data/calendarStore';
 import { useDatabase } from '@/data/DatabaseProvider';
@@ -49,7 +53,7 @@ import { copyEntries } from '@/data/quickStore';
 import { saveMealFromDiary } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
 import { useSync } from '@/data/SyncProvider';
-import { initialPullDone, restoreThenDefaults } from '@/data/syncRestore';
+import { defaultsAllowed, initialPullDone, restoreThenDefaults } from '@/data/syncRestore';
 import {
   type DayTarget,
   type DayType,
@@ -104,6 +108,7 @@ export default function TodayScreen() {
   // "Personalizza" (RF-162): registrato o rimanente, righe in vista, macro accanto alle kcal.
   const { appearance, refresh: refreshAppearance } = useAppearance();
   const column = useFoodColumn();
+  const mealsLayout = useEntryLayout();
   // Un traguardo raggiunto con il gesto appena fatto (RF-163), detto una volta sola.
   const {
     milestones,
@@ -116,8 +121,13 @@ export default function TodayScreen() {
   // Pasti archiviati con voci quel giorno: si modificano, ma non si aggiunge (RF-40).
   const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(new Set());
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
-  // Il giorno dei dati in vista: cambia insieme a loro, e le barre saltano senza passaggio.
-  const [loadedDate, setLoadedDate] = useState<string | undefined>(undefined);
+  // Il giorno dei dati in vista cambia insieme a loro: le barre saltano senza passaggio e i
+  // pasti si sostituiscono.
+  const { view, loaded: loadedDate, succeed, fail, retry } = useReadView(date);
+  // Finché il titolo dice un altro giorno non si scrive: una conferma o una copia dei dati in
+  // vista finirebbe nel giorno sbagliato.
+  const settled = loadedDate === date;
+  const shownDate = loadedDate ?? date;
   // Il contenuto è scorso sotto l'intestazione: la linea sottile la separa.
   const [scrolled, setScrolled] = useState(false);
   // Le voci del giorno prima, per "Copia da ieri" (RF-44).
@@ -140,12 +150,20 @@ export default function TodayScreen() {
   const [pending, setPending] = useState<PlanItem[]>([]);
   // Pasti completi riaperti a mano; gli altri completi restano chiusi in una riga.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const [confirming, setConfirming] = useState<PlanItem | null>(null);
+  const [confirming, setConfirming] = useState<{ item: PlanItem; day: string } | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   // "Crea pasto salvato": il pasto da salvare e il nome che si sta scrivendo (RF-30).
-  const [savingMeal, setSavingMeal] = useState<{ slot: MealSlot; name: string } | null>(null);
+  const [savingMeal, setSavingMeal] = useState<{
+    slot: MealSlot;
+    name: string;
+    day: string;
+  } | null>(null);
   // Primo avvio per l'utente su questo telefono: si aspetta il ripristino dal server.
   const [restoring, setRestoring] = useState(false);
+  // Il ripristino si è interrotto per un errore: senza pasti la giornata non si può leggere, e
+  // "Riprova" deve far ripartire lui.
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   // Il primo accesso guidato (RF-160) si apre solo con Oggi in vista: a chi nell'attesa è andato
   // altrove non si toglie la schermata da sotto le dita, lo vedrà al prossimo avvio.
   const focused = useRef(false);
@@ -176,14 +194,17 @@ export default function TodayScreen() {
     });
   }, []);
 
+  // Solo con Oggi in vista, dove il giorno nuovo si legge subito; altrimenti ci pensa il ritorno
+  // qui, e l'attesa si conta da allora.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refreshToday();
+      if (state === 'active' && focused.current) refreshToday();
     });
     return () => subscription.remove();
   }, [refreshToday]);
 
-  const load = useCallback(async () => {
+  // `written` è il giorno appena scritto, se non è più quello nel titolo.
+  const load = useCallback(async (written: string = date) => {
     if (userId === undefined) return;
     // Solo l'ultima lettura conta: con le frecce toccate in fretta una lettura più lenta,
     // arrivata dopo, mostrerebbe le voci di un altro giorno.
@@ -200,6 +221,9 @@ export default function TodayScreen() {
         ]);
       // Un giorno con voci fissa il suo tipo: cambiare i tipi dopo non riscrive il passato.
       if (dayEntries.length > 0) await keepDayType(db, userId, date, new Date());
+      if (written !== date && (await entriesForDay(db, userId, written)).length > 0) {
+        await keepDayType(db, userId, written, new Date());
+      }
       const typeId = await dayTypeFor(db, userId, date);
       const dayTarget = typeId ? await targetOn(db, userId, typeId, date) : undefined;
       const [dayWater, dayLast, dayWaterTarget, steps, dayWeights] = await Promise.all([
@@ -216,13 +240,16 @@ export default function TodayScreen() {
       const dayPlan = planned ? await planFor(db, userId, typeId) : [];
       const dayPending = planned ? await pendingPlan(db, userId, date, typeId) : [];
       // Guarda i dati, non lo schermo: vale anche se intanto si è passati a un altro giorno.
-      checkAchievements([date, toLocalDate(new Date())]);
-      if (request !== latest.current) return;
+      checkAchievements([date, written, toLocalDate(new Date())]);
+      // Senza pasti e senza il permesso di crearli il ripristino non è finito: non è una
+      // giornata vuota né una lettura fallita. Che cosa mostrare lo dice il ripristino.
+      const restored = activeSlots.length > 0 || (await defaultsAllowed(db, userId));
+      if (request !== latest.current || !restored) return;
       // I pasti archiviati compaiono solo nei giorni in cui hanno voci, dopo gli attivi.
       setSlots([...activeSlots, ...archivedSlots]);
       setArchivedIds(new Set(archivedSlots.map((slot) => slot.id)));
       setEntries(dayEntries);
-      setLoadedDate(date);
+      succeed(date);
       // Si copiano solo le voci dei pasti attivi: le altre si contano per dirlo.
       const activeIds = new Set(activeSlots.map((slot) => slot.id));
       const copiable = previousEntries.filter((entry) => activeIds.has(entry.mealSlotId));
@@ -237,9 +264,12 @@ export default function TodayScreen() {
       setPending(dayPending);
     } catch (error: unknown) {
       console.error('Diario non letto', error);
+      if (request === latest.current) fail(date);
     }
-  }, [db, userId, date, checkAchievements]);
+  }, [db, userId, date, checkAchievements, succeed, fail]);
 
+  // Dopo una scrittura si rilegge il giorno nel titolo adesso, non quello di quando è partita:
+  // la sua lettura, arrivando per ultima, scarterebbe quella del giorno scelto intanto.
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
@@ -251,30 +281,37 @@ export default function TodayScreen() {
     if (userId === undefined) return;
     let active = true;
     void (async () => {
+      let failed = false;
       try {
         if (await initialPullDone(db, userId)) {
           // Il primo pull può essere finito tra l'accesso e qui.
           if (active && focused.current) checkFirstAccess();
-          return;
+          // La giornata la legge già il ritorno in vista; dopo "Riprova" va letta qui.
+          if (restoreAttempt === 0) return;
+        } else {
+          if (active) setRestoring(true);
+          const outcome = await restoreThenDefaults(db, userId, syncNow, undefined, {
+            isCurrent: () => active,
+            reload: () => loadRef.current(),
+          });
+          // Senza rete niente questionario: i target potrebbero essere sul server.
+          if (active && focused.current && outcome === 'restored') checkFirstAccess();
         }
-        if (active) setRestoring(true);
-        const outcome = await restoreThenDefaults(db, userId, syncNow, undefined, {
-          isCurrent: () => active,
-          reload: () => loadRef.current(),
-        });
-        // Senza rete niente questionario: i target potrebbero essere sul server.
-        if (active && focused.current && outcome === 'restored') checkFirstAccess();
       } catch (error: unknown) {
         console.error('Ripristino non riuscito', error);
+        failed = true;
       }
       if (!active) return;
-      setRestoring(false);
+      // Il messaggio lascia il posto ai dati: toglierlo prima mostrerebbe una giornata vuota.
       await loadRef.current();
+      if (!active) return;
+      setRestoreFailed(failed);
+      setRestoring(false);
     })();
     return () => {
       active = false;
     };
-  }, [db, userId, syncNow, checkFirstAccess]);
+  }, [db, userId, syncNow, checkFirstAccess, restoreAttempt]);
 
   // Si ricarica ogni volta che si torna qui, per esempio dopo aver aggiunto una voce.
   useFocusEffect(
@@ -305,8 +342,9 @@ export default function TodayScreen() {
     setCalendarOpen(true);
   }
 
-  // Il foglio si chiude solo a scrittura riuscita; se non riesce lo dice e resta aperto.
-  async function write(change: (owner: string) => Promise<void>) {
+  // Il foglio si chiude solo a scrittura riuscita; se non riesce lo dice e resta aperto. `day` è
+  // il giorno della voce, anche se intanto il titolo è cambiato.
+  async function write(day: string, change: (owner: string) => Promise<void>) {
     if (userId === undefined) return;
     try {
       await change(userId);
@@ -316,25 +354,28 @@ export default function TodayScreen() {
       return;
     }
     setEditing(null);
-    await load();
+    await loadRef.current(day);
   }
 
   function saveQuantity(entry: DiaryEntry, amount: Amount) {
-    return write((owner) => updateEntryQuantity(db, owner, entry.id, amount, new Date()));
+    return write(entry.date, (owner) =>
+      updateEntryQuantity(db, owner, entry.id, amount, new Date()),
+    );
   }
 
   function remove(entry: DiaryEntry) {
-    return write((owner) => deleteEntry(db, owner, entry.id, new Date()));
+    return write(entry.date, (owner) => deleteEntry(db, owner, entry.id, new Date()));
   }
 
-  async function confirm(items: readonly PlanItem[], amount?: Amount) {
+  // `day` è il giorno per cui le voci sono previste, anche se intanto il titolo è cambiato.
+  async function confirm(day: string, items: readonly PlanItem[], amount?: Amount) {
     if (userId === undefined || confirmingNow.current) return;
     confirmingNow.current = true;
     try {
       for (const item of items) {
         await confirmPlanItem(db, {
           userId,
-          date,
+          date: day,
           item,
           ...(amount ? { amount } : {}),
           now: new Date(),
@@ -347,13 +388,18 @@ export default function TodayScreen() {
     } finally {
       confirmingNow.current = false;
       // Anche dopo un errore: le voci già salvate non devono restare previste.
-      await load();
+      await loadRef.current(day);
     }
+  }
+
+  // "Conferma" sulla riga, senza foglio: solo se il giorno in vista è quello nel titolo.
+  async function confirmShown(items: readonly PlanItem[]) {
+    if (settled) await confirm(date, items);
   }
 
   // Copia dal giorno prima, un pasto o la giornata intera, come voci nuove (RF-44).
   async function copyFromPrevious(mealSlotId?: string) {
-    if (userId === undefined || copying.current) return;
+    if (userId === undefined || !settled || copying.current) return;
     copying.current = true;
     try {
       await copyEntries(db, {
@@ -375,7 +421,7 @@ export default function TodayScreen() {
         `${skippedPrevious} ${skippedPrevious === 1 ? 'alimento' : 'alimenti'} di pasti archiviati non ${skippedPrevious === 1 ? 'copiato' : 'copiati'}.`,
       );
     }
-    await load();
+    await loadRef.current(date);
   }
 
   // Salva le voci del pasto come pasto salvato; il foglio resta aperto se non riesce.
@@ -388,7 +434,7 @@ export default function TodayScreen() {
       const id = await saveMealFromDiary(db, {
         userId,
         name,
-        date,
+        date: savingMeal.day,
         mealSlotId: savingMeal.slot.id,
         now: new Date(),
       });
@@ -409,7 +455,7 @@ export default function TodayScreen() {
 
   // Aggiunge o annulla acqua; la lettura dopo un errore mostra com'è davvero il giorno.
   async function drink(change: (owner: string) => Promise<unknown>) {
-    if (userId === undefined || drinking.current) return;
+    if (userId === undefined || !settled || drinking.current) return;
     drinking.current = true;
     try {
       await change(userId);
@@ -419,14 +465,15 @@ export default function TodayScreen() {
     } finally {
       drinking.current = false;
     }
-    await load();
+    await loadRef.current(date);
   }
 
+  const previousDate = addDays(shownDate, -1);
   const previousName =
-    date === today ? 'ieri' : addDays(date, -1) === today ? 'oggi' : dayLabel(addDays(date, -1));
+    shownDate === today ? 'ieri' : previousDate === today ? 'oggi' : dayLabel(previousDate);
 
   async function chooseDayType(id: string) {
-    if (userId === undefined || id === dayTypeId) return;
+    if (userId === undefined || !settled || id === dayTypeId) return;
     setDayTypeId(id);
     try {
       await setDayType(db, userId, date, id, new Date());
@@ -434,7 +481,7 @@ export default function TodayScreen() {
       console.error('Tipo di giornata non salvato', error);
       Alert.alert('Impossibile cambiare il tipo di giornata', 'Riprova.');
     }
-    await load();
+    await loadRef.current();
   }
 
   // Con un tipo solo il suo nome non dice niente: né nell'invito al Piano né nell'immagine.
@@ -447,7 +494,7 @@ export default function TodayScreen() {
   );
   const editingSlot = editing ? slots.find((slot) => slot.id === editing.mealSlotId) : undefined;
   const dayImage = buildDayImage({
-    date: loadedDate ?? date,
+    date: shownDate,
     dayTypeName,
     target,
     slots,
@@ -459,7 +506,7 @@ export default function TodayScreen() {
 
   // Il giorno in vista dev'essere già caricato: altrimenti l'immagine ritrarrebbe quello prima.
   async function shareDay() {
-    if (sharing.current || !dayImage.canShare || loadedDate !== date) return;
+    if (sharing.current || !dayImage.canShare || !settled) return;
     sharing.current = true;
     setIsSharing(true);
     const shared = date;
@@ -478,6 +525,15 @@ export default function TodayScreen() {
   }
   const hidden = editing !== null || confirming !== null || calendarOpen;
   const waitingRestore = restoring && slots.length === 0;
+  // Prima della prima lettura e dopo un errore non c'è una giornata da mostrare: solo
+  // l'intestazione, senza zeri né "Nessun target".
+  const showsDay = view === 'data' || view === 'previous';
+  const restoreStopped = restoreFailed && loadedDate === undefined;
+
+  function retryDay() {
+    if (restoreStopped) setRestoreAttempt((attempt) => attempt + 1);
+    else void retry(() => loadRef.current());
+  }
 
   return (
     <View style={styles.screen}>
@@ -513,7 +569,7 @@ export default function TodayScreen() {
               </PressableScale>
               <PressableScale
                 onPress={() => void shareDay()}
-                disabled={!dayImage.canShare || loadedDate !== date || isSharing}
+                disabled={!dayImage.canShare || !settled || isSharing}
                 accessibilityLabel="Condividi la giornata"
                 style={styles.iconButton}
                 testID="condividi-giornata"
@@ -538,7 +594,7 @@ export default function TodayScreen() {
             )
           }
           aside={
-            dayTypes.length > 1 ? (
+            showsDay && dayTypes.length > 1 ? (
               <Segmented
                 compact
                 label="Tipo di giornata"
@@ -566,6 +622,13 @@ export default function TodayScreen() {
               Recupero dei dati in corso…
             </TaraText>
           </View>
+        ) : !showsDay ? (
+          <ReadNotice
+            view={restoreStopped ? 'error' : view}
+            waiting="Caricamento della giornata in corso…"
+            error="Impossibile caricare la giornata."
+            onRetry={retryDay}
+          />
         ) : (
           <DayGoals
             totals={totals(entries)}
@@ -593,7 +656,7 @@ export default function TodayScreen() {
         )}
 
         {/* Con voci previste dal piano la copia registrerebbe il pasto due volte. */}
-        {entries.length === 0 && previous.length > 0 && pending.length === 0 ? (
+        {showsDay && entries.length === 0 && previous.length > 0 && pending.length === 0 ? (
           <PressableScale
             onPress={() => void copyFromPrevious()}
             style={[styles.copyDay, { borderColor: colors.borderStrong }]}
@@ -602,86 +665,97 @@ export default function TodayScreen() {
           </PressableScale>
         ) : null}
 
-        {slots.map((slot) => {
-          const own = entries.filter((entry) => entry.mealSlotId === slot.id);
-          const sum = totals(own);
-          const ownPending = pending.filter((item) => item.mealSlotId === slot.id);
-          const status = mealPlanStatus(
-            plan.filter((item) => item.mealSlotId === slot.id).map((item) => item.id),
-            own.map((entry) => entry.planItemId),
-          );
-          const openKey = `${date}:${slot.id}`;
-          return (
-            <MealSection
-              key={slot.id}
-              name={slot.name}
-              kcal={sum.energy_kcal}
-              macro={sum[column.code]}
-              progress={status.progress}
-              collapsed={status.complete && !opened.has(openKey)}
-              onToggle={
-                status.complete
-                  ? () =>
-                      setOpened((current) => {
-                        const next = new Set(current);
-                        if (next.has(openKey)) next.delete(openKey);
-                        else next.add(openKey);
-                        return next;
-                      })
-                  : undefined
-              }
-              onConfirmAll={() => void confirm(ownPending)}
-              copy={
-                own.length === 0 &&
-                ownPending.length === 0 &&
-                previous.some((entry) => entry.mealSlotId === slot.id)
-                  ? {
-                      label: `Copia da ${previousName}`,
-                      onPress: () => void copyFromPrevious(slot.id),
+        {/* Al cambio di giorno il blocco si sostituisce di netto; nello stesso giorno le voci
+            si muovono, e il blocco con loro se sopra sparisce "Copia la giornata". Con
+            collapsable={false} resta nell'albero nativo: è lui a dire a Reanimated di saltare
+            le uscite. */}
+        {showsDay ? (
+          <LayoutAnimationConfig key={loadedDate} skipEntering skipExiting>
+            <Animated.View layout={mealsLayout} collapsable={false} style={styles.meals}>
+              {slots.map((slot) => {
+                const own = entries.filter((entry) => entry.mealSlotId === slot.id);
+                const sum = totals(own);
+                const ownPending = pending.filter((item) => item.mealSlotId === slot.id);
+                const status = mealPlanStatus(
+                  plan.filter((item) => item.mealSlotId === slot.id).map((item) => item.id),
+                  own.map((entry) => entry.planItemId),
+                );
+                const openKey = `${shownDate}:${slot.id}`;
+                return (
+                  <MealSection
+                    key={slot.id}
+                    name={slot.name}
+                    kcal={sum.energy_kcal}
+                    macro={sum[column.code]}
+                    progress={status.progress}
+                    collapsed={status.complete && !opened.has(openKey)}
+                    onToggle={
+                      status.complete
+                        ? () =>
+                            setOpened((current) => {
+                              const next = new Set(current);
+                              if (next.has(openKey)) next.delete(openKey);
+                              else next.add(openKey);
+                              return next;
+                            })
+                        : undefined
                     }
-                  : undefined
-              }
-              planned={ownPending.map((item) => ({
-                key: item.id,
-                name: item.foodName,
-                amount: item,
-                unit: item.unit,
-                kcal: entryAmount(item.snapshot, 'energy_kcal', item.quantity),
-                macro: entryAmount(item.snapshot, column.code, item.quantity),
-                onConfirm: () => void confirm([item]),
-                onEdit: () => setConfirming(item),
-              }))}
-              onSave={
-                own.length > 0
-                  ? () =>
-                      setSavingMeal({
-                        slot,
-                        name: defaultSavedMealName(slot.name, date),
-                      })
-                  : undefined
-              }
-              onAdd={
-                archivedIds.has(slot.id)
-                  ? undefined
-                  : () => router.push({ pathname: '/cerca', params: { slot: slot.id, date } })
-              }
-              entries={own.map((entry) => ({
-                key: entry.id,
-                row: (
-                  <DiaryRow
-                    name={entry.foodName}
-                    state={entry.foodState}
-                    amount={entry}
-                    unit={entry.unit}
-                    kcal={entryAmount(entry.snapshot, 'energy_kcal', entry.quantity)}
-                    macro={entryAmount(entry.snapshot, column.code, entry.quantity)}
-                    onPress={() => setEditing(entry)}
+                    onConfirmAll={() => void confirmShown(ownPending)}
+                    copy={
+                      own.length === 0 &&
+                      ownPending.length === 0 &&
+                      previous.some((entry) => entry.mealSlotId === slot.id)
+                        ? {
+                            label: `Copia da ${previousName}`,
+                            onPress: () => void copyFromPrevious(slot.id),
+                          }
+                        : undefined
+                    }
+                    planned={ownPending.map((item) => ({
+                      key: item.id,
+                      name: item.foodName,
+                      amount: item,
+                      unit: item.unit,
+                      kcal: entryAmount(item.snapshot, 'energy_kcal', item.quantity),
+                      macro: entryAmount(item.snapshot, column.code, item.quantity),
+                      onConfirm: () => void confirmShown([item]),
+                      onEdit: () => setConfirming({ item, day: shownDate }),
+                    }))}
+                    onSave={
+                      own.length > 0
+                        ? () =>
+                            setSavingMeal({
+                              slot,
+                              name: defaultSavedMealName(slot.name, shownDate),
+                              day: shownDate,
+                            })
+                        : undefined
+                    }
+                    onAdd={
+                      archivedIds.has(slot.id)
+                        ? undefined
+                        : () => router.push({ pathname: '/cerca', params: { slot: slot.id, date } })
+                    }
+                    entries={own.map((entry) => ({
+                      key: entry.id,
+                      row: (
+                        <DiaryRow
+                          name={entry.foodName}
+                          state={entry.foodState}
+                          amount={entry}
+                          unit={entry.unit}
+                          kcal={entryAmount(entry.snapshot, 'energy_kcal', entry.quantity)}
+                          macro={entryAmount(entry.snapshot, column.code, entry.quantity)}
+                          onPress={() => setEditing(entry)}
+                        />
+                      ),
+                    }))}
                   />
-                ),
-              }))}
-            />
-          );
-        })}
+                );
+              })}
+            </Animated.View>
+          </LayoutAnimationConfig>
+        ) : null}
       </ScrollView>
 
       <AchievementNotice
@@ -775,24 +849,27 @@ export default function TodayScreen() {
           <GramSheet
             visible
             food={{
-              name: confirming.foodName,
-              state: confirming.foodState,
+              name: confirming.item.foodName,
+              state: confirming.item.foodState,
               per100: Object.fromEntries(
-                Object.entries(confirming.snapshot).map(([code, value]) => [code, value.amount]),
+                Object.entries(confirming.item.snapshot).map(([code, value]) => [
+                  code,
+                  value.amount,
+                ]),
               ),
-              recipeWeightG: isRecipeSnapshot(confirming.snapshot) ? null : undefined,
+              recipeWeightG: isRecipeSnapshot(confirming.item.snapshot) ? null : undefined,
             }}
-            mealName={slots.find((slot) => slot.id === confirming.mealSlotId)?.name}
-            start={confirming}
+            mealName={slots.find((slot) => slot.id === confirming.item.mealSlotId)?.name}
+            start={confirming.item}
             piece={entryPieceRule(
-              pieceRules[confirming.foodId],
-              confirming,
-              isRecipeSnapshot(confirming.snapshot),
+              pieceRules[confirming.item.foodId],
+              confirming.item,
+              isRecipeSnapshot(confirming.item.snapshot),
             )}
-            onPieceWeight={(...weights) => rememberPiece(confirming.foodId, ...weights)}
-            unit={confirming.unit}
+            onPieceWeight={(...weights) => rememberPiece(confirming.item.foodId, ...weights)}
+            unit={confirming.item.unit}
             confirmVerb="Conferma"
-            onConfirm={(amount) => void confirm([confirming], amount)}
+            onConfirm={(amount) => void confirm(confirming.day, [confirming.item], amount)}
             onClose={() => setConfirming(null)}
           />
         ) : null}
@@ -827,7 +904,7 @@ export default function TodayScreen() {
               <TextField
                 label="Nome del pasto salvato"
                 value={savingMeal.name}
-                onChangeText={(name) => setSavingMeal({ slot: savingMeal.slot, name })}
+                onChangeText={(name) => setSavingMeal({ ...savingMeal, name })}
                 autoCapitalize="sentences"
                 autoFocus
                 selectTextOnFocus
@@ -860,10 +937,11 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: space.l,
     paddingTop: space.xs,
-    // Tra un pasto e l'altro poco spazio, come nelle tavole: i pasti vuoti sono una riga.
     gap: space.m,
     paddingBottom: space.xxxl,
   },
+  // Tra un pasto e l'altro poco spazio, come nelle tavole: i pasti vuoti sono una riga.
+  meals: { gap: space.m },
   iconButton: {
     width: touch.min,
     height: touch.min,

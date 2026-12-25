@@ -20,6 +20,16 @@ export const curves = {
 export const PRESS_SCALE = 0.97;
 
 /**
+ * Le righe larghe delle liste si abbassano solo dopo questo tempo: il dito appoggiato per
+ * scorrere non le preme. Un tocco più rapido si vede lo stesso, al rilascio. Tasti, pulsanti e
+ * pillole rispondono subito.
+ */
+export const ROW_PRESS_DELAY_MS = 60;
+
+/** Una lettura più lunga di così si dice a parole; sotto, le parole lampeggerebbero. */
+export const WAIT_WORDS_MS = 500;
+
+/**
  * Attesa di durata ignota (risveglio del server, salvataggio): il tratteggio della barra
  * avanza di un passo in questo tempo, piano e a velocità costante. Con il movimento
  * ridotto resta fermo.

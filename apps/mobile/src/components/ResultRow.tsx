@@ -4,6 +4,7 @@ import { type FoodState, stateLabel } from '@/domain/food';
 import { formatAmount } from '@/domain/format';
 import { amountFor } from '@/domain/label';
 import { columns, space, touch } from '@/theme/layout';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 import { PressableScale } from './PressableScale';
@@ -51,6 +52,7 @@ export function ResultRow({
   return (
     <PressableScale
       onPress={onPress}
+      unstable_pressDelay={ROW_PRESS_DELAY_MS}
       accessibilityLabel={`${name}${brand ? `, ${brand}` : ''}${label ? `, ${label}` : ''}, ${kcal} kcal e ${protein} grammi di proteine ${basis}`}
       style={[styles.row, { borderBottomColor: colors.border }]}
     >

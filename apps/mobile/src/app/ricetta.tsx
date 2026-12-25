@@ -38,6 +38,7 @@ import { entryPieceRule, fullAmountText, ingredientAmount, spokenAmount } from '
 import { RECIPE_TEXT } from '@/domain/pantry';
 import { MISSING_INGREDIENT_TEXT, recipeValues } from '@/domain/recipe';
 import { space, touch } from '@/theme/layout';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 const YIELDS = [
@@ -328,6 +329,7 @@ export default function RecipeScreen() {
                   <PressableScale
                     key={item.key}
                     onPress={() => setEditingKey(item.key)}
+                    unstable_pressDelay={ROW_PRESS_DELAY_MS}
                     accessibilityLabel={`${item.foodName}, ${spokenAmount(amount, item.baseUnit)}${itemGone ? ', da sostituire' : ''}. Modifica`}
                     testID={`ingrediente-${item.foodId}`}
                     style={[styles.item, { borderBottomColor: colors.border }]}

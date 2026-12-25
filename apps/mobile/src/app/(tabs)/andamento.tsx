@@ -4,8 +4,10 @@ import { Alert, AppState, Modal, ScrollView, StyleSheet, View } from 'react-nati
 
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/PressableScale';
+import { ReadNotice } from '@/components/ReadNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TaraText } from '@/components/TaraText';
+import { useReadView } from '@/components/useReadView';
 import { WeightChart } from '@/components/WeightChart';
 import { WeightSheet } from '@/components/WeightSheet';
 import { useDatabase } from '@/data/DatabaseProvider';
@@ -22,6 +24,7 @@ import {
   weeklyChange,
 } from '@/domain/weight';
 import { radius, space, touch } from '@/theme/layout';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
 const CHART_DAYS = 30;
@@ -41,7 +44,11 @@ export default function TrendScreen() {
   const { session } = useSession();
   const userId = session?.user.id;
   const { colors } = useTheme();
-  const [today, setToday] = useState(() => toLocalDate(new Date()));
+  // Il giorno di adesso, e quello delle pesate in vista: dopo mezzanotte i numeri restano di
+  // ieri finché la lettura nuova non arriva.
+  const [now, setNow] = useState(() => toLocalDate(new Date()));
+  const { view, loaded, succeed, fail, retry } = useReadView(now);
+  const today = loaded ?? now;
   const [recent, setRecent] = useState<WeightPoint[]>([]);
   const [latest, setLatest] = useState<WeightPoint[]>([]);
   // Il giorno della pesata che si sta scrivendo o correggendo.
@@ -56,19 +63,21 @@ export default function TrendScreen() {
 
   const load = useCallback(async () => {
     if (userId === undefined) return;
-    const now = toLocalDate(new Date());
+    const day = toLocalDate(new Date());
+    setNow(day);
     try {
       const [range, last] = await Promise.all([
-        weights(db, userId, addDays(now, -HISTORY_DAYS), now),
+        weights(db, userId, addDays(day, -HISTORY_DAYS), day),
         latestWeights(db, userId, LIST_SIZE),
       ]);
-      setToday(now);
+      succeed(day);
       setRecent(range);
       setLatest(last);
     } catch (error: unknown) {
       console.error('Pesate non lette', error);
+      fail(day);
     }
-  }, [db, userId]);
+  }, [db, userId, succeed, fail]);
 
   // Dopo mezzanotte, con l'app rimasta aperta, "oggi" va avanti.
   useEffect(() => {
@@ -121,91 +130,104 @@ export default function TrendScreen() {
         importantForAccessibility={editing ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={editing !== null}
       >
-        <View
-          testID="peso-pannello"
-          style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <TaraText variant="caption" color="textSecondary">
-            Peso di oggi
-          </TaraText>
-          {todayWeight === undefined ? (
-            <Button
-              label="Registra peso"
-              onPress={() => setEditing({ date: toLocalDate(new Date()) })}
-              accessibilityLabel="Registra il peso di oggi"
-              testID="pesati"
-            />
-          ) : (
-            <PressableScale
-              testID="peso-oggi"
-              onPress={() => setEditing({ date: toLocalDate(new Date()), kg: todayWeight })}
-              accessibilityLabel={`Peso di oggi ${kgSpoken(todayWeight)}. Modifica`}
-              style={styles.todayValue}
+        {/* Prima della prima lettura non si sa se manchi una pesata: niente "Registra peso". */}
+        {view === 'data' || view === 'previous' ? (
+          <>
+            <View
+              testID="peso-pannello"
+              style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}
             >
-              <TaraText variant="readout">{kgText(todayWeight)}</TaraText>
-            </PressableScale>
-          )}
-          {average === null ? null : (
-            <TaraText testID="media-7-giorni" variant="bodyStrong">
-              {`Media 7 giorni ${kgText(average)}`}
-            </TaraText>
-          )}
-          {change === null ? null : (
-            <TaraText testID="variazione-settimanale" color="textSecondary">
-              {formatChange(change)}
-            </TaraText>
-          )}
-          {todayWeight === undefined ? null : (
-            <Button
-              kind="secondary"
-              label="Aggiungi pesata"
-              onPress={() => setEditing({ date: today, kg: todayWeight, pick: true })}
-              accessibilityLabel="Aggiungi pesata: scegli il giorno"
-              testID="aggiungi-pesata"
-            />
-          )}
-        </View>
-
-        <View style={styles.section}>
-          <TaraText variant="section" accessibilityRole="header">
-            Ultimi 30 giorni
-          </TaraText>
-          {series.points.length === 0 ? (
-            <TaraText color="textSecondary">Nessuna pesata in questo periodo</TaraText>
-          ) : (
-            <>
-              <WeightChart
-                series={series}
-                days={CHART_DAYS}
-                endDate={today}
-                accessibilityLabel={`Grafico del peso degli ultimi 30 giorni, dal ${shortDayLabel(addDays(today, 1 - CHART_DAYS))} a oggi: ${series.points.length} pesate${range}`}
-              />
-              <View style={styles.legend}>
-                <TaraText variant="minimum" color="textSecondary">
-                  Punti: pesate. Linea: media 7 giorni.
+              <TaraText variant="caption" color="textSecondary">
+                Peso di oggi
+              </TaraText>
+              {todayWeight === undefined ? (
+                <Button
+                  label="Registra peso"
+                  onPress={() => setEditing({ date: toLocalDate(new Date()) })}
+                  accessibilityLabel="Registra il peso di oggi"
+                  testID="pesati"
+                />
+              ) : (
+                <PressableScale
+                  testID="peso-oggi"
+                  onPress={() => setEditing({ date: toLocalDate(new Date()), kg: todayWeight })}
+                  accessibilityLabel={`Peso di oggi ${kgSpoken(todayWeight)}. Modifica`}
+                  style={styles.todayValue}
+                >
+                  <TaraText variant="readout">{kgText(todayWeight)}</TaraText>
+                </PressableScale>
+              )}
+              {average === null ? null : (
+                <TaraText testID="media-7-giorni" variant="bodyStrong">
+                  {`Media 7 giorni ${kgText(average)}`}
                 </TaraText>
-              </View>
-            </>
-          )}
-        </View>
+              )}
+              {change === null ? null : (
+                <TaraText testID="variazione-settimanale" color="textSecondary">
+                  {formatChange(change)}
+                </TaraText>
+              )}
+              {todayWeight === undefined ? null : (
+                <Button
+                  kind="secondary"
+                  label="Aggiungi pesata"
+                  onPress={() => setEditing({ date: today, kg: todayWeight, pick: true })}
+                  accessibilityLabel="Aggiungi pesata: scegli il giorno"
+                  testID="aggiungi-pesata"
+                />
+              )}
+            </View>
 
-        {latest.length === 0 ? null : (
-          <View style={styles.section}>
-            <TaraText variant="section" accessibilityRole="header">
-              Ultime pesate
-            </TaraText>
-            {latest.map((entry) => (
-              <PressableScale
-                key={entry.date}
-                onPress={() => setEditing({ date: entry.date, kg: entry.kg })}
-                accessibilityLabel={`${dayLabel(entry.date)}, ${kgSpoken(entry.kg)}. Modifica`}
-                style={[styles.row, { borderColor: colors.border }]}
-              >
-                <TaraText>{dayLabel(entry.date)}</TaraText>
-                <TaraText variant="number">{kgText(entry.kg)}</TaraText>
-              </PressableScale>
-            ))}
-          </View>
+            <View style={styles.section}>
+              <TaraText variant="section" accessibilityRole="header">
+                Ultimi 30 giorni
+              </TaraText>
+              {series.points.length === 0 ? (
+                <TaraText color="textSecondary">Nessuna pesata in questo periodo</TaraText>
+              ) : (
+                <>
+                  <WeightChart
+                    series={series}
+                    days={CHART_DAYS}
+                    endDate={today}
+                    accessibilityLabel={`Grafico del peso degli ultimi 30 giorni, dal ${shortDayLabel(addDays(today, 1 - CHART_DAYS))} a oggi: ${series.points.length} pesate${range}`}
+                  />
+                  <View style={styles.legend}>
+                    <TaraText variant="minimum" color="textSecondary">
+                      Punti: pesate. Linea: media 7 giorni.
+                    </TaraText>
+                  </View>
+                </>
+              )}
+            </View>
+
+            {latest.length === 0 ? null : (
+              <View style={styles.section}>
+                <TaraText variant="section" accessibilityRole="header">
+                  Ultime pesate
+                </TaraText>
+                {latest.map((entry) => (
+                  <PressableScale
+                    key={entry.date}
+                    onPress={() => setEditing({ date: entry.date, kg: entry.kg })}
+                    unstable_pressDelay={ROW_PRESS_DELAY_MS}
+                    accessibilityLabel={`${dayLabel(entry.date)}, ${kgSpoken(entry.kg)}. Modifica`}
+                    style={[styles.row, { borderColor: colors.border }]}
+                  >
+                    <TaraText>{dayLabel(entry.date)}</TaraText>
+                    <TaraText variant="number">{kgText(entry.kg)}</TaraText>
+                  </PressableScale>
+                ))}
+              </View>
+            )}
+          </>
+        ) : (
+          <ReadNotice
+            view={view}
+            waiting="Caricamento delle pesate in corso…"
+            error="Impossibile caricare le pesate."
+            onRetry={() => void retry(load)}
+          />
         )}
       </ScrollView>
 

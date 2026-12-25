@@ -15,7 +15,14 @@ import {
   touch,
   verticalSlop,
 } from './layout';
-import { curves, durations, INDETERMINATE_STEP_MS, PRESS_SCALE } from './motion';
+import {
+  curves,
+  durations,
+  INDETERMINATE_STEP_MS,
+  PRESS_SCALE,
+  ROW_PRESS_DELAY_MS,
+  WAIT_WORDS_MS,
+} from './motion';
 
 // Valori di docs/design.md: cambiano solo insieme al documento.
 describe('layout', () => {
@@ -55,6 +62,14 @@ describe('motion', () => {
 
   it("l'attesa senza durata nota avanza piano, un passo ogni 320 ms", () => {
     expect(INDETERMINATE_STEP_MS).toBe(320);
+  });
+
+  it('le righe delle liste aspettano 60 ms prima di abbassarsi', () => {
+    expect(ROW_PRESS_DELAY_MS).toBe(60);
+  });
+
+  it('le parole di una lettura lunga arrivano dopo mezzo secondo', () => {
+    expect(WAIT_WORDS_MS).toBe(500);
   });
 });
 
