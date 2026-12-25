@@ -96,6 +96,34 @@ tags:
 - assertVisible: "Aggiungi 200 grammi di albume d'uovo a Pranzo, 96 kcal"
 - takeScreenshot: screenshots/menu-aggiungi
 
+# Lo scanner si apre dal menù; tornando indietro si è ancora in Oggi.
+- tapOn:
+    id: menu-scansiona
+- extendedWaitUntil:
+    visible: "While using the app|Mentre usi l.app|Inquadra il codice a barre del prodotto"
+    timeout: 15000
+- tapOn:
+    text: "While using the app|Mentre usi l.app"
+    optional: true
+- tapOn: Indietro
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 5000
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo|Chiudi il menù di Pranzo
+- runFlow:
+    when:
+      notVisible: Abituali a pranzo
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- extendedWaitUntil:
+    visible: Abituali a pranzo
+    timeout: 5000
+
 # "Da un altro giorno": il tasto indietro torna agli abituali, un giorno si copia intero.
 - tapOn:
     id: menu-altro-giorno

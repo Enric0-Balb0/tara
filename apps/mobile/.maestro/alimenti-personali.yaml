@@ -166,7 +166,9 @@ tags:
     env:
       CAMPO: campo-protein_g
       TESTO: '35'
-- tapOn: Salva nella Dispensa
+# Dalla ricerca si può anche solo salvarlo: lo prova barcode.yaml, con lo stesso modulo.
+- assertVisible: Salva nella Dispensa
+- tapOn: Aggiungi a un pasto
 # Il foglio si apre da solo; chiuso, resta la scheda.
 - extendedWaitUntil:
     visible:

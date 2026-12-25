@@ -42,6 +42,12 @@ export function addedNotice(
   return { text: `${head}: ${written}`, spoken: `${head}: ${spoken}` };
 }
 
+/** "Alimento aggiunto alla Dispensa: Skyr bianco", senza quantità; `id` è quello dell'alimento. */
+export function pantryNotice(id: string, name: string): AddedNotice {
+  const text = `Alimento aggiunto alla Dispensa: ${name.trim()}`;
+  return { id, text, spoken: text };
+}
+
 /** L'avviso come parametro della route. */
 export function serializeAdded({ id, text, spoken }: AddedNotice): string {
   return JSON.stringify({ id, text, spoken });

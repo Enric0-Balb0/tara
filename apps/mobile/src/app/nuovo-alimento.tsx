@@ -17,6 +17,8 @@ import { useDatabase } from '@/data/DatabaseProvider';
 import { BarcodeTakenError, createFood, deleteFood, updateFood } from '@/data/foodsStore';
 import { takePendingBarcode } from '@/data/pendingBarcode';
 import { useSession } from '@/data/SessionProvider';
+import { pantryNotice, serializeAdded } from '@/domain/addedNotice';
+import { addTarget, type SaveThen, saveActions } from '@/domain/addTarget';
 import { normalizeBarcode } from '@/domain/barcode';
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { formatNumber } from '@/domain/format';
@@ -45,8 +47,9 @@ const UNITS: readonly { key: BaseUnit; label: string }[] = [
 
 /**
  * Nuovo alimento a mano (RF-18), o la modifica di uno del catalogo personale con `id`.
- * Dalla ricerca arriva il nome già scritto e, salvato, si apre la scheda con il foglio della
- * quantità, per registrarlo nel pasto da cui si era partiti; dalla Dispensa si torna alla lista.
+ * Dalla ricerca arriva il nome già scritto, dallo scanner il prodotto. Da lì si sceglie se salvarlo
+ * e basta, e si arriva in Dispensa, o se aprire anche la scheda con il foglio della quantità, per
+ * registrarlo nel pasto da cui si era partiti (`saveActions`); dalla Dispensa si torna alla lista.
  * Uscendo con modifiche non salvate si chiede conferma.
  */
 export default function NewFoodScreen() {
@@ -118,12 +121,13 @@ export default function NewFoodScreen() {
   // I campi obbligatori si segnalano dopo il primo "Salva", non mentre si inizia a scrivere.
   // Con valori mancanti il form si apre già con quei campi evidenziati (RF-12).
   const [tried, setTried] = useState((prefill?.missing.length ?? 0) > 0);
-  const [saving, setSaving] = useState(false);
+  // Il pulsante che sta salvando.
+  const [saving, setSaving] = useState<SaveThen | null>(null);
   const busy = useRef(false);
   // Com'era all'apertura, o appena letto: uscendo si chiede solo se da allora è cambiato qualcosa.
   const current = { name, brand, unit, servingName, servingGrams, texts, barcode };
   const [opened, setOpened] = useState(current);
-  const allowLeaving = useUnsavedGuard(formChanged(opened, current), saving);
+  const allowLeaving = useUnsavedGuard(formChanged(opened, current), saving !== null);
 
   useEffect(() => {
     if (editing === undefined) return undefined;
@@ -202,6 +206,7 @@ export default function NewFoodScreen() {
     }, []),
   );
 
+  const actions = saveActions({ ...params, editing: editing !== undefined });
   const form = readFoodForm(name, texts);
   const serving = readServing(servingName, servingGrams);
   const showServingError =
@@ -217,7 +222,7 @@ export default function NewFoodScreen() {
         ),
       );
 
-  async function save() {
+  async function save(then: SaveThen) {
     setTried(true);
     if (!form.ok || !serving.ok || userId === undefined || busy.current) return;
     const typedBarcode = barcode.trim();
@@ -227,7 +232,7 @@ export default function NewFoodScreen() {
       return;
     }
     busy.current = true;
-    setSaving(true);
+    setSaving(then);
     const input = {
       name,
       brand,
@@ -254,29 +259,23 @@ export default function NewFoodScreen() {
       }
       const id = await createFood(db, userId, input, new Date());
       allowLeaving();
-      // Creato mentre si cercava un alimento per la Dispensa: è già lì.
-      if (params.dispensa) router.dismissTo('/dispensa');
-      else if (params.from === 'cerca' || params.from === 'scansiona') {
-        // Dalla ricerca si va alla scheda, con pasto e giorno da cui si era partiti e il foglio
-        // della quantità già aperto: l'alimento si è creato per registrarlo.
-        // Lo stesso dallo scanner, che apre il form quando il prodotto non è ancora tuo.
+      if (then === 'sheet') {
+        // Si va alla scheda, con pasto e giorno da cui si era partiti e il foglio della quantità
+        // già aperto.
         router.replace({
           pathname: '/alimento/[id]',
-          params: {
-            id,
-            foglio: '1',
-            ...(params.slot ? { slot: params.slot } : {}),
-            ...(params.date ? { date: params.date } : {}),
-            ...(params.plan ? { plan: params.plan } : {}),
-            ...(params.ricetta ? { ricetta: params.ricetta } : {}),
-            ...(params.pasto ? { pasto: params.pasto } : {}),
-            ...(params.nomePasto ? { nomePasto: params.nomePasto } : {}),
-          },
+          params: { id, foglio: '1', ...addTarget(params) },
+        });
+      } else if (params.from !== undefined) {
+        // Dalla ricerca o dallo scanner: si arriva dove l'alimento è finito, con l'avviso.
+        router.dismissTo({
+          pathname: '/dispensa',
+          params: { aggiunto: serializeAdded(pantryNotice(id, name)) },
         });
       } else router.back();
     } catch (error: unknown) {
       busy.current = false;
-      setSaving(false);
+      setSaving(null);
       if (error instanceof BarcodeTakenError) {
         const message = 'Il codice a barre è già associato a un altro alimento della Dispensa.';
         setBarcodeError(message);
@@ -509,12 +508,19 @@ export default function NewFoodScreen() {
               { paddingBottom: space.l + insets.bottom, borderTopColor: colors.border },
             ]}
           >
-            <Button
-              label={editing ? 'Salva le modifiche' : 'Salva nella Dispensa'}
-              onPress={() => void save()}
-              loading={saving}
-              testID="salva-alimento"
-            />
+            {actions.map(({ then, label }, index) => (
+              <Button
+                key={then}
+                label={label}
+                kind={index === actions.length - 1 ? 'primary' : 'secondary'}
+                onPress={() => void save(then)}
+                disabled={saving !== null}
+                loading={saving === then}
+                wrap
+                fill
+                testID={`salva-${then}`}
+              />
+            ))}
           </View>
         </>
       ) : null}
@@ -549,6 +555,8 @@ const styles = StyleSheet.create({
   checkText: { flex: 1 },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.l },
   actions: {
+    flexDirection: 'row',
+    gap: space.m,
     paddingHorizontal: space.l,
     paddingTop: space.m,
     borderTopWidth: StyleSheet.hairlineWidth,
