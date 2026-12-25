@@ -77,7 +77,7 @@ describe('initDatabase', () => {
     ]);
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(20);
+    expect(SCHEMA_VERSION).toBe(21);
   });
 
   it('chi trova il database occupato aspetta invece di fallire subito', async () => {
@@ -483,7 +483,11 @@ describe('migrazione alla versione 19', () => {
     expect(version?.user_version).toBe(SCHEMA_VERSION);
     const after = await rows();
     for (const table of contract.order) {
-      const added = PIECE_TABLES.includes(table) ? { pieces: null, piece_name: null } : {};
+      const added = PIECE_TABLES.includes(table) ? { pieces: null, piece_name: null }
+        : // Aggiunta dalla migrazione 21.
+          table === 'food'
+          ? { search_visibility: 'normal' }
+          : {};
       expect(after[table], table).toEqual(before[table]!.map((row) => ({ ...(row as object), ...added })));
     }
     expect(await old.getAllAsync('SELECT * FROM sync_outbox')).toEqual([]);

@@ -607,6 +607,13 @@ export const MIGRATIONS: readonly string[] = [
     CHECK (piece_name IS NULL OR pieces IS NOT NULL);
   `,
   migration20(),
+  // 21: quanto un generico è visibile nella ricerca (RF-07): quelli di nicchia in fondo o
+  // nascosti. Arriva con il catalogo; gli alimenti personali restano sempre normali.
+  `
+  ALTER TABLE food ADD COLUMN search_visibility TEXT NOT NULL DEFAULT 'normal'
+    CONSTRAINT food_search_visibility_valid
+    CHECK (search_visibility IN ('normal', 'low', 'hidden'));
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

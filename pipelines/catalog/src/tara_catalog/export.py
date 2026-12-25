@@ -29,6 +29,7 @@ from tara_catalog.integrate import (
     added_entries,
     amend,
     load_integrations,
+    set_visibility,
 )
 from tara_catalog.review import REVIEWED_PATH, ReviewedTranslation, load_reviewed
 from tara_catalog.translate import SNAPSHOT, TRANSLATIONS, current_records
@@ -153,6 +154,7 @@ def export_catalog(
         entries.append(catalog_entry(food, translation, review))
     entries += added_entries(integrations, tables)
     amend(entries, integrations, tables)
+    set_visibility(entries, integrations)
     summary["foods"] += len(integrations.additions)
     _refuse_duplicates(entries)
     out.parent.mkdir(parents=True, exist_ok=True)

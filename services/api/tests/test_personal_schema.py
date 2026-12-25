@@ -282,6 +282,7 @@ PHONE_CHECKS: dict[str, tuple[str, str]] = {
     "food_base_unit_valid": ("food", "ck_food_base_unit"),
     "food_source_valid": ("food", "ck_food_source"),
     "food_cooking_valid": ("food", "ck_food_cooking_only_cooked"),
+    "food_search_visibility_valid": ("food", "ck_food_search_visibility"),
     "food_personal_dated": ("food", NOT_NULL),
     "food_serving_positive": ("food", "ck_food_serving_size_positive"),
     "food_serving_name_needs_grams": ("food", "food_serving_name_needs_grams"),

@@ -1,0 +1,445 @@
+codice,visibilita,gruppo,nome
+6900,low,cavallo e struzzo,Carne di cavallo
+6901,low,cavallo e struzzo,Bistecca di cavallo
+6902,low,cavallo e struzzo,Carne di cavallo
+6903,low,cavallo e struzzo,Fesa di cavallo
+6904,low,cavallo e struzzo,Controfiletto di cavallo
+6905,low,cavallo e struzzo,Entrecôte di cavallo
+6906,low,cavallo e struzzo,Fesa di cavallo
+6907,low,cavallo e struzzo,Controfiletto di cavallo
+6908,low,cavallo e struzzo,Entrecôte di cavallo
+6909,low,cavallo e struzzo,Controfiletto di cavallo
+6910,low,cavallo e struzzo,Fesa di cavallo
+30801,low,cavallo e struzzo,Salsiccia di cavallo tipo cervelas
+36800,low,cavallo e struzzo,Struzzo
+36801,low,cavallo e struzzo,Struzzo
+22050,low,uova di altri uccelli,Uovo di quaglia
+22060,low,uova di altri uccelli,Uovo di anatra
+22070,low,uova di altri uccelli,Uovo di oca
+22080,low,uova di altri uccelli,Uovo di tacchino
+14000,low,selvaggina,Capriolo
+14002,low,selvaggina,Cinghiale
+14003,low,selvaggina,Cinghiale
+14004,low,selvaggina,"Lepre, carne"
+14005,low,selvaggina,"Capriolo, carne"
+14006,low,selvaggina,"Cervo, carne"
+14007,low,selvaggina,"Cervo, carne"
+14008,low,selvaggina,"Selvaggina da pelo, carne"
+34003,low,selvaggina,"Coniglio selvatico, carne"
+34004,low,selvaggina,"Coniglio selvatico, carne"
+36100,low,selvaggina,Quaglia con pelle
+36101,low,selvaggina,Quaglia
+36102,low,selvaggina,Quaglia con pelle
+36401,low,selvaggina,Fagiano
+36402,low,selvaggina,Fagiano
+36403,low,selvaggina,Fagiano con pelle
+36600,low,selvaggina,Piccione
+36602,low,selvaggina,Piccione
+36603,low,selvaggina,Selvaggina da piuma
+8000,low,salumi e pâté francesi,"Rillettes di maiale, tradizionali"
+8001,low,salumi e pâté francesi,Rillettes di puro maiale
+8002,low,salumi e pâté francesi,"Rillettes di maiale, qualità superiore"
+8010,low,salumi e pâté francesi,"Rillettes di Tours, di maiale"
+8015,low,salumi e pâté francesi,"Rillettes di maiale, Mans"
+8025,low,salumi e pâté francesi,"Rillettes d'oca, pure"
+8026,low,salumi e pâté francesi,Rillettes d'anatra
+8030,low,salumi e pâté francesi,Rillettes d'oca
+8040,low,salumi e pâté francesi,Rillettes di pollo
+8059,low,salumi e pâté francesi,Rillettes di granchio
+8080,low,salumi e pâté francesi,Rillettes di pesce
+8081,low,salumi e pâté francesi,Rillettes di salmone
+8082,low,salumi e pâté francesi,Rillettes di tonno
+8083,low,salumi e pâté francesi,Rillettes di sgombro
+8109,low,salumi e pâté francesi,"Confit d'anatra, in scatola, senza pelle, coscia"
+8110,low,salumi e pâté francesi,"Confit d'anatra, in scatola"
+8120,low,salumi e pâté francesi,Fegato di maiale confit
+8125,low,salumi e pâté francesi,Fegato di pollame confit
+8201,low,salumi e pâté francesi,Pâté al pepe verde
+8206,low,salumi e pâté francesi,Pâté al prosciutto
+8211,low,salumi e pâté francesi,Pâté di campagna
+8212,low,salumi e pâté francesi,"Pâté di campagna, a ridotto contenuto di sale"
+8214,low,salumi e pâté francesi,Pâté bretone
+8232,low,salumi e pâté francesi,Terrina d'anatra
+8240,low,salumi e pâté francesi,Pâté di coniglio
+8242,low,salumi e pâté francesi,Terrina di coniglio
+8245,low,salumi e pâté francesi,Pâté di selvaggina
+8250,low,salumi e pâté francesi,Pâté ai funghi
+8291,low,salumi e pâté francesi,Terrina di pesce
+8292,low,salumi e pâté francesi,"Terrina di frutti di mare, con o senza pesce"
+8296,low,salumi e pâté francesi,Terrina o mousse di verdure
+8300,low,salumi e pâté francesi,"Paté di fegato di maiale, superiore"
+8305,low,salumi e pâté francesi,Paté di fegato di maiale
+8312,low,salumi e pâté francesi,"Mousse di fegato di maiale, superiore"
+8313,low,salumi e pâté francesi,Mousse di fegato di maiale
+8315,low,salumi e pâté francesi,Mousse di fegato d'anatra
+8316,low,salumi e pâté francesi,Paté di fegato di pollame
+8321,low,salumi e pâté francesi,"Foie gras d'anatra, intero"
+8323,low,salumi e pâté francesi,"Foie gras d'anatra, blocco senza pezzi"
+8324,low,salumi e pâté francesi,"Foie gras d'anatra, blocco con 30% di pezzi"
+8325,low,salumi e pâté francesi,"Foie gras d'anatra, blocco con 50% di pezzi"
+8326,low,salumi e pâté francesi,Paté di fegato d'oca
+8328,low,salumi e pâté francesi,Foie gras d'anatra
+8331,low,salumi e pâté francesi,"Foie gras d'anatra, blocco"
+8332,low,salumi e pâté francesi,Paté
+8350,low,salumi e pâté francesi,Galantina
+8373,low,salumi e pâté francesi,Roulade di maiale al pistacchio
+8380,low,salumi e pâté francesi,Uovo in gelatina con prosciutto
+8391,low,salumi e pâté francesi,Paté in crosta
+8395,low,salumi e pâté francesi,Prosciutto in crosta
+8407,low,salumi e pâté francesi,Insalata di cervelas con salsa
+8429,low,salumi e pâté francesi,Prosciutto al prezzemolo in gelatina
+8500,low,salumi e pâté francesi,Andouille
+8501,low,salumi e pâté francesi,Andouille di Guéméné
+8504,low,salumi e pâté francesi,Andouille
+8512,low,salumi e pâté francesi,Andouille di Vire
+8550,low,salumi e pâté francesi,Andouillette
+8551,low,salumi e pâté francesi,Andouillette
+8552,low,salumi e pâté francesi,Andouillette di Troyes
+8703,low,salumi e pâté francesi,Boudin noir
+8704,low,salumi e pâté francesi,Boudin noir
+8705,low,salumi e pâté francesi,Boudin noir o blanc
+8742,low,salumi e pâté francesi,Boudin antillais
+8800,low,salumi e pâté francesi,Boudin blanc
+8801,low,salumi e pâté francesi,Boudin blanc
+8803,low,salumi e pâté francesi,Boudin blanc al tartufo
+8903,low,salumi e pâté francesi,"Quenelle di vitello in salsa, in scatola"
+8910,low,salumi e pâté francesi,Quenelle di pollame
+8912,low,salumi e pâté francesi,"Quenelle di pollame in salsa, in scatola"
+8932,low,salumi e pâté francesi,"Quenelle di pesce in salsa, in scatola"
+8933,low,salumi e pâté francesi,Quenelle di pesce da cuocere
+8937,low,salumi e pâté francesi,Quenelle semplici da cuocere
+20338,low,salumi e pâté francesi,"Quenelle al tofu, non vegana"
+28811,low,salumi e pâté francesi,"Prosciutto di Bayonne, affumicato"
+30005,low,salumi e pâté francesi,Chipolata
+30011,low,salumi e pâté francesi,Salsiccia di Tolosa
+30104,low,salumi e pâté francesi,Salsiccia di Morteau
+30105,low,salumi e pâté francesi,Salsiccia di Montbéliard da cuocere
+30108,low,salumi e pâté francesi,Salsiccia di Morteau
+30110,low,salumi e pâté francesi,Salsiccia di Tolosa
+30115,low,salumi e pâté francesi,Chipolata
+30125,low,salumi e pâté francesi,Salsiccia alsaziana affumicata o gendarme
+30150,low,salumi e pâté francesi,Merguez
+30151,low,salumi e pâté francesi,"Merguez, valori medi"
+30152,low,salumi e pâté francesi,"Merguez, puro manzo"
+30153,low,salumi e pâté francesi,"Merguez, manzo e suino"
+30154,low,salumi e pâté francesi,"Merguez, manzo, montone e suino"
+30155,low,salumi e pâté francesi,"Merguez, manzo e montone"
+30156,low,salumi e pâté francesi,"Merguez, manzo e montone"
+30177,low,salumi e pâté francesi,Diot di Savoia
+30304,low,salumi e pâté francesi,"Rosette, salame secco"
+30308,low,salumi e pâté francesi,Salame secco di Lione di puro suino
+30707,low,salumi e pâté francesi,"Salsiccia in crosta di brioche, cotta"
+30730,low,salumi e pâté francesi,Cervellata
+30731,low,salumi e pâté francesi,Cervellata di Obernai
+30732,low,salumi e pâté francesi,Cervellata all'aglio di puro suino
+30778,low,salumi e pâté francesi,Würstel di lingua con pistacchi
+12010,low,formaggi regionali francesi,Coulommiers
+12025,low,formaggi regionali francesi,Carré de l'Est
+12028,low,formaggi regionali francesi,Chaource
+12029,low,formaggi regionali francesi,Maroilles laitier
+12030,low,formaggi regionali francesi,Maroilles fermier
+12031,low,formaggi regionali francesi,Neufchâtel
+12036,low,formaggi regionali francesi,Maroilles
+12037,low,formaggi regionali francesi,Livarot
+12038,low,formaggi regionali francesi,Époisses
+12039,low,formaggi regionali francesi,Munster
+12040,low,formaggi regionali francesi,Langres
+12042,low,formaggi regionali francesi,Pont l'Évêque
+12045,low,formaggi regionali francesi,Reblochon
+12049,low,formaggi regionali francesi,Saint-Marcellin
+12051,low,formaggi regionali francesi,"Mont d'Or, latte vaccino"
+12052,low,formaggi regionali francesi,Saint-Félicien
+12053,low,formaggi regionali francesi,"Formaggio per tartiflette, pasta molle e crosta mista, latte vaccino"
+12059,low,formaggi regionali francesi,"Brocciu, siero di latte ovino e/o caprino non stagionato"
+12064,low,formaggi regionali francesi,"Boulette d'Avesnes, latte vaccino"
+12071,low,formaggi regionali francesi,"Brousse, formaggio fresco di pecora al siero di latte"
+12099,low,formaggi regionali francesi,Emmental di Savoia
+12105,low,formaggi regionali francesi,Beaufort
+12109,low,formaggi regionali francesi,Cantal giovane
+12110,low,formaggi regionali francesi,Comté
+12112,low,formaggi regionali francesi,Abondance
+12113,low,formaggi regionali francesi,Gruyère IGP Francia
+12119,low,formaggi regionali francesi,"Ossau-Iraty, formaggio di pecora"
+12311,low,formaggi regionali francesi,Crema di camembert
+12325,low,formaggi regionali francesi,Cancoillotte
+12519,low,formaggi regionali francesi,Fourme de Montbrison
+12521,low,formaggi regionali francesi,Bleu d'Auvergne
+12522,low,formaggi regionali francesi,Fourme d'Ambert
+12523,low,formaggi regionali francesi,Bleu des Causses
+12526,low,formaggi regionali francesi,Bleu de Gex o bleu du Haut-Jura o bleu de Septmoncel
+12722,low,formaggi regionali francesi,Cantal entre-deux
+12724,low,formaggi regionali francesi,Cantal
+12725,low,formaggi regionali francesi,Salers
+12735,low,formaggi regionali francesi,Mimolette giovane
+12737,low,formaggi regionali francesi,"Mimolette, stagionatura 6 mesi"
+12738,low,formaggi regionali francesi,"Mimolette, stagionatura 12 mesi"
+12740,low,formaggi regionali francesi,Mimolette
+12742,low,formaggi regionali francesi,"Mimolette, stagionatura 18 mesi"
+12743,low,formaggi regionali francesi,Morbier
+12747,low,formaggi regionali francesi,Tomme di pecora dei Pirenei
+12748,low,formaggi regionali francesi,"Saint-Nectaire, industriale"
+12751,low,formaggi regionali francesi,"Saint-Nectaire, artigianale"
+12752,low,formaggi regionali francesi,Saint-Nectaire
+12755,low,formaggi regionali francesi,Saint-Paulin
+12758,low,formaggi regionali francesi,Tomme di vacca
+12760,low,formaggi regionali francesi,"Tomme, a ridotto contenuto di grassi"
+12762,low,formaggi regionali francesi,Formaggio di pecora corso a pasta molle
+12763,low,formaggi regionali francesi,Tome des Bauges
+12764,low,formaggi regionali francesi,Tête de moine
+12765,low,formaggi regionali francesi,Raclette affumicata
+12766,low,formaggi regionali francesi,Raclette al pepe
+12771,low,formaggi regionali francesi,Tomme di Savoia
+12773,low,formaggi regionali francesi,Tomme dei Pirenei
+12776,low,formaggi regionali francesi,Raclette de Savoie
+12807,low,formaggi regionali francesi,"Sainte-Maure de Touraine, formaggio di capra a latte crudo"
+12830,low,formaggi regionali francesi,"Chabichou, formaggio di capra"
+12831,low,formaggi regionali francesi,"Pélardon, formaggio di capra"
+12832,low,formaggi regionali francesi,"Crottin di capra, a latte crudo"
+12833,low,formaggi regionali francesi,Crottin di capra
+12834,low,formaggi regionali francesi,"Crottin de Chavignol, formaggio di capra"
+12836,low,formaggi regionali francesi,"Picodon, formaggio di capra"
+12839,low,formaggi regionali francesi,"Pouligny Saint-Pierre, formaggio di capra"
+12842,low,formaggi regionali francesi,"Sainte-Maure, formaggio di capra"
+12845,low,formaggi regionali francesi,"Selles-sur-Cher, formaggio di capra"
+12846,low,formaggi regionali francesi,"Chevrot, formaggio di capra"
+12847,low,formaggi regionali francesi,"Rocamadour, formaggio di capra"
+12848,low,formaggi regionali francesi,"Valençay, formaggio di capra"
+10000,hidden,rane e lumache,Lumachine di mare
+10008,hidden,rane e lumache,Lumaca di terra
+10019,hidden,rane e lumache,Bulot o buccino
+10020,hidden,rane e lumache,Bulot o buccino
+10042,hidden,rane e lumache,Lumache in salsa al burro e prezzemolo
+10074,hidden,rane e lumache,Bigolo
+10099,hidden,rane e lumache,Lumaca di terra
+25399,hidden,rane e lumache,Fagottino alle lumache in pasta sfoglia
+34500,hidden,rane e lumache,Coscia di rana
+34501,hidden,rane e lumache,Coscia di rana
+6580,hidden,frattaglie,Piede di vitello
+6582,hidden,frattaglie,Testina di vitello
+8406,hidden,frattaglie,Insalata di muso di maiale con salsa
+8450,hidden,frattaglie,Muso di bue
+8601,hidden,frattaglie,Trippa alla moda di Caen
+8612,hidden,frattaglie,Trippa al pomodoro o alla provenzale
+21004,hidden,frattaglie,"Pecora, piede"
+21005,hidden,frattaglie,"Pecora, testa"
+25201,hidden,frattaglie,Lingua di manzo in salsa madeira
+25610,hidden,frattaglie,Insalata di musetto di manzo con salsa
+28530,hidden,frattaglie,"Orecchia di maiale, salmistrata"
+28540,hidden,frattaglie,"Piede di maiale, salmistrato"
+40002,hidden,frattaglie,Cervella di agnello
+40003,hidden,frattaglie,Cervella di agnello
+40004,hidden,frattaglie,Cervella di maiale
+40005,hidden,frattaglie,Cervella di maiale
+40006,hidden,frattaglie,Cervella di vitello
+40007,hidden,frattaglie,Cervella di vitello
+40201,hidden,frattaglie,Lingua di vitello
+40202,hidden,frattaglie,Lingua di manzo
+40203,hidden,frattaglie,"Lingua di manzo, cotta"
+40204,hidden,frattaglie,Lingua di vitello
+40205,hidden,frattaglie,Lingua di maiale
+40207,hidden,frattaglie,Lingua di agnello
+40302,hidden,frattaglie,Animelle di agnello
+40303,hidden,frattaglie,"Animelle di agnello, cotte"
+40304,hidden,frattaglie,Animelle di vitello
+40305,hidden,frattaglie,Animelle di vitello
+40502,hidden,frattaglie,Trippa di manzo
+40600,hidden,frattaglie,Sangue di manzo
+2040,hidden,Martinica e Réunion,"Succo di acerola, fresco"
+13200,hidden,Martinica e Réunion,"Mango José, senza pelle"
+13201,hidden,Martinica e Réunion,"Ananas Victoria, senza pelle"
+13202,hidden,Martinica e Réunion,"Papaya Colombo, senza pelle e senza semi"
+13400,hidden,Martinica e Réunion,"Mammea, in scatola, sciroppata"
+13401,hidden,Martinica e Réunion,"Mammea, senza nocciolo"
+13402,hidden,Martinica e Réunion,"Ananas, senza pelle"
+13403,hidden,Martinica e Réunion,"Caimito, senza pelle"
+13404,hidden,Martinica e Réunion,"Ciliegia acerola, senza nocciolo"
+13405,hidden,Martinica e Réunion,"Shaddock, polpa senza pelle"
+13406,hidden,Martinica e Réunion,Chips di mamey sapote
+13407,hidden,Martinica e Réunion,"Guava, polpa senza pelle, frullata"
+13408,hidden,Martinica e Réunion,"Succo di carambola, filtrato"
+13409,hidden,Martinica e Réunion,"Succo di carambola, non filtrato"
+13410,hidden,Martinica e Réunion,"Succo di limone punch, puro"
+13411,hidden,Martinica e Réunion,"Succo di lime di grosso calibro, puro, della Martinica"
+13412,hidden,Martinica e Réunion,Succo di corossol
+13413,hidden,Martinica e Réunion,"Succo di frutto della passione, puro"
+13414,hidden,Martinica e Réunion,Succo di melograno
+13415,hidden,Martinica e Réunion,"Succo di lime, puro, della Martinica"
+13416,hidden,Martinica e Réunion,"Succo di mandarino comune, puro filtrato pastorizzato"
+13417,hidden,Martinica e Réunion,"Succo di mandarino comune, puro filtrato"
+13418,hidden,Martinica e Réunion,"Succo di mandarino macaque, puro filtrato"
+13419,hidden,Martinica e Réunion,"Succo di moubin, puro"
+13420,hidden,Martinica e Réunion,"Succo di pompelmo, varietà locale, puro"
+13421,hidden,Martinica e Réunion,"Succo di mela d'oro, varietà gigante matura, puro filtrato"
+13422,hidden,Martinica e Réunion,"Succo di mela d'oro, varietà gigante acerba, puro filtrato"
+13423,hidden,Martinica e Réunion,"Succo di mela d'oro, varietà nana matura, puro filtrato"
+13424,hidden,Martinica e Réunion,"Succo di mela d'oro, varietà nana acerba, puro filtrato"
+13425,hidden,Martinica e Réunion,"Mandarino comune, polpa senza pelle in sciroppo, in scatola"
+13426,hidden,Martinica e Réunion,"Mango bassignac, polpa senza pelle"
+13427,hidden,Martinica e Réunion,"Mango moussache, polpa senza pelle"
+13428,hidden,Martinica e Réunion,"Mango julie, polpa senza pelle"
+13429,hidden,Martinica e Réunion,"Mango verde, polpa senza pelle"
+13430,hidden,Martinica e Réunion,"Melone, senza pelle"
+13431,hidden,Martinica e Réunion,"Arancia, senza pelle"
+13432,hidden,Martinica e Réunion,"Arancia amara, senza pelle"
+13433,hidden,Martinica e Réunion,"Anguria, senza pelle"
+13434,hidden,Martinica e Réunion,Mela di anacardio
+13435,hidden,Martinica e Réunion,"Mela cannella, senza pelle"
+13436,hidden,Martinica e Réunion,"Mela d'acqua, senza pelle"
+13437,hidden,Martinica e Réunion,"Pomme liane, senza pelle"
+13438,hidden,Martinica e Réunion,"Pruna di Citera, matura"
+13439,hidden,Martinica e Réunion,"Pruna di Citera, acerba"
+13440,hidden,Martinica e Réunion,"Giaca, senza pelle, della Martinica"
+20296,hidden,Martinica e Réunion,"Bok choy, foglie e gambi"
+20297,hidden,Martinica e Réunion,"Chayote, senza pelle e senza nocciolo"
+20800,hidden,Martinica e Réunion,"Banana, polpa senza pelle"
+20801,hidden,Martinica e Réunion,"Chips di zucca, varietà locale"
+20802,hidden,Martinica e Réunion,"Chips di zucca, varietà phoenix"
+20803,hidden,Martinica e Réunion,"Macabo, polpa"
+20804,hidden,Martinica e Réunion,"Chayote a buccia bianca, polpa senza pelle, senza nocciolo"
+20805,hidden,Martinica e Réunion,"Chayote a buccia verde, polpa senza pelle, senza nocciolo"
+20806,hidden,Martinica e Réunion,"Chayote a buccia bianca, polpa senza pelle, senza nocciolo, in scatola"
+20807,hidden,Martinica e Réunion,"Chayote, polpa e buccia, senza nocciolo, surgelato"
+20808,hidden,Martinica e Réunion,"Cetriolo, polpa senza pelle, con semi"
+20809,hidden,Martinica e Réunion,"Cetriolo, polpa e buccia, della Martinica"
+20810,hidden,Martinica e Réunion,"Crescione, foglie"
+20811,hidden,Martinica e Réunion,"Dachine, polpa"
+20812,hidden,Martinica e Réunion,Farina di patata dolce
+20813,hidden,Martinica e Réunion,"Frutto dell'albero del pane, polpa senza pelle"
+20814,hidden,Martinica e Réunion,"Zucca, varietà locale, polpa senza pelle"
+20815,hidden,Martinica e Réunion,"Zucca, varietà locale, polpa senza pelle, surgelata"
+20816,hidden,Martinica e Réunion,"Zucca, varietà locale, polpa senza pelle, grattugiata"
+20817,hidden,Martinica e Réunion,"Zucca, varietà phoenix, polpa senza pelle"
+20818,hidden,Martinica e Réunion,"Zucca, varietà phoenix, polpa senza pelle, grattugiata"
+20819,hidden,Martinica e Réunion,"Zucca, varietà phoenix, polpa senza pelle, surgelata"
+20820,hidden,Martinica e Réunion,"Gombo in scatola, intero, con liquido di governo"
+20821,hidden,Martinica e Réunion,"Gombo in scatola, intero"
+20822,hidden,Martinica e Réunion,"Gombo surgelato, senza picciolo, sbollentato"
+20823,hidden,Martinica e Réunion,"Igname cousse-couche, polpa"
+20824,hidden,Martinica e Réunion,"Igname giallo, polpa"
+20825,hidden,Martinica e Réunion,"Igname saint martin, polpa"
+20826,hidden,Martinica e Réunion,"Topinambur, polpa"
+20827,hidden,Martinica e Réunion,"Kamanioc, polpa"
+20828,hidden,Martinica e Réunion,"Massissi, polpa"
+20829,hidden,Martinica e Réunion,"Papaya verde, polpa senza pelle"
+20830,hidden,Martinica e Réunion,"Papaya verde, polpa senza pelle"
+20831,hidden,Martinica e Réunion,"Patata dolce surgelata, sbollentata"
+20833,hidden,Martinica e Réunion,"Cajanus cajan, intero"
+20834,hidden,Martinica e Réunion,"Ti nain, polpa senza pelle"
+20835,hidden,Martinica e Réunion,"Pomodoro, intero"
+76000,hidden,acque minerali non italiane,"Acqua minerale naturale Abatilles, naturale"
+76001,hidden,acque minerali non italiane,"Acqua minerale naturale Aix-les-Bains, naturale"
+76002,hidden,acque minerali non italiane,"Acqua minerale naturale Aizac, gassata"
+76004,hidden,acque minerali non italiane,"Acqua minerale naturale Amanda, naturale"
+76006,hidden,acque minerali non italiane,"Acqua minerale naturale Arcens, gassata"
+76007,hidden,acque minerali non italiane,"Acqua minerale naturale Ardesy, gassata"
+76010,hidden,acque minerali non italiane,Acqua minerale naturale Celtic
+76011,hidden,acque minerali non italiane,"Acqua minerale naturale Chambon, naturale"
+76012,hidden,acque minerali non italiane,"Acqua minerale naturale Chantemerle, naturale"
+76013,hidden,acque minerali non italiane,"Acqua minerale naturale Chateauneuf, gassata"
+76014,hidden,acque minerali non italiane,"Acqua minerale naturale Chateldon, gassata"
+76015,hidden,acque minerali non italiane,"Acqua minerale naturale Clos de l'Abbaye, naturale"
+76016,hidden,acque minerali non italiane,"Acqua minerale naturale Contrex, naturale"
+76017,hidden,acque minerali non italiane,"Acqua minerale naturale Dax, naturale"
+76018,hidden,acque minerali non italiane,"Acqua minerale naturale Didier, gassata"
+76019,hidden,acque minerali non italiane,"Acqua minerale naturale Didier, naturale"
+76020,hidden,acque minerali non italiane,"Acqua minerale naturale Evian, naturale"
+76022,hidden,acque minerali non italiane,"Acqua minerale naturale Hépar, naturale"
+76023,hidden,acque minerali non italiane,"Acqua minerale naturale Hydroxydase, gassata"
+76024,hidden,acque minerali non italiane,"Acqua minerale naturale Vernière, gassata"
+76025,hidden,acque minerali non italiane,"Acqua minerale naturale Luchon, naturale"
+76027,hidden,acque minerali non italiane,"Acqua minerale naturale Mont-Roucous, naturale"
+76029,hidden,acque minerali non italiane,"Acqua minerale naturale Orée du bois, naturale"
+76030,hidden,acque minerali non italiane,"Acqua minerale naturale Orezza, gassata"
+76031,hidden,acque minerali non italiane,"Acqua minerale naturale Parot, gassata"
+76032,hidden,acque minerali non italiane,"Acqua minerale Plancoet, naturale o gassata"
+76033,hidden,acque minerali non italiane,"Acqua minerale naturale Propiac, ricca di sali minerali"
+76034,hidden,acque minerali non italiane,Acqua minerale gassata Puits St-Georges
+76035,hidden,acque minerali non italiane,Acqua minerale gassata Quézac
+76036,hidden,acque minerali non italiane,Acqua minerale gassata Reine des basaltes
+76037,hidden,acque minerali non italiane,"Acqua minerale gassata Rozana, ricca di sali minerali"
+76038,hidden,acque minerali non italiane,Acqua minerale naturale Sail-les-Bains
+76039,hidden,acque minerali non italiane,Acqua minerale gassata Salvetat
+76043,hidden,acque minerali non italiane,"Acqua minerale St-Amand, naturale o gassata"
+76044,hidden,acque minerali non italiane,"Acqua minerale naturale St-Antonin, ricca di sali minerali"
+76046,hidden,acque minerali non italiane,"Acqua minerale gassata St-Diéry, ricca di sali minerali"
+76047,hidden,acque minerali non italiane,Acqua minerale gassata Ste-Marguerite
+76049,hidden,acque minerali non italiane,"Acqua minerale gassata St-Yorre, ricca di sali minerali"
+76050,hidden,acque minerali non italiane,Acqua minerale naturale Thonon
+76052,hidden,acque minerali non italiane,Acqua minerale gassata Vals-Vivaraise
+76053,hidden,acque minerali non italiane,Acqua minerale gassata Ventadour
+76054,hidden,acque minerali non italiane,Acqua minerale gassata Vernet
+76055,hidden,acque minerali non italiane,"Acqua minerale gassata Vichy Célestins, ricca di sali minerali"
+76056,hidden,acque minerali non italiane,Acqua minerale naturale Vittel
+76057,hidden,acque minerali non italiane,Acqua minerale naturale Volvic
+76058,hidden,acque minerali non italiane,Acqua minerale gassata Volvic active
+76059,hidden,acque minerali non italiane,"Acqua minerale Wattwiller, naturale o gassata"
+76060,hidden,acque minerali non italiane,Acqua minerale gassata Perrier
+76061,hidden,acque minerali non italiane,Acqua minerale gassata Badoit
+76062,hidden,acque minerali non italiane,Acqua minerale naturale Avra
+76063,hidden,acque minerali non italiane,Acqua minerale naturale Beckerich
+76065,hidden,acque minerali non italiane,Acqua minerale naturale Chaudfontaine
+76066,hidden,acque minerali non italiane,Acqua minerale naturale Christinen Brunnen
+76070,hidden,acque minerali non italiane,Acqua minerale naturale Luso
+76071,hidden,acque minerali non italiane,Acqua minerale naturale Néro
+76072,hidden,acque minerali non italiane,Acqua minerale naturale Penacova
+76076,hidden,acque minerali non italiane,Acqua minerale Spa-Reine
+76078,hidden,acque minerali non italiane,Acqua minerale naturale Valvert
+76079,hidden,acque minerali non italiane,Acqua minerale naturale Appollinaris
+76081,hidden,acque minerali non italiane,Acqua minerale naturale Biovive
+76082,hidden,acque minerali non italiane,Acqua minerale naturale La Cairolle
+76083,hidden,acque minerali non italiane,Acqua minerale frizzante Cilaos
+76085,hidden,acque minerali non italiane,Acqua minerale naturale La Française
+76086,hidden,acque minerali non italiane,Acqua minerale naturale Montcalm
+76087,hidden,acque minerali non italiane,Acqua minerale naturale Montclar
+76088,hidden,acque minerali non italiane,Acqua minerale frizzante Nessel
+76089,hidden,acque minerali non italiane,Acqua minerale frizzante Ogeu
+76090,hidden,acque minerali non italiane,Acqua minerale naturale Ogeu
+76091,hidden,acque minerali non italiane,Acqua minerale naturale Prince Noir
+76092,hidden,acque minerali non italiane,Acqua minerale frizzante St-Alban
+76093,hidden,acque minerali non italiane,Acqua minerale frizzante St-Géron
+76094,hidden,acque minerali non italiane,Acqua minerale gassata St-Michel-de-Mourcairol
+76095,hidden,acque minerali non italiane,Acqua minerale naturale Treignac
+76096,hidden,acque minerali non italiane,Acqua minerale gassata Vals
+76097,hidden,acque minerali non italiane,Acqua minerale naturale Vauban
+76101,hidden,acque minerali non italiane,Acqua minerale naturale Mont-Blanc
+76102,hidden,acque minerali non italiane,Acqua minerale naturale Eden La Goa
+76103,hidden,acque minerali non italiane,Acqua minerale Velleminfroy
+3000,hidden,latte e pappe per neonati,"Latte per lattanti, in polvere"
+3002,hidden,latte e pappe per neonati,"Latte di proseguimento, in polvere"
+13157,hidden,latte e pappe per neonati,Omogeneizzato di frutta con banana per neonati
+13158,hidden,latte e pappe per neonati,Omogeneizzato di frutta senza banana per neonati
+13159,hidden,latte e pappe per neonati,Bevanda alla frutta per neonati
+13160,hidden,latte e pappe per neonati,Bevanda vegetale per neonati
+13161,hidden,latte e pappe per neonati,"Bevanda lattea ai cereali e verdure per neonati, per cena"
+13162,hidden,latte e pappe per neonati,"Bevanda lattea ai cereali e frutta per neonati, per merenda"
+13163,hidden,latte e pappe per neonati,"Bevanda lattea ai cereali per neonati, per colazione, dai 4-6 mesi"
+13164,hidden,latte e pappe per neonati,"Dessert latteo per neonati, tipo crema dessert"
+13165,hidden,latte e pappe per neonati,"Dessert latteo per neonati, con riso o semolino"
+13166,hidden,latte e pappe per neonati,"Dessert latteo per neonati, zuccherato"
+13167,hidden,latte e pappe per neonati,"Cereali istantanei per neonati, in polvere, dai 4-6 mesi"
+13168,hidden,latte e pappe per neonati,"Cereali istantanei per neonati, in polvere, dai 6 mesi"
+13169,hidden,latte e pappe per neonati,"Bevanda lattea ai cereali per neonati, per colazione, dagli 8-9 mesi"
+13170,hidden,latte e pappe per neonati,"Bevanda lattea ai cereali per neonati, per colazione, dai 12 mesi"
+13171,hidden,latte e pappe per neonati,"Bevanda lattea alla frutta per neonati, per merenda"
+13172,hidden,latte e pappe per neonati,"Bevanda lattea ai cereali e verdure per neonati, dai 12 mesi"
+13173,hidden,latte e pappe per neonati,"Bevanda lattea ai cereali per neonati, colazione"
+13182,hidden,latte e pappe per neonati,Bevanda lattea ai cereali per neonati
+19012,hidden,latte e pappe per neonati,"Latte di crescita per l'infanzia, liquido"
+19013,hidden,latte e pappe per neonati,"Latte per lattanti, 1° età, pronto da bere"
+19014,hidden,latte e pappe per neonati,"Latte di proseguimento, 2° età, pronto da bere"
+19015,hidden,latte e pappe per neonati,"Latte per prematuri, pronto da bere"
+20246,hidden,latte e pappe per neonati,"Omogeneizzato di verdure, 4-6 mesi"
+20247,hidden,latte e pappe per neonati,"Omogeneizzato di verdure con cereali, 4-6 mesi"
+20248,hidden,latte e pappe per neonati,"Pappa di verdure con cereali, 6-8 mesi"
+20249,hidden,latte e pappe per neonati,"Pappa di verdure con cereali e latte o panna, 6-8 mesi"
+20250,hidden,latte e pappe per neonati,"Pappa di verdure con cereali e latte o panna, 8-12 mesi"
+20251,hidden,latte e pappe per neonati,"Pappa di verdure con cereali e latte o panna, 12 mesi"
+20252,hidden,latte e pappe per neonati,Passato di verdure e patate per neonati
+20253,hidden,latte e pappe per neonati,"Passato di verdure, cereali e latte per neonati"
+20254,hidden,latte e pappe per neonati,"Pappa di verdure con cereali e latte o panna, 18 mesi"
+24689,hidden,latte e pappe per neonati,Biscotto per neonati
+42501,hidden,latte e pappe per neonati,Preparato al cacao per bevanda per neonati
+42603,hidden,latte e pappe per neonati,"Piatto per neonati, verdure con carne/pesce e cereali, dai 6/8 mesi"
+42604,hidden,latte e pappe per neonati,"Piatto per neonati, verdure con carne/pesce e cereali, dagli 8/12 mesi"
+42605,hidden,latte e pappe per neonati,"Piatto per neonati, verdure con carne/pesce e cereali, dai 12 mesi"
+42606,hidden,latte e pappe per neonati,"Piatto per neonati, verdure con carne/pesce e cereali, dai 18 mesi"

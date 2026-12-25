@@ -31,6 +31,15 @@ class FoodSource(StrEnum):
     RECIPE = "recipe"
 
 
+class SearchVisibility(StrEnum):
+    """Quanto un generico è visibile nella ricerca: quelli di nicchia vanno in fondo o si
+    nascondono, ma restano nel catalogo perché diari e ricette possono citarli (RF-07)."""
+
+    NORMAL = "normal"
+    LOW = "low"
+    HIDDEN = "hidden"
+
+
 REFERENCE_SOURCES = (FoodSource.CIQUAL, FoodSource.BLS, FoodSource.USDA)
 """Le uniche fonti ammesse nel catalogo condiviso dei generici."""
 

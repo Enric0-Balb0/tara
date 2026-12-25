@@ -131,6 +131,7 @@ def test_unknown_nutrient_is_rejected_by_the_database(session: Session) -> None:
         ({"name": "  "}, "name"),
         ({"state": "crudo"}, "state"),
         ({"cooking": "  "}, "cooking"),
+        ({"search_visibility": "basso"}, "search_visibility"),
     ],
 )
 def test_invalid_lines_name_the_file_line(
@@ -163,6 +164,14 @@ def test_cli_loads_the_file_and_commits(tmp_path: Path, capsys: pytest.CaptureFi
     out = capsys.readouterr().out
     assert "alimenti inseriti 1, aggiornati 0" in out
     assert "alimenti inseriti 0, aggiornati 1" in out
+
+
+def test_search_visibility_is_loaded_and_updated(session: Session) -> None:
+    load_catalog(session, parse(entry("6900", name="Carne di cavallo", search_visibility="low")))
+    assert shared_food(session, "6900").search_visibility == "low"
+    load_catalog(session, parse(entry("6900", name="Carne di cavallo")))
+    session.expire_all()
+    assert shared_food(session, "6900").search_visibility == "normal"
 
 
 def test_cooking_is_loaded_and_updated(session: Session) -> None:

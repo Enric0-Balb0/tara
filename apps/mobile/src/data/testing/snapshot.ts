@@ -15,6 +15,8 @@ export interface TestFood {
   source?: string;
   /** Assente negli snapshot fino al formato 2. */
   cooking?: string | null;
+  /** Assente negli snapshot fino al formato 3. */
+  search_visibility?: string;
   /** Nomi italiani per la ricerca, il canonico per primo. */
   names: string[];
   values: Record<string, TestValue>;

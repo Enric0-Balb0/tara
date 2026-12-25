@@ -45,6 +45,7 @@ from tara_api.enums import (
     NameOrigin,
     NutrientUnit,
     Provenance,
+    SearchVisibility,
 )
 
 SNAKE_CASE_CODE = "~ '^[a-z][a-z0-9_]*$'"
@@ -204,6 +205,12 @@ class Food(Base):
     )
     cooking: Mapped[str | None] = mapped_column(Text)
     """Metodo di cottura dei cotti ("al vapore", "lessato"): dettaglio secondario."""
+    search_visibility: Mapped[SearchVisibility] = mapped_column(
+        str_enum(SearchVisibility, "search_visibility"),
+        default=SearchVisibility.NORMAL,
+        server_default=SearchVisibility.NORMAL.value,
+    )
+    """Solo per i generici condivisi: in fondo alla ricerca o nascosti, se di nicchia."""
     parent_food_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("food.id", ondelete="SET NULL"), index=True
     )

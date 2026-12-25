@@ -93,7 +93,11 @@ def test_contract_special_cases(contract: dict[str, Any]) -> None:
         "saved_meal_item": pieces,
     }
     assert tables["food"]["embedded"] == {"nutrients": "nutrient_value"}
-    assert tables["food"]["local_only"] == ["search_text", "barcode"]
+    assert tables["food"]["local_only"] == [
+        "search_text",
+        "barcode",
+        "search_visibility",
+    ]
 
 
 def test_contract_orders_parents_first(contract: dict[str, Any]) -> None:
@@ -115,7 +119,14 @@ def test_contract_orders_parents_first(contract: dict[str, Any]) -> None:
             assert order.index(parent) < order.index(child), f"{parent} before {child}"
 
 
-FOOD_CATALOG_ONLY = {"category_code", "barcode", "density_g_ml", "parent_food_id", "source_code"}
+FOOD_CATALOG_ONLY = {
+    "category_code",
+    "barcode",
+    "density_g_ml",
+    "parent_food_id",
+    "source_code",
+    "search_visibility",
+}
 """Colonne del catalogo condiviso che gli alimenti personali non usano sul filo."""
 
 STRICTER_ON_SERVER = {("food", "source"), ("food", "created_at"), ("food", "updated_at")}

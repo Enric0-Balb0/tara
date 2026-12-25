@@ -43,6 +43,8 @@ interface SnapshotFoodNames {
   source?: unknown;
   /** Assente negli snapshot fino al formato 2. */
   cooking?: unknown;
+  /** Assente negli snapshot fino al formato 3. */
+  search_visibility?: unknown;
   names: string[];
 }
 
@@ -137,6 +139,7 @@ export async function replaceCatalog(
       searchText(food),
       food.source ?? null,
       food.cooking ?? null,
+      food.search_visibility ?? 'normal',
     ]),
   );
   let foodCount = 0;
@@ -157,10 +160,12 @@ export async function replaceCatalog(
       snapshotText,
     );
     await txn.runAsync(
-      `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, cooking)
+      `INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, cooking,
+                         search_visibility)
        SELECT json_extract(value, '$[0]'), NULL, json_extract(value, '$[1]'),
               json_extract(value, '$[2]'), json_extract(value, '$[3]'), json_extract(value, '$[4]'),
-              json_extract(value, '$[5]'), json_extract(value, '$[6]')
+              json_extract(value, '$[5]'), json_extract(value, '$[6]'),
+              json_extract(value, '$[7]')
        FROM json_each(?)`,
       foodRows,
     );
@@ -289,7 +294,8 @@ function macroColumn(code: keyof FoodHit['per100']): string {
 
 /**
  * Le regole di `search_foods` del backend, senza la somiglianza a trigrammi: ogni parola
- * deve comparire in un nome o, solo qui, nella cottura; prima i nomi che iniziano con la
+ * deve comparire in un nome o, solo qui, nella cottura; gli alimenti nascosti non compaiono e
+ * quelli di nicchia stanno dopo tutti gli altri; poi prima i nomi che iniziano con la
  * ricerca, poi il crudo (si pesa a crudo, principio 4), poi chi ha un nome uguale alla
  * ricerca, poi i nomi più corti; a parità di nome il cotto senza cottura precisata.
  *
@@ -316,8 +322,10 @@ export async function searchFoods(
             ${macroColumn('carbs_g')}, ${macroColumn('fat_g')}
      FROM food AS f
      WHERE (f.user_id IS NULL OR f.user_id = ?) AND f.deleted_at IS NULL
+       AND f.search_visibility <> 'hidden'
        AND ${words.map(() => "f.search_text LIKE ? ESCAPE '\\'").join(' AND ')}
-     ORDER BY (char(10) || f.search_text) LIKE ? ESCAPE '\\' DESC,
+     ORDER BY f.search_visibility = 'low',
+              (char(10) || f.search_text) LIKE ? ESCAPE '\\' DESC,
               f.user_id IS NOT NULL DESC,
               f.state = 'raw' DESC,
               (char(10) || f.search_text || char(10)) LIKE ? ESCAPE '\\' DESC,

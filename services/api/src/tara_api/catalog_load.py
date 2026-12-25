@@ -35,6 +35,7 @@ from tara_api.enums import (
     Language,
     NameOrigin,
     Provenance,
+    SearchVisibility,
 )
 
 DESCRIPTION = "Carica nel database il catalogo dei generici scritto da tara_catalog.export."
@@ -75,6 +76,7 @@ class CatalogEntry(BaseModel):
     name: Text
     state: FoodState
     cooking: Text | None = None
+    search_visibility: SearchVisibility = SearchVisibility.NORMAL
     names: list[CatalogName]
     nutrients: dict[str, CatalogValue]
 
@@ -126,7 +128,12 @@ def load_catalog(session: Session, entries: Iterable[CatalogEntry]) -> LoadSumma
     for entry in entries:
         key = (entry.source.value, entry.source_code)
         food_id = existing.pop(key, None)
-        row = {"name": entry.name, "state": entry.state, "cooking": entry.cooking}
+        row = {
+            "name": entry.name,
+            "state": entry.state,
+            "cooking": entry.cooking,
+            "search_visibility": entry.search_visibility,
+        }
         if food_id is None:
             food_id = shared_food_id(entry.source, entry.source_code)
             new_foods.append(
