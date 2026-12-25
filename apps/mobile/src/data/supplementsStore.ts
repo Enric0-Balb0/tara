@@ -101,7 +101,7 @@ export async function supplement(
  * Da quando vale una modifica: oggi, o domani se oggi una dose di quell'integratore è già
  * segnata. Così un giorno segnato non cambia sotto la spunta.
  */
-async function effectiveDay(
+export async function effectiveDay(
   db: SqlDatabase,
   userId: string,
   id: string,

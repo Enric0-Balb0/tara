@@ -658,6 +658,26 @@ export default function PlanScreen() {
             ) : null}
 
             {type ? (
+              <PressableScale
+                testID="piano-integratori"
+                onPress={() => router.push('/integratori')}
+                accessibilityLabel="Integratori, dose, momento e giorni"
+                style={[
+                  styles.supplements,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.supplementsText}>
+                  <TaraText variant="bodyStrong">Integratori</TaraText>
+                  <TaraText variant="caption" color="textSecondary">
+                    Dose, momento e giorni. In Oggi una spunta sola.
+                  </TaraText>
+                </View>
+                <Icon name="chevronRight" color="text" />
+              </PressableScale>
+            ) : null}
+
+            {type ? (
               <>
                 <WaterIncrements
                   // Rimonta quando cambiano i valori salvati, così i campi ripartono da lì.
@@ -753,6 +773,17 @@ const styles = StyleSheet.create({
     gap: space.s,
     paddingHorizontal: space.m,
   },
+  supplements: {
+    minHeight: touch.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    borderRadius: radius.panel,
+    borderWidth: 1,
+    paddingHorizontal: space.l,
+    paddingVertical: space.m,
+  },
+  supplementsText: { flex: 1, minWidth: 0 },
   addMeal: {
     minHeight: touch.primary,
     borderTopWidth: StyleSheet.hairlineWidth,

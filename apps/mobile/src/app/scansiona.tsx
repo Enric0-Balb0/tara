@@ -35,11 +35,16 @@ const WAITING = 'Ricerca del prodotto in corso…';
  * scrivere a mano, senza fotocamera. Con `collega` (dal form del nuovo alimento) non cerca niente:
  * restituisce il codice al form. La destinazione (`addTarget`) passa alla scheda e al form: il
  * giorno in vista in Oggi, il pasto da cui si è partiti, il piano, la ricetta o la Dispensa.
+ * Con `integratore` (RF-80) il prodotto trovato apre la scheda dell'integratore, solo con nome e
+ * marca: i valori per 100 g di una capsula non servono, e la dose la scrive chi usa l'app.
  * Unica schermata che importa expo-camera.
  */
 export default function ScanScreen() {
-  const params = useLocalSearchParams<AddTarget & { collega?: string }>();
+  const params = useLocalSearchParams<
+    AddTarget & { collega?: string; integratore?: string }
+  >();
   const collega = params.collega === '1';
+  const forSupplement = params.integratore === '1';
   const target = addTarget(params);
   const db = useDatabase();
   const router = useRouter();
@@ -107,14 +112,22 @@ export default function ScanScreen() {
     const running = new AbortController();
     search.current = running;
     setSearching(barcode);
+    const lookup = (code: string) =>
+      lookupProduct(code, {
+        apiUrl: API_URL,
+        getToken: () => freshAccessToken(() => supabase.auth.getSession()),
+        signal: running.signal,
+      });
     try {
-      const outcome = await resolveBarcode(db, userId, barcode, (b) =>
-        lookupProduct(b, {
-          apiUrl: API_URL,
-          getToken: () => freshAccessToken(() => supabase.auth.getSession()),
-          signal: running.signal,
-        }),
-      );
+      if (forSupplement) {
+        const result = await lookup(barcode);
+        if (running.signal.aborted) return;
+        search.current = null;
+        const product = result.kind === 'found' ? result.product : null;
+        openSupplement(product?.name ? { nome: product.name, marca: product.brand ?? '' } : {});
+        return;
+      }
+      const outcome = await resolveBarcode(db, userId, barcode, lookup);
       if (running.signal.aborted) return;
       // Da qui la schermata cambia da sola: "Compila a mano" non vale più.
       search.current = null;
@@ -162,11 +175,23 @@ export default function ScanScreen() {
     }
   }
 
+  /** La scheda dell'integratore; senza un nome dice che va scritto a mano. */
+  function openSupplement(found: { nome?: string; marca?: string }) {
+    router.replace({
+      pathname: '/integratore',
+      params: found.nome === undefined ? { esito: 'vuoto' } : found,
+    });
+  }
+
   /** Il form vuoto con il codice già scritto, senza aspettare la risposta. */
   function compileByHand() {
     if (search.current === null || searching === null) return;
     search.current.abort();
     search.current = null;
+    if (forSupplement) {
+      router.replace('/integratore');
+      return;
+    }
     router.replace({
       pathname: '/nuovo-alimento',
       params: { from: 'scansiona', barcode: searching, ...target },
