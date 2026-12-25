@@ -2,7 +2,8 @@
 # sotto Pranzo cerco albume e ne registro 200 g; la voce compare nel pasto con i valori giusti.
 # Poi la porto a 250 g, ritrovo 250 g come ultima quantità a pranzo, la rimuovo e annullo, la
 # rimuovo davvero, provo "Aggiungi e continua", passo a ieri e da lì registro con la barra di
-# ricerca: la voce va in ieri.
+# ricerca: la voce va in ieri. Il foglio parte dalla quantità di un altro pasto, e il pasto si cambia
+# anche da lì.
 appId: com.enricobalbo.tara
 name: Diario di oggi
 tags:
@@ -204,12 +205,30 @@ tags:
 - takeScreenshot: screenshots/scheda-registrazione-ieri
 - tapOn: Colazione
 - tapOn: Aggiungi a Colazione
+# A colazione l'albume non c'è mai stato: si parte dai 100 g di cena, senza nominare il pasto.
+- assertVisible: 'Ultima volta: 100 g'
+- assertVisible: Aggiungi 100 grammi
+# La targhetta apre le pillole dei pasti, che si richiudono alla scelta (0 colazione, 4 cena).
+- tapOn:
+    id: pasto-foglio
+- takeScreenshot: screenshots/foglio-pasti
+- tapOn:
+    id: scegli-pasto-4
+- assertVisible: 'Ultima volta a cena: 100 g'
+- assertNotVisible:
+    id: scegli-pasto-4
 - tapOn:
     id: tasto-1
 - tapOn:
     id: tasto-5
 - tapOn:
     id: tasto-0
+# La quantità digitata resta anche cambiando pasto.
+- tapOn:
+    id: pasto-foglio
+- tapOn:
+    id: scegli-pasto-0
+- assertVisible: 'Ultima volta: 100 g'
 - tapOn: Aggiungi 150 grammi
 - extendedWaitUntil:
     visible:

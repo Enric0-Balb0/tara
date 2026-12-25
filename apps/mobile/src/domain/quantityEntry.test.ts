@@ -12,6 +12,7 @@ import {
   pressCountKey,
   pressGramKey,
   type QuantityEntry,
+  shownQuantity,
   startQuantity,
   switchUnit,
 } from './quantityEntry';
@@ -236,4 +237,56 @@ it('in grammi il tastierino è quello di sempre', () => {
   const entry = weigh(empty('grams'), '5', '0', '0');
   expect(entry.grams).toEqual(['5', '0', '0'].reduce((e, k) => pressKey(e, k as KeypadKey), empty('grams').grams));
   expect(amountOf(entry, EGG)).toEqual(grams(500));
+});
+
+describe('shownQuantity', () => {
+  const opening = (last: Amount | undefined) => ({ last, openInPieces: false, weight: EGG });
+
+  it('non toccata segue la proposta: cambiando pasto diventa la sua ultima quantità', () => {
+    expect(amountOf(shownQuantity(null, opening(grams(200))), EGG)).toEqual(grams(200));
+    expect(amountOf(shownQuantity(null, opening(grams(500))), EGG)).toEqual(grams(500));
+    expect(canConfirm(shownQuantity(null, opening(undefined)), EGG)).toBe(false);
+  });
+
+  it('toccata resta quella, anche cambiando pasto', () => {
+    const typed = weigh(shownQuantity(null, opening(grams(200))), '1', '8', '0');
+    expect(amountOf(shownQuantity(typed, opening(grams(500))), EGG)).toEqual(grams(180));
+  });
+
+  it('cancellata resta vuota: la proposta non torna da sola', () => {
+    const typed = weigh(shownQuantity(null, opening(grams(200))), 'delete');
+    expect(canConfirm(shownQuantity(typed, opening(grams(500))), EGG)).toBe(false);
+  });
+
+  describe('scelta solo l’unità', () => {
+    it('l’unità già in uso non ferma la proposta', () => {
+      expect(amountOf(shownQuantity(null, opening(grams(200)), 'grams'), EGG)).toEqual(grams(200));
+      expect(amountOf(shownQuantity(null, opening(grams(500)), 'grams'), EGG)).toEqual(grams(500));
+    });
+
+    it('la proposta del nuovo pasto si legge nell’unità scelta', () => {
+      expect(amountOf(shownQuantity(null, opening(grams(90)), 'pieces'), EGG)).toEqual(eggs(1.5));
+      expect(amountOf(shownQuantity(null, opening(grams(300)), 'pieces'), EGG)).toEqual(eggs(5));
+      const inPieces = { last: eggs(2), openInPieces: true, weight: EGG };
+      expect(amountOf(shownQuantity(null, inPieces, 'grams'), EGG)).toEqual(grams(120));
+    });
+
+    it('un pasto senza ultima quantità resta vuoto, nell’unità scelta', () => {
+      const entry = shownQuantity(null, opening(undefined), 'pieces');
+      expect(entry.unit).toBe('pieces');
+      expect(canConfirm(entry, EGG)).toBe(false);
+    });
+
+    it('andata e ritorno ridà i pezzi di prima', () => {
+      const weight = { grams: 33, name: null };
+      const last: Amount = { quantity: 50, pieces: { count: 1.5, name: null } };
+      const entry = shownQuantity(null, { last, openInPieces: true, weight }, 'pieces');
+      expect(amountOf(entry, weight)).toEqual(last);
+    });
+
+    it('la quantità digitata vince, con la sua unità', () => {
+      const typed = weigh(empty('grams'), '1', '8', '0');
+      expect(shownQuantity(typed, opening(grams(500)), 'pieces')).toBe(typed);
+    });
+  });
 });

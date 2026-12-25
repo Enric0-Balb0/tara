@@ -1,7 +1,8 @@
 # Alimenti personali (RF-18, RF-02, RF-15; serve il backend per l'accesso e il primo
 # download): dalla Dispensa copio l'etichetta di uno skyr e le calorie tornano con i macro;
 # dalla ricerca creo il prodotto che non c'è, con il nome già scritto, e la scheda si apre
-# per registrarlo; lo modifico e lo elimino.
+# con il foglio della quantità già su; lo modifico (uscendo senza salvare l'app lo chiede) e lo
+# elimino.
 appId: com.enricobalbo.tara
 name: Alimenti personali
 tags:
@@ -131,6 +132,17 @@ tags:
 - copyTextFrom:
     id: campo-nome
 - assertTrue: ${maestro.copiedText === 'Barretta prozis'}
+# Il nome arrivato dalla ricerca non è una modifica: si esce senza domande.
+- tapOn: Indietro
+- extendedWaitUntil:
+    visible: Crea «barretta prozis»
+    timeout: 10000
+- tapOn:
+    id: crea-alimento
+- extendedWaitUntil:
+    visible:
+      id: campo-nome
+    timeout: 10000
 - runFlow:
     file: subflows/etichetta.yaml
     env:
@@ -152,6 +164,13 @@ tags:
       CAMPO: campo-protein_g
       TESTO: '35'
 - tapOn: Salva nella Dispensa
+# Il foglio si apre da solo; chiuso, resta la scheda.
+- extendedWaitUntil:
+    visible:
+      id: pasto-foglio
+    timeout: 10000
+- takeScreenshot: screenshots/alimento-nuovo-foglio
+- tapOn: Chiudi
 - extendedWaitUntil:
     visible: 'Fonte: Inserito a mano'
     timeout: 10000
@@ -172,6 +191,12 @@ tags:
     env:
       CAMPO: campo-energy_kcal
       TESTO: '370'
+- hideKeyboard
+- tapOn: Indietro
+- extendedWaitUntil:
+    visible: Uscire senza salvare?
+    timeout: 5000
+- tapOn: '(?i)continua a modificare'
 - tapOn: Salva le modifiche
 - extendedWaitUntil:
     visible: Energia 1548 kJ / 370 kcal

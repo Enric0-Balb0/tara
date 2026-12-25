@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
 import type { FoodState } from '@/domain/food';
 import { formatAmount } from '@/domain/format';
@@ -19,19 +20,20 @@ import {
   amountOf,
   canConfirm,
   countText,
-  openQuantity,
   pickLast,
   pickShortcut,
   pressCountKey,
   pressGramKey,
   type QuantityEntry,
   type QuantityUnit,
+  shownQuantity,
   switchUnit,
 } from '@/domain/quantityEntry';
 import { gramSheetCaption } from '@/domain/recipeSummary';
 import { servingShortcuts } from '@/domain/serving';
 import type { ColorToken } from '@/theme/colors';
 import { radius, space, touch } from '@/theme/layout';
+import { durations } from '@/theme/motion';
 import { textStyles } from '@/theme/typography';
 import { useTheme } from '@/theme/useTheme';
 
@@ -55,13 +57,27 @@ export interface SheetFood {
   recipeWeightG?: number | null;
 }
 
+/** I pasti tra cui cambiare dalla targhetta. */
+interface MealChoice {
+  options: readonly { key: string; label: string }[];
+  selectedKey: string | undefined;
+  onSelect: (key: string) => void;
+}
+
 interface Props {
   visible: boolean;
   food: SheetFood;
   /** Pasto a cui va la voce, mostrato in alto; senza (catalogo dei componenti) non c'è. */
   mealName?: string;
-  /** L'ultima quantità registrata: la lettura parte da qui, e c'è la scorciatoia. */
+  /** Solo per una voce nuova: la targhetta apre le pillole dei pasti. */
+  mealChoice?: MealChoice;
+  /**
+   * L'ultima quantità registrata: finché non si tocca niente la lettura è questa, anche se cambia
+   * con il pasto, e c'è la scorciatoia.
+   */
   last?: Amount;
+  /** `last` è di un altro pasto: la scorciatoia non lo nomina (RF-42). */
+  lastElsewhere?: boolean;
   /** Quantità da cui parte la lettura, senza "Ultima volta" (modifica di una voce). */
   start?: Amount;
   /** Come si conta a pezzi l'alimento (RF-41); senza, il foglio è solo in grammi. */
@@ -91,6 +107,9 @@ const PREVIEW: readonly { code: string; label: string; color: ColorToken; kcal?:
   { code: 'energy_kcal', label: 'Energia', color: 'text', kcal: true },
 ];
 
+// La dissolvenza resta anche con il movimento ridotto: di base Reanimated la toglierebbe.
+const mealsIn = FadeIn.duration(durations.entry).reduceMotion(ReduceMotion.Never);
+
 /**
  * Foglio della quantità (RF-41, RF-42): in grammi con la tara, o a pezzi con i decimali; lettura,
  * macro per la quantità e tastierino. Conferma sempre i grammi, e i pezzi se si è contato così.
@@ -116,7 +135,9 @@ export function GramSheet(props: Props) {
 function OpenSheet({
   food,
   mealName,
+  mealChoice,
   last,
+  lastElsewhere = false,
   start,
   piece,
   openInPieces = false,
@@ -134,10 +155,14 @@ function OpenSheet({
   const [written, setWritten] = useState<PieceWeight | null>(null);
   const weight = written ?? piece?.weight ?? null;
   const [askingWeight, setAskingWeight] = useState(false);
-  const [entry, setEntry] = useState<QuantityEntry>(() =>
-    // Se il pezzo è cambiato dall'ultima volta si apre a pezzi, vuoto.
-    openQuantity({ start, last, openInPieces, weight }),
-  );
+  const [mealsOpen, setMealsOpen] = useState(false);
+  const middle = useRef<ComponentRef<typeof ScrollView>>(null);
+  // null finché non si tocca la quantità: allora vale quella proposta, nell'unità scelta.
+  const [typed, setTyped] = useState<QuantityEntry | null>(null);
+  const [chosenUnit, setChosenUnit] = useState<QuantityUnit | null>(null);
+  const entry = shownQuantity(typed, { start, last, openInPieces, weight }, chosenUnit);
+  const setEntry = (change: (current: QuantityEntry) => QuantityEntry) =>
+    setTyped((current) => change(current ?? entry));
 
   const inPieces = entry.unit === 'pieces' && weight !== null;
   const amount = amountOf(entry, weight);
@@ -148,7 +173,8 @@ function OpenSheet({
   const spoken = spokenAmount(amount, unit);
   const unitWord = unit === 'ml' ? 'millilitri' : 'grammi';
   const caption = gramSheetCaption(food.per100, unit, food.recipeWeightG);
-  const lastLabel = mealName ? `Ultima volta a ${mealName.toLowerCase()}:` : 'Ultima volta:';
+  const lastLabel =
+    mealName && !lastElsewhere ? `Ultima volta a ${mealName.toLowerCase()}:` : 'Ultima volta:';
 
   // Si legge quello che la scorciatoia registra: se il pezzo è cambiato, i grammi di allora.
   const lastShown = last && reusableAmount(last, weight);
@@ -161,16 +187,34 @@ function OpenSheet({
 
   function chooseUnit(next: QuantityUnit) {
     if (next === 'pieces' && weight === null) setAskingWeight(true);
-    else setEntry((current) => switchUnit(current, next, weight));
+    else applyUnit(next, weight);
+  }
+
+  function applyUnit(next: QuantityUnit, pieceWeight: PieceWeight | null) {
+    setChosenUnit(next);
+    setTyped((current) => current && switchUnit(current, next, pieceWeight));
   }
 
   function saveWeight(next: PieceWeight) {
     setAskingWeight(false);
     if (next === weight) return;
     setWritten(next);
-    // La prima volta si passa a pezzi; con "cambia" i pezzi restano e cambiano i grammi.
-    setEntry((current) => switchUnit(current, 'pieces', next));
+    // La prima volta si passa solo a pezzi. Con "modifica" i pezzi restano e cambiano i grammi:
+    // il valore si ferma, perché con un altro peso una proposta a pezzi si rifarebbe vuota.
+    if (weight === null && !last?.pieces) applyUnit('pieces', next);
+    else setEntry((current) => switchUnit(current, 'pieces', next));
     onPieceWeight?.(next, weight);
+  }
+
+  function toggleMeals() {
+    // Le pillole stanno in cima alla parte che scorre: se si era scesi non si vedrebbero.
+    if (!mealsOpen) middle.current?.scrollTo({ y: 0, animated: false });
+    setMealsOpen(!mealsOpen);
+  }
+
+  function chooseMeal(key: string) {
+    setMealsOpen(false);
+    if (key !== mealChoice?.selectedKey) mealChoice?.onSelect(key);
   }
 
   function confirm(andContinue: boolean) {
@@ -186,7 +230,25 @@ function OpenSheet({
         onClose={onClose}
         header={
           <View style={styles.headerRow}>
-            {mealName ? (
+            {mealName && mealChoice ? (
+              <PressableScale
+                onPress={toggleMeals}
+                accessibilityLabel={`Pasto: ${mealName}`}
+                accessibilityHint="Cambia pasto"
+                accessibilityState={{ expanded: mealsOpen }}
+                testID="pasto-foglio"
+                style={[styles.mealButton, { backgroundColor: colors.raised }]}
+              >
+                <TaraText variant="bodyStrong" style={styles.mealName}>
+                  {mealName}
+                </TaraText>
+                <Icon
+                  name={mealsOpen ? 'chevronUp' : 'chevronDown'}
+                  color="textSecondary"
+                  size={18}
+                />
+              </PressableScale>
+            ) : mealName ? (
               <View style={[styles.meal, { backgroundColor: colors.raised }]}>
                 <TaraText variant="bodyStrong">{mealName}</TaraText>
               </View>
@@ -200,11 +262,25 @@ function OpenSheet({
         }
       >
         <ScrollView
+          ref={middle}
           style={styles.middle}
           contentContainerStyle={styles.middleContent}
           bounces={false}
           keyboardShouldPersistTaps="handled"
         >
+          {mealsOpen && mealChoice ? (
+            <Animated.View entering={mealsIn} style={styles.meals}>
+              <Segmented
+                compact
+                wrap
+                label="Pasto"
+                options={mealChoice.options}
+                selectedKey={mealChoice.selectedKey}
+                onSelect={chooseMeal}
+                testID="scegli-pasto"
+              />
+            </Animated.View>
+          ) : null}
           <View style={styles.food}>
             {/* Crudo o cotto si sceglie nella ricerca (RF-04): qui si vede solo cosa si pesa. */}
             <View style={styles.name}>
@@ -322,7 +398,7 @@ function OpenSheet({
               <View style={styles.chips}>
                 {lastShown !== undefined ? (
                   <PressableScale
-                    onPress={() => setEntry(pickLast(lastShown, weight))}
+                    onPress={() => setTyped(pickLast(lastShown, weight))}
                     accessibilityLabel={`${lastLabel} ${spokenAmount(lastShown, unit)}`}
                     style={[styles.lastUsed, { borderColor: colors.borderStrong }]}
                   >
@@ -432,8 +508,26 @@ function OpenSheet({
 }
 
 const styles = StyleSheet.create({
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.m,
+  },
   meal: { borderRadius: radius.field, paddingHorizontal: space.m, paddingVertical: space.xs },
+  mealButton: {
+    flexShrink: 1,
+    minHeight: touch.min,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    borderRadius: radius.field,
+    paddingHorizontal: space.m,
+    paddingVertical: space.xs,
+  },
+  mealName: { flexShrink: 1 },
+  // Il tocco delle pillole esce di 4 sopra e sotto: fuori dalla parte che scorre si perderebbe.
+  meals: { paddingVertical: space.xs },
   close: {
     width: touch.min,
     height: touch.min,

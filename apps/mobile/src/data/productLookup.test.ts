@@ -99,4 +99,34 @@ describe('lookupProduct (RF-10)', () => {
     expect(await pending).toEqual({ kind: 'unavailable' });
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it('interrotta da fuori smette di aspettare e ferma la richiesta', async () => {
+    let stopped = false;
+    const never = (_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          stopped = true;
+          reject(new Error('aborted'));
+        });
+      });
+    const search = new AbortController();
+    const pending = lookupProduct('3017620422003', {
+      ...deps(never as unknown as typeof fetch),
+      signal: search.signal,
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    search.abort();
+    expect(await pending).toEqual({ kind: 'unavailable' });
+    expect(stopped).toBe(true);
+  });
+
+  it('già interrotta non chiede niente', async () => {
+    const fetch = vi.fn();
+    const search = new AbortController();
+    search.abort();
+    const asked = { ...deps(fetch as unknown as typeof globalThis.fetch), signal: search.signal };
+    expect(await lookupProduct('3017620422003', asked)).toEqual({ kind: 'unavailable' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });

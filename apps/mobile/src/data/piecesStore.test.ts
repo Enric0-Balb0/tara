@@ -9,7 +9,7 @@ import {
   deleteEntry,
   ensureMealSlots,
   entriesForDay,
-  lastAmount,
+  lastAmounts,
   updateEntryQuantity,
 } from './diaryStore';
 import { createFood, deleteFood, type PersonalFoodInput } from './foodsStore';
@@ -286,8 +286,10 @@ describe('ogni copia porta con sé i pezzi', () => {
   it('"Ultima volta" nel pasto e nei recenti', async () => {
     await log(grams(100), later(0));
     await log(eggs(2), later(1), lunch);
-    expect(await lastAmount(db, USER, EGG, breakfast)).toEqual(grams(100));
-    expect(await lastAmount(db, USER, EGG, lunch)).toEqual(eggs(2));
+    expect(await lastAmounts(db, USER, EGG)).toEqual([
+      { mealSlotId: lunch, amount: eggs(2) },
+      { mealSlotId: breakfast, amount: grams(100) },
+    ]);
     expect((await recentFoods(db, USER, 5)).map((food) => food.last)).toEqual([eggs(2)]);
   });
 
@@ -308,6 +310,12 @@ describe('ogni copia porta con sé i pezzi', () => {
     expect(await ingredients(id)).toEqual([eggs(3)]);
     expect(await ingredients(copy)).toEqual([eggs(4)]);
   });
+});
+
+it("piano e ricette non sono un'ultima quantità (RF-42)", async () => {
+  await plan(eggs(3), later(0));
+  await createRecipe(db, USER, pancake(grams(200)), later(1));
+  expect(await lastAmounts(db, USER, EGG)).toEqual([]);
 });
 
 describe('lastUse: in quale unità aprire il foglio', () => {

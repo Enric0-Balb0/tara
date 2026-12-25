@@ -10,6 +10,7 @@ import { PressableScale } from '@/components/PressableScale';
 import { Segmented } from '@/components/Segmented';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { useUnsavedGuard } from '@/components/useUnsavedGuard';
 import { type EmptyReason, emptyFormNotice } from '@/data/barcodeChain';
 import { getFood } from '@/data/catalogStore';
 import { useDatabase } from '@/data/DatabaseProvider';
@@ -33,6 +34,7 @@ import {
   prefillFromProduct,
   provenancesOf,
 } from '@/domain/offProduct';
+import { formChanged } from '@/domain/unsavedForm';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
@@ -43,8 +45,9 @@ const UNITS: readonly { key: BaseUnit; label: string }[] = [
 
 /**
  * Nuovo alimento a mano (RF-18), o la modifica di uno del catalogo personale con `id`.
- * Dalla ricerca arriva il nome già scritto e, salvato, si apre la scheda per registrarlo
- * nel pasto da cui si era partiti; dalla Dispensa si torna alla lista.
+ * Dalla ricerca arriva il nome già scritto e, salvato, si apre la scheda con il foglio della
+ * quantità, per registrarlo nel pasto da cui si era partiti; dalla Dispensa si torna alla lista.
+ * Uscendo con modifiche non salvate si chiede conferma.
  */
 export default function NewFoodScreen() {
   const params = useLocalSearchParams<{
@@ -117,6 +120,10 @@ export default function NewFoodScreen() {
   const [tried, setTried] = useState((prefill?.missing.length ?? 0) > 0);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  // Com'era all'apertura, o appena letto: uscendo si chiede solo se da allora è cambiato qualcosa.
+  const current = { name, brand, unit, servingName, servingGrams, texts, barcode };
+  const [opened, setOpened] = useState(current);
+  const allowLeaving = useUnsavedGuard(formChanged(opened, current), saving);
 
   useEffect(() => {
     if (editing === undefined) return undefined;
@@ -128,13 +135,12 @@ export default function NewFoodScreen() {
           setLoaded('missing');
           return;
         }
-        setName(food.name);
-        setBrand(food.brand ?? '');
-        setState(food.state);
-        setUnit(food.baseUnit);
-        setServingName(food.serving?.name ?? '');
-        setServingGrams(
-          food.serving
+        const read = {
+          name: food.name,
+          brand: food.brand ?? '',
+          unit: food.baseUnit,
+          servingName: food.serving?.name ?? '',
+          servingGrams: food.serving
             ? formatNumber(
                 food.serving.grams,
                 Number.isInteger(food.serving.grams)
@@ -144,12 +150,20 @@ export default function NewFoodScreen() {
                     : 2,
               )
             : '',
-        );
+          barcode: food.barcode ?? '',
+        };
+        setName(read.name);
+        setBrand(read.brand);
+        setState(food.state);
+        setUnit(read.unit);
+        setServingName(read.servingName);
+        setServingGrams(read.servingGrams);
         const loadedTexts = foodTextsOf(
           Object.fromEntries(food.nutrients.map((n) => [n.code, n.amountPer100])),
           food.nutrients.filter((n) => n.provenance === 'estimated').map((n) => n.code),
         );
         setTexts(loadedTexts);
+        setOpened({ ...read, texts: loadedTexts });
         // Un valore di Open Food Facts non corretto resta tale anche modificando il resto.
         setBaseline(
           Object.fromEntries(
@@ -163,7 +177,7 @@ export default function NewFoodScreen() {
               ]),
           ),
         );
-        setBarcode(food.barcode ?? '');
+        setBarcode(read.barcode);
         setBarcodeOpen(food.barcode !== null);
         setLoaded(true);
       })
@@ -230,22 +244,27 @@ export default function NewFoodScreen() {
       if (editing !== undefined) {
         if (!(await updateFood(db, userId, editing, input, new Date()))) {
           Alert.alert('Impossibile salvare le modifiche', "L’alimento non è più disponibile.");
+          allowLeaving();
           router.dismiss(2);
           return;
         }
+        allowLeaving();
         router.back();
         return;
       }
       const id = await createFood(db, userId, input, new Date());
+      allowLeaving();
       // Creato mentre si cercava un alimento per la Dispensa: è già lì.
       if (params.dispensa) router.dismissTo('/dispensa');
       else if (params.from === 'cerca' || params.from === 'scansiona') {
-        // Dalla ricerca si va alla scheda, con pasto e giorno da cui si era partiti.
+        // Dalla ricerca si va alla scheda, con pasto e giorno da cui si era partiti e il foglio
+        // della quantità già aperto: l'alimento si è creato per registrarlo.
         // Lo stesso dallo scanner, che apre il form quando il prodotto non è ancora tuo.
         router.replace({
           pathname: '/alimento/[id]',
           params: {
             id,
+            foglio: '1',
             ...(params.slot ? { slot: params.slot } : {}),
             ...(params.date ? { date: params.date } : {}),
             ...(params.plan ? { plan: params.plan } : {}),
@@ -282,7 +301,10 @@ export default function NewFoodScreen() {
           onPress: () => {
             void deleteFood(db, userId, editing, new Date())
               // Via la modifica e la scheda dell'alimento che non c'è più.
-              .then(() => router.dismiss(2))
+              .then(() => {
+                allowLeaving();
+                router.dismiss(2);
+              })
               .catch((error: unknown) => {
                 console.error('Impossibile eliminare l’alimento', error);
                 Alert.alert('Alimento non eliminato', 'Riprova.');

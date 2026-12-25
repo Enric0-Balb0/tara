@@ -9,6 +9,9 @@ import { type OffProduct, parseProduct } from '@/domain/offProduct';
 
 export const LOOKUP_TIMEOUT_MS = 20_000;
 
+/** Dopo questa attesa si può compilare a mano; prima il pulsante lampeggerebbe. */
+export const MANUAL_ENTRY_AFTER_MS = 3_000;
+
 export type LookupResult =
   | { kind: 'found'; product: OffProduct }
   | { kind: 'not_found' }
@@ -20,14 +23,19 @@ export interface LookupDeps {
   getToken: () => Promise<string | null>;
   fetch?: typeof globalThis.fetch;
   timeoutMs?: number;
+  /** Interrompe la ricerca da fuori: si è usciti, o si compila a mano. */
+  signal?: AbortSignal;
 }
 
 export async function lookupProduct(
   barcode: string,
-  { apiUrl, getToken, fetch = globalThis.fetch, timeoutMs = LOOKUP_TIMEOUT_MS }: LookupDeps,
+  { apiUrl, getToken, fetch = globalThis.fetch, timeoutMs = LOOKUP_TIMEOUT_MS, signal }: LookupDeps,
 ): Promise<LookupResult> {
+  if (signal?.aborted) return { kind: 'unavailable' };
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const stop = () => controller.abort();
+  const timer = setTimeout(stop, timeoutMs);
+  signal?.addEventListener('abort', stop);
   try {
     // Anche la lettura (o il rinnovo) del token sta dentro il tempo massimo.
     const token = await Promise.race([
@@ -47,9 +55,10 @@ export async function lookupProduct(
     const product = parseProduct(await response.json());
     return product === null ? { kind: 'unavailable' } : { kind: 'found', product };
   } catch {
-    // Rete assente, timeout (abort) o corpo non JSON: per l'utente è lo stesso.
+    // Rete assente, timeout, interruzione o corpo non JSON: per l'utente è lo stesso.
     return { kind: 'unavailable' };
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
   }
 }

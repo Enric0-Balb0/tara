@@ -64,18 +64,20 @@ export function startQuantity(
   return { unit: 'grams', grams: startEntry(start?.quantity), count: NO_COUNT };
 }
 
-/**
- * Il foglio appena aperto su una voce da modificare (`start`), o per una nuova sull'ultima
- * quantità. Se da allora il pezzo è cambiato resta a pezzi, vuoto: tornare in grammi farebbe
- * leggere un "3" battuto subito come 3 g, e i grammi di allora li dà "Ultima volta".
- */
-export function openQuantity(options: {
+interface QuantityOpening {
   start?: Amount | undefined;
   last?: Amount | undefined;
   /** L'alimento l'ultima volta si è contato a pezzi, in qualunque pasto. */
   openInPieces: boolean;
   weight: PieceWeight | null;
-}): QuantityEntry {
+}
+
+/**
+ * Il foglio appena aperto su una voce da modificare (`start`), o per una nuova sull'ultima
+ * quantità. Se da allora il pezzo è cambiato resta a pezzi, vuoto: tornare in grammi farebbe
+ * leggere un "3" battuto subito come 3 g, e i grammi di allora li dà "Ultima volta".
+ */
+export function openQuantity(options: QuantityOpening): QuantityEntry {
   const { start, last, openInPieces, weight } = options;
   if (start) return startQuantity(start, start.pieces ? 'pieces' : 'grams', weight);
   if (last?.pieces && !reusableAmount(last, weight).pieces) {
@@ -84,6 +86,21 @@ export function openQuantity(options: {
       : pickLast(last, weight);
   }
   return startQuantity(last, openInPieces ? 'pieces' : 'grams', weight);
+}
+
+/**
+ * La quantità in vista: quella toccata (`typed`) o, finché è null, quella proposta. Così cambiando
+ * pasto passa all'ultima quantità del nuovo, ma non si perde ciò che si è digitato. Scegliere solo
+ * l'unità (`chosen`) non è toccarla: la proposta si legge convertita.
+ */
+export function shownQuantity(
+  typed: QuantityEntry | null,
+  opening: QuantityOpening,
+  chosen: QuantityUnit | null = null,
+): QuantityEntry {
+  if (typed) return typed;
+  const proposed = openQuantity(opening);
+  return chosen ? switchUnit(proposed, chosen, opening.weight) : proposed;
 }
 
 /** "Ultima volta": com'era stata inserita, se il pezzo è ancora quello, o i suoi grammi. */

@@ -10,6 +10,7 @@ import type { BaseUnit, FoodState } from '@/domain/food';
 import { parseLabelValue } from '@/domain/foodForm';
 import type { Amount, Pieces } from '@/domain/pieces';
 import type { RecipeYield } from '@/domain/recipe';
+import { formChanged } from '@/domain/unsavedForm';
 
 export interface DraftItem {
   key: string;
@@ -42,6 +43,8 @@ function emptyDraft(): RecipeDraft {
 }
 
 let draft: RecipeDraft = emptyDraft();
+/** La bozza com'era all'apertura: dice se uscendo si perde qualcosa. */
+let opened: RecipeDraft = draft;
 let counter = 0;
 const listeners = new Set<() => void>();
 
@@ -63,11 +66,24 @@ export function subscribeDraft(listener: () => void): () => void {
 
 /** Parte da una bozza nuova, o da quella di una ricetta esistente. */
 export function startDraft(initial?: Partial<RecipeDraft>): void {
-  set({ ...emptyDraft(), ...initial });
+  opened = { ...emptyDraft(), ...initial };
+  set(opened);
 }
 
 export function clearDraft(): void {
-  set(emptyDraft());
+  startDraft();
+}
+
+/** Ciò che si salva della ricetta: la chiave di un ingrediente cambia rimettendolo uguale. */
+const saved = ({ name, yield: recipeYield, items }: RecipeDraft) => ({
+  name,
+  yield: recipeYield,
+  items: items.map(({ foodId, gramsRaw, pieces }) => ({ foodId, gramsRaw, pieces })),
+});
+
+/** Se la bozza è diversa da com'era all'apertura. */
+export function draftChanged(): boolean {
+  return formChanged(saved(opened), saved(draft));
 }
 
 export function setName(name: string): void {
@@ -124,4 +140,8 @@ export function readYield(value: DraftYield): RecipeYield | null {
 
 export function useRecipeDraft(): RecipeDraft {
   return useSyncExternalStore(subscribeDraft, getDraft, getDraft);
+}
+
+export function useDraftChanged(): boolean {
+  return useSyncExternalStore(subscribeDraft, draftChanged, draftChanged);
 }

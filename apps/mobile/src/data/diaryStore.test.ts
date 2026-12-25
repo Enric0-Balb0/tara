@@ -6,7 +6,7 @@ import {
   deleteEntry,
   ensureMealSlots,
   entriesForDay,
-  lastAmount,
+  lastAmounts,
   updateEntryQuantity,
 } from './diaryStore';
 import { initDatabase } from './schema';
@@ -188,25 +188,29 @@ describe('voci del diario', () => {
     expect(row?.deleted_at).toBe(later(2).toISOString());
   });
 
-  it("lastAmount è l'ultima quantità dello stesso alimento nello stesso pasto (RF-42)", async () => {
+  it("lastAmounts è l'ultima quantità dell'alimento in ogni pasto, dalla più recente (RF-42)", async () => {
     const pranzo = await slotNamed('Pranzo');
     const cena = await slotNamed('Cena');
-    const add = (mealSlotId: string, quantity: number, minutes: number) =>
+    const add = (mealSlotId: string, quantity: number, minutes: number, userId = USER) =>
       addEntry(db, {
-        userId: USER,
+        userId,
         date: '2026-11-21',
         mealSlotId,
         food: ALBUME,
         quantity,
         now: later(minutes),
       });
-    expect(await lastAmount(db, USER, 'albume', pranzo.id)).toBeNull();
+    expect(await lastAmounts(db, USER, 'albume')).toEqual([]);
+    await add(pranzo.id, 100, 0);
     await add(pranzo.id, 200, 1);
     const removed = await add(pranzo.id, 300, 2);
     await add(cena.id, 500, 3);
     await deleteEntry(db, USER, removed.id, later(4));
-    expect(await lastAmount(db, USER, 'albume', pranzo.id)).toEqual({ quantity: 200, pieces: null });
-    expect(await lastAmount(db, USER, 'albume', cena.id)).toEqual({ quantity: 500, pieces: null });
+    await add((await slotNamed('Pranzo', OTHER)).id, 900, 5, OTHER);
+    expect(await lastAmounts(db, USER, 'albume')).toEqual([
+      { mealSlotId: cena.id, amount: { quantity: 500, pieces: null } },
+      { mealSlotId: pranzo.id, amount: { quantity: 200, pieces: null } },
+    ]);
   });
 });
 
