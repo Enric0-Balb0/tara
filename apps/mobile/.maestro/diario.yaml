@@ -1,7 +1,8 @@
 # Diario (RF-40, RF-41, RF-42, RF-45; serve il backend per il primo download): da "Aggiungi"
 # sotto Pranzo cerco albume e ne registro 200 g; la voce compare nel pasto con i valori giusti.
-# Poi la porto a 250 g, ritrovo 250 g come ultima quantità a pranzo, la elimino, provo "Aggiungi e
-# continua", passo a ieri e da lì registro con la barra di ricerca: la voce va in ieri.
+# Poi la porto a 250 g, ritrovo 250 g come ultima quantità a pranzo, la rimuovo e annullo, la
+# rimuovo davvero, provo "Aggiungi e continua", passo a ieri e da lì registro con la barra di
+# ricerca: la voce va in ieri.
 appId: com.enricobalbo.tara
 name: Diario di oggi
 tags:
@@ -102,15 +103,38 @@ tags:
       id: diario
     timeout: 10000
 
-# Eliminare la voce.
+# Rimuovere la voce e annullare: torna com'era. L'avviso resta 6 secondi, quindi "Annulla" si
+# tocca subito, senza altri passi in mezzo.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine'
+- tapOn: Rimuovi alimento
+- tapOn: 'Annulla: alimento rimosso da Pranzo'
+- extendedWaitUntil:
+    notVisible:
+      id: avviso-annulla
+    timeout: 5000
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine'
+
+# Rimuoverla davvero: l'avviso se ne va da solo e la voce non torna.
 - runFlow:
     file: subflows/tocca.yaml
     env:
       ELEMENTO: 'Albume d''uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine'
 - tapOn: Rimuovi alimento
 - extendedWaitUntil:
-    notVisible: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"
-    timeout: 10000
+    visible: Alimento rimosso da Pranzo
+    timeout: 5000
+- takeScreenshot: screenshots/oggi-annulla-rimozione
+- extendedWaitUntil:
+    notVisible:
+      id: avviso-annulla
+    timeout: 15000
+- assertNotVisible: "Albume d'uovo, 250 grammi, 120 kcal, 27,3 grammi di proteine"
 
 # "Aggiungi e continua" torna alla ricerca vuota con il pasto scelto sulla scheda: dice che cosa è
 # entrato, e l'albume si ritrova tra i recenti.

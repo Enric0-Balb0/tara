@@ -4,6 +4,7 @@ import { addEntry, deleteEntry, ensureMealSlots, entriesForDay } from './diarySt
 import {
   addPlanItem,
   confirmPlanItem,
+  confirmPlanItems,
   deletePlanItem,
   pendingPlan,
   planFor,
@@ -298,6 +299,44 @@ describe('una voce del piano si conferma una volta sola al giorno', () => {
     await expect(
       confirmPlanItem(db, { userId: USER, date: DATE, item: riso, amount: { quantity: 120, pieces: null }, now: later(3) }),
     ).resolves.toMatchObject({ quantity: 120 });
+  });
+});
+
+describe('"Conferma tutto"', () => {
+  async function twoPlanned() {
+    const { pranzo, allenamento } = await setup();
+    for (const [index, item] of [RISO, POLLO].entries()) {
+      await addPlanItem(db, {
+        userId: USER,
+        dayTypeId: allenamento,
+        mealSlotId: pranzo,
+        food: item,
+        quantity: 100,
+        now: later(index),
+      });
+    }
+    const pending = () => pendingPlan(db, USER, DATE, allenamento);
+    return { items: await pending(), pending };
+  }
+
+  it('conferma le voci nell ordine del piano e restituisce gli id creati', async () => {
+    const { items, pending } = await twoPlanned();
+    const ids = await confirmPlanItems(db, { userId: USER, date: DATE, items, now: later(2) });
+    const entries = await entriesForDay(db, USER, DATE);
+    expect(entries.map((e) => [e.id, e.foodName, e.planItemId])).toEqual([
+      [ids[0], 'Riso', items[0]?.id],
+      [ids[1], 'Petto di pollo', items[1]?.id],
+    ]);
+    expect(await pending()).toEqual([]);
+  });
+
+  it('se una voce è già confermata non ne conferma nessuna', async () => {
+    const { items, pending } = await twoPlanned();
+    await confirmPlanItem(db, { userId: USER, date: DATE, item: items[1]!, now: later(2) });
+    await expect(
+      confirmPlanItems(db, { userId: USER, date: DATE, items, now: later(3) }),
+    ).rejects.toThrow(/plan_item_id/);
+    expect((await pending()).map((i) => i.foodName)).toEqual(['Riso']);
   });
 });
 

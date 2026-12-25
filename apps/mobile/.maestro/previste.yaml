@@ -2,7 +2,7 @@
 # nel piano" e metto 300 g di albume nel Pranzo; in Oggi compare come voce prevista, la confermo
 # a 200 g, il pasto completo si chiude in una riga, lo riapro, elimino la voce e torna prevista.
 # Poi due voci a Cena: un pasto tutto da piano sta in un contenitore tratteggiato e
-# "Conferma tutto" le conferma insieme.
+# "Conferma tutto" le conferma insieme, "Annulla" le riporta previste.
 appId: com.enricobalbo.tara
 name: Voci previste dal piano
 tags:
@@ -172,7 +172,8 @@ tags:
       id: piano
     timeout: 10000
 
-# In Oggi Cena è tutta da piano: un tocco registra le due voci e chiude il pasto.
+# In Oggi Cena è tutta da piano: un tocco registra le due voci e chiude il pasto. Annullo e
+# tornano previste tutte e due, poi le confermo davvero.
 - tapOn:
     id: tab-oggi
     retryTapIfNoChange: true
@@ -185,6 +186,25 @@ tags:
     file: subflows/tocca.yaml
     env:
       ELEMENTO: 'Conferma tutto: Cena'
+# L'avviso resta 6 secondi: si tocca subito.
+- tapOn: 'Annulla: 2 alimenti registrati a Cena'
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, previsto 100 grammi, .*'
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, previsto 150 grammi, .*'
+- assertNotVisible: '.*2 di 2, come da piano.*'
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: 'Conferma tutto: Cena'
+- extendedWaitUntil:
+    visible: 2 alimenti registrati a Cena
+    timeout: 5000
+- takeScreenshot: screenshots/oggi-annulla-conferma
 - runFlow:
     file: subflows/vedi.yaml
     env:

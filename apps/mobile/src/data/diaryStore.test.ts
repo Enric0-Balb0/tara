@@ -176,9 +176,10 @@ describe('voci del diario', () => {
       quantity: 300,
       now: NOW,
     });
-    await deleteEntry(db, OTHER, entry.id, later(1));
+    expect(await deleteEntry(db, OTHER, entry.id, later(1))).toBe(false);
     expect(await entriesForDay(db, USER, '2026-11-21')).toHaveLength(1);
-    await deleteEntry(db, USER, entry.id, later(2));
+    expect(await deleteEntry(db, USER, entry.id, later(2))).toBe(true);
+    expect(await deleteEntry(db, USER, entry.id, later(3))).toBe(false);
     expect(await entriesForDay(db, USER, '2026-11-21')).toEqual([]);
     const row = await db.getFirstAsync<{ deleted_at: string }>(
       'SELECT deleted_at FROM diary_entry WHERE id = ?',

@@ -1,6 +1,7 @@
 # Velocità di registrazione (RF-44; serve il backend per il primo download): ieri a pranzo
-# registro 200 g di albume e lo aggiungo alla Dispensa; oggi copio il pranzo da ieri; la
-# ricerca vuota mostra l'albume nell'accesso rapido e tra i recenti con l'ultimo peso.
+# registro 200 g di albume e lo aggiungo alla Dispensa; oggi copio il pranzo da ieri,
+# annullo e copio la giornata intera; la ricerca vuota mostra l'albume nell'accesso rapido e tra i
+# recenti con l'ultimo peso.
 appId: com.enricobalbo.tara
 name: Recenti, preferiti e copia da ieri
 tags:
@@ -59,6 +60,17 @@ tags:
     file: subflows/tocca.yaml
     env:
       ELEMENTO: 'Copia da ieri: Pranzo'
+# L'avviso resta 6 secondi: si tocca subito. Annullata la copia, oggi è di nuovo vuoto.
+- tapOn: 'Annulla: alimento copiato in Pranzo'
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Copia la giornata di ieri
+- extendedWaitUntil:
+    visible: 'Giornata copiata: 1 alimento'
+    timeout: 5000
+# Sopra l'avviso c'è ancora la riga del traguardo della prima giornata.
+- takeScreenshot: screenshots/oggi-annulla-copia
 - runFlow:
     file: subflows/vedi.yaml
     env:

@@ -235,3 +235,26 @@ export async function confirmPlanItem(
     planItemId: item.id,
   });
 }
+
+/**
+ * "Conferma tutto": conferma le voci insieme, tutte o nessuna, con le quantità del piano. Un
+ * millisecondo in più per voce tiene l'ordine. Restituisce gli id creati, per annullarle.
+ */
+export async function confirmPlanItems(
+  db: SqlDatabase,
+  input: { userId: string; date: string; items: readonly PlanItem[]; now: Date },
+): Promise<string[]> {
+  const ids: string[] = [];
+  await db.withTransactionAsync(async (txn) => {
+    for (const [index, item] of input.items.entries()) {
+      const { id } = await confirmPlanItem(txn, {
+        userId: input.userId,
+        date: input.date,
+        item,
+        now: new Date(input.now.getTime() + index),
+      });
+      ids.push(id);
+    }
+  });
+  return ids;
+}
