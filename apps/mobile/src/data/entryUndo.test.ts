@@ -5,6 +5,7 @@ import {
   deleteEntry,
   ensureMealSlots,
   entriesForDay,
+  moveEntry,
   updateEntryQuantity,
 } from './diaryStore';
 import { undoEntries } from './entryUndo';
@@ -220,6 +221,107 @@ describe('annullare una copia', () => {
   });
 });
 
+describe('annullare la copia di una voce in un altro pasto', () => {
+  it('toglie la copia e lascia l’originale', async () => {
+    const entry = await log(TODAY, RISO);
+    const copied = await copyEntries(db, {
+      userId: USER,
+      ids: [entry.id],
+      toDate: TODAY,
+      toMealSlotId: cena,
+      now: later(1),
+    });
+    expect(await names()).toEqual(['Riso', 'Riso']);
+    expect(await undo('remove', copied)).toBe('done');
+    expect(await entriesForDay(db, USER, TODAY)).toEqual([entry]);
+  });
+});
+
+describe('annullare uno spostamento', () => {
+  const move = (id: string, mealSlotId: string, minutes: number) =>
+    moveEntry(db, { userId: USER, id, mealSlotId, now: later(minutes) });
+  const back = (id: string, minutes = 10, userId = USER) =>
+    undoEntries(db, {
+      userId,
+      undo: { kind: 'move', ids: [id], back: pranzo, now: cena },
+      now: later(minutes),
+    });
+  const slotOf = async (id: string) =>
+    (await entriesForDay(db, USER, TODAY)).find((entry) => entry.id === id)?.mealSlotId;
+
+  it('la voce torna al pasto di prima, con updated_at nuovo e in coda di sincronizzazione', async () => {
+    const entry = await log(TODAY, RISO);
+    await move(entry.id, cena, 1);
+    await clearQueue();
+    expect(await back(entry.id, 2)).toBe('done');
+    expect(await entriesForDay(db, USER, TODAY)).toEqual([
+      { ...entry, updatedAt: later(2).toISOString() },
+    ]);
+    expect(await queued()).toEqual([entry.id]);
+  });
+
+  it('con l’orologio indietro vince comunque sullo spostamento', async () => {
+    const entry = await log(TODAY, RISO);
+    await move(entry.id, cena, 5);
+    expect(await back(entry.id, 1)).toBe('done');
+    expect((await rows())[0]?.updated_at).toBe(new Date(later(5).getTime() + 1).toISOString());
+  });
+
+  it('una quantità cambiata nel frattempo non si perde', async () => {
+    const entry = await log(TODAY, RISO);
+    await move(entry.id, cena, 1);
+    await updateEntryQuantity(db, USER, entry.id, { quantity: 250 }, later(2));
+    expect(await back(entry.id)).toBe('done');
+    expect(await entriesForDay(db, USER, TODAY)).toMatchObject([
+      { mealSlotId: pranzo, quantity: 250 },
+    ]);
+  });
+
+  it('torna anche in un pasto archiviato: oggi si vede ancora', async () => {
+    const entry = await log(TODAY, RISO);
+    await move(entry.id, cena, 1);
+    await db.runAsync('UPDATE meal_slot SET archived_at = ? WHERE id = ?', NOW.toISOString(), pranzo);
+    expect(await back(entry.id)).toBe('done');
+    expect(await slotOf(entry.id)).toBe(pranzo);
+  });
+
+  it('è rifiutato, senza scrivere, se la voce o il pasto non ci sono più o è stata rispostata', async () => {
+    const entry = await log(TODAY, RISO);
+    await move(entry.id, cena, 1);
+    expect(await back(entry.id, 2, OTHER)).toBe('entryGone');
+    const third = (await ensureMealSlots(db, USER, NOW)).find(({ name }) => name === 'Merenda')!.id;
+    await move(entry.id, third, 2);
+    await clearQueue();
+    expect(await back(entry.id)).toBe('movedAgain');
+    expect(await slotOf(entry.id)).toBe(third);
+    await move(entry.id, cena, 3);
+    await db.runAsync('UPDATE meal_slot SET deleted_at = ? WHERE id = ?', NOW.toISOString(), pranzo);
+    await clearQueue();
+    expect(await back(entry.id)).toBe('mealGone');
+    expect(await queued()).toEqual([]);
+    await deleteEntry(db, USER, entry.id, later(4));
+    expect(await back(entry.id)).toBe('entryGone');
+  });
+
+  it('una voce del piano spostata resta confermata, prima e dopo l’annullamento', async () => {
+    const { items, pending } = await planned();
+    const entry = await confirmPlanItem(db, {
+      userId: USER,
+      date: TODAY,
+      item: items[0]!,
+      now: later(1),
+    });
+    await move(entry.id, pranzo, 2);
+    expect(await pending()).toHaveLength(1);
+    const undo = { kind: 'move', ids: [entry.id], back: cena, now: pranzo } as const;
+    expect(await undoEntries(db, { userId: USER, undo, now: later(3) })).toBe('done');
+    expect(await pending()).toHaveLength(1);
+    expect(await entriesForDay(db, USER, TODAY)).toMatchObject([
+      { mealSlotId: cena, planItemId: items[0]!.id },
+    ]);
+  });
+});
+
 describe('annullare "Conferma tutto"', () => {
   it('toglie le voci confermate e le previste tornano; le altre voci restano', async () => {
     const { items, pending } = await planned();
@@ -275,6 +377,35 @@ describe('con la sincronizzazione in mezzo', () => {
     await sync(server, 4);
 
     expect(live(server)).toEqual([source.id]);
+    expect(await names()).toEqual([]);
+  });
+
+  it('lo spostamento è già partito: annullato torna indietro anche sul server', async () => {
+    const server = fakeServer();
+    const slotOnServer = () => server.live('diary_entry').map((row) => row.meal_slot_id);
+    const entry = await log(TODAY, RISO);
+    await moveEntry(db, { userId: USER, id: entry.id, mealSlotId: cena, now: later(1) });
+    await sync(server, 2);
+    expect(slotOnServer()).toEqual([cena]);
+
+    const undo = { kind: 'move', ids: [entry.id], back: pranzo, now: cena } as const;
+    expect(await undoEntries(db, { userId: USER, undo, now: later(3) })).toBe('done');
+    await sync(server, 4);
+    expect(slotOnServer()).toEqual([pranzo]);
+  });
+
+  it('la voce spostata e poi rimossa su un altro telefono non torna', async () => {
+    const server = fakeServer();
+    const entry = await log(TODAY, RISO);
+    await moveEntry(db, { userId: USER, id: entry.id, mealSlotId: cena, now: later(1) });
+    await sync(server, 2);
+    const stored = server.live('diary_entry')[0]!;
+    const stamp = later(3).toISOString();
+    server.put('diary_entry', { ...stored, deleted_at: stamp, updated_at: stamp });
+    await sync(server, 4);
+
+    const undo = { kind: 'move', ids: [entry.id], back: pranzo, now: cena } as const;
+    expect(await undoEntries(db, { userId: USER, undo, now: later(5) })).toBe('entryGone');
     expect(await names()).toEqual([]);
   });
 

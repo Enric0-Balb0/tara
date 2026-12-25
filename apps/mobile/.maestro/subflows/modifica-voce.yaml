@@ -1,0 +1,19 @@
+# Apre il foglio della quantità di una voce registrata in Oggi: tocca ELEMENTO, che apre il suo menù,
+# e poi "Altra quantità". Salvando si torna al menù, ancora aperto.
+appId: com.enricobalbo.tara
+---
+- runFlow:
+    file: tocca.yaml
+    env:
+      ELEMENTO: ${ELEMENTO}
+- extendedWaitUntil:
+    visible: Altra quantità
+    timeout: 5000
+# Per 400 ms dopo l'apertura il menù ignora i tocchi.
+- tapOn:
+    text: Altra quantità
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: tasto-delete
+    timeout: 5000

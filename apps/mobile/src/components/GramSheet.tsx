@@ -88,7 +88,8 @@ interface Props {
   onPieceWeight?: (weight: PieceWeight, shown: PieceWeight | null) => void;
   /** Verbo del pulsante principale: "Aggiungi" per una voce nuova, "Salva" per modificarla. */
   confirmVerb?: string;
-  onConfirm: (amount: Amount) => void;
+  /** `weight` è il peso del pezzo nel foglio, anche appena scritto. */
+  onConfirm: (amount: Amount, weight: PieceWeight | null) => void;
   /** Senza, il pulsante "Aggiungi e continua" non c'è. */
   onConfirmAndContinue?: (amount: Amount) => void;
   onClose: () => void;
@@ -221,7 +222,7 @@ function OpenSheet({
     // La quantità resta com'è: se la scrittura fallisce è ancora lì, se riesce la schermata se
     // ne va con il foglio aperto. La vibrazione la fa chi scrive, a scrittura riuscita.
     if (andContinue && onConfirmAndContinue) onConfirmAndContinue(amount);
-    else onConfirm(amount);
+    else onConfirm(amount, weight);
   }
 
   return (

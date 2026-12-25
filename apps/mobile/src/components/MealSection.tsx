@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
@@ -22,8 +22,8 @@ interface Props {
   kcal: Total;
   /** Il totale del macro della seconda colonna (`useFoodColumn`). */
   macro: Total;
-  /** Le voci registrate del pasto con la loro chiave (l'id della voce). */
-  entries: readonly { key: string; row: ReactNode }[];
+  /** Le voci registrate con la loro chiave (l'id) e, sotto quella aperta, il suo menù. */
+  entries: readonly { key: string; row: ReactNode; menu?: ReactNode }[];
   /** Le voci previste dal piano non ancora confermate (RF-130). */
   planned?: readonly PlannedItem[];
   /** "2 di 3": le voci del piano confermate; null senza piano per il pasto. */
@@ -41,6 +41,8 @@ interface Props {
   menu?: ReactNode;
   /** Con un menù tenuto fermo il pasto cambia misura di colpo (`useRowMenu`). */
   still?: boolean;
+  /** Dietro a tutto il pasto: `<DropTarget>`, che lo evidenzia sotto una voce trascinata. */
+  backdrop?: ReactNode;
   /** Copia il pasto da un altro giorno (RF-44), es. "Copia da ieri"; senza, niente pulsante. */
   copy?: { label: string; onPress: () => void };
   /** Salva le voci del pasto come pasto salvato (RF-30); senza, niente pulsante. */
@@ -70,6 +72,7 @@ export function MealSection({
   addMenu,
   menu,
   still = false,
+  backdrop,
   copy,
   onSave,
 }: Props) {
@@ -79,6 +82,7 @@ export function MealSection({
   if (collapsed) {
     return (
       <Animated.View layout={layout}>
+        {backdrop}
         <PressableScale
           onPress={onToggle}
           unstable_pressDelay={ROW_PRESS_DELAY_MS}
@@ -153,6 +157,7 @@ export function MealSection({
   if (entries.length === 0 && planned.length === 0) {
     return (
       <Animated.View layout={layout}>
+        {backdrop}
         <View style={styles.emptyRow}>
           {renderTitle(styles.emptyName)}
           <View style={styles.emptyActions}>
@@ -187,6 +192,7 @@ export function MealSection({
 
   return (
     <Animated.View layout={layout}>
+      {backdrop}
       <>
         {/* Si tocca solo un pasto completo, per richiuderlo; altrimenti è un'intestazione. */}
         {onToggle ? (
@@ -206,16 +212,18 @@ export function MealSection({
           </View>
         )}
 
-        {entries.map(({ key, row }) => (
-          <Animated.View
-            key={key}
-            entering={FadeIn.duration(durations.entry)}
-            exiting={FadeOut.duration(durations.quick)}
-            layout={layout}
-            style={[styles.divider, { borderColor: colors.border }]}
-          >
-            {row}
-          </Animated.View>
+        {entries.map(({ key, row, menu: entryMenu }) => (
+          <Fragment key={key}>
+            <Animated.View
+              entering={FadeIn.duration(durations.entry)}
+              exiting={FadeOut.duration(durations.quick)}
+              layout={layout}
+              style={[styles.divider, { borderColor: colors.border }]}
+            >
+              {row}
+            </Animated.View>
+            {entryMenu}
+          </Fragment>
         ))}
 
         {/* Con una voce sola il totale ripeterebbe la riga: compare da due voci in su,

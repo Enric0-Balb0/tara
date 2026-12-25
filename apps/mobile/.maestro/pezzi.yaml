@@ -77,7 +77,10 @@ tags:
 - takeScreenshot: screenshots/pezzi-oggi
 
 # Una voce a pezzi si riapre a pezzi: 1,5 uova.
-- tapOn: "Albume d'uovo, 2 uova, 66 grammi, .*"
+- runFlow:
+    file: subflows/modifica-voce.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 2 uova, 66 grammi, .*"
 - tapOn:
     id: tasto-1
 - tapOn:

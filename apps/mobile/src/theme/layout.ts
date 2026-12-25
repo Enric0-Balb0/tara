@@ -77,6 +77,15 @@ export function calendarInset(width: number): number {
   return Math.max(0, Math.min(space.m, Math.floor((width - 7 * touch.min) / 2)));
 }
 
+/**
+ * La larghezza minima di una delle tre azioni in fila nel menù di una voce: "Sposta" con la freccia
+ * (49 di testo, il resto fisso). A 360 dp stanno in riga, con meno spazio o il testo grande vanno
+ * a capo intere.
+ */
+export function menuThird(fontScale: number): number {
+  return Math.ceil(48 + 49 * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
+}
+
 /** Una larghezza cresciuta con il testo, tra il 100% e il 130%, arrotondata alla griglia da 4. */
 function grown(width: number, fontScale: number): number {
   const scale = Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE);

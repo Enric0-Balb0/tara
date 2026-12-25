@@ -35,6 +35,18 @@ export const SHEET_SPRING = { duration: 300, dampingRatio: 1, overshootClamping:
 /** Il trascinamento del foglio parte dopo questi punti verso il basso: un tocco resta un tocco. */
 export const SHEET_DRAG_START = 10;
 
+/** Tenere fermo il dito su un alimento per questo tempo lo solleva; prima si scorre come sempre. */
+export const LIFT_DELAY_MS = 350;
+
+/** Quanto cresce un alimento sollevato; con il movimento ridotto non cresce. */
+export const LIFT_SCALE = 1.02;
+
+/** Lo spostamento oltre cui si sta trascinando: solo da lì la lista scorre vicino ai bordi. */
+export const LIFT_SLOP = 8;
+
+/** Dopo l'ultimo "−" o "+" si aspetta un altro tocco prima di rileggere la giornata. */
+export const STEP_REREAD_MS = 400;
+
 /** Dopo questo tempo uno scorrimento animato chiesto alla lista è finito (Android: 250 ms). */
 export const SCROLL_SETTLE_MS = 350;
 

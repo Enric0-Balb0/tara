@@ -16,6 +16,7 @@ import type { MealAmount } from '@/domain/lastAmount';
 import { type Pieces, piecesOf } from '@/domain/pieces';
 
 import type { SqlDatabase } from './sql';
+import { stampAbove } from './syncApply';
 import { defaultsAllowed } from './syncRestore';
 
 export type MealSlot = SlotRef;
@@ -255,7 +256,10 @@ export async function entriesForDay(
   return rows.map(toEntry);
 }
 
-/** Cambia la quantità; senza `pieces` la voce è in grammi, mai con i pezzi di prima. */
+/**
+ * Cambia la quantità; senza `pieces` la voce è in grammi, mai con i pezzi di prima. L'`updated_at`
+ * sta sopra quello che c'era, come in `moveEntry`: dopo uno spostamento non lo fa perdere.
+ */
 export async function updateEntryQuantity(
   db: SqlDatabase,
   userId: string,
@@ -263,16 +267,72 @@ export async function updateEntryQuantity(
   { quantity, pieces = null }: { quantity: number; pieces?: Pieces | null },
   now: Date,
 ): Promise<void> {
-  await db.runAsync(
-    `UPDATE diary_entry SET quantity = ?, pieces = ?, piece_name = ?, updated_at = ?
-     WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
-    quantity,
-    pieces?.count ?? null,
-    pieces?.name ?? null,
-    now.toISOString(),
-    id,
-    userId,
-  );
+  await db.withTransactionAsync(async (txn) => {
+    const entry = await txn.getFirstAsync<{ updated_at: string }>(
+      'SELECT updated_at FROM diary_entry WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+      id,
+      userId,
+    );
+    if (entry === null) return;
+    await txn.runAsync(
+      `UPDATE diary_entry SET quantity = ?, pieces = ?, piece_name = ?, updated_at = ?
+       WHERE id = ? AND user_id = ?`,
+      quantity,
+      pieces?.count ?? null,
+      pieces?.name ?? null,
+      stampAbove(now.toISOString(), entry.updated_at),
+      id,
+      userId,
+    );
+  });
+}
+
+export type MoveOutcome =
+  /** `from`: il pasto in cui era, per annullare; uguale a quello chiesto se c'era già. */
+  { kind: 'moved'; from: string } | { kind: 'refused'; reason: 'entryGone' | 'mealGone' };
+
+/**
+ * Sposta la voce in un altro pasto attivo dello stesso giorno (RF-44). Si legge e si scrive in una
+ * transazione, con un `updated_at` sopra quello che c'era: la modifica vince anche con l'orologio
+ * indietro. La voce del piano che conferma resta la sua, altrimenti tornerebbe prevista.
+ */
+export async function moveEntry(
+  db: SqlDatabase,
+  input: { userId: string; id: string; mealSlotId: string; now: Date },
+): Promise<MoveOutcome> {
+  const { userId, id, mealSlotId } = input;
+  let outcome: MoveOutcome = { kind: 'refused', reason: 'entryGone' };
+  await db.withTransactionAsync(async (txn) => {
+    const entry = await txn.getFirstAsync<{
+      meal_slot_id: string;
+      updated_at: string;
+      active: number;
+    }>(
+      `SELECT meal_slot_id, updated_at,
+              EXISTS (SELECT 1 FROM meal_slot AS s WHERE s.id = ? AND s.user_id = e.user_id
+                AND s.deleted_at IS NULL AND s.archived_at IS NULL) AS active
+       FROM diary_entry AS e WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      mealSlotId,
+      id,
+      userId,
+    );
+    if (entry === null) return;
+    if (entry.meal_slot_id !== mealSlotId) {
+      if (entry.active === 0) {
+        outcome = { kind: 'refused', reason: 'mealGone' };
+        return;
+      }
+      await txn.runAsync(
+        'UPDATE diary_entry SET meal_slot_id = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+        mealSlotId,
+        stampAbove(input.now.toISOString(), entry.updated_at),
+        id,
+        userId,
+      );
+    }
+    outcome = { kind: 'moved', from: entry.meal_slot_id };
+  });
+  return outcome;
 }
 
 /** Rimuove la voce; false se non c'era già più, e allora non c'è niente da annullare. */
@@ -282,16 +342,25 @@ export async function deleteEntry(
   id: string,
   now: Date,
 ): Promise<boolean> {
-  const stamp = now.toISOString();
-  const result = await db.runAsync(
-    `UPDATE diary_entry SET deleted_at = ?, updated_at = ?
-     WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
-    stamp,
-    stamp,
-    id,
-    userId,
-  );
-  return result.changes > 0;
+  let removed = false;
+  await db.withTransactionAsync(async (txn) => {
+    const entry = await txn.getFirstAsync<{ updated_at: string }>(
+      'SELECT updated_at FROM diary_entry WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+      id,
+      userId,
+    );
+    if (entry === null) return;
+    const stamp = stampAbove(now.toISOString(), entry.updated_at);
+    await txn.runAsync(
+      'UPDATE diary_entry SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+      stamp,
+      stamp,
+      id,
+      userId,
+    );
+    removed = true;
+  });
+  return removed;
 }
 
 /**

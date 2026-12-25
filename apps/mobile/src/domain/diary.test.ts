@@ -10,6 +10,7 @@ import {
   entryAmount,
   formatTotal,
   mealPlanStatus,
+  moveToMeal,
   minutesOfDay,
   slotForTime,
   isRecipeSnapshot,
@@ -217,5 +218,46 @@ describe('mealPlanStatus', () => {
     // A e B confermate quando il giorno era Allenamento; ora è Riposo, con il piano C.
     expect(mealPlanStatus(['c'], ['a', 'b'])).toEqual({ progress: '0 di 1', complete: false });
     expect(mealPlanStatus(['c'], ['a', 'b', 'c'])).toEqual({ progress: '1 di 1', complete: false });
+  });
+
+  it('una voce del piano spostata in un altro pasto resta confermata', () => {
+    // Pranzo prevede A, B e C; C è stata spostata a Cena, che prevede D.
+    const day = ['a', 'b', 'c', 'd'];
+    expect(mealPlanStatus(['a', 'b', 'c'], ['a', 'b'], day)).toEqual({
+      progress: '3 di 3, come da piano',
+      complete: true,
+    });
+    // A Cena è una voce in più: il pasto resta aperto.
+    expect(mealPlanStatus(['d'], ['d', 'c'], day)).toEqual({ progress: '1 di 1', complete: false });
+    expect(mealPlanStatus(['a', 'b', 'c'], ['a'], ['a', 'c'])).toEqual({
+      progress: '2 di 3',
+      complete: false,
+    });
+  });
+
+  it('un pasto rimasto vuoto dopo uno spostamento non si chiude in una riga', () => {
+    expect(mealPlanStatus(['a'], [], ['a'])).toEqual({ progress: '1 di 1', complete: false });
+  });
+});
+
+describe('moveToMeal', () => {
+  const entry = (id: string, mealSlotId: string, minute: number) => ({
+    id,
+    mealSlotId,
+    createdAt: `2026-12-24T12:0${minute}:00.000Z`,
+  });
+  const ENTRIES = [entry('a', 'pranzo', 2), entry('b', 'pranzo', 3), entry('c', 'cena', 1), entry('d', 'cena', 4)];
+  const inMeal = (entries: typeof ENTRIES, meal: string) =>
+    entries.filter(({ mealSlotId }) => mealSlotId === meal).map(({ id }) => id);
+
+  it('la voce cambia pasto e prende il posto che avrà alla rilettura, per ora di inserimento', () => {
+    const moved = moveToMeal(ENTRIES, 'b', 'cena');
+    expect(inMeal(moved, 'pranzo')).toEqual(['a']);
+    expect(inMeal(moved, 'cena')).toEqual(['c', 'b', 'd']);
+    expect(inMeal(ENTRIES, 'pranzo')).toEqual(['a', 'b']);
+  });
+
+  it('una voce che non c’è non cambia niente', () => {
+    expect(inMeal(moveToMeal(ENTRIES, 'x', 'cena'), 'cena')).toEqual(['c', 'd']);
   });
 });
