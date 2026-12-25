@@ -6,8 +6,9 @@ Quattro elenchi versionati, scritti e riletti a mano:
   un'altra tabella, citata riga per riga;
 - data/completamenti.csv: alimenti di CIQUAL a cui mancano minerali, ciascuno con lo stesso
   alimento di un'altra tabella. Riempie solo i minerali assenti, non sostituisce mai;
-- data/in_dubbio.csv: valori smentiti da due tabelle ma non corretti. Restano come li
-  pubblica CIQUAL, con confidenza bassa: chi riempie valori in automatico li può scartare.
+- data/in_dubbio.csv: valori poco credibili ma non corretti, di CIQUAL o degli alimenti
+  aggiunti. Restano come li pubblica la fonte, con confidenza bassa: chi riempie valori in
+  automatico li può scartare.
 
 Nessun numero si scrive a mano: gli elenchi dicono da dove prenderlo.
 """
@@ -115,7 +116,8 @@ def added_entries(integrations: Integrations, tables: Tables) -> list[dict[str, 
 
 
 def amend(entries: list[dict[str, Any]], integrations: Integrations, tables: Tables) -> None:
-    """Applica correzioni, completamenti e dubbi agli alimenti di CIQUAL, sul posto."""
+    """Applica correzioni, completamenti e dubbi, sul posto. I dubbi valgono anche per gli
+    alimenti aggiunti: i codici delle fonti non si sovrappongono."""
     by_code = {entry["source_code"]: entry for entry in entries}
     for row in integrations.corrections:
         food = _food(tables, row["fonte"], row["codice_fonte"])
@@ -134,19 +136,19 @@ def amend(entries: list[dict[str, Any]], integrations: Integrations, tables: Tab
         }
         if not missing:
             raise IntegrationError(
-                f"CIQUAL {row['codice']} non riceve niente da {food.source} {food.code}"
+                f"alimento {row['codice']} non riceve niente da {food.source} {food.code}"
             )
         nutrients.update(missing)
     for row in integrations.doubtful:
         current = _nutrients(by_code, row).get(row["nutriente"])
         if current is None:
-            raise IntegrationError(f"CIQUAL {row['codice']} non ha {row['nutriente']}")
+            raise IntegrationError(f"alimento {row['codice']} non ha {row['nutriente']}")
         current["confidence"] = min(current["confidence"], DOUBTFUL_CONFIDENCE)
 
 
 def _nutrients(by_code: dict[str, dict[str, Any]], row: dict[str, str]) -> dict[str, Any]:
     if row["codice"] not in by_code:
-        raise IntegrationError(f"CIQUAL {row['codice']} non è nel catalogo")
+        raise IntegrationError(f"alimento {row['codice']} non è nel catalogo")
     nutrients: dict[str, Any] = by_code[row["codice"]]["nutrients"]
     return nutrients
 

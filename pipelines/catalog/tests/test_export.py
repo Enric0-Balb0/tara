@@ -9,7 +9,7 @@ import pytest
 
 from tara_catalog import export
 from tara_catalog.export import DuplicateNamesError, export_catalog
-from tara_catalog.integrate import Integrations
+from tara_catalog.integrate import DOUBTFUL_CONFIDENCE, Integrations
 from tara_catalog.tables import TableFood, TableValue
 from tara_catalog.translation import PROMPT_VERSION
 
@@ -153,6 +153,7 @@ def test_foods_and_values_from_other_tables_enter_the_catalog(files: dict[str, P
                     "codice_fonte": "M710100",
                 },
             ),
+            doubtful=({"codice": "M710100", "nutriente": "protein_g", "note": ""},),
         ),
         tables={"bls": {"M710100": skyr}},
     )
@@ -161,6 +162,7 @@ def test_foods_and_values_from_other_tables_enter_the_catalog(files: dict[str, P
     catalog = {entry["source_code"]: entry for entry in map(json.loads, lines)}
     assert (summary["foods"], summary["added"], summary["corrected"]) == (3, 1, 1)
     assert catalog["M710100"]["source"] == "bls"
+    assert catalog["M710100"]["nutrients"]["protein_g"]["confidence"] == DOUBTFUL_CONFIDENCE
     assert catalog["22001"]["nutrients"]["protein_g"]["amount"] == "10.35"
 
 

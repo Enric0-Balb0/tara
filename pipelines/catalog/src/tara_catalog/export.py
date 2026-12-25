@@ -151,8 +151,8 @@ def export_catalog(
         summary["reviewed"] += review is not None
         summary["flagged"] += review is None and bool(translation["issues"])
         entries.append(catalog_entry(food, translation, review))
-    amend(entries, integrations, tables)
     entries += added_entries(integrations, tables)
+    amend(entries, integrations, tables)
     summary["foods"] += len(integrations.additions)
     _refuse_duplicates(entries)
     out.parent.mkdir(parents=True, exist_ok=True)
