@@ -27,13 +27,14 @@ from tara_api.enums import (
     NameOrigin,
     NutrientUnit,
     Provenance,
+    SearchVisibility,
 )
 
 router = APIRouter(prefix="/v1", tags=["catalogo"])
 SessionDep = Annotated[Session, Depends(get_session)]
 
 MACROS = ("energy_kcal", "protein_g", "carbs_g", "fat_g")
-SNAPSHOT_FORMAT = 3
+SNAPSHOT_FORMAT = 4
 """Da incrementare quando cambia la forma dello snapshot: cambia anche la sua versione."""
 
 search_text = func.tara_search_text
@@ -108,6 +109,8 @@ class SnapshotFood(BaseModel):
     base_unit: BaseUnit
     source: FoodSource
     """Da dove vengono i valori: l'app la mostra nella scheda (RNF-10)."""
+    search_visibility: SearchVisibility
+    """Gli alimenti di nicchia vanno in fondo alla ricerca o non compaiono (RF-07)."""
     names: list[str]
     """Nomi italiani per la ricerca nell'app, il canonico per primo."""
     values: dict[str, SnapshotValue]
@@ -127,7 +130,8 @@ def _escape_like(text: str) -> str:
 def search_foods(session: Session, query: str, limit: int) -> list[FoodHit]:
     """Ogni parola della ricerca deve comparire in un nome italiano dell'alimento.
 
-    In testa i nomi che iniziano con la ricerca, poi il crudo (si pesa a crudo, principio 4),
+    Gli alimenti nascosti non compaiono e quelli di nicchia stanno dopo tutti gli altri. Poi
+    in testa i nomi che iniziano con la ricerca, poi il crudo (si pesa a crudo, principio 4),
     poi i nomi più simili e i più corti; a parità di nome il cotto senza cottura precisata.
     """
     name = search_text(FoodName.name)
@@ -149,8 +153,9 @@ def search_foods(session: Session, query: str, limit: int) -> list[FoodHit]:
     foods = session.scalars(
         select(Food)
         .join(ranked, ranked.c.food_id == Food.id)
-        .where(Food.user_id.is_(None))
+        .where(Food.user_id.is_(None), Food.search_visibility != SearchVisibility.HIDDEN)
         .order_by(
+            (Food.search_visibility == SearchVisibility.LOW).asc(),
             ranked.c.starts.desc(),
             (Food.state == FoodState.RAW).desc(),
             ranked.c.score.desc(),
@@ -276,6 +281,7 @@ def build_snapshot(session: Session, version: str) -> CatalogSnapshot:
                 cooking=food.cooking,
                 base_unit=food.base_unit,
                 source=food.source,
+                search_visibility=food.search_visibility,
                 names=names[food.id],
                 values=values[food.id],
             )

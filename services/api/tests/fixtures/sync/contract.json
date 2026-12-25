@@ -296,7 +296,8 @@
       },
       "local_only": [
         "search_text",
-        "barcode"
+        "barcode",
+        "search_visibility"
       ],
       "embedded": {
         "nutrients": "nutrient_value"

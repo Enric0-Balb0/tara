@@ -69,6 +69,25 @@ describe('searchFoods', () => {
     expect(coffee?.per100).toEqual({ energy_kcal: 2, protein_g: 0.1, carbs_g: null, fat_g: null });
   });
 
+  it('mette in fondo gli alimenti di nicchia e non mostra i nascosti, che restano leggibili', async () => {
+    const quail = { ...WHOLE_EGG, id: 'quaglia', name: 'Uovo di quaglia', names: ['Uovo di quaglia'] };
+    await replaceCatalog(
+      db,
+      snapshotText([
+        ...TEST_FOODS,
+        { ...quail, search_visibility: 'low' },
+        { ...quail, id: 'nascosto', name: 'Uovo nascosto', names: [], search_visibility: 'hidden' },
+      ]),
+      { etag: '"v2"', syncedAt: '2026-10-28T14:42:00.000Z' },
+    );
+    const eggs = names(await searchFoods(db, 'uovo', null));
+    expect(eggs.length).toBeGreaterThan(1);
+    expect(eggs.at(-1)).toBe('Uovo di quaglia');
+    expect(eggs).not.toContain('Uovo nascosto');
+    expect(names(await searchFoods(db, 'uovo quaglia', null))).toEqual(['Uovo di quaglia']);
+    expect((await getFood(db, 'nascosto'))?.name).toBe('Uovo nascosto');
+  });
+
   it('ogni parola deve comparire', async () => {
     expect(await searchFoods(db, 'albume caffè', null)).toEqual([]);
     expect(names(await searchFoods(db, 'uovo albume', null))).toEqual([

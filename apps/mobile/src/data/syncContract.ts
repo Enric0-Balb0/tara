@@ -36,10 +36,10 @@ const SPECIAL_KEYS: Readonly<Record<string, readonly string[]>> = {
 /**
  * Colonne che restano sul telefono e non viaggiano sul filo. `search_text` si ricava dal nome;
  * il barcode di un alimento personale per ora resta locale, perché il server lo tiene come
- * colonna del solo catalogo e lo rifiuterebbe.
+ * colonna del solo catalogo e lo rifiuterebbe. `search_visibility` riguarda solo i generici.
  */
 const LOCAL_ONLY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
-  food: ['search_text', 'barcode'],
+  food: ['search_text', 'barcode', 'search_visibility'],
 };
 
 /** Le colonne solo locali di una tabella sincronizzata (vuoto se non ne ha). */

@@ -166,6 +166,8 @@ Il confronto del 25/12/2026 (`tara_catalog.crosscheck`) ha trovato 52 valori sme
 
 `completamenti.csv` riempie i minerali che CIQUAL non pubblica (potassio, magnesio, fosforo, calcio, zinco, ferro) con quelli dello stesso alimento in un'altra tabella, abbinato a mano confrontando stato, taglio e macro. Non sostituisce mai un valore presente. Restano fuori di proposito gli alimenti di nicchia e quelli senza un corrispondente credibile.
 
+**Alimenti di nicchia nella ricerca.** `data/ricerca.csv` (in `pipelines/catalog`) elenca per codice CIQUAL gli alimenti che vanno in fondo ai risultati (`low`) o non compaiono (`hidden`). Per cambiarlo si modifica il file, si rifà l'export e si ricarica il catalogo: non serve una nuova versione dell'app. Il campo `search_visibility` nel file del catalogo richiede il deploy del server con la migrazione `8b3f5e21d9a6`: un server precedente rifiuta il file. Un'app con lo schema 20 ignora il campo e mostra tutto come prima.
+
 Nel pannello di Supabase la Data API resta spenta: l'app parla solo con FastAPI.
 
 **App (in parte attiva).** Il progetto è collegato a EAS come `@enricobalbo/tara` (`extra.eas.projectId` in `app.json`) e le build passano da EAS Build con i profili di `apps/mobile/eas.json`:

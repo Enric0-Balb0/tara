@@ -12,6 +12,7 @@ from tara_catalog.integrate import (
     Integrations,
     added_entries,
     amend,
+    set_visibility,
 )
 from tara_catalog.tables import TableFood, TableValue
 
@@ -92,6 +93,28 @@ def test_a_completion_fills_only_the_missing_minerals() -> None:
 def test_a_completion_that_adds_nothing_is_refused() -> None:
     with pytest.raises(IntegrationError, match="22002 non riceve"):
         amend(entries(), Integrations(completions=(completion(),)), TABLES)
+
+
+def visibility(**fields: str) -> dict[str, str]:
+    return {"codice": "22002", "visibilita": "low", "gruppo": "prova", "nome": "Tuorlo", **fields}
+
+
+def test_every_food_says_how_visible_it_is_in_the_search() -> None:
+    catalog = [*entries(), {"source_code": "1", "name": "Uovo", "nutrients": {}}]
+    set_visibility(catalog, Integrations(visibility=(visibility(),)))
+    assert [entry["search_visibility"] for entry in catalog] == ["low", "normal"]
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        (visibility(visibilita="basso"), "Tuorlo: visibilità sconosciuta"),
+        (visibility(codice="9"), "9 non è nel catalogo"),
+    ],
+)
+def test_a_wrong_visibility_row_is_refused(row: dict[str, str], message: str) -> None:
+    with pytest.raises(IntegrationError, match=message):
+        set_visibility(entries(), Integrations(visibility=(row,)))
 
 
 def test_an_added_food_has_the_reviewed_name_and_the_original_one() -> None:

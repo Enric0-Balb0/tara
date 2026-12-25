@@ -25,6 +25,7 @@ def food(
     state: str = "raw",
     *aliases: str,
     cooking: str | None = None,
+    visibility: str = "normal",
     **values: str,
 ) -> CatalogEntry:
     return CatalogEntry.model_validate(
@@ -34,6 +35,7 @@ def food(
             "name": name,
             "state": state,
             "cooking": cooking,
+            "search_visibility": visibility,
             "names": [{"lang": "it", "name": n, "origin": "llm"} for n in (name, *aliases)]
             + [{"lang": "fr", "name": f"{name} (fr)", "origin": "source"}],
             "nutrients": {nutrient: value(amount) for nutrient, amount in values.items()},
@@ -299,6 +301,33 @@ def test_search_shows_the_cooking_and_puts_plain_cooked_first(client: TestClient
         ("Broccoli", "cooked", "al vapore"),
         ("Broccoli", "cooked", "lessato"),
     ]
+
+
+def test_niche_foods_come_last_and_hidden_ones_never(session: Session, client: TestClient) -> None:
+    load_catalog(
+        session,
+        [
+            food("22050", "Uovo di quaglia", visibility="low"),
+            food("22000", "Crema con uovo", "not_applicable"),
+            food("40202", "Uovo nascosto", visibility="hidden"),
+        ],
+    )
+    assert names(client.get("/v1/foods/search", params={"q": "uovo"})) == [
+        ("Crema con uovo", "not_applicable"),
+        ("Uovo di quaglia", "raw"),
+    ]
+    assert names(client.get("/v1/foods/search", params={"q": "uovo quaglia"})) == [
+        ("Uovo di quaglia", "raw")
+    ]
+
+
+def test_a_hidden_food_stays_in_the_snapshot_and_has_its_page(
+    session: Session, client: TestClient
+) -> None:
+    load_catalog(session, [food("40202", "Lingua di manzo", visibility="hidden")])
+    (hidden,) = client.get("/v1/catalog").json()["foods"]
+    assert hidden["search_visibility"] == "hidden"
+    assert client.get(f"/v1/foods/{hidden['id']}").status_code == 200
 
 
 @pytest.mark.usefixtures("catalog")

@@ -1,11 +1,13 @@
 """Integrazioni del catalogo: alimenti aggiunti, valori corretti e valori in dubbio.
 
-Quattro elenchi versionati, scritti e riletti a mano:
+Cinque elenchi versionati, scritti e riletti a mano:
 - data/aggiunte.csv: alimenti che CIQUAL non ha, presi da BLS o USDA con il nome italiano;
 - data/correzioni.csv: valori di CIQUAL sbagliati o mancanti, sostituiti con quelli di
   un'altra tabella, citata riga per riga;
 - data/completamenti.csv: alimenti di CIQUAL a cui mancano minerali, ciascuno con lo stesso
   alimento di un'altra tabella. Riempie solo i minerali assenti, non sostituisce mai;
+- data/ricerca.csv: alimenti di nicchia, in fondo alla ricerca o nascosti. Restano nel
+  catalogo: diari e ricette possono citarli;
 - data/in_dubbio.csv: valori poco credibili ma non corretti, di CIQUAL o degli alimenti
   aggiunti. Restano come li pubblica la fonte, con confidenza bassa: chi riempie valori in
   automatico li può scartare.
@@ -28,6 +30,7 @@ ADDITIONS_PATH = DATA_DIR / "aggiunte.csv"
 CORRECTIONS_PATH = DATA_DIR / "correzioni.csv"
 COMPLETIONS_PATH = DATA_DIR / "completamenti.csv"
 DOUBTFUL_PATH = DATA_DIR / "in_dubbio.csv"
+VISIBILITY_PATH = DATA_DIR / "ricerca.csv"
 DOUBTFUL_CONFIDENCE = 0.25
 COMPLETED_NUTRIENTS = (
     "potassium_mg",
@@ -39,6 +42,9 @@ COMPLETED_NUTRIENTS = (
 )
 """Solo minerali: energia e macro devono restare di una tabella sola per tornare tra loro, il
 sodio dipende dal sale aggiunto e le vitamine da cottura e arricchimento."""
+NORMAL = "normal"
+VISIBILITIES = ("low", "hidden")
+"""In fondo ai risultati, o fuori dalla ricerca."""
 STATES = ("raw", "cooked", "not_applicable")
 
 Tables = Mapping[str, Mapping[str, TableFood]]
@@ -55,6 +61,7 @@ class Integrations:
     corrections: tuple[dict[str, str], ...] = ()
     doubtful: tuple[dict[str, str], ...] = ()
     completions: tuple[dict[str, str], ...] = ()
+    visibility: tuple[dict[str, str], ...] = ()
 
     def codes(self, source: str) -> frozenset[str]:
         """I codici che servono di una fonte."""
@@ -79,8 +86,9 @@ def load_integrations(
     corrections: Path = CORRECTIONS_PATH,
     doubtful: Path = DOUBTFUL_PATH,
     completions: Path = COMPLETIONS_PATH,
+    visibility: Path = VISIBILITY_PATH,
 ) -> Integrations:
-    return Integrations(*map(_read, (additions, corrections, doubtful, completions)))
+    return Integrations(*map(_read, (additions, corrections, doubtful, completions, visibility)))
 
 
 def _read(path: Path) -> tuple[dict[str, str], ...]:
@@ -144,6 +152,19 @@ def amend(entries: list[dict[str, Any]], integrations: Integrations, tables: Tab
         if current is None:
             raise IntegrationError(f"alimento {row['codice']} non ha {row['nutriente']}")
         current["confidence"] = min(current["confidence"], DOUBTFUL_CONFIDENCE)
+
+
+def set_visibility(entries: list[dict[str, Any]], integrations: Integrations) -> None:
+    """Segna su ogni alimento quanto è visibile nella ricerca, sul posto."""
+    by_code = {entry["source_code"]: entry for entry in entries}
+    for entry in entries:
+        entry["search_visibility"] = NORMAL
+    for row in integrations.visibility:
+        if row["visibilita"] not in VISIBILITIES:
+            raise IntegrationError(f"{row['nome']}: visibilità sconosciuta {row['visibilita']!r}")
+        if row["codice"] not in by_code:
+            raise IntegrationError(f"alimento {row['codice']} non è nel catalogo")
+        by_code[row["codice"]]["search_visibility"] = row["visibilita"]
 
 
 def _nutrients(by_code: dict[str, dict[str, Any]], row: dict[str, str]) -> dict[str, Any]:
