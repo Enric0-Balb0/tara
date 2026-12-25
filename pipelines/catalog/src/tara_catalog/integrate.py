@@ -1,9 +1,11 @@
 """Integrazioni del catalogo: alimenti aggiunti, valori corretti e valori in dubbio.
 
-Tre elenchi versionati, scritti e riletti a mano:
+Quattro elenchi versionati, scritti e riletti a mano:
 - data/aggiunte.csv: alimenti che CIQUAL non ha, presi da BLS o USDA con il nome italiano;
 - data/correzioni.csv: valori di CIQUAL sbagliati o mancanti, sostituiti con quelli di
   un'altra tabella, citata riga per riga;
+- data/completamenti.csv: alimenti di CIQUAL a cui mancano minerali, ciascuno con lo stesso
+  alimento di un'altra tabella. Riempie solo i minerali assenti, non sostituisce mai;
 - data/in_dubbio.csv: valori smentiti da due tabelle ma non corretti. Restano come li
   pubblica CIQUAL, con confidenza bassa: chi riempie valori in automatico li può scartare.
 
@@ -23,8 +25,19 @@ from tara_catalog.tables import TableFood, TableValue
 
 ADDITIONS_PATH = DATA_DIR / "aggiunte.csv"
 CORRECTIONS_PATH = DATA_DIR / "correzioni.csv"
+COMPLETIONS_PATH = DATA_DIR / "completamenti.csv"
 DOUBTFUL_PATH = DATA_DIR / "in_dubbio.csv"
 DOUBTFUL_CONFIDENCE = 0.25
+COMPLETED_NUTRIENTS = (
+    "potassium_mg",
+    "magnesium_mg",
+    "phosphorus_mg",
+    "calcium_mg",
+    "zinc_mg",
+    "iron_mg",
+)
+"""Solo minerali: energia e macro devono restare di una tabella sola per tornare tra loro, il
+sodio dipende dal sale aggiunto e le vitamine da cottura e arricchimento."""
 STATES = ("raw", "cooked", "not_applicable")
 
 Tables = Mapping[str, Mapping[str, TableFood]]
@@ -40,25 +53,33 @@ class Integrations:
     additions: tuple[dict[str, str], ...] = ()
     corrections: tuple[dict[str, str], ...] = ()
     doubtful: tuple[dict[str, str], ...] = ()
+    completions: tuple[dict[str, str], ...] = ()
 
     def codes(self, source: str) -> frozenset[str]:
         """I codici che servono di una fonte."""
         return frozenset(
             [row["codice"] for row in self.additions if row["fonte"] == source]
-            + [row["codice_fonte"] for row in self.corrections if row["fonte"] == source]
+            + [
+                row["codice_fonte"]
+                for row in (*self.corrections, *self.completions)
+                if row["fonte"] == source
+            ]
         )
 
     @property
     def sources(self) -> frozenset[str]:
-        return frozenset(row["fonte"] for row in (*self.additions, *self.corrections))
+        return frozenset(
+            row["fonte"] for row in (*self.additions, *self.corrections, *self.completions)
+        )
 
 
 def load_integrations(
     additions: Path = ADDITIONS_PATH,
     corrections: Path = CORRECTIONS_PATH,
     doubtful: Path = DOUBTFUL_PATH,
+    completions: Path = COMPLETIONS_PATH,
 ) -> Integrations:
-    return Integrations(_read(additions), _read(corrections), _read(doubtful))
+    return Integrations(*map(_read, (additions, corrections, doubtful, completions)))
 
 
 def _read(path: Path) -> tuple[dict[str, str], ...]:
@@ -94,7 +115,7 @@ def added_entries(integrations: Integrations, tables: Tables) -> list[dict[str, 
 
 
 def amend(entries: list[dict[str, Any]], integrations: Integrations, tables: Tables) -> None:
-    """Applica correzioni e dubbi agli alimenti di CIQUAL, sul posto."""
+    """Applica correzioni, completamenti e dubbi agli alimenti di CIQUAL, sul posto."""
     by_code = {entry["source_code"]: entry for entry in entries}
     for row in integrations.corrections:
         food = _food(tables, row["fonte"], row["codice_fonte"])
@@ -103,6 +124,19 @@ def amend(entries: list[dict[str, Any]], integrations: Integrations, tables: Tab
             raise IntegrationError(f"{food.source} {food.code} non ha {row['nutriente']}")
         nutrients = _nutrients(by_code, row)
         nutrients[row["nutriente"]] = _value(value)
+    for row in integrations.completions:
+        food = _food(tables, row["fonte"], row["codice_fonte"])
+        nutrients = _nutrients(by_code, row)
+        missing = {
+            code: _value(food.nutrients[code])
+            for code in COMPLETED_NUTRIENTS
+            if code not in nutrients and code in food.nutrients
+        }
+        if not missing:
+            raise IntegrationError(
+                f"CIQUAL {row['codice']} non riceve niente da {food.source} {food.code}"
+            )
+        nutrients.update(missing)
     for row in integrations.doubtful:
         current = _nutrients(by_code, row).get(row["nutriente"])
         if current is None:

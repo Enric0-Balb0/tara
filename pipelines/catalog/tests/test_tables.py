@@ -192,3 +192,5 @@ def test_the_lists_only_cite_mapped_nutrients_and_catalog_sources() -> None:
     assert integrations.sources <= {"bls", "usda"}
     keys = [(row["codice"], row["nutriente"]) for row in rows]
     assert len(keys) == len(set(keys))
+    completed = [row["codice"] for row in integrations.completions]
+    assert len(completed) == len(set(completed))

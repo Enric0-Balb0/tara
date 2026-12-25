@@ -5,7 +5,7 @@
 Unisce lo snapshot (nomi originali e nutrienti), le traduzioni del modello configurato in
 TARA_AI_MODEL, ripassate dai controlli correnti, e le revisioni di data/revisioni.csv, che
 prevalgono. Applica poi le integrazioni da altre tabelle (`tara_catalog.integrate`):
-alimenti aggiunti, valori corretti, valori in dubbio. Scrive
+alimenti aggiunti, valori corretti, minerali completati, valori in dubbio. Scrive
 data/build/ciqual-2025/catalogo.jsonl, un alimento per riga: è il contratto con il
 caricatore del catalogo in services/api.
 """
@@ -55,6 +55,7 @@ class ExportSummary(TypedDict):
     untranslated: int
     added: int
     corrected: int
+    completed: int
     doubtful: int
 
 
@@ -133,6 +134,7 @@ def export_catalog(
         "untranslated": 0,
         "added": len(integrations.additions),
         "corrected": len(integrations.corrections),
+        "completed": len(integrations.completions),
         "doubtful": len(integrations.doubtful),
     }
     entries: list[dict[str, Any]] = []
@@ -183,8 +185,9 @@ def format_summary(summary: ExportSummary) -> str:
         f"alimenti nel catalogo: {summary['foods']} "
         f"(rivisti a mano {summary['reviewed']}, con segnalazioni aperte {summary['flagged']}), "
         f"senza traduzione: {summary['untranslated']}\n"
-        f"da altre tabelle: alimenti aggiunti {summary['added']}, valori corretti o completati "
-        f"{summary['corrected']}, valori in dubbio {summary['doubtful']}"
+        f"da altre tabelle: alimenti aggiunti {summary['added']}, valori corretti "
+        f"{summary['corrected']}, alimenti completati {summary['completed']}, "
+        f"valori in dubbio {summary['doubtful']}"
     )
 
 

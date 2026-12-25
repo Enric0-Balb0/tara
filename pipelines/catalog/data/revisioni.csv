@@ -14,7 +14,7 @@ codice,nome,stato,cottura,alias,note
 7099,"Pane di campagna, confezionato",not_applicable,,,"nome distinto (approvato da Enrico, 30/10/2026)"
 7111,Pane in cassetta integrale,not_applicable,,pan bauletto integrale|pancarrè integrale|pan carré integrale,"ricerca degli alimenti della dieta, gate F0 (14/11/2026)"
 7200,Pane in cassetta bianco,not_applicable,,pan bauletto|pancarrè|pan carré,"ricerca degli alimenti della dieta, gate F0 (14/11/2026)"
-9100,Riso bianco,raw,,riso bianco crudo|riso,"ricerca degli alimenti della dieta, gate F0 (14/11/2026)"
+9100,Riso bianco,raw,,riso bianco crudo|riso|riso arborio|riso carnaroli|riso per risotti,"ricerca degli alimenti della dieta, gate F0 (14/11/2026)"
 9520,Farina di riso,raw,,,"ricerca degli alimenti della dieta, gate F0 (14/11/2026)"
 9810,"Pasta di semola, secca",raw,,pasta di semola|pasta secca|pasta|spaghetti|penne|fusilli|rigatoni,"ricerca degli alimenti della dieta, gate F0 (14/11/2026)"
 9811,"Pasta di semola, secca",cooked,lessato,pasta di semola|pasta secca|pasta|spaghetti|penne|fusilli|rigatoni,"ricerca degli alimenti della dieta, gate F0 (14/11/2026)"
@@ -87,3 +87,16 @@ codice,nome,stato,cottura,alias,note
 36304,Scaloppina di tacchino,raw,,fesa di tacchino|petto di tacchino,"ricerca degli alimenti della dieta, gate F0 (14/11/2026)"
 36306,Scaloppina di tacchino,cooked,alla griglia o in padella,fesa di tacchino cotta|petto di tacchino,"ricerca degli alimenti della dieta, gate F0 (14/11/2026)"
 36308,Scaloppina di tacchino,cooked,al forno,fesa di tacchino arrosto|petto di tacchino,"ricerca degli alimenti della dieta, gate F0 (14/11/2026)"
+26082,Pesce spada,raw,,pesce spada crudo,sinonimi di uso comune (25/12/2026)
+26093,Pesce spada,cooked,al forno,pesce spada cotto|pesce spada al forno,sinonimi di uso comune (25/12/2026)
+20501,Fagioli bianchi secchi,raw,,cannellini secchi|fagioli cannellini secchi,sinonimi di uso comune (25/12/2026)
+20502,Fagioli bianchi,cooked,lessato,fagioli bianchi lessati|cannellini lessati|fagioli cannellini cotti,sinonimi di uso comune (25/12/2026)
+20511,"Fagioli bianchi in scatola, sgocciolati",not_applicable,,fagioli bianchi in scatola|cannellini in scatola|fagioli cannellini in scatola,sinonimi di uso comune (25/12/2026)
+20058,Cavolini di Bruxelles,raw,,cavoletti di Bruxelles,sinonimi di uso comune (25/12/2026)
+20309,Cavolini di Bruxelles,cooked,lessato,cavolini di Bruxelles lessati|cavoletti di Bruxelles lessati,sinonimi di uso comune (25/12/2026)
+20206,"Cavolini di Bruxelles, surgelati",not_applicable,,cavolini di Bruxelles surgelati|cavoletti di Bruxelles surgelati,sinonimi di uso comune (25/12/2026)
+20077,"Cavolini di Bruxelles in scatola, sgocciolati",not_applicable,,cavolini di Bruxelles in scatola|cavoletti di Bruxelles in scatola,sinonimi di uso comune (25/12/2026)
+15027,Noci macadamia,not_applicable,,noci di macadamia,sinonimi di uso comune (25/12/2026)
+7351,Cracker al frumento,not_applicable,,crackers|crackers salati,sinonimi di uso comune (25/12/2026)
+7349,Cracker integrale,not_applicable,,crackers integrali,sinonimi di uso comune (25/12/2026)
+11114,Sugo alla bolognese,not_applicable,,sugo di carne|ragù|ragù di carne|ragù alla bolognese,sinonimi di uso comune (25/12/2026)

@@ -128,6 +128,7 @@ def test_foods_without_translation_are_left_out_and_counted(files: dict[str, Pat
         "untranslated": 1,
         "added": 0,
         "corrected": 0,
+        "completed": 0,
         "doubtful": 0,
     }
 

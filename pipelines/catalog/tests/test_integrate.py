@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
@@ -68,6 +69,31 @@ def test_a_doubtful_value_stays_but_loses_confidence() -> None:
     }
 
 
+def completion(**fields: str) -> dict[str, str]:
+    return {"codice": "22002", "fonte": "bls", "codice_fonte": "E112100", "note": "", **fields}
+
+
+def test_a_completion_fills_only_the_missing_minerals() -> None:
+    donor = {
+        "iron_mg": TableValue(Decimal("5.5"), 0.7),
+        "zinc_mg": TableValue(Decimal("3.8"), 0.55),
+        "vit_c_mg": TableValue(Decimal(1), 0.7),
+        "protein_g": TableValue(Decimal(16), 0.7),
+    }
+    tables = {"bls": {YOLK.code: replace(YOLK, nutrients=donor)}}
+    catalog = entries()
+    amend(catalog, Integrations(completions=(completion(),)), tables)
+    assert catalog[0]["nutrients"] == {
+        **entries()[0]["nutrients"],
+        "zinc_mg": {"amount": "3.8", "provenance": "reference", "confidence": 0.55},
+    }
+
+
+def test_a_completion_that_adds_nothing_is_refused() -> None:
+    with pytest.raises(IntegrationError, match="22002 non riceve"):
+        amend(entries(), Integrations(completions=(completion(),)), TABLES)
+
+
 def test_an_added_food_has_the_reviewed_name_and_the_original_one() -> None:
     [entry] = added_entries(Integrations(additions=(addition(),)), TABLES)
     assert entry == {
@@ -116,3 +142,6 @@ def test_codes_lists_what_each_source_must_provide() -> None:
     integrations = Integrations((addition(codice="A"),), (correction(),))
     assert integrations.codes("bls") == {"A", "E112100"}
     assert integrations.codes("usda") == frozenset()
+    completed = Integrations(completions=(completion(fonte="usda", codice_fonte="9"),))
+    assert completed.codes("usda") == {"9"}
+    assert completed.sources == {"usda"}
