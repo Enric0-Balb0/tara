@@ -59,6 +59,12 @@ describe('searchKinds', () => {
     expect(names('  ')).toEqual([]);
   });
 
+  it('non risponde a un disturbo o a un effetto: sarebbe un consiglio', () => {
+    for (const query of ['cistite', 'sonno', 'occhi', 'ansia', 'dolore', 'colesterolo']) {
+      expect(names(query), query).toEqual([]);
+    }
+  });
+
   it('trova il tipo dal codice', () => {
     expect(kindOf('creatine')?.name).toBe('Creatina');
     expect(kindOf(null)).toBeUndefined();
