@@ -183,6 +183,13 @@ name: Consenso ai dati di salute
       id: campo-elimina
     timeout: 10000
 - takeScreenshot: screenshots/elimina-account
+# Il campo prende il fuoco: se l'emulatore mostra la tastiera, copre il pulsante.
+- runFlow:
+    when:
+      notVisible:
+        id: elimina-per-sempre
+    commands:
+      - hideKeyboard
 - assertVisible:
     id: elimina-per-sempre
 - scrollUntilVisible:
