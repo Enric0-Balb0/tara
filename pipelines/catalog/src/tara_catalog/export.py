@@ -4,8 +4,10 @@
 
 Unisce lo snapshot (nomi originali e nutrienti), le traduzioni del modello configurato in
 TARA_AI_MODEL, ripassate dai controlli correnti, e le revisioni di data/revisioni.csv, che
-prevalgono. Scrive data/build/ciqual-2025/catalogo.jsonl, un alimento per riga: è il
-contratto con il caricatore del catalogo in services/api.
+prevalgono. Applica poi le integrazioni da altre tabelle (`tara_catalog.integrate`):
+alimenti aggiunti, valori corretti, valori in dubbio. Scrive
+data/build/ciqual-2025/catalogo.jsonl, un alimento per riga: è il contratto con il
+caricatore del catalogo in services/api.
 """
 
 from __future__ import annotations
@@ -18,7 +20,16 @@ from pathlib import Path
 from typing import Any, TypedDict
 
 from tara_catalog import ai
+from tara_catalog.build import load_table
 from tara_catalog.glossary import load_glossary
+from tara_catalog.integrate import (
+    IntegrationError,
+    Integrations,
+    Tables,
+    added_entries,
+    amend,
+    load_integrations,
+)
 from tara_catalog.review import REVIEWED_PATH, ReviewedTranslation, load_reviewed
 from tara_catalog.translate import SNAPSHOT, TRANSLATIONS, current_records
 from tara_catalog.translation import (
@@ -42,6 +53,9 @@ class ExportSummary(TypedDict):
     reviewed: int
     flagged: int
     untranslated: int
+    added: int
+    corrected: int
+    doubtful: int
 
 
 def catalog_entry(
@@ -99,16 +113,28 @@ def export_catalog(
     snapshot: Path = SNAPSHOT,
     translations: Path = TRANSLATIONS,
     reviewed_path: Path = REVIEWED_PATH,
+    integrations: Integrations | None = None,
+    tables: Tables | None = None,
 ) -> ExportSummary:
     """Gli alimenti senza traduzione restano fuori: `food.name` richiede il nome italiano.
 
     Se due alimenti si presenterebbero uguali nell'app non scrive niente e solleva
     `DuplicateNamesError`: il database li rifiuterebbe comunque.
     """
+    integrations = integrations or Integrations()
+    tables = tables or {}
     glossary = load_glossary()
     reviewed = load_reviewed(reviewed_path)
     by_code = {record["source_code"]: record for record in current_records(model_id, translations)}
-    summary: ExportSummary = {"foods": 0, "reviewed": 0, "flagged": 0, "untranslated": 0}
+    summary: ExportSummary = {
+        "foods": 0,
+        "reviewed": 0,
+        "flagged": 0,
+        "untranslated": 0,
+        "added": len(integrations.additions),
+        "corrected": len(integrations.corrections),
+        "doubtful": len(integrations.doubtful),
+    }
     entries: list[dict[str, Any]] = []
     for line in snapshot.read_text(encoding="utf-8").splitlines():
         food = json.loads(line)
@@ -123,6 +149,9 @@ def export_catalog(
         summary["reviewed"] += review is not None
         summary["flagged"] += review is None and bool(translation["issues"])
         entries.append(catalog_entry(food, translation, review))
+    amend(entries, integrations, tables)
+    entries += added_entries(integrations, tables)
+    summary["foods"] += len(integrations.additions)
     _refuse_duplicates(entries)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8", newline="\n") as f:
@@ -153,7 +182,9 @@ def format_summary(summary: ExportSummary) -> str:
     return (
         f"alimenti nel catalogo: {summary['foods']} "
         f"(rivisti a mano {summary['reviewed']}, con segnalazioni aperte {summary['flagged']}), "
-        f"senza traduzione: {summary['untranslated']}"
+        f"senza traduzione: {summary['untranslated']}\n"
+        f"da altre tabelle: alimenti aggiunti {summary['added']}, valori corretti o completati "
+        f"{summary['corrected']}, valori in dubbio {summary['doubtful']}"
     )
 
 
@@ -165,8 +196,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     try:
-        summary = export_catalog(ai.load_settings().model, CATALOG)
-    except DuplicateNamesError as error:
+        integrations = load_integrations()
+        summary = export_catalog(
+            ai.load_settings().model,
+            CATALOG,
+            integrations=integrations,
+            tables={source: load_table(source) for source in integrations.sources},
+        )
+    except (DuplicateNamesError, IntegrationError) as error:
         raise SystemExit(f"catalogo non scritto: {error}") from error
     print(format_summary(summary))
     print(f"catalogo in {CATALOG}")

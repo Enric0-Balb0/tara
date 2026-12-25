@@ -1,0 +1,45 @@
+codice,nutriente,fonte,codice_fonte,motivo
+22002,potassium_mg,bls,E112100,valori di CIQUAL smentiti da BLS e tabella svizzera
+22002,calcium_mg,bls,E112100,valori di CIQUAL smentiti da BLS e tabella svizzera
+22002,magnesium_mg,bls,E112100,valori di CIQUAL smentiti da BLS e tabella svizzera
+22002,phosphorus_mg,bls,E112100,valori di CIQUAL smentiti da BLS e tabella svizzera
+22002,iron_mg,bls,E112100,valori di CIQUAL smentiti da BLS e tabella svizzera
+22002,zinc_mg,bls,E112100,valori di CIQUAL smentiti da BLS e tabella svizzera
+22002,sodium_mg,bls,E112100,valori di CIQUAL smentiti da BLS e tabella svizzera
+22002,salt_g,bls,E112100,valori di CIQUAL smentiti da BLS e tabella svizzera
+22002,vit_d_ug,bls,E112100,valori di CIQUAL smentiti da BLS e tabella svizzera
+22009,potassium_mg,bls,E112132,"stessa analisi del tuorlo crudo, stesso errore"
+22009,calcium_mg,bls,E112132,"stessa analisi del tuorlo crudo, stesso errore"
+22009,magnesium_mg,bls,E112132,"stessa analisi del tuorlo crudo, stesso errore"
+22009,phosphorus_mg,bls,E112132,"stessa analisi del tuorlo crudo, stesso errore"
+22009,iron_mg,bls,E112132,"stessa analisi del tuorlo crudo, stesso errore"
+22009,zinc_mg,bls,E112132,"stessa analisi del tuorlo crudo, stesso errore"
+22009,sodium_mg,bls,E112132,"stessa analisi del tuorlo crudo, stesso errore"
+22009,salt_g,bls,E112132,"stessa analisi del tuorlo crudo, stesso errore"
+22009,vit_d_ug,bls,E112132,"stessa analisi del tuorlo crudo, stesso errore"
+20350,potassium_mg,bls,G312132,valori di CIQUAL smentiti da BLS e tabella svizzera
+20350,vit_c_mg,bls,G312132,valori di CIQUAL smentiti da BLS e tabella svizzera
+6523,potassium_mg,bls,U342182,assente in CIQUAL; alimento della dieta
+6523,calcium_mg,bls,U342182,assente in CIQUAL; alimento della dieta
+6523,magnesium_mg,bls,U342182,assente in CIQUAL; alimento della dieta
+6523,phosphorus_mg,bls,U342182,assente in CIQUAL; alimento della dieta
+6523,sodium_mg,bls,U342182,assente in CIQUAL; alimento della dieta
+6523,salt_g,bls,U342182,assente in CIQUAL; alimento della dieta
+6524,potassium_mg,bls,U482162,assente in CIQUAL; alimento della dieta
+6524,calcium_mg,bls,U482162,assente in CIQUAL; alimento della dieta
+6524,magnesium_mg,bls,U482162,assente in CIQUAL; alimento della dieta
+6524,phosphorus_mg,bls,U482162,assente in CIQUAL; alimento della dieta
+6524,sodium_mg,bls,U482162,assente in CIQUAL; alimento della dieta
+6524,salt_g,bls,U482162,assente in CIQUAL; alimento della dieta
+19060,potassium_mg,bls,M1A5200,assente in CIQUAL; alimento della dieta
+19060,magnesium_mg,bls,M1A5200,assente in CIQUAL; alimento della dieta
+19060,phosphorus_mg,bls,M1A5200,assente in CIQUAL; alimento della dieta
+19060,iron_mg,bls,M1A5200,assente in CIQUAL; alimento della dieta
+19060,zinc_mg,bls,M1A5200,assente in CIQUAL; alimento della dieta
+20832,calcium_mg,bls,K420132,assente in CIQUAL; alimento della dieta
+20832,magnesium_mg,bls,K420132,assente in CIQUAL; alimento della dieta
+20832,phosphorus_mg,bls,K420132,assente in CIQUAL; alimento della dieta
+20832,iron_mg,bls,K420132,assente in CIQUAL; alimento della dieta
+20832,zinc_mg,bls,K420132,assente in CIQUAL; alimento della dieta
+20832,sodium_mg,bls,K420132,assente in CIQUAL; alimento della dieta
+20832,salt_g,bls,K420132,assente in CIQUAL; alimento della dieta

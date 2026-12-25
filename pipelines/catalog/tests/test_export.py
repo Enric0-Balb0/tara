@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,8 @@ import pytest
 
 from tara_catalog import export
 from tara_catalog.export import DuplicateNamesError, export_catalog
+from tara_catalog.integrate import Integrations
+from tara_catalog.tables import TableFood, TableValue
 from tara_catalog.translation import PROMPT_VERSION
 
 MODEL = "test:fake"
@@ -118,7 +121,61 @@ def test_foods_without_translation_are_left_out_and_counted(files: dict[str, Pat
     summary, catalog = run(files)
 
     assert "11017" not in catalog
-    assert summary == {"foods": 2, "reviewed": 0, "flagged": 0, "untranslated": 1}
+    assert summary == {
+        "foods": 2,
+        "reviewed": 0,
+        "flagged": 0,
+        "untranslated": 1,
+        "added": 0,
+        "corrected": 0,
+        "doubtful": 0,
+    }
+
+
+def test_foods_and_values_from_other_tables_enter_the_catalog(files: dict[str, Path]) -> None:
+    protein = {"protein_g": TableValue(Decimal("10.35"), 0.85)}
+    skyr = TableFood("bls", "M710100", "Skyr", "en", protein)
+    row = {"fonte": "bls", "codice": "M710100", "nome": "Skyr", "stato": "not_applicable"}
+    summary = export_catalog(
+        MODEL,
+        files["out"],
+        snapshot=files["snapshot"],
+        translations=files["translations"],
+        reviewed_path=files["reviewed"],
+        integrations=Integrations(
+            additions=({**row, "cottura": "", "alias": "", "note": ""},),
+            corrections=(
+                {
+                    "codice": "22001",
+                    "nutriente": "protein_g",
+                    "fonte": "bls",
+                    "codice_fonte": "M710100",
+                },
+            ),
+        ),
+        tables={"bls": {"M710100": skyr}},
+    )
+
+    lines = files["out"].read_text(encoding="utf-8").splitlines()
+    catalog = {entry["source_code"]: entry for entry in map(json.loads, lines)}
+    assert (summary["foods"], summary["added"], summary["corrected"]) == (3, 1, 1)
+    assert catalog["M710100"]["source"] == "bls"
+    assert catalog["22001"]["nutrients"]["protein_g"]["amount"] == "10.35"
+
+
+def test_an_added_food_cannot_look_like_an_existing_one(files: dict[str, Path]) -> None:
+    egg = TableFood("bls", "E113100", "Egg white", "en", {})
+    row = {"fonte": "bls", "codice": "E113100", "nome": "Albume d'uovo", "stato": "raw"}
+    with pytest.raises(DuplicateNamesError, match="22001, E113100"):
+        export_catalog(
+            MODEL,
+            files["out"],
+            snapshot=files["snapshot"],
+            translations=files["translations"],
+            reviewed_path=files["reviewed"],
+            integrations=Integrations(({**row, "cottura": "", "alias": "", "note": ""},)),
+            tables={"bls": {"E113100": egg}},
+        )
 
 
 def test_manual_review_wins_over_the_model(files: dict[str, Path]) -> None:
@@ -203,11 +260,12 @@ def test_cli_exports_with_the_configured_model(
     files: dict[str, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("TARA_AI_MODEL", MODEL)
+    monkeypatch.setattr(export, "load_table", lambda source: {})
     monkeypatch.setattr(export, "CATALOG", files["out"])
     monkeypatch.setattr(
         export,
         "export_catalog",
-        lambda model_id, out: export_catalog(
+        lambda model_id, out, **_: export_catalog(
             model_id,
             out,
             snapshot=files["snapshot"],
@@ -234,10 +292,11 @@ def test_cli_explains_why_it_stops_on_foods_that_look_the_same(
         ],
     )
     monkeypatch.setenv("TARA_AI_MODEL", MODEL)
+    monkeypatch.setattr(export, "load_table", lambda source: {})
     monkeypatch.setattr(
         export,
         "export_catalog",
-        lambda model_id, out: export_catalog(
+        lambda model_id, out, **_: export_catalog(
             model_id,
             out,
             snapshot=files["snapshot"],

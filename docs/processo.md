@@ -155,6 +155,14 @@ uv run alembic upgrade head
 uv run python -m tara_api.catalog_load ../../pipelines/catalog/data/build/ciqual-2025/catalogo.jsonl
 ```
 
+**Catalogo con alimenti di altre fonti.** `data/aggiunte.csv`, `data/correzioni.csv` e `data/in_dubbio.csv` (in `pipelines/catalog`) dicono che cosa arriva da BLS e USDA. Prima di caricare in produzione un catalogo con alimenti del BLS, in quest'ordine:
+
+1. la migrazione del server che ammette la fonte `bls` è applicata (la fa il CD);
+2. **ogni telefono ha un'app con lo schema 20 o successivo.** Un'app più vecchia rifiuta l'intero download: il catalogo che ha resta utilizzabile, ma non si aggiorna più;
+3. `catalog_load`, come sopra.
+
+Il confronto del 25/12/2026 (`tara_catalog.crosscheck`) ha trovato 52 valori smentiti da entrambe le tabelle su 236 alimenti presenti in tutte e tre. Il tuorlo d'uovo e i broccoli lessati sono stati corretti, 20 valori sono in dubbio; gli altri 23 sono abbinamenti sbagliati o differenze plausibili, riletti a mano e lasciati come sono.
+
 Nel pannello di Supabase la Data API resta spenta: l'app parla solo con FastAPI.
 
 **App (in parte attiva).** Il progetto è collegato a EAS come `@enricobalbo/tara` (`extra.eas.projectId` in `app.json`) e le build passano da EAS Build con i profili di `apps/mobile/eas.json`:

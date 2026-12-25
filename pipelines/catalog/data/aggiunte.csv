@@ -1,0 +1,17 @@
+fonte,codice,nome,stato,cottura,alias,note
+bls,M710100,Skyr,not_applicable,,skyr naturale|skyr bianco|yogurt skyr,assente in CIQUAL (25/12/2026)
+bls,M711100,Fiocchi di latte magri,not_applicable,,fiocchi di latte light|cottage cheese magro|cottage cheese light,assente in CIQUAL (25/12/2026)
+bls,M711300,Fiocchi di latte,not_applicable,,cottage cheese|formaggio fresco in fiocchi,assente in CIQUAL (25/12/2026)
+bls,M713100,Quark magro,not_applicable,,quark 0%|quark proteico,"CIQUAL ha il fromage blanc, con meno proteine (25/12/2026)"
+bls,M0A1000,Mozzarella light,not_applicable,,mozzarella magra|mozzarella a ridotto contenuto di grassi,assente in CIQUAL (25/12/2026)
+bls,M114100,Latte scremato senza lattosio,not_applicable,,latte senza lattosio scremato|latte delattosato scremato,assente in CIQUAL (25/12/2026)
+bls,H212800,Crema di mandorle 100%,not_applicable,,burro di mandorle|crema di mandorle|pasta di mandorle pura,assente in CIQUAL (25/12/2026)
+bls,H130800,Crema di nocciole 100%,not_applicable,,burro di nocciole|pasta di nocciole pura,assente in CIQUAL (25/12/2026)
+bls,F960800,Crema di anacardi 100%,not_applicable,,burro di anacardi|crema di anacardi,assente in CIQUAL (25/12/2026)
+bls,G750100,Edamame,raw,,edamame crudi|fagioli di soia verdi|soia edamame,assente in CIQUAL (25/12/2026)
+bls,C233000,Farina d'avena,raw,,farina di avena|avena in polvere,assente in CIQUAL (25/12/2026)
+bls,H731400,Farina di lupini,raw,,farina di lupino,assente in CIQUAL (25/12/2026)
+bls,H765000,Soia texturizzata secca,raw,,proteine di soia testurizzate secche|granulare di soia|soia disidratata|bocconcini di soia,CIQUAL ha solo la reidratata (25/12/2026)
+bls,B881100,Pane proteico,not_applicable,,pane iperproteico|pane low carb,assente in CIQUAL (25/12/2026)
+bls,S115100,Destrosio,not_applicable,,glucosio|destrosio in polvere,assente in CIQUAL (25/12/2026)
+usda,173180,Proteine del siero del latte in polvere,not_applicable,,whey|proteine whey|proteine in polvere|siero proteine,valori molto variabili tra marche: preferire l'etichetta (25/12/2026)
