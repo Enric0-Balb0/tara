@@ -81,7 +81,7 @@ export default function ConsentScreen() {
           I tuoi dati
         </TaraText>
         <TaraText>
-          Tara conserva il tuo diario, il peso, l’acqua, i tuoi obiettivi e i dati che scegli di fornire: sesso, età, altezza e allenamenti.
+          Tara conserva il tuo diario, il peso, l’acqua, gli integratori, i tuoi obiettivi e i dati che scegli di fornire: sesso, età, altezza e allenamenti.
         </TaraText>
         <TaraText>Sono dati relativi alla tua salute, usati solo per il funzionamento dell’app.</TaraText>
         <TaraText>

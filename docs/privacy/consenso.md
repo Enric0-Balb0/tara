@@ -1,6 +1,6 @@
 # Testo del consenso
 
-Versione dell'informativa: 2026-12-22 (`CURRENT_POLICY_VERSION` in `apps/mobile/src/domain/consent.ts`).
+Versione dell'informativa: 2026-12-25 (`CURRENT_POLICY_VERSION` in `apps/mobile/src/domain/consent.ts`).
 
 ## Quando compare
 
@@ -19,7 +19,7 @@ Limiti noti con più telefoni:
 
 Testo:
 
-> Tara conserva il tuo diario, il peso, l'acqua, i tuoi obiettivi e i dati che scegli di fornire: sesso, età, altezza e allenamenti.
+> Tara conserva il tuo diario, il peso, l'acqua, gli integratori, i tuoi obiettivi e i dati che scegli di fornire: sesso, età, altezza e allenamenti.
 >
 > Sono dati relativi alla tua salute, usati solo per il funzionamento dell'app.
 >
@@ -39,6 +39,10 @@ Due caselle, entrambe obbligatorie e mai già selezionate:
 ## Dopo il consenso: obiettivo e misure
 
 Al primo accesso, dopo il consenso, Tara chiede obiettivo, sesso, età, altezza, peso, allenamenti a settimana e pasti al giorno per proporre i target (RF-160). Il nome è facoltativo. Sono dati di salute coperti da questo stesso consenso, perché servono alla stessa finalità: far funzionare l'app. Non sono obbligatori: "Salta" apre l'app senza darli, e si registra solo la data in cui si è saltato. Dal 20/12/2026 sono nell'informativa, quindi il consenso si chiede di nuovo a tutti.
+
+## Integratori
+
+Dal 25/12/2026 l'informativa comprende gli integratori (RF-80, RF-81, RF-82): sono dati di salute con la stessa finalità, far funzionare l'app, quindi non c'è un consenso separato, ma la versione è nuova e il consenso si chiede una volta a tutti. Un telefono non aggiornato non conosce la versione nuova e continua a chiedere la sua: i telefoni della stessa persona vanno aggiornati insieme.
 
 ## Schermata "Scarica o elimina i tuoi dati"
 

@@ -1,10 +1,10 @@
-Versione: 2026-12-22
+Versione: 2026-12-25
 
 > Bozza scritta per un'app personale, non un parere legale: va riletta da un professionista prima di aprire Tara a persone diverse dallo sviluppatore o di pubblicarla sugli store.
 
 # Informativa sul trattamento dei dati personali di Tara
 
-Tara è un'app per tenere il diario alimentare, il peso, l'acqua e gli obiettivi di chi si allena. Questa informativa spiega quali dati tratta, perché, dove li tiene, per quanto tempo e quali diritti hai (artt. 13 e 14 del Regolamento UE 2016/679, "GDPR").
+Tara è un'app per tenere il diario alimentare, il peso, l'acqua, gli integratori e gli obiettivi di chi si allena. Questa informativa spiega quali dati tratta, perché, dove li tiene, per quanto tempo e quali diritti hai (artt. 13 e 14 del Regolamento UE 2016/679, "GDPR").
 
 ## 1. Titolare del trattamento
 
@@ -19,6 +19,7 @@ Per qualsiasi domanda sui tuoi dati, o per esercitare i tuoi diritti, scrivi al 
 - il diario alimentare, con alimenti, quantità, date e pasti;
 - il peso e il suo andamento, comprese le proteine per chilo;
 - l'acqua bevuta;
+- gli integratori che scegli di inserire: nome, marca, dose, quando e per quanto tempo li prendi, la nota, i valori dell'etichetta e, giorno per giorno, se li hai presi. La nota è libera: non serve scriverci malattie o farmaci;
 - l'obiettivo (Cut, Mantenimento o Bulk) e le misure che scegli di dare: sesso usato per il calcolo, anno di nascita (ricavato dall'età che scrivi), altezza e allenamenti a settimana;
 - i tipi di giornata (per esempio Allenamento e Riposo), i target di calorie e macronutrienti e il piano alimentare;
 - le ricette, i pasti salvati, gli alimenti personali e i preferiti, che possono rivelare abitudini o scelte alimentari legate alla salute o alle convinzioni;
@@ -38,7 +39,7 @@ Tara **non** usa i tuoi dati per pubblicità o marketing, non li vende e non pre
 
 ## 3. Perché li trattiamo (finalità)
 
-- Far funzionare l'app: registrare quello che mangi e bevi, il peso e gli obiettivi, e mostrarti totali, andamenti e progressi.
+- Far funzionare l'app: registrare quello che mangi e bevi, gli integratori, il peso e gli obiettivi, e mostrarti totali, andamenti e progressi.
 - Proporti calorie e macronutrienti da cui partire, a partire dall'obiettivo e dalle misure. Il calcolo usa una formula pubblica (Mifflin-St Jeor) e si fa sul telefono: per farlo non inviamo dati a nessuno. È una stima, non una prescrizione, e vale solo se la confermi. Le domande si possono saltare, e dal Profilo si possono rifare.
 - Gestire l'accesso al tuo account, con un codice via email.
 - Proteggere il servizio e correggere i malfunzionamenti, senza leggere il contenuto dei tuoi dati di salute.
