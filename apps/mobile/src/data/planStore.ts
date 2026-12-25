@@ -5,15 +5,15 @@
  * l'utente (`planFoodsStore`): queste letture non lo guardano, lo fa chi le mostra.
  */
 
-import type { BaseUnit, FoodState } from '@/domain/food';
-import { type NutrientSnapshot, snapshotFrom } from '@/domain/diary';
-import { newId } from '@/domain/ids';
-import { type Amount, type Pieces, piecesOf } from '@/domain/pieces';
+import type { BaseUnit, FoodState } from "@/domain/food";
+import { type NutrientSnapshot, snapshotFrom } from "@/domain/diary";
+import { newId } from "@/domain/ids";
+import { type Amount, type Pieces, piecesOf } from "@/domain/pieces";
 
-import { addEntry, type DiaryEntry, type EntryFood } from './diaryStore';
-import { keepPlanFoods } from './planFoodsStore';
-import type { SqlDatabase } from './sql';
-import { stampAbove } from './syncApply';
+import { addEntry, type DiaryEntry, type EntryFood } from "./diaryStore";
+import { keepPlanFoods } from "./planFoodsStore";
+import type { SqlDatabase } from "./sql";
+import { stampAbove } from "./syncApply";
 
 export interface PlanItem {
   id: string;
@@ -84,7 +84,7 @@ export async function addPlanItem(
     input.mealSlotId,
     input.userId,
   );
-  if (owned?.n !== 2) throw new Error('Tipo di giornata o pasto non trovato');
+  if (owned?.n !== 2) throw new Error("Tipo di giornata o pasto non trovato");
   const stamp = input.now.toISOString();
   const row: PlanRow = {
     id: newId(input.now.getTime()),
@@ -138,7 +138,13 @@ const foodOf = (item: PlanItem): EntryFood => ({
 /** Copia una voce in un altro pasto o tipo di giornata, con la sua quantità e i suoi valori. */
 export function copyPlanItem(
   db: SqlDatabase,
-  input: { userId: string; item: PlanItem; dayTypeId: string; mealSlotId: string; now: Date },
+  input: {
+    userId: string;
+    item: PlanItem;
+    dayTypeId: string;
+    mealSlotId: string;
+    now: Date;
+  },
 ): Promise<PlanItem> {
   const { item, ...place } = input;
   return addPlanItem(db, {
@@ -169,7 +175,7 @@ export async function planFor(
 }
 
 const UPDATED_AT =
-  'SELECT updated_at FROM plan_item WHERE id = ? AND user_id = ? AND deleted_at IS NULL';
+  "SELECT updated_at FROM plan_item WHERE id = ? AND user_id = ? AND deleted_at IS NULL";
 
 /**
  * Cambia la quantità; senza `pieces` la voce è in grammi, mai con i pezzi di prima. L'`updated_at`
@@ -183,7 +189,11 @@ export async function updatePlanQuantity(
   now: Date,
 ): Promise<void> {
   await db.withTransactionAsync(async (txn) => {
-    const item = await txn.getFirstAsync<{ updated_at: string }>(UPDATED_AT, id, userId);
+    const item = await txn.getFirstAsync<{ updated_at: string }>(
+      UPDATED_AT,
+      id,
+      userId,
+    );
     if (item === null) return;
     await txn.runAsync(
       `UPDATE plan_item SET quantity = ?, pieces = ?, piece_name = ?, updated_at = ?
@@ -198,25 +208,13 @@ export async function updatePlanQuantity(
   });
 }
 
-export async function deletePlanItem(
+export function deletePlanItem(
   db: SqlDatabase,
   userId: string,
   id: string,
   now: Date,
 ): Promise<void> {
-  await db.withTransactionAsync(async (txn) => {
-    const item = await txn.getFirstAsync<{ updated_at: string }>(UPDATED_AT, id, userId);
-    if (item === null) return;
-    await keepPlanFoods(txn, userId);
-    const stamp = stampAbove(now.toISOString(), item.updated_at);
-    await txn.runAsync(
-      'UPDATE plan_item SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
-      stamp,
-      stamp,
-      id,
-      userId,
-    );
-  });
+  return deletePlanItems(db, userId, [id], now);
 }
 
 /** Le voci del piano del tipo non ancora confermate in quella data: le voci previste. */
@@ -251,7 +249,13 @@ export async function pendingPlan(
  */
 export async function confirmPlanItem(
   db: SqlDatabase,
-  input: { userId: string; date: string; item: PlanItem; amount?: Amount; now: Date },
+  input: {
+    userId: string;
+    date: string;
+    item: PlanItem;
+    amount?: Amount;
+    now: Date;
+  },
 ): Promise<DiaryEntry> {
   const { item } = input;
   const { quantity, pieces } = input.amount ?? item;
@@ -273,7 +277,12 @@ export async function confirmPlanItem(
  */
 export async function confirmPlanItems(
   db: SqlDatabase,
-  input: { userId: string; date: string; items: readonly PlanItem[]; now: Date },
+  input: {
+    userId: string;
+    date: string;
+    items: readonly PlanItem[];
+    now: Date;
+  },
 ): Promise<string[]> {
   const ids: string[] = [];
   await db.withTransactionAsync(async (txn) => {
@@ -288,4 +297,35 @@ export async function confirmPlanItems(
     }
   });
   return ids;
+}
+
+/**
+ * Toglie insieme più voci appena aggiunte ("Annulla" dal menù, RF-42): tutte o nessuna. Quelle già
+ * tolte si saltano.
+ */
+export async function deletePlanItems(
+  db: SqlDatabase,
+  userId: string,
+  ids: readonly string[],
+  now: Date,
+): Promise<void> {
+  await db.withTransactionAsync(async (txn) => {
+    await keepPlanFoods(txn, userId);
+    const rows = await txn.getAllAsync<{ id: string; updated_at: string }>(
+      `SELECT id, updated_at FROM plan_item
+       WHERE user_id = ? AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))`,
+      userId,
+      JSON.stringify(ids),
+    );
+    for (const { id, updated_at } of rows) {
+      const stamp = stampAbove(now.toISOString(), updated_at);
+      await txn.runAsync(
+        "UPDATE plan_item SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+        stamp,
+        stamp,
+        id,
+        userId,
+      );
+    }
+  });
 }

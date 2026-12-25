@@ -6,6 +6,7 @@ import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 
 import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
+import { menuRowProps } from './RowMenu';
 import { StateTag } from './StateTag';
 import { TaraText } from './TaraText';
 
@@ -15,15 +16,18 @@ interface Props {
   /** A destra, es. "ultima volta 200 g". */
   detail?: string;
   onPress: () => void;
+  /** Il tocco apre un menù sotto la riga (`FoodMenu`); senza, apre la scheda. */
+  menu?: 'closed' | 'open';
 }
 
-/** Un alimento recente o preferito sotto la ricerca vuota (RF-44): un tocco apre la scheda. */
-export function QuickRow({ name, state, detail, onPress }: Props) {
+/** Un alimento recente o preferito sotto la ricerca vuota (RF-44). */
+export function QuickRow({ name, state, detail, onPress, menu }: Props) {
   return (
     <PressableScale
       onPress={onPress}
       unstable_pressDelay={ROW_PRESS_DELAY_MS}
       accessibilityLabel={`${name}${state === 'cooked' ? ', cotto' : ''}${detail ? `, ${detail}` : ''}`}
+      {...menuRowProps(menu)}
       style={styles.row}
     >
       <View style={styles.name}>
@@ -37,7 +41,10 @@ export function QuickRow({ name, state, detail, onPress }: Props) {
           {detail}
         </TaraText>
       ) : null}
-      <Icon name="chevronRight" color="textSecondary" />
+      <Icon
+        name={menu === undefined ? 'chevronRight' : menu === 'open' ? 'chevronUp' : 'chevronDown'}
+        color="textSecondary"
+      />
     </PressableScale>
   );
 }

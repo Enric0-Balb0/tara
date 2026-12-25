@@ -364,7 +364,7 @@ export default function FoodScreen() {
   }
 
   // Ingrediente di una ricetta: va nella bozza in memoria, non nel database.
-  function addToRecipe(amount: Amount) {
+  function addToRecipe(amount: Amount, andContinue: boolean) {
     if (!food || saving.current) return;
     saving.current = true;
     addRecipeItem(
@@ -372,6 +372,13 @@ export default function FoodScreen() {
       amount,
     );
     successHaptic();
+    if (andContinue) {
+      router.dismissTo({
+        pathname: '/cerca',
+        params: { ricetta: '1', aggiunto: addedParam({ kind: 'recipe' }, food, amount) },
+      });
+      return;
+    }
     // Tornando al editor i parametri si sostituiscono: senza `id` una ricetta in modifica
     // si presenterebbe come nuova.
     const recipeId = getDraft().recipeId;
@@ -775,15 +782,15 @@ export default function FoodScreen() {
         unit={food.baseUnit}
         shortcuts={recipe ? recipeShortcuts(recipe) : undefined}
         onConfirm={(amount) => {
-          if (params.ricetta) addToRecipe(amount);
+          if (params.ricetta) addToRecipe(amount, false);
           else if (params.pasto) void addToMeal(amount, false);
           else void add(amount, false);
         }}
-        onConfirmAndContinue={
-          params.ricetta
-            ? undefined
-            : (amount) => void (params.pasto ? addToMeal(amount, true) : add(amount, true))
-        }
+        onConfirmAndContinue={(amount) => {
+          if (params.ricetta) addToRecipe(amount, true);
+          else if (params.pasto) void addToMeal(amount, true);
+          else void add(amount, true);
+        }}
         onClose={() => setSheet('closed')}
       />
     </View>

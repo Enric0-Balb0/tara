@@ -1,13 +1,16 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { FoodMenu, FoodMenuSheet } from '@/components/FoodMenu';
 import { PressableScale } from '@/components/PressableScale';
+import { menuRowProps } from '@/components/RowMenu';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Segmented } from '@/components/Segmented';
 import { StateTag } from '@/components/StateTag';
 import { TaraText } from '@/components/TaraText';
+import { useFoodMenu } from '@/components/useFoodMenu';
 import { useCatalog } from '@/data/CatalogProvider';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { type PantryFood, pantryFoods } from '@/data/pantryStore';
@@ -67,7 +70,9 @@ function idOf(item: Item): string {
 /**
  * Dispensa: gli alimenti che l'utente ha inserito o aggiunto dal catalogo (RF-02, RF-18, RF-44),
  * divisi per categoria (RF-05), le ricette (RF-20) e i pasti salvati (RF-30), una sezione alla
- * volta. Ogni sezione dice che cosa contiene e ha i suoi pulsanti, anche vuota.
+ * volta. Ogni sezione dice che cosa contiene e ha i suoi pulsanti, anche vuota. Un tocco su un
+ * alimento o una ricetta ne apre il menù (`FoodMenu`), che aggiunge al diario di oggi; un pasto
+ * salvato apre la sua schermata.
  */
 export default function PantryScreen() {
   const db = useDatabase();
@@ -80,6 +85,16 @@ export default function PantryScreen() {
   const [pantry, setPantry] = useState<Pantry | null | undefined>(undefined);
   // La tab resta montata: la sezione scelta si ritrova finché l'app è aperta.
   const [selected, setSelected] = useState<PantrySectionKey>('foods');
+  const list = useRef<SectionList<Item, Section>>(null);
+  // Il pasto scelto nel menù vale finché non si esce: poi torna quello dell'ora.
+  const [mealId, setMealId] = useState<string>();
+  useFocusEffect(useCallback(() => () => setMealId(undefined), []));
+  const foodMenu = useFoodMenu(list, {
+    mealId,
+    onMeal: setMealId,
+    onCard: (id, slot) =>
+      router.push({ pathname: '/alimento/[id]', params: { id, ...(slot ? { slot } : {}) } }),
+  });
   const section = PANTRY_SECTIONS.find(({ key }) => key === selected) ?? PANTRY_SECTIONS[0]!;
 
   const read = useCallback(() => {
@@ -114,20 +129,29 @@ export default function PantryScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+    <View
+      style={[styles.screen, { backgroundColor: colors.background }]}
+      {...foodMenu.outside}
+    >
       <ScreenHeader title="Dispensa" />
       <View style={styles.sections}>
         <Segmented
           label="Sezione della Dispensa"
           options={PANTRY_SECTIONS.map(({ key, tab }) => ({ key, label: tab }))}
           selectedKey={selected}
-          onSelect={(key) => setSelected(key as PantrySectionKey)}
+          onSelect={(key) => {
+            if (key !== selected) foodMenu.restart();
+            setSelected(key as PantrySectionKey);
+          }}
         />
       </View>
       <SectionList
         // Una lista per sezione: cambiando sezione si riparte dall'alto.
         key={selected}
-        contentContainerStyle={styles.content}
+        ref={list}
+        contentContainerStyle={{ paddingBottom: space.xl + foodMenu.bottomSpace }}
+        onScroll={foodMenu.onScroll}
+        scrollEventThrottle={16}
         sections={pantry ? sectionsOf(pantry, selected) : []}
         stickySectionHeadersEnabled={false}
         keyExtractor={idOf}
@@ -170,14 +194,40 @@ export default function PantryScreen() {
             </TaraText>
           )
         }
-        renderItem={({ item }) => <PantryRow item={item} />}
+        renderItem={({ item }) => {
+          const id = idOf(item);
+          if (item.kind === 'meal') {
+            return (
+              <PantryRow
+                item={item}
+                onPress={() => router.push({ pathname: '/pasto/[id]', params: { id } })}
+              />
+            );
+          }
+          return (
+            <>
+              <PantryRow
+                item={item}
+                menu={foodMenu.state(id)}
+                onPress={() => void foodMenu.press(id, id)}
+              />
+              <FoodMenu controls={foodMenu} rowKey={id} sayToday />
+            </>
+          );
+        }}
       />
+      <FoodMenuSheet controls={foodMenu} />
     </View>
   );
 }
 
-function PantryRow({ item }: { item: Item }) {
-  const router = useRouter();
+interface RowPress {
+  onPress: () => void;
+  /** Il tocco apre un menù sotto la riga; senza, un'altra schermata. */
+  menu?: 'closed' | 'open';
+}
+
+function PantryRow({ item, ...press }: { item: Item } & RowPress) {
   if (item.kind === 'meal') {
     const { meal } = item;
     const content = savedMealContentLabel(meal);
@@ -190,11 +240,10 @@ function PantryRow({ item }: { item: Item }) {
         value={kcal}
         basis="kcal totali"
         spoken={`${meal.name}, pasto salvato, ${content}${kcal === null ? '' : `, ${kcal} kcal totali`}`}
-        onPress={() => router.push({ pathname: '/pasto/[id]', params: { id: meal.id } })}
+        {...press}
       />
     );
   }
-  const open = (id: string) => router.push({ pathname: '/alimento/[id]', params: { id } });
   if (item.kind === 'recipe') {
     const { recipe } = item;
     // Di una ricetta il totale, lo stesso numero della sua scheda; di un alimento i valori per
@@ -208,7 +257,7 @@ function PantryRow({ item }: { item: Item }) {
         value={kcal}
         basis="kcal totali"
         spoken={`${recipe.name}, ricetta, ${kcal} kcal totali, ${size.spoken}`}
-        onPress={() => open(recipe.id)}
+        {...press}
       />
     );
   }
@@ -223,7 +272,7 @@ function PantryRow({ item }: { item: Item }) {
       value={kcal}
       basis={`kcal/100 ${food.baseUnit}`}
       spoken={`${food.name}${food.brand ? `, ${food.brand}` : ''}${label ? `, ${label}` : ''}, ${kcal} kcal per 100 ${food.baseUnit === 'ml' ? 'millilitri' : 'grammi'}`}
-      onPress={() => open(food.id)}
+      {...press}
     />
   );
 }
@@ -237,6 +286,7 @@ function Row({
   basis,
   spoken,
   onPress,
+  menu,
 }: {
   name: string;
   tag?: ReactNode;
@@ -245,14 +295,14 @@ function Row({
   value: string | null;
   basis: string;
   spoken: string;
-  onPress: () => void;
-}) {
+} & RowPress) {
   const { colors } = useTheme();
   return (
     <PressableScale
       onPress={onPress}
       unstable_pressDelay={ROW_PRESS_DELAY_MS}
       accessibilityLabel={spoken}
+      {...menuRowProps(menu)}
       style={[styles.row, { borderBottomColor: colors.border }]}
     >
       <View style={styles.text}>
@@ -283,7 +333,6 @@ function Row({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   sections: { paddingHorizontal: space.l, paddingTop: space.s, paddingBottom: space.m },
-  content: { paddingBottom: space.xl },
   intro: { paddingHorizontal: space.l, paddingBottom: space.m, gap: space.m },
   what: { gap: space.xs },
   empty: { paddingHorizontal: space.l },

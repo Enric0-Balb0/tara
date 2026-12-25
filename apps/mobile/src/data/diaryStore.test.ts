@@ -190,7 +190,7 @@ describe('voci del diario', () => {
     expect(row?.deleted_at).toBe(later(2).toISOString());
   });
 
-  it("lastAmounts è l'ultima quantità dell'alimento in ogni pasto, dalla più recente (RF-42)", async () => {
+  it("lastAmounts sono le quantità diverse dell'alimento in ogni pasto, dalla più recente (RF-42)", async () => {
     const pranzo = await slotNamed('Pranzo');
     const cena = await slotNamed('Cena');
     const add = (mealSlotId: string, quantity: number, minutes: number, userId = USER) =>
@@ -205,6 +205,7 @@ describe('voci del diario', () => {
     expect(await lastAmounts(db, USER, 'albume')).toEqual([]);
     await add(pranzo.id, 100, 0);
     await add(pranzo.id, 200, 1);
+    await add(pranzo.id, 100, -1);
     const removed = await add(pranzo.id, 300, 2);
     await add(cena.id, 500, 3);
     await deleteEntry(db, USER, removed.id, later(4));
@@ -212,6 +213,7 @@ describe('voci del diario', () => {
     expect(await lastAmounts(db, USER, 'albume')).toEqual([
       { mealSlotId: cena.id, amount: { quantity: 500, pieces: null } },
       { mealSlotId: pranzo.id, amount: { quantity: 200, pieces: null } },
+      { mealSlotId: pranzo.id, amount: { quantity: 100, pieces: null } },
     ]);
   });
 });

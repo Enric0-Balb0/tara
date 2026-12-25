@@ -1,0 +1,243 @@
+# Menù di un alimento in Cerca e in Dispensa (RF-42; serve il backend per il primo download): da
+# "Aggiungi" sotto Pranzo cerco l'albume, scelgo la quantità dal menù e annullo dall'avviso; poi lo
+# aggiungo di nuovo, dai recenti lo registro a cena e a merenda con un tocco, annullo ed esco con il
+# tasto indietro. In Dispensa lo aggiungo a oggi dalla sua riga, senza aprire la scheda.
+appId: com.enricobalbo.tara
+name: Menù dell'alimento
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Pranzo
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+# Il primo download comprende circa 3500 alimenti: la ricerca riparte quando arrivano.
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 90000
+
+# Mai registrato: nessuna quantità pronta.
+- tapOn:
+    text: "Albume d'uovo"
+    index: 0
+- extendedWaitUntil:
+    visible: Scegli quantità
+    timeout: 5000
+- assertVisible: Aggiungi a Pranzo
+- takeScreenshot: screenshots/menu-alimento-nuovo
+- tapOn:
+    text: Scegli quantità
+    retryTapIfNoChange: true
+- tapOn:
+    id: tasto-2
+- tapOn:
+    id: tasto-0
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi e continua
+
+# Con del testo nel campo l'esito sta in cima, con "Annulla", e la ricerca riparte vuota.
+- extendedWaitUntil:
+    visible: "Alimento aggiunto a Pranzo: Albume d'uovo, 200 grammi"
+    timeout: 10000
+- assertNotVisible: Cancella la ricerca
+- takeScreenshot: screenshots/menu-alimento-avviso
+- tapOn: "Annulla: albume d'uovo a Pranzo"
+- extendedWaitUntil:
+    notVisible:
+      id: annulla-aggiunta
+    timeout: 5000
+- extendedWaitUntil:
+    notVisible: "Albume d'uovo, ultima volta .*"
+    timeout: 5000
+
+# Di nuovo, questa volta senza annullare.
+- tapOn:
+    id: campo-ricerca
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 20000
+- tapOn:
+    text: "Albume d'uovo"
+    index: 0
+- extendedWaitUntil:
+    visible: Scegli quantità
+    timeout: 5000
+- tapOn:
+    text: Scegli quantità
+    retryTapIfNoChange: true
+- tapOn:
+    id: tasto-2
+- tapOn:
+    id: tasto-0
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi e continua
+
+# Dai recenti: 200 g è pronto. Si cambia pasto e si aggiunge con un tocco, anche a merenda.
+- extendedWaitUntil:
+    visible: "Albume d'uovo, ultima volta 200 g"
+    timeout: 10000
+- tapOn: "Albume d'uovo, ultima volta 200 g"
+- extendedWaitUntil:
+    visible: Aggiungi 200 grammi a Pranzo
+    timeout: 5000
+- tapOn:
+    id: menu-pasto
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Cena
+    timeout: 5000
+- tapOn:
+    text: Cena
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Aggiungi 200 grammi a Cena
+    timeout: 5000
+- takeScreenshot: screenshots/menu-alimento-cerca
+- tapOn:
+    text: Aggiungi 200 grammi a Cena
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: 'Aggiunto a Cena: 200 grammi'
+    timeout: 5000
+- tapOn:
+    text: Anche in un altro pasto
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Aggiungi anche a Merenda
+    timeout: 5000
+- tapOn:
+    text: Aggiungi anche a Merenda
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: 'Aggiunto a Cena e Merenda: 200 grammi'
+    timeout: 5000
+- takeScreenshot: screenshots/menu-alimento-esito
+- tapOn:
+    id: menu-indietro
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Annulla: albume d'uovo a Cena e Merenda"
+    timeout: 5000
+- tapOn:
+    text: "Annulla: albume d'uovo a Cena e Merenda"
+    retryTapIfNoChange: true
+
+# Annullato, torna il menù con le stesse quantità.
+- extendedWaitUntil:
+    visible: Aggiungi 200 grammi a Cena
+    timeout: 5000
+- tapOn:
+    text: Aggiungi 200 grammi a Cena
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: 'Aggiunto a Cena: 200 grammi'
+    timeout: 5000
+
+# Con l'esito in vista il tasto indietro esce subito dalla ricerca.
+- back
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 10000
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: 'Albume d''uovo, 200 grammi, 96 kcal, 21,8 grammi di proteine'
+
+# In Dispensa: prima ci metto l'albume.
+- tapOn:
+    id: tab-dispensa
+    retryTapIfNoChange: true
+- tapOn:
+    id: aggiungi-dal-catalogo
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: albume
+- extendedWaitUntil:
+    visible: "Albume d'uovo in polvere"
+    timeout: 20000
+# Scegliendo un alimento per la Dispensa la riga apre la scheda, senza menù.
+- tapOn:
+    text: "Albume d'uovo"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: aggiungi-alla-dispensa
+    timeout: 10000
+- tapOn:
+    id: aggiungi-alla-dispensa
+- extendedWaitUntil:
+    visible: Uova
+    timeout: 10000
+
+# Il menù dice sempre il giorno; il pasto è quello dell'ora, qui lo cambio.
+- tapOn: "Albume d'uovo.*"
+- extendedWaitUntil:
+    visible: 'Aggiungi a (Colazione|Spuntino|Pranzo|Merenda|Cena), oggi'
+    timeout: 5000
+- tapOn:
+    id: menu-pasto
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Colazione
+    timeout: 5000
+- tapOn:
+    text: Colazione
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Aggiungi a Colazione, oggi
+    timeout: 5000
+- takeScreenshot: screenshots/menu-alimento-dispensa
+- tapOn:
+    text: Aggiungi 200 grammi a Colazione
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: 'Aggiunto a Colazione: 200 grammi'
+    timeout: 5000
+- takeScreenshot: screenshots/menu-alimento-dispensa-esito
+- tapOn:
+    text: "Annulla: albume d'uovo a Colazione"
+    retryTapIfNoChange: true
+
+# "Altra quantità" apre il foglio, e "Aggiungi 150 g" porta in Oggi.
+- extendedWaitUntil:
+    visible: Altra quantità
+    timeout: 5000
+- tapOn:
+    text: Altra quantità
+    retryTapIfNoChange: true
+- tapOn:
+    id: tasto-1
+- tapOn:
+    id: tasto-5
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 150 grammi
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 10000
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 150 grammi, .*"

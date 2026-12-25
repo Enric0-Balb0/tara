@@ -364,8 +364,9 @@ export async function deleteEntry(
 }
 
 /**
- * L'ultima quantità registrata per l'alimento in ogni pasto, dalla più recente (RF-42): quale
- * proporre lo decide `lastAmountFor`. Solo il diario: piano, pasti salvati e ricette non contano.
+ * Le quantità diverse registrate per l'alimento in ogni pasto, dalla più recente (RF-42): quale
+ * proporre lo decidono `lastAmountFor` e `menuAmounts`. Solo il diario: piano, pasti salvati e
+ * ricette non contano.
  */
 export async function lastAmounts(
   db: SqlDatabase,
@@ -378,13 +379,10 @@ export async function lastAmounts(
     pieces: number | null;
     piece_name: string | null;
   }>(
-    `SELECT meal_slot_id, quantity, pieces, piece_name FROM (
-       SELECT *, ROW_NUMBER() OVER (
-         PARTITION BY meal_slot_id ORDER BY created_at DESC, id DESC
-       ) AS recency
-       FROM diary_entry WHERE user_id = ? AND food_id = ? AND deleted_at IS NULL
-     ) WHERE recency = 1
-     ORDER BY created_at DESC, id DESC`,
+    `SELECT meal_slot_id, quantity, pieces, piece_name FROM diary_entry
+     WHERE user_id = ? AND food_id = ? AND deleted_at IS NULL
+     GROUP BY meal_slot_id, quantity, pieces, piece_name
+     ORDER BY max(created_at) DESC, max(id) DESC`,
     userId,
     foodId,
   );
