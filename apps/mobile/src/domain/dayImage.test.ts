@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildDayImage, type DayImageInput } from './dayImage';
-import { CIQUAL_ATTRIBUTION } from './sources';
+import { BLS_ATTRIBUTION, CIQUAL_ATTRIBUTION } from './sources';
 
 const value = (amount: number, provenance = 'reference') => ({
   amount,
@@ -146,7 +146,7 @@ describe('buildDayImage', () => {
   });
 
   it('cites only the sources present, from the saved provenance', () => {
-    expect(buildDayImage(base).sources).toEqual([CIQUAL_ATTRIBUTION]);
+    expect(buildDayImage(base).sources).toEqual([CIQUAL_ATTRIBUTION, BLS_ATTRIBUTION]);
     const mixed = buildDayImage({
       ...base,
       entries: [
@@ -159,6 +159,7 @@ describe('buildDayImage', () => {
     });
     expect(mixed.sources).toEqual([
       CIQUAL_ATTRIBUTION,
+      BLS_ATTRIBUTION,
       '© Open Food Facts contributors, ODbL',
       'Valori inseriti a mano',
       'Valori calcolati da ricette',

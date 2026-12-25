@@ -9,6 +9,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import Engine, create_engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 
 from tara_api.db.base import Base
 from tests.database import alembic_config, temporary_database
@@ -58,6 +59,8 @@ def test_models_match_migrations(engine: Engine) -> None:
 
 
 BEFORE_COOKING = "9618bb40d12b"
+BEFORE_BLS = "7e4b19c3a6d2"
+BLS = "2f6d0a9b7c14"
 FOOD_COOKING = "6794f1e91aaf"
 
 
@@ -146,6 +149,34 @@ def test_personal_tables_migration_numbers_existing_personal_foods() -> None:
 
 BEFORE_PIECES = "c5b08757a878"
 PIECE_TABLES = ("diary_entry", "plan_item", "recipe_item", "saved_meal_item")
+
+
+def test_bls_migration_is_not_undone_while_its_foods_exist() -> None:
+    """Diari e ricette possono citarli: il downgrade si ferma e lascia tutto com'era. Senza
+    quegli alimenti rimette i vincoli di prima."""
+    insert = text(
+        "INSERT INTO food (id, name, state, base_unit, source, source_code) "
+        "VALUES (:id, 'Skyr', 'not_applicable', 'g', 'bls', 'M710100')"
+    )
+    with temporary_database() as url:
+        cfg = alembic_config(url)
+        command.upgrade(cfg, BLS)
+        engine = create_engine(url)
+        try:
+            with engine.begin() as conn:
+                conn.execute(insert, {"id": uuid.uuid4()})
+            with pytest.raises(IntegrityError, match="ck_food_source"):
+                command.downgrade(cfg, BEFORE_BLS)
+            with engine.begin() as conn:
+                assert conn.scalar(text("SELECT version_num FROM alembic_version")) == BLS
+                assert conn.scalar(text("SELECT count(*) FROM food")) == 1
+                conn.execute(text("DELETE FROM food"))
+
+            command.downgrade(cfg, BEFORE_BLS)
+            with pytest.raises(IntegrityError, match="ck_food_"), engine.begin() as conn:
+                conn.execute(insert, {"id": uuid.uuid4()})
+        finally:
+            engine.dispose()
 
 
 def test_pieces_migration_keeps_rows_and_the_previous_image_working() -> None:

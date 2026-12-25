@@ -23,6 +23,7 @@ class FoodSource(StrEnum):
     """Da dove arriva l'alimento."""
 
     CIQUAL = "ciqual"
+    BLS = "bls"
     USDA = "usda"
     OPEN_FOOD_FACTS = "open_food_facts"
     LABEL = "label"
@@ -30,7 +31,7 @@ class FoodSource(StrEnum):
     RECIPE = "recipe"
 
 
-REFERENCE_SOURCES = (FoodSource.CIQUAL, FoodSource.USDA)
+REFERENCE_SOURCES = (FoodSource.CIQUAL, FoodSource.BLS, FoodSource.USDA)
 """Le uniche fonti ammesse nel catalogo condiviso dei generici."""
 
 
@@ -45,7 +46,7 @@ class Provenance(StrEnum):
 
 
 class Language(StrEnum):
-    """Lingue dei nomi: italiano dell'app e lingue delle fonti (CIQUAL, USDA)."""
+    """Lingue dei nomi: italiano dell'app e lingue delle fonti (CIQUAL, BLS, USDA)."""
 
     IT = "it"
     FR = "fr"

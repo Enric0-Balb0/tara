@@ -51,6 +51,73 @@ const UPSERT_OUTBOX = `ON CONFLICT (user_id, table_name, row_key) DO UPDATE SET
 /** Condizione dei trigger: le scritture della sincronizzazione stessa non si riaccodano. */
 const NOT_APPLYING = "NOT EXISTS (SELECT 1 FROM sync_state WHERE key = 'applying')";
 
+/** Trigger che accodano le scritture su una tabella sincronizzata, uno per evento. */
+function syncTriggers(table: string, key: string): string[] {
+  // Del catalogo condiviso (food con user_id NULL) non si accoda niente.
+  const when = table === 'food' ? `NEW.user_id IS NOT NULL AND ${NOT_APPLYING}` : NOT_APPLYING;
+  const queue = `INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
+    VALUES (NEW.user_id, '${table}', json_array(NEW.${key}), ${NOW_SQL})
+    ${UPSERT_OUTBOX};`;
+  return ['insert', 'update'].map(
+    (event) => `
+  CREATE TRIGGER ${table}_sync_${event} AFTER ${event.toUpperCase()} ON ${table}
+  WHEN ${when}
+  BEGIN
+    ${queue}
+  END;`,
+  );
+}
+
+/**
+ * I valori di un alimento personale non sono righe sul filo: viaggiano dentro il `food`. Una
+ * modifica ai valori accoda l'alimento, ma non le ricette (i loro valori si ricalcolano) né
+ * il catalogo condiviso (un download ne riscrive migliaia): la WHEN resta una ricerca per
+ * chiave.
+ */
+function nutrientValueTriggers(): string[] {
+  return (
+    [
+      ['insert', 'NEW'],
+      ['update', 'NEW'],
+      ['delete', 'OLD'],
+    ] as const
+  ).map(
+    ([event, row]) => `
+  CREATE TRIGGER nutrient_value_sync_${event} AFTER ${event.toUpperCase()} ON nutrient_value
+  WHEN ${NOT_APPLYING}
+  BEGIN
+    INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
+    SELECT f.user_id, 'food', json_array(f.id), ${NOW_SQL} FROM food AS f
+    WHERE f.id = ${row}.food_id AND f.user_id IS NOT NULL AND f.source IS NOT 'recipe'
+      AND f.deleted_at IS NULL
+    ${UPSERT_OUTBOX};
+  END;`,
+  );
+}
+
+/**
+ * 20: gli alimenti del BLS tedesco nel catalogo. SQLite non cambia un CHECK: la colonna si
+ * ricrea. I trigger che la leggono, e quello che accoderebbe ogni alimento personale durante la
+ * copia, si tolgono prima e si ricreano identici.
+ */
+function migration20(): string {
+  return `
+  DROP TRIGGER nutrient_value_sync_insert;
+  DROP TRIGGER nutrient_value_sync_update;
+  DROP TRIGGER nutrient_value_sync_delete;
+  DROP TRIGGER food_sync_insert;
+  DROP TRIGGER food_sync_update;
+
+  ALTER TABLE food ADD COLUMN new_source TEXT
+    CONSTRAINT food_source_valid
+    CHECK (new_source IN ('ciqual', 'bls', 'usda', 'open_food_facts', 'label', 'manual', 'recipe'));
+  UPDATE food SET new_source = source;
+  ALTER TABLE food DROP COLUMN source;
+  ALTER TABLE food RENAME COLUMN new_source TO source;
+${[...syncTriggers('food', 'id'), ...nutrientValueTriggers()].join('\n')}
+`;
+}
+
 function migration18(): string {
   const parts: string[] = [
     `
@@ -93,45 +160,14 @@ function migration18(): string {
 `,
   ];
   for (const { table, key } of MIGRATION_18_TABLES) {
-    // Del catalogo condiviso (food con user_id NULL) non si accoda niente.
-    const when = table === 'food' ? `NEW.user_id IS NOT NULL AND ${NOT_APPLYING}` : NOT_APPLYING;
-    const queue = `INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
-    VALUES (NEW.user_id, '${table}', json_array(NEW.${key}), ${NOW_SQL})
-    ${UPSERT_OUTBOX};`;
-    for (const event of ['insert', 'update']) {
-      parts.push(`
-  CREATE TRIGGER ${table}_sync_${event} AFTER ${event.toUpperCase()} ON ${table}
-  WHEN ${when}
-  BEGIN
-    ${queue}
-  END;`);
-    }
+    parts.push(...syncTriggers(table, key));
     const select = `INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
   SELECT user_id, '${table}', json_array(${key}), ${NOW_SQL} FROM ${table}
   WHERE ${table === 'food' ? 'user_id IS NOT NULL' : 'true'}
   ON CONFLICT (user_id, table_name, row_key) DO NOTHING;`;
     parts.push(`\n  ${select}`);
   }
-  // I valori di un alimento personale non sono righe sul filo: viaggiano dentro il `food`. Una
-  // modifica ai valori accoda l'alimento, ma non le ricette (i loro valori si ricalcolano) né
-  // il catalogo condiviso (un download ne riscrive migliaia): la WHEN resta una ricerca per
-  // chiave.
-  for (const [event, row] of [
-    ['insert', 'NEW'],
-    ['update', 'NEW'],
-    ['delete', 'OLD'],
-  ] as const) {
-    parts.push(`
-  CREATE TRIGGER nutrient_value_sync_${event} AFTER ${event.toUpperCase()} ON nutrient_value
-  WHEN ${NOT_APPLYING}
-  BEGIN
-    INSERT INTO sync_outbox (user_id, table_name, row_key, queued_at)
-    SELECT f.user_id, 'food', json_array(f.id), ${NOW_SQL} FROM food AS f
-    WHERE f.id = ${row}.food_id AND f.user_id IS NOT NULL AND f.source IS NOT 'recipe'
-      AND f.deleted_at IS NULL
-    ${UPSERT_OUTBOX};
-  END;`);
-  }
+  parts.push(...nutrientValueTriggers());
   return parts.join('\n');
 }
 
@@ -570,6 +606,7 @@ export const MIGRATIONS: readonly string[] = [
     CONSTRAINT saved_meal_item_piece_name_needs_pieces
     CHECK (piece_name IS NULL OR pieces IS NOT NULL);
   `,
+  migration20(),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

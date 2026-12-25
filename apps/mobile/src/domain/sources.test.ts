@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { CIQUAL_ATTRIBUTION, sourceLabel } from './sources';
+import { BLS_ATTRIBUTION, CIQUAL_ATTRIBUTION, sourceLabel } from './sources';
 
 describe('sourceLabel', () => {
   it('dà il nome di ogni fonte', () => {
     expect(sourceLabel('ciqual')).toBe('CIQUAL 2025 (Anses)');
+    expect(sourceLabel('bls')).toBe('BLS 4.0 (Max Rubner-Institut)');
     expect(sourceLabel('usda')).toBe('USDA FoodData Central');
     expect(sourceLabel('open_food_facts')).toBe('Open Food Facts');
     expect(sourceLabel('label')).toBe('Etichetta');
@@ -22,5 +23,11 @@ describe('CIQUAL_ATTRIBUTION', () => {
     expect(CIQUAL_ATTRIBUTION).toBe(
       'Anses. 2025. Table de composition nutritionnelle des aliments Ciqual. Licence Ouverte / Etalab 2.0. Nomi tradotti in italiano da Tara.',
     );
+  });
+});
+
+describe('BLS_ATTRIBUTION', () => {
+  it('cita editore, opera e licenza come chiede la CC BY', () => {
+    expect(BLS_ATTRIBUTION).toMatch(/Max Rubner-Institut.*BLS.*CC BY 4\.0/);
   });
 });
