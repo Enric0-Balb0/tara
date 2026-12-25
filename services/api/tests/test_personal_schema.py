@@ -254,6 +254,7 @@ PARTIAL_UNIQUES = [
     ("day_type_target_one_per_day", "day_type_target"),
     ("day_type_water_once", "day_type_water"),
     ("diary_entry_plan_item_once", "diary_entry"),
+    ("supplement_intake_once", "supplement_intake"),
 ]
 
 
@@ -339,6 +340,12 @@ PHONE_CHECKS: dict[str, tuple[str, str]] = {
     "weight_entry_date_valid": ("weight_entry", TYPE),
     "weight_entry_kg_range": ("weight_entry", "weight_entry_kg_range"),
     "weight_entry_source_valid": ("weight_entry", "weight_entry_source_valid"),
+    "supplement_name_not_blank": ("supplement", "supplement_name_not_blank"),
+    "supplement_schedule_json": ("supplement", "supplement_schedule_object"),
+    "supplement_label_values_json": ("supplement", "supplement_label_values_object"),
+    "supplement_intake_date_valid": ("supplement_intake", TYPE),
+    "supplement_intake_status_valid": ("supplement_intake", "supplement_intake_status_valid"),
+    "supplement_intake_dose_positive": ("supplement_intake", "supplement_intake_dose_positive"),
     "consent_purpose_valid": ("consent_record", "consent_purpose_valid"),
     "consent_age_confirmed_valid": ("consent_record", TYPE),
     "consent_health_needs_age": ("consent_record", "consent_health_needs_age"),
@@ -393,6 +400,7 @@ def test_phone_check_constraints_exist(engine: Engine) -> None:
         "day_plan": ("date", "DATE"),
         "water_entry": ("date", "DATE"),
         "weight_entry": ("date", "DATE"),
+        "supplement_intake": ("date", "DATE"),
         "consent_record": ("age_confirmed", "BOOLEAN"),
     }
     for table, (column, type_name) in typed.items():
@@ -410,6 +418,11 @@ def test_phone_check_constraints_exist(engine: Engine) -> None:
         ("recipe_yield_complete", "recipe", {"portions": 0}),
         ("recipe_item_not_itself", "recipe_item", {"ingredient_food_id": "SELF"}),
         ("weight_entry_kg_range", "weight_entry", {"kg": 19.9}),
+        ("supplement_name_not_blank", "supplement", {"name": " "}),
+        ("supplement_schedule_object", "supplement", {"schedule": "[]"}),
+        ("supplement_label_values_object", "supplement", {"label_values": "[]"}),
+        ("supplement_intake_status_valid", "supplement_intake", {"status": "forse"}),
+        ("supplement_intake_dose_positive", "supplement_intake", {"dose": 0}),
         ("consent_health_needs_age", "consent_record", {"age_confirmed": False}),
         ("food_serving_name_needs_grams", "food", {"serving_g": None}),
         *(

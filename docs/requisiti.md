@@ -438,7 +438,7 @@ consent_record       id, user_id, purpose, policy_version, app_version, age_conf
 
 -- Integratori
 supplement             id, user_id, name, brand, kind, note, schedule (versioni con dal/al, dose, unità,
-                       momenti e giorni), nutrients (dall'etichetta), created_at, updated_at, deleted_at
+                       momenti e giorni), label_values (dall'etichetta), created_at, updated_at, deleted_at
 supplement_intake      id, user_id, date, supplement_id, dose_id, status (taken|skipped), supplement_name,
                        place, dose, unit, created_at, updated_at, deleted_at  (una viva per giorno e dose)
 supplement_stock       id, user_id, supplement_id, units_left, purchased_at  (con RF-83)

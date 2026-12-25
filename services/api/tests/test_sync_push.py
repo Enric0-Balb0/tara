@@ -594,6 +594,32 @@ def test_natural_key_newer_row_tombstones_the_older(
     )
 
 
+def test_a_dose_marked_on_two_phones_keeps_the_latest_mark(
+    api: TestClient, session: Session, consented: dict[str, dict[str, Any]]
+) -> None:
+    """La stessa dose dello stesso giorno segnata su due telefoni è una riga sola."""
+    first = consented["supplement_intake"]
+    push(api, [("supplement_intake", first)], DEVICE_A)
+    second = renamed(first, id=str(uuid.uuid4()), status="skipped", updated_at=T2)
+    assert push(api, [("supplement_intake", second)], DEVICE_B)[0]["status"] == "applied"
+
+    assert stored(session, "supplement_intake", id=first["id"])["deleted_at"] is not None
+    kept = stored(session, "supplement_intake", id=second["id"])
+    assert (kept["status"], kept["deleted_at"]) == ("skipped", None)
+
+    other_dose = renamed(second, id=str(uuid.uuid4()), dose_id=str(uuid.uuid4()))
+    assert push(api, [("supplement_intake", other_dose)], DEVICE_B)[0]["status"] == "applied"
+    assert stored(session, "supplement_intake", id=second["id"])["deleted_at"] is None
+
+
+def test_a_supplement_without_label_values_is_accepted(
+    api: TestClient, session: Session, consented: dict[str, dict[str, Any]]
+) -> None:
+    row = renamed(consented["supplement"], label_values=None, brand=None, kind=None, note=None)
+    assert push(api, [("supplement", row)])[0]["status"] == "applied"
+    assert stored(session, "supplement", id=row["id"])["label_values"] is None
+
+
 def test_unique_violation_names_the_constraint(
     api: TestClient, session: Session, consented: dict[str, dict[str, Any]]
 ) -> None:

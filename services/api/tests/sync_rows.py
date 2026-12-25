@@ -28,6 +28,9 @@ SERVER_ONLY = ("server_seq", "origin_device", "received_at")
 PIECE_COLUMNS = ("pieces", "piece_name")
 """Le quantità a pezzi (RF-41), che le app e le immagini di prima non conoscono."""
 
+SUPPLEMENT_TABLES = ("supplement", "supplement_intake")
+"""Le tabelle degli integratori (RF-80, RF-82), nate dopo le altre."""
+
 EXAMPLE_USER = CONTRACT["tables"]["meal_slot"]["example"]["user_id"]
 EXAMPLE_GENERIC = CONTRACT["tables"]["diary_entry"]["example"]["food_id"]
 """L'alimento a cui puntano voci, preferiti e ingredienti d'esempio: un generico."""
@@ -130,13 +133,15 @@ def insert_user_rows(
 ) -> dict[str, dict[str, Any]]:
     """Una riga d'esempio per tabella per `user_id` (che deve esistere in `app_user`), più
     l'alimento della ricetta. Restituisce le righe scritte, con i nomi del filo. `without`
-    sono colonne da non scrivere, per uno schema che ancora non le ha."""
+    sono colonne da non scrivere, e tabelle da saltare, per uno schema che ancora non le ha."""
     rows = {
         table: {c: v for c, v in row.items() if c not in without}
         for table, row in example_rows(user_id, generic_food).items()
     }
     recipe_food = rows.pop("recipe_food")
     for table in TABLES:
+        if table in without:
+            continue
         if table == "food":
             insert_row(db, "food", recipe_food)
         insert_row(db, table, rows[table])

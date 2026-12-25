@@ -24,6 +24,8 @@ export const SYNC_TABLES: readonly string[] = [
   'saved_meal_item',
   'water_entry',
   'weight_entry',
+  'supplement',
+  'supplement_intake',
   'user_setting',
   'consent_record',
 ];

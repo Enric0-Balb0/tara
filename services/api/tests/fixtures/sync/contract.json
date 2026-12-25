@@ -16,6 +16,8 @@
     "saved_meal_item",
     "water_entry",
     "weight_entry",
+    "supplement",
+    "supplement_intake",
     "user_setting",
     "consent_record"
   ],
@@ -501,6 +503,100 @@
         "date": "2026-12-05",
         "kg": 82.4,
         "source": "manual",
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "supplement": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "name": "text",
+        "brand": "text?",
+        "kind": "text?",
+        "note": "text?",
+        "schedule": "json",
+        "label_values": "json?",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000031",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "name": "Magnesio",
+        "brand": "Marca",
+        "kind": "magnesium",
+        "note": "lontano dal caffè",
+        "schedule": {
+          "versions": [
+            {
+              "from": "2026-12-25",
+              "to": "2027-01-31",
+              "dose": 2,
+              "unit": "tablet",
+              "times": [
+                {
+                  "id": "0190a3c4-0000-7000-8000-000000000033",
+                  "moment": "bedtime",
+                  "meal": null
+                }
+              ],
+              "days": {
+                "kind": "all"
+              }
+            }
+          ]
+        },
+        "label_values": {
+          "per": 2,
+          "values": {
+            "magnesium_mg": 200.5
+          }
+        },
+        "created_at": "2026-12-05T10:42:00.123Z",
+        "updated_at": "2026-12-05T10:42:00.123Z",
+        "deleted_at": null
+      }
+    },
+    "supplement_intake": {
+      "key": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "user_id": "uuid",
+        "date": "date",
+        "supplement_id": "uuid",
+        "dose_id": "uuid",
+        "status": "text",
+        "supplement_name": "text",
+        "place": "text",
+        "dose": "number",
+        "unit": "text",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp?"
+      },
+      "server_columns": {},
+      "local_only": [],
+      "example": {
+        "id": "0190a3c4-0000-7000-8000-000000000032",
+        "user_id": "0190a3c4-0000-7000-8000-000000000001",
+        "date": "2026-12-25",
+        "supplement_id": "0190a3c4-0000-7000-8000-000000000031",
+        "dose_id": "0190a3c4-0000-7000-8000-000000000033",
+        "status": "taken",
+        "supplement_name": "Magnesio",
+        "place": "Prima di dormire",
+        "dose": 2.0,
+        "unit": "tablet",
         "created_at": "2026-12-05T10:42:00.123Z",
         "updated_at": "2026-12-05T10:42:00.123Z",
         "deleted_at": null

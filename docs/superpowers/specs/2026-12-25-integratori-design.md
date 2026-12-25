@@ -31,15 +31,15 @@ Le proteine in polvere e tutto ciò che ha calorie da contare **restano alimenti
 
 Due tabelle sincronizzate, senza chiavi esterne fra loro, come `diary_entry.food_id`.
 
-**`supplement`**: `id, user_id, name, brand, kind, note, schedule, nutrients, created_at, updated_at, deleted_at`
+**`supplement`**: `id, user_id, name, brand, kind, note, schedule, label_values, created_at, updated_at, deleted_at`
 
 - `kind`: codice dell'elenco dei tipi, vuoto per un nome libero.
 - `schedule` (JSON): `{ "versions": [ { from, to, dose, unit, times: [{ id, moment, meal }], days } ] }`.
   - Per una data vale l'ultima versione con `from` ≤ data, se la data non supera `to`. `to` vuoto: sempre. Un `to` prima di `from`: mai in vigore (sospeso il giorno stesso).
   - `moment`: `wake`, `meal` (con `meal`, l'id del pasto), `pre_workout`, `post_workout`, `bedtime`.
-  - `days`: `{kind:"all"}`, `{kind:"week",days:[1..7]}` (1 = lunedì) o `{kind:"types",ids:[…]}`.
+  - `days`: `{kind:"all"}`, `{kind:"week",days:[0..6]}` (0 = lunedì, come `weekdayOf`) o `{kind:"types",ids:[…]}`.
   - L'`id` di un momento resta lo stesso da una versione all'altra finché il posto è lo stesso.
-- `nutrients` (JSON o vuoto): `{ per, values: { codice: quantità } }`, copiati dall'etichetta per `per` unità di dose. La provenienza è sempre l'etichetta.
+- `label_values` (JSON o vuoto): `{ per, values: { codice: quantità } }`, copiati dall'etichetta per `per` unità di dose. La provenienza è sempre l'etichetta.
 
 La storia sta in una riga sola, come i giorni della settimana (RF-164): vince l'ultima scrittura per intero, quindi due telefoni senza rete non creano mai due programmi dello stesso integratore.
 
@@ -70,7 +70,7 @@ Scartati: il registro dei prodotti notificati (oltre 150.000, nessun file né li
 
 ## Sincronizzazione
 
-- Un telefono non aggiornato ignora le tabelle che non conosce ma fa avanzare il cursore: dopo l'aggiornamento non le riceverebbe più. La migrazione 22 azzera quindi i cursori: il primo giro riscarica tutto, senza cancellare niente.
+- Un telefono non aggiornato ignora le tabelle che non conosce ma fa avanzare il cursore: dopo l’aggiornamento non le riceverebbe più. La migrazione 22 chiede quindi un pull completo (`resync`, lo stesso di una modifica scartata), non un cursore azzerato: così non tornano righe eliminate altrove e già purgate dal server.
 - Al primo ripristino l'unione per nome cambia gli id di pasti e tipi anche dentro `schedule`, come per la settimana.
 - Il server va pubblicato prima dell'app.
 

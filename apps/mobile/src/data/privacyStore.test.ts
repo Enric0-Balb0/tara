@@ -156,6 +156,24 @@ async function seed(user: string, tag: string) {
     STAMP,
   );
   await db.runAsync(
+    `INSERT INTO supplement (id, user_id, name, schedule, created_at, updated_at)
+     VALUES (?, ?, 'Magnesio', '{"versions":[]}', ?, ?)`,
+    `su-${tag}`,
+    user,
+    STAMP,
+    STAMP,
+  );
+  await db.runAsync(
+    `INSERT INTO supplement_intake (id, user_id, date, supplement_id, dose_id, status,
+       supplement_name, place, dose, unit, created_at, updated_at)
+     VALUES (?, ?, '2026-11-28', ?, 'd1', 'taken', 'Magnesio', 'Cena', 1, 'tablet', ?, ?)`,
+    `si-${tag}`,
+    user,
+    `su-${tag}`,
+    STAMP,
+    STAMP,
+  );
+  await db.runAsync(
     'INSERT INTO user_setting (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)',
     user,
     'water_steps',

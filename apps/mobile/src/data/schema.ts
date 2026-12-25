@@ -118,6 +118,69 @@ ${[...syncTriggers('food', 'id'), ...nutrientValueTriggers()].join('\n')}
 `;
 }
 
+/**
+ * 22: integratori (RF-80, RF-81, RF-82). `schedule` porta tutta la storia di un integratore in
+ * una riga sola; `supplement_intake` è una dose segnata in un giorno, con la copia di nome,
+ * posto e dose, senza riferimento all'integratore (come `diary_entry.food_id`).
+ *
+ * Un'app più vecchia salta le tabelle che non conosce ma fa avanzare il cursore: gli integratori
+ * inseriti intanto su un altro telefono non arriverebbero più. Chi ha già fatto il primo pull
+ * chiede quindi un pull completo (`resyncKey`).
+ */
+function migration22(): string {
+  return `
+  CREATE TABLE supplement (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL
+      CONSTRAINT supplement_name_not_blank CHECK (length(trim(name)) > 0),
+    brand TEXT,
+    kind TEXT,
+    note TEXT,
+    schedule TEXT NOT NULL
+      CONSTRAINT supplement_schedule_json CHECK (json_valid(schedule)),
+    label_values TEXT
+      CONSTRAINT supplement_label_values_json
+      CHECK (label_values IS NULL OR json_valid(label_values)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  ) STRICT;
+
+  CREATE INDEX supplement_user ON supplement (user_id);
+
+  CREATE TABLE supplement_intake (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL,
+    date TEXT NOT NULL
+      CONSTRAINT supplement_intake_date_valid
+      CHECK (date GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
+    supplement_id TEXT NOT NULL,
+    dose_id TEXT NOT NULL,
+    status TEXT NOT NULL
+      CONSTRAINT supplement_intake_status_valid CHECK (status IN ('taken', 'skipped')),
+    supplement_name TEXT NOT NULL,
+    place TEXT NOT NULL,
+    dose REAL NOT NULL
+      CONSTRAINT supplement_intake_dose_positive CHECK (dose > 0),
+    unit TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  ) STRICT;
+
+  -- Una dose si segna una volta al giorno: un doppio tocco non la raddoppia.
+  CREATE UNIQUE INDEX supplement_intake_once ON supplement_intake (user_id, date, dose_id)
+    WHERE deleted_at IS NULL;
+${[...syncTriggers('supplement', 'id'), ...syncTriggers('supplement_intake', 'id')].join('\n')}
+
+  INSERT INTO sync_state (key, value)
+  SELECT 'resync:' || substr(key, length('initial_pull_done:') + 1), 'supplements'
+  FROM sync_state WHERE key LIKE 'initial\\_pull\\_done:%' ESCAPE '\\' AND value = '1'
+  ON CONFLICT (key) DO NOTHING;
+`;
+}
+
 function migration18(): string {
   const parts: string[] = [
     `
@@ -614,6 +677,7 @@ export const MIGRATIONS: readonly string[] = [
     CONSTRAINT food_search_visibility_valid
     CHECK (search_visibility IN ('normal', 'low', 'hidden'));
   `,
+  migration22(),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -701,6 +765,8 @@ export const PERSONAL_TABLES: readonly string[] = [
   'saved_meal',
   'water_entry',
   'weight_entry',
+  'supplement_intake',
+  'supplement',
   'user_setting',
   'consent_record',
 ];

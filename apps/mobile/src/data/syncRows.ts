@@ -18,7 +18,7 @@ export interface RowVersion {
   origin_device: string;
 }
 
-const JSON_COLUMNS = new Set(['nutrients_snapshot']);
+const JSON_COLUMNS = new Set(['nutrients_snapshot', 'schedule', 'label_values']);
 const BOOL_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   consent_record: ['age_confirmed'],
 };

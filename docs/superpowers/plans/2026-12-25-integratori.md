@@ -24,7 +24,7 @@
 ## PR 1: dati (`feat/RF-80-integratori`)
 
 - [ ] **1. Server.** Migrazione Alembic, modelli `Supplement` e `SupplementIntake`, righe sul filo, chiave naturale `("date", "dose_id")`, `contract.json`. Test: vincoli per nome, RLS, push/pull, gemelli, purge, export, cancellazione.
-- [ ] **2. Telefono, schema 22.** Tabelle, trigger della coda, cursori azzerati; `SYNC_TABLES`, `PERSONAL_TABLES`, `NATURAL_KEYS`. Test: migrazione sopra dati esistenti, contratto, cursore.
+- [ ] **2. Telefono, schema 22.** Tabelle, trigger della coda, pull completo dopo l’aggiornamento; `SYNC_TABLES`, `PERSONAL_TABLES`, `NATURAL_KEYS`. Test: migrazione sopra dati esistenti, contratto, pull completo.
 - [ ] **3. Dominio** `src/domain/supplements.ts`: `parseSchedule`, `versionOn`, `dosesOn`, `editSchedule`, `suspendSchedule`, `resumeSchedule`, `mapSchedule`, testi. `src/domain/supplementKinds.ts`: `SUPPLEMENT_KINDS`, `searchKinds`.
 - [ ] **4. Archivio** `src/data/supplementsStore.ts`: `supplements`, `saveSupplement`, `suspendSupplement`, `resumeSupplement`, `deleteSupplement`, `supplementDay`, `setIntake`, `takeAll`, `undoTakeAll`. Unione per nome e `slotsInUse`.
 

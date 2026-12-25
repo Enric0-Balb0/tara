@@ -69,6 +69,11 @@ describe('sync contract', () => {
         'SELECT name FROM pragma_table_info(?)',
         table,
       );
+      if (info.length === 0) {
+        // Tabella nata dopo: un'app che non la conosce non ne manda righe, nessuna colonna manca.
+        expect(contract.tables[table]!.optional ?? [], table).toEqual([]);
+        continue;
+      }
       const known = new Set(info.map((column) => column.name));
       const added = Object.keys(contract.tables[table]!.columns).filter((c) => !known.has(c));
       expect(contract.tables[table]!.optional ?? [], table).toEqual(added);

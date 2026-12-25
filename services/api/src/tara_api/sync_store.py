@@ -68,6 +68,7 @@ NATURAL_KEYS: dict[str, tuple[str, ...]] = {
     "favorite_food": ("food_id",),
     "weight_entry": ("date",),
     "diary_entry": ("date", "plan_item_id"),
+    "supplement_intake": ("date", "dose_id"),
 }
 """Tabelle senza figli con un'unicità oltre all'id (spec 6.2), sempre per utente: due righe
 vive con la stessa chiave sono la stessa riga, e la più vecchia diventa un tombstone."""

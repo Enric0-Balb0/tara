@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from tara_api.db.base import Base
 from tests.database import alembic_config, temporary_database
-from tests.sync_rows import PIECE_COLUMNS, insert_generic_food, insert_user_rows
+from tests.sync_rows import PIECE_COLUMNS, SUPPLEMENT_TABLES, insert_generic_food, insert_user_rows
 
 CATALOG_TABLES = {"app_user", "category", "nutrient", "food", "food_name", "nutrient_value"}
 
@@ -148,6 +148,8 @@ def test_personal_tables_migration_numbers_existing_personal_foods() -> None:
 
 
 BEFORE_PIECES = "c5b08757a878"
+BEFORE = (*PIECE_COLUMNS, *SUPPLEMENT_TABLES)
+"""Colonne e tabelle che lo schema prima dei pezzi non ha."""
 PIECE_TABLES = ("diary_entry", "plan_item", "recipe_item", "saved_meal_item")
 
 
@@ -190,14 +192,14 @@ def test_pieces_migration_keeps_rows_and_the_previous_image_working() -> None:
             with engine.begin() as conn:
                 user = uuid.uuid4()
                 conn.execute(text("INSERT INTO app_user (id) VALUES (:id)"), {"id": user})
-                insert_user_rows(conn, user, insert_generic_food(conn), without=PIECE_COLUMNS)
+                insert_user_rows(conn, user, insert_generic_food(conn), without=BEFORE)
 
             command.upgrade(cfg, "head")
 
             with engine.begin() as conn:
                 other = uuid.uuid4()
                 conn.execute(text("INSERT INTO app_user (id) VALUES (:id)"), {"id": other})
-                insert_user_rows(conn, other, insert_generic_food(conn), without=PIECE_COLUMNS)
+                insert_user_rows(conn, other, insert_generic_food(conn), without=BEFORE)
                 for table in PIECE_TABLES:
                     rows = conn.execute(text(f"SELECT pieces, piece_name FROM {table}")).all()
                     assert rows == [(None, None), (None, None)], table
