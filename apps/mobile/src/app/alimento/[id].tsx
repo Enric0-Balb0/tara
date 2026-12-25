@@ -51,7 +51,7 @@ import { useTheme } from '@/theme/useTheme';
 /**
  * Scheda alimento: etichetta per 100 g con la fonte, o il riepilogo di tutta la ricetta
  * (RF-26), il pasto a cui va e il foglio dei grammi (RF-41). Pasto e giorno arrivano da
- * "Aggiungi" in Oggi; dalla barra di ricerca e dallo scanner il giorno è quello in vista in Oggi
+ * "Aggiungi" in Oggi, anche passando dallo scanner; dalla barra sopra le tab il giorno è quello in vista in Oggi
  * (dalle altre tab oggi) e il pasto quello con l'orario più vicino, sempre modificabile, anche dal
  * foglio. Se il giorno non è oggi la scheda lo scrive.
  * Dopo un'aggiunta riuscita il foglio non si chiude: se ne va con la schermata, in un movimento
@@ -63,7 +63,8 @@ export default function FoodScreen() {
   // ricetta: si sta scegliendo un ingrediente per la ricetta in modifica (RF-20).
   // pasto: id del pasto salvato a cui va la voce (RF-33); con nomePasto è ancora da creare.
   // dispensa: si sta scegliendo un alimento da tenere in Dispensa, senza registrarlo.
-  // foglio: dopo un codice a barre o un alimento nuovo il foglio della quantità si apre da solo.
+  // foglio: il foglio della quantità si apre da solo, dopo un codice a barre o un alimento nuovo da
+  // registrare.
   const params = useLocalSearchParams<{
     id: string;
     slot?: string;

@@ -18,6 +18,7 @@ import { lookupProduct, MANUAL_ENTRY_AFTER_MS } from '@/data/productLookup';
 import { useSession } from '@/data/SessionProvider';
 import { supabase } from '@/data/supabase';
 import { API_URL } from '@/config';
+import { type AddTarget, addTarget } from '@/domain/addTarget';
 import { normalizeBarcode } from '@/domain/barcode';
 import { serializeProduct } from '@/domain/offProduct';
 import { radius, space, touch } from '@/theme/layout';
@@ -29,16 +30,17 @@ const WAITING = 'Ricerca del prodotto in corso…';
 /**
  * Scanner del codice a barre (RF-10). Legge un codice (EAN-13, EAN-8, UPC-A, UPC-E) e segue la
  * catena di `resolveBarcode`: scheda dell'alimento personale con il foglio della quantità già
- * aperto, form precompilato da Open Food Facts, oppure form vuoto con il codice già scritto. Se la
+ * aperto (tranne scegliendo per la Dispensa), form precompilato da Open Food Facts, oppure form vuoto con il codice già scritto. Se la
  * ricerca si fa aspettare, il form vuoto si apre anche con "Compila a mano". Il codice si può anche
  * scrivere a mano, senza fotocamera. Con `collega` (dal form del nuovo alimento) non cerca niente:
- * restituisce il codice al form. `date` è il giorno in vista in Oggi: passa alla scheda e al form.
+ * restituisce il codice al form. La destinazione (`addTarget`) passa alla scheda e al form: il
+ * giorno in vista in Oggi, il pasto da cui si è partiti, il piano, la ricetta o la Dispensa.
  * Unica schermata che importa expo-camera.
  */
 export default function ScanScreen() {
-  const params = useLocalSearchParams<{ collega?: string; date?: string }>();
+  const params = useLocalSearchParams<AddTarget & { collega?: string }>();
   const collega = params.collega === '1';
-  const day = params.date ? { date: params.date } : {};
+  const target = addTarget(params);
   const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -119,7 +121,12 @@ export default function ScanScreen() {
       if (outcome.kind === 'own') {
         router.replace({
           pathname: '/alimento/[id]',
-          params: { id: outcome.foodId, foglio: '1', ...day },
+          params: {
+            id: outcome.foodId,
+            // Per la Dispensa non serve una quantità: la scheda dice che c'è già.
+            ...(target.dispensa ? {} : { foglio: '1' }),
+            ...target,
+          },
         });
       } else if (outcome.kind === 'product') {
         router.replace({
@@ -128,7 +135,7 @@ export default function ScanScreen() {
             from: 'scansiona',
             barcode: outcome.barcode,
             prodotto: serializeProduct(outcome.product),
-            ...day,
+            ...target,
           },
         });
       } else if (outcome.kind === 'empty') {
@@ -138,7 +145,7 @@ export default function ScanScreen() {
             from: 'scansiona',
             barcode: outcome.barcode,
             esito: outcome.reason,
-            ...day,
+            ...target,
           },
         });
       } else {
@@ -162,7 +169,7 @@ export default function ScanScreen() {
     search.current = null;
     router.replace({
       pathname: '/nuovo-alimento',
-      params: { from: 'scansiona', barcode: searching, ...day },
+      params: { from: 'scansiona', barcode: searching, ...target },
     });
   }
 

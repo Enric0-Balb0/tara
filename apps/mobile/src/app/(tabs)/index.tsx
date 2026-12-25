@@ -684,6 +684,8 @@ export default function TodayScreen() {
 
   const openSearch = (slot: MealSlot) =>
     router.push({ pathname: '/cerca', params: { slot: slot.id, date } });
+  const openScan = (slot: MealSlot) =>
+    router.push({ pathname: '/scansiona', params: { slot: slot.id, date } });
 
   // "Aggiungi" apre il menù se c'è qualcosa da proporre, altrimenti subito la ricerca.
   function pressAdd(slot: MealSlot, key: string) {
@@ -1176,6 +1178,7 @@ export default function TodayScreen() {
                             )
                           }
                           onSearch={() => openSearch(slot)}
+                          onScan={() => openScan(slot)}
                         />
                       ) : null
                     }

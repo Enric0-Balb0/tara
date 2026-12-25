@@ -1,6 +1,7 @@
 import { type ComponentRef, type Ref, useImperativeHandle, useRef } from 'react';
 import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
 
+import { stepSettled } from '@/domain/stepGuard';
 import { radius, space, touch } from '@/theme/layout';
 import { textStyles } from '@/theme/typography';
 import { useTheme } from '@/theme/useTheme';
@@ -16,22 +17,27 @@ export interface SearchFieldHandle {
 interface Props {
   value: string;
   onChangeText: (text: string) => void;
+  /** Lo scanner del codice a barre (RF-10), al posto del tasto per svuotare finché non si scrive. */
+  onScan?: () => void;
   autoFocus?: boolean;
   /** Cosa si cerca: "Cerca un alimento", o anche una ricetta per un pasto salvato. */
   label?: string;
   ref?: Ref<SearchFieldHandle>;
 }
 
-/** Campo "Cerca un alimento": stessa forma della barra in basso, con il tasto per svuotarlo. */
+/** Campo "Cerca un alimento": stessa forma della barra in basso, con il tasto per svuotarlo o, vuoto, lo scanner. */
 export function SearchField({
   value,
   onChangeText,
+  onScan,
   autoFocus = false,
   label = 'Cerca un alimento',
   ref,
 }: Props) {
   const { colors } = useTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  // Lo scanner prende il posto della croce: il secondo tocco di un doppio tocco non lo apre.
+  const clearedAt = useRef<number | null>(null);
   useImperativeHandle(ref, () => ({
     focus: () => {
       // Su Android, tornando da una schermata con un campo attivo, il sistema può dare il fuoco
@@ -65,6 +71,7 @@ export function SearchField({
         <PressableScale
           onPress={() => {
             // Chi svuota la ricerca vuole riscrivere subito: il campo resta pronto.
+            clearedAt.current = Date.now();
             onChangeText('');
             input.current?.focus();
           }}
@@ -72,6 +79,17 @@ export function SearchField({
           style={styles.clear}
         >
           <Icon name="close" color="textSecondary" size={20} />
+        </PressableScale>
+      ) : onScan ? (
+        <PressableScale
+          onPress={() => {
+            if (stepSettled(clearedAt.current, Date.now())) onScan();
+          }}
+          accessibilityLabel="Scansiona un codice a barre"
+          testID="scansiona-da-cerca"
+          style={styles.clear}
+        >
+          <Icon name="scan" color="text" />
         </PressableScale>
       ) : null}
     </View>

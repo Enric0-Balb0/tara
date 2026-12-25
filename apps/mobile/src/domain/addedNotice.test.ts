@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addedNotice, parseAdded, serializeAdded } from './addedNotice';
+import { addedNotice, pantryNotice, parseAdded, serializeAdded } from './addedNotice';
 
 const EGG_WHITE = { name: "Albume d'uovo", state: 'raw' } as const;
 const GRAMS = { quantity: 200, pieces: null };
@@ -39,6 +39,13 @@ describe('addedNotice: che cosa è entrato e dove', () => {
     const { text, spoken } = addedNotice({ kind: 'meal', name: 'Cena' }, cooked, GRAMS, 'ml');
     expect(text).toBe('Alimento aggiunto a Cena: Brodo, cotto, 200 ml');
     expect(spoken).toBe('Alimento aggiunto a Cena: Brodo, cotto, 200 millilitri');
+  });
+});
+
+describe('pantryNotice', () => {
+  it('dice che cosa è entrato in Dispensa, senza quantità', () => {
+    const text = 'Alimento aggiunto alla Dispensa: Gallette di mais';
+    expect(pantryNotice('f1', ' Gallette di mais ')).toEqual({ id: 'f1', text, spoken: text });
   });
 });
 

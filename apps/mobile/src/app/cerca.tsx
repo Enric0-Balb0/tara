@@ -7,7 +7,7 @@ import {
   useRouter,
 } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, FlatList, Modal, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, FlatList, Keyboard, Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckNotice } from '@/components/CheckNotice';
@@ -46,6 +46,7 @@ import {
 } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
 import { type AddedNotice, addedNotice, parseAdded } from '@/domain/addedNotice';
+import { addTarget } from '@/domain/addTarget';
 import { toLocalDate } from '@/domain/diary';
 import { type MenuAdded, undoAddedLabel } from '@/domain/foodMenu';
 import { newId } from '@/domain/ids';
@@ -308,16 +309,8 @@ export default function SearchScreen() {
     }
   }
 
-  // Dove andrà la voce scelta: passa intatto alla scheda e al form di un alimento nuovo.
-  const target = {
-    ...(mealId ? { slot: mealId } : {}),
-    ...(date ? { date } : {}),
-    ...(plan ? { plan } : {}),
-    ...(ricetta ? { ricetta } : {}),
-    ...(pasto ? { pasto } : {}),
-    ...(nomePasto ? { nomePasto } : {}),
-    ...(dispensa ? { dispensa } : {}),
-  };
+  // Dove andrà la voce scelta: passa intatto alla scheda, allo scanner e al form di un alimento nuovo.
+  const target = addTarget({ slot: mealId, date, plan, ricetta, pasto, nomePasto, dispensa });
   // Un prodotto che non c'è si crea dalla ricerca, con il nome già scritto (RF-18).
   const create = () =>
     router.push({
@@ -537,8 +530,12 @@ export default function SearchScreen() {
             }
             setQuery(text);
           }}
+          onScan={() => {
+            Keyboard.dismiss();
+            router.push({ pathname: '/scansiona', params: { ...target } });
+          }}
           autoFocus
-          label={pasto ? 'Cerca alimento o ricetta' : undefined}
+          label={pasto ? 'Alimento o ricetta' : undefined}
         />
       </View>
       <FlatList

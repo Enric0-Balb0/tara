@@ -1,9 +1,11 @@
 # Barcode (RF-10, RF-11, RF-12): senza fotocamera (emulatore) si scrive il codice a mano.
 # Codice di prova: 3017620422003, la Nutella di Ferrero, stabile su Open Food Facts da anni.
 # Prima lettura: nessun alimento tuo con quel codice, il backend risponde e il form si apre
-# precompilato; si salva e la scheda si apre con il foglio della quantità già su: lo chiudo, resta
+# precompilato; con "Aggiungi a un pasto" si salva e la scheda si apre con il foglio della quantità già su: lo chiudo, resta
 # la scheda, e registro 15 g. Seconda lettura: l'alimento è già nel catalogo personale e si apre
 # direttamente la scheda, senza rete, con il foglio che parte dai 15 g.
+# Terzo codice, 8076800195057, gli spaghetti n. 5 di Barilla: si salva solo in Dispensa, senza
+# quantità, e si arriva lì con l'avviso.
 # "Compila a mano" compare solo se la risposta tarda più di 3 secondi: qui non si può provare.
 # Gira solo sulla development build con expo-camera e con il backend raggiungibile.
 appId: com.enricobalbo.tara
@@ -78,7 +80,7 @@ tags:
     id: campo-barcode
 - assertTrue: ${maestro.copiedText === '3017620422003'}
 - takeScreenshot: screenshots/barcode-form
-- tapOn: Salva nella Dispensa
+- tapOn: Aggiungi a un pasto
 # Il foglio si apre da solo; chiuso, resta la scheda.
 - extendedWaitUntil:
     visible:
@@ -140,3 +142,95 @@ tags:
     timeout: 5000
 - assertNotVisible:
     id: nuovo-alimento
+
+# Terzo codice: solo in Dispensa, senza scegliere una quantità.
+- tapOn: Indietro
+- tapOn: Scansiona un codice a barre
+- extendedWaitUntil:
+    visible:
+      id: campo-codice|codice-a-mano
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: codice-a-mano
+    commands:
+      - tapOn:
+          id: codice-a-mano
+- hideKeyboard
+- tapOn:
+    id: campo-codice
+- inputText: '8076800195057'
+- hideKeyboard
+- tapOn:
+    id: cerca-codice
+- extendedWaitUntil:
+    visible:
+      id: nuovo-alimento
+    timeout: 60000
+- hideKeyboard
+- takeScreenshot: screenshots/barcode-due-pulsanti
+- tapOn: Salva nella Dispensa
+- extendedWaitUntil:
+    visible: 'Alimento aggiunto alla Dispensa: .+'
+    timeout: 10000
+- assertNotVisible:
+    id: pasto-foglio
+- takeScreenshot: screenshots/barcode-dispensa
+# L'avviso se ne va uscendo dalla Dispensa; in Oggi non è entrato niente.
+- tapOn:
+    id: tab-oggi
+- assertNotVisible: '.*[Ss]paghetti.*'
+- tapOn:
+    id: tab-dispensa
+- assertNotVisible: 'Alimento aggiunto alla Dispensa: .+'
+
+# Dal "+" di un pasto: senza proposte si apre Cerca, con lo scanner nel campo. Il pasto resta
+# quello, e per un alimento nuovo la quantità serve: niente "Salva nella Dispensa".
+- tapOn:
+    id: tab-oggi
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Aggiungi a Cena
+- tapOn:
+    id: scansiona-da-cerca
+- extendedWaitUntil:
+    visible:
+      id: campo-codice|codice-a-mano
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: codice-a-mano
+    commands:
+      - tapOn:
+          id: codice-a-mano
+- hideKeyboard
+- tapOn:
+    id: campo-codice
+- inputText: '8000500310427'
+- hideKeyboard
+- tapOn:
+    id: cerca-codice
+- extendedWaitUntil:
+    visible:
+      id: nuovo-alimento
+    timeout: 60000
+- hideKeyboard
+- assertVisible: Salva e continua
+- assertNotVisible: Salva nella Dispensa
+- takeScreenshot: screenshots/barcode-da-pasto
+- tapOn: Salva e continua
+- extendedWaitUntil:
+    visible: 'Pasto: Cena'
+    timeout: 15000
+- tapOn:
+    id: tasto-3
+- tapOn:
+    id: tasto-0
+- tapOn: Aggiungi 30 grammi
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 10000

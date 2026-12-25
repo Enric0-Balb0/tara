@@ -21,6 +21,8 @@ interface Props {
   loading?: boolean;
   /** Un testo lungo va su due righe invece di accorciarsi, con il testo grande su 320 dp. */
   wrap?: boolean;
+  /** Divide la riga con un altro pulsante: stessa larghezza e stessa altezza. */
+  fill?: boolean;
   accessibilityLabel?: string;
   testID?: string;
 }
@@ -33,6 +35,7 @@ export function Button({
   disabled = false,
   loading = false,
   wrap = false,
+  fill = false,
   accessibilityLabel,
   testID,
 }: Props) {
@@ -51,7 +54,7 @@ export function Button({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       testID={testID}
-      style={[shape, wrap ? styles.wrap : null]}
+      style={[shape, wrap ? styles.wrap : null, fill ? styles.fill : null]}
     >
       {/* Il testo resta per tenere la larghezza; durante l'attesa lo copre l'indicatore. */}
       <TaraText
@@ -86,6 +89,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   wrap: { height: undefined, minHeight: touch.primary, paddingVertical: space.xs },
+  fill: { flex: 1 },
   centered: { textAlign: 'center' },
   hidden: { opacity: 0 },
   spinner: {

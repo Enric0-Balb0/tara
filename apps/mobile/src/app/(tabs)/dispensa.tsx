@@ -1,8 +1,15 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { SectionList, StyleSheet, View } from 'react-native';
+import {
+  type NativeStackNavigationProp,
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+} from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, SectionList, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { CheckNotice } from '@/components/CheckNotice';
 import { FoodMenu, FoodMenuSheet } from '@/components/FoodMenu';
 import { PressableScale } from '@/components/PressableScale';
 import { menuRowProps } from '@/components/RowMenu';
@@ -18,6 +25,7 @@ import { startDraft } from '@/data/recipeDraft';
 import { type RecipeListItem, recipes } from '@/data/recipesStore';
 import { type SavedMealSummary, savedMeals } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
+import { parseAdded } from '@/domain/addedNotice';
 import { stateLabel } from '@/domain/food';
 import { groupFoods } from '@/domain/foodGroup';
 import { formatAmount } from '@/domain/format';
@@ -85,6 +93,18 @@ export default function PantryScreen() {
   const [pantry, setPantry] = useState<Pantry | null | undefined>(undefined);
   // La tab resta montata: la sezione scelta si ritrova finché l'app è aperta.
   const [selected, setSelected] = useState<PantrySectionKey>('foods');
+  // Un alimento appena salvato dallo scanner o dalla ricerca: si vedono gli alimenti dall'alto, con
+  // il suo avviso finché non si esce.
+  const { aggiunto } = useLocalSearchParams<{ aggiunto?: string }>();
+  const arrived = useMemo(() => parseAdded(aggiunto), [aggiunto]);
+  const [seenId, setSeenId] = useState(arrived?.id);
+  const [added, setAdded] = useState(arrived);
+  if (arrived !== null && arrived.id !== seenId) {
+    setSeenId(arrived.id);
+    setAdded(arrived);
+    setSelected('foods');
+  }
+  useFocusEffect(useCallback(() => () => setAdded(null), []));
   const list = useRef<SectionList<Item, Section>>(null);
   // Il pasto scelto nel menù vale finché non si esce: poi torna quello dell'ora.
   const [mealId, setMealId] = useState<string>();
@@ -95,6 +115,28 @@ export default function PantryScreen() {
     onCard: (id, slot) =>
       router.push({ pathname: '/alimento/[id]', params: { id, ...(slot ? { slot } : {}) } }),
   });
+  // La lista di un arrivo è nuova e parte dall'alto: il menù non deve contare lo scorrimento di prima.
+  const { restart } = foodMenu;
+  const restartMenu = useRef(restart);
+  useEffect(() => {
+    restartMenu.current = restart;
+  });
+  useEffect(() => {
+    if (seenId !== undefined) restartMenu.current();
+  }, [seenId]);
+  // A transizione in corso la live region dell'avviso non si sente. La transizione è dello stack che
+  // contiene le tab.
+  const navigation = useNavigation();
+  const announcedId = useRef<string | null>(null);
+  useEffect(() => {
+    const stack = navigation.getParent<NativeStackNavigationProp<Record<string, undefined>>>();
+    if (arrived === null || announcedId.current === arrived.id) return undefined;
+    return stack?.addListener('transitionEnd', ({ data }) => {
+      if (data.closing || announcedId.current === arrived.id) return;
+      announcedId.current = arrived.id;
+      AccessibilityInfo.announceForAccessibility(arrived.spoken);
+    });
+  }, [arrived, navigation]);
   const section = PANTRY_SECTIONS.find(({ key }) => key === selected) ?? PANTRY_SECTIONS[0]!;
 
   const read = useCallback(() => {
@@ -146,8 +188,8 @@ export default function PantryScreen() {
         />
       </View>
       <SectionList
-        // Una lista per sezione: cambiando sezione si riparte dall'alto.
-        key={selected}
+        // Una lista per sezione e per ogni arrivo: si riparte dall'alto.
+        key={`${selected}-${seenId ?? ''}`}
         ref={list}
         contentContainerStyle={{ paddingBottom: space.xl + foodMenu.bottomSpace }}
         onScroll={foodMenu.onScroll}
@@ -157,26 +199,31 @@ export default function PantryScreen() {
         keyExtractor={idOf}
         testID="dispensa"
         ListHeaderComponent={
-          <View style={styles.intro}>
-            <View style={styles.what}>
-              <TaraText variant="section" accessibilityRole="header">
-                {section.title}
-              </TaraText>
-              <TaraText color="textSecondary">{section.text}</TaraText>
-            </View>
-            {selected === 'foods' ? (
-              <Button
-                label="Cerca e aggiungi"
-                onPress={() => router.push({ pathname: '/cerca', params: { dispensa: '1' } })}
-                testID="aggiungi-dal-catalogo"
-              />
+          <>
+            {added && selected === 'foods' ? (
+              <CheckNotice key={added.id} text={added.text} spoken={added.spoken} />
             ) : null}
-            <Button
-              label={section.add}
-              kind={selected === 'foods' ? 'secondary' : undefined}
-              onPress={create}
-            />
-          </View>
+            <View style={styles.intro}>
+              <View style={styles.what}>
+                <TaraText variant="section" accessibilityRole="header">
+                  {section.title}
+                </TaraText>
+                <TaraText color="textSecondary">{section.text}</TaraText>
+              </View>
+              {selected === 'foods' ? (
+                <Button
+                  label="Cerca e aggiungi"
+                  onPress={() => router.push({ pathname: '/cerca', params: { dispensa: '1' } })}
+                  testID="aggiungi-dal-catalogo"
+                />
+              ) : null}
+              <Button
+                label={section.add}
+                kind={selected === 'foods' ? 'secondary' : undefined}
+                onPress={create}
+              />
+            </View>
+          </>
         }
         ListEmptyComponent={
           pantry === undefined ? undefined : (

@@ -43,14 +43,15 @@ interface Props {
   onPick: (habit: Habit) => void;
   onDay: (day: MealMenu['days'][number]) => void;
   onSearch: () => void;
+  onScan: () => void;
 }
 
 /**
  * Il menù di "Aggiungi" in un pasto di Oggi (RF-44): gli alimenti abituali di quel pasto, che si
- * registrano con un tocco sulla quantità, poi "Da un altro giorno" e "Cerca".
+ * registrano con un tocco sulla quantità, poi "Da un altro giorno", "Cerca" e "Scansiona".
  */
 export function AddMenu(props: Props) {
-  const { menu, mealName, habits, days, onSearch } = props;
+  const { menu, mealName, habits, days, onSearch, onScan } = props;
   return (
     <RowMenu menu={menu}>
       {menu.level === DAYS ? (
@@ -72,8 +73,8 @@ export function AddMenu(props: Props) {
               ))}
             </View>
           ) : null}
-          <MenuLine>
-            {days.length > 0 ? (
+          {days.length > 0 ? (
+            <MenuLine>
               <MenuButton
                 label="Da un altro giorno"
                 opens="chevronRight"
@@ -81,13 +82,23 @@ export function AddMenu(props: Props) {
                 onPress={() => menu.enter(DAYS)}
                 testID="menu-altro-giorno"
               />
-            ) : null}
+            </MenuLine>
+          ) : null}
+          <MenuLine>
             <MenuButton
               label="Cerca"
               icon="search"
               grow
               onPress={() => menu.tap(onSearch)}
               testID="menu-cerca"
+            />
+            <MenuButton
+              label="Scansiona"
+              spoken="Scansiona un codice a barre"
+              icon="scan"
+              grow
+              onPress={() => menu.tap(onScan)}
+              testID="menu-scansiona"
             />
           </MenuLine>
         </>
