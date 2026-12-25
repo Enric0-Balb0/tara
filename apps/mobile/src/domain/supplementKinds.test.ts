@@ -26,7 +26,9 @@ describe('SUPPLEMENT_KINDS', () => {
       expect(units, kind.name).toContain(kind.unit);
       expect(kindGroupLabel(kind.group), kind.name).not.toBe('');
     }
-    expect(KIND_GROUPS.every(({ key }) => SUPPLEMENT_KINDS.some((k) => k.group === key))).toBe(true);
+    expect(KIND_GROUPS.every(({ key }) => SUPPLEMENT_KINDS.some((k) => k.group === key))).toBe(
+      true,
+    );
   });
 
   it('non propone nessuna dose', () => {
@@ -68,7 +70,8 @@ describe('isFoodInstead', () => {
     for (const query of ['Whey isolate', 'proteine del siero', 'maltodestrine', 'barretta']) {
       expect(isFoodInstead(query), query).toBe(true);
     }
-    for (const query of ['creatina', 'omega 3', '']) expect(isFoodInstead(query), query).toBe(false);
+    for (const query of ['creatina', 'omega 3', ''])
+      expect(isFoodInstead(query), query).toBe(false);
   });
 });
 
@@ -76,7 +79,13 @@ describe('valori dell’etichetta', () => {
   it('rilegge ciò che si salva; illeggibile o vuoto vale assente', () => {
     const saved = { per: 2, values: { magnesium_mg: 200.5, zinc_mg: 0 } };
     expect(parseLabelValues(JSON.stringify(saved))).toEqual(saved);
-    for (const text of [null, '{', '{"per":0,"values":{"zinc_mg":1}}', '{"per":1,"values":{}}', '{"per":1}']) {
+    for (const text of [
+      null,
+      '{',
+      '{"per":0,"values":{"zinc_mg":1}}',
+      '{"per":1,"values":{}}',
+      '{"per":1}',
+    ]) {
       expect(parseLabelValues(text)).toBeNull();
     }
     expect(parseLabelValues('{"per":1,"values":{"zinc_mg":"x","iron_mg":14}}')?.values).toEqual({

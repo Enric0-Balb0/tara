@@ -33,6 +33,12 @@ import {
 import { legacyDayTypes, trainingAndRest } from './testing/dayTypes';
 import { type FakeServer, fakeServer } from './testing/fakeSyncServer';
 import { openTestDatabase } from './testing/nodeDatabase';
+import {
+  saveSupplement,
+  type SupplementInput,
+  supplementDay,
+  supplements,
+} from './supplementsStore';
 import { setWaterTarget } from './waterStore';
 import { setWeekDay, setWeekEnabled } from './weekPlanStore';
 
@@ -1267,6 +1273,90 @@ describe('weekly day types at the first pull (RF-164)', () => {
     expect(
       await db.getFirstAsync('SELECT value FROM user_setting WHERE user_id = ?', OTHER),
     ).toEqual({ value: other });
+  });
+});
+
+describe('supplements at the first pull (RF-81)', () => {
+  const input = (extra: Partial<SupplementInput>): SupplementInput => ({
+    id: null,
+    name: 'Creatina',
+    brand: null,
+    kind: 'creatine',
+    note: null,
+    labelValues: null,
+    dose: 5,
+    unit: 'g',
+    places: [{ moment: 'bedtime', meal: null }],
+    days: { kind: 'all' },
+    start: DAY,
+    end: null,
+    ...extra,
+  });
+
+  it('moves the meals and day types of a schedule to those of the server', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    const { slots } = await offlineDefaults();
+    const [training] = await trainingAndRest(db, USER, NOW);
+    await saveSupplement(
+      db,
+      USER,
+      input({
+        places: [{ moment: 'meal', meal: slots[0]!.id }],
+        days: { kind: 'types', ids: [training!.id] },
+      }),
+      DAY,
+      NOW,
+    );
+    const stamp = () =>
+      db.getFirstAsync<{ updated_at: string }>('SELECT updated_at FROM supplement');
+    const before = await stamp();
+
+    expect(await runSync(db, context(server))).toMatchObject({
+      kind: 'ok',
+      pending: 0,
+      rejected: 0,
+    });
+
+    const [saved] = await supplements(db, USER);
+    expect(saved!.schedule.versions).toMatchObject([
+      { times: [{ meal: slotId(0) }], days: { ids: [`srv-${USER}-type-0`] } },
+    ]);
+    expect(await stamp()).toEqual(before);
+    // Sul server arriva con gli id nuovi, e in Oggi sta sotto il pasto giusto.
+    expect(JSON.stringify(server.live('supplement'))).toContain(slotId(0));
+    expect((await supplementDay(db, USER, DAY)).groups).toMatchObject([{ place: 'Colazione' }]);
+  });
+
+  it('leaves alone, and does not queue again, a schedule with nothing to move', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    await offlineDefaults();
+    const id = await saveSupplement(db, USER, input({}), DAY, NOW);
+    const before = await db.getFirstAsync('SELECT * FROM supplement WHERE id = ?', id);
+    expect(await runSync(db, context(server))).toMatchObject({
+      kind: 'ok',
+      pending: 0,
+    });
+    expect(await db.getFirstAsync('SELECT * FROM supplement WHERE id = ?', id)).toEqual(before);
+  });
+
+  it('keeps a default day type that a supplement uses', async () => {
+    const server = fakeServer();
+    serverWithDefaults(server);
+    const { types } = await offlineDefaults();
+    await saveSupplement(
+      db,
+      USER,
+      input({ days: { kind: 'types', ids: [types[0]!.id] } }),
+      DAY,
+      NOW,
+    );
+    expect(await runSync(db, context(server))).toMatchObject({
+      kind: 'ok',
+      rejected: 0,
+    });
+    expect((await ensureDayTypes(db, USER, NOW)).map((type) => type.id)).toContain(types[0]!.id);
   });
 });
 

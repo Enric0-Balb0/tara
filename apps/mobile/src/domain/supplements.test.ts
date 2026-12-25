@@ -83,7 +83,10 @@ describe('parseSchedule', () => {
     };
     const parsed = parseSchedule(JSON.stringify(stored));
     expect(parsed.versions.map((version) => version.from)).toEqual(['2026-12-01', '2026-12-20']);
-    expect(JSON.parse(JSON.stringify(parsed))).toMatchObject({ extra: 1, versions: [{}, { cycle: 3 }] });
+    expect(JSON.parse(JSON.stringify(parsed))).toMatchObject({
+      extra: 1,
+      versions: [{}, { cycle: 3 }],
+    });
   });
 
   it.each([
@@ -92,9 +95,24 @@ describe('parseSchedule', () => {
     ['data sbagliata', JSON.stringify({ versions: [{ ...since('ieri').versions[0] }] })],
     ['fine sbagliata', JSON.stringify({ versions: [{ ...since(TODAY).versions[0], to: 5 }] })],
     ['dose zero', JSON.stringify({ versions: [{ ...since(TODAY).versions[0], dose: 0 }] })],
-    ['momenti assenti', JSON.stringify({ versions: [{ ...since(TODAY).versions[0], times: null }] })],
-    ['momento senza id', JSON.stringify({ versions: [{ ...since(TODAY).versions[0], times: [{}] }] })],
-    ['giorni assenti', JSON.stringify({ versions: [{ ...since(TODAY).versions[0], days: null }] })],
+    [
+      'momenti assenti',
+      JSON.stringify({
+        versions: [{ ...since(TODAY).versions[0], times: null }],
+      }),
+    ],
+    [
+      'momento senza id',
+      JSON.stringify({
+        versions: [{ ...since(TODAY).versions[0], times: [{}] }],
+      }),
+    ],
+    [
+      'giorni assenti',
+      JSON.stringify({
+        versions: [{ ...since(TODAY).versions[0], days: null }],
+      }),
+    ],
     ['versione assente', JSON.stringify({ versions: [null] })],
   ])('illeggibile vale vuoto: %s', (_, text) => {
     expect(parseSchedule(text)).toEqual(NO_SCHEDULE);
@@ -102,7 +120,12 @@ describe('parseSchedule', () => {
 
   it('un momento di un’app più recente finisce tra quelli da assegnare', () => {
     const text = JSON.stringify({
-      versions: [{ ...since(TODAY).versions[0], times: [{ id: 'x', moment: 'lunch_break', meal: 'cena' }] }],
+      versions: [
+        {
+          ...since(TODAY).versions[0],
+          times: [{ id: 'x', moment: 'lunch_break', meal: 'cena' }],
+        },
+      ],
     });
     const time = parseSchedule(text).versions[0]!.times[0]!;
     expect(placeName(time, MEALS)).toBe(UNASSIGNED);
@@ -110,10 +133,16 @@ describe('parseSchedule', () => {
 
   it('legge i giorni della settimana e i tipi, senza i valori sbagliati', () => {
     const read = (days: unknown) =>
-      parseSchedule(JSON.stringify({ versions: [{ ...since(TODAY).versions[0], days }] })).versions[0]
-        ?.days;
-    expect(read({ kind: 'week', days: [0, 'x', 3] })).toEqual({ kind: 'week', days: [0, 3] });
-    expect(read({ kind: 'types', ids: ['on', 4] })).toEqual({ kind: 'types', ids: ['on'] });
+      parseSchedule(JSON.stringify({ versions: [{ ...since(TODAY).versions[0], days }] }))
+        .versions[0]?.days;
+    expect(read({ kind: 'week', days: [0, 'x', 3] })).toEqual({
+      kind: 'week',
+      days: [0, 3],
+    });
+    expect(read({ kind: 'types', ids: ['on', 4] })).toEqual({
+      kind: 'types',
+      ids: ['on'],
+    });
   });
 });
 
@@ -162,6 +191,14 @@ describe('modifica, sospensione, ripresa', () => {
     expect(editSchedule(plan, TODAY, intake(), '2027-01-31')).not.toBe(plan);
   });
 
+  it('riconosce la stessa scelta anche con i campi riordinati dal server', () => {
+    const plan = parseSchedule(
+      `{"versions":[{"to":null,"days":{"kind":"all"},"dose":1,"from":"2026-12-01","unit":"capsule",
+        "times":[{"id":"d-bed","meal":null,"moment":"bedtime"}]}]}`,
+    );
+    expect(editSchedule(plan, TODAY, intake(), null)).toBe(plan);
+  });
+
   it('spostare un inizio ancora futuro non lascia la versione di prima', () => {
     const plan = since('2027-01-01');
     const next = editSchedule(plan, TODAY, intake(), null, '2027-01-10');
@@ -178,7 +215,11 @@ describe('modifica, sospensione, ripresa', () => {
 
     const again = resumeSchedule(stopped, '2026-12-28');
     expect(versionOn(again, '2026-12-27')).toBeNull();
-    expect(versionOn(again, '2026-12-28')).toMatchObject({ dose: 2, to: null, times: [BED] });
+    expect(versionOn(again, '2026-12-28')).toMatchObject({
+      dose: 2,
+      to: null,
+      times: [BED],
+    });
     expect(resumeSchedule(NO_SCHEDULE, TODAY)).toBe(NO_SCHEDULE);
   });
 
@@ -200,7 +241,12 @@ describe('modifica, sospensione, ripresa', () => {
   it('lo stesso posto tiene il suo id, anche se era stato tolto', () => {
     let count = 0;
     const id = () => `new-${++count}`;
-    const plan = editSchedule(since('2026-12-01', null, { times: [BREAKFAST, BED] }), TODAY, intake(), null);
+    const plan = editSchedule(
+      since('2026-12-01', null, { times: [BREAKFAST, BED] }),
+      TODAY,
+      intake(),
+      null,
+    );
     expect(
       keepTimeIds(
         plan,
@@ -216,7 +262,11 @@ describe('modifica, sospensione, ripresa', () => {
 });
 
 describe('dayDoses', () => {
-  const supplement = (id: string, name: string, schedule: Schedule) => ({ id, name, schedule });
+  const supplement = (id: string, name: string, schedule: Schedule) => ({
+    id,
+    name,
+    schedule,
+  });
 
   it('mette le dosi in ordine di giornata, con i pasti nel loro ordine', () => {
     const groups = dayDoses(
@@ -224,10 +274,28 @@ describe('dayDoses', () => {
         supplements: [
           supplement('m', 'Magnesio', since('2026-12-01', null, { times: [BED] })),
           supplement('o', 'Omega 3', since('2026-12-01', null, { times: [DINNER, BREAKFAST] })),
-          supplement('d', 'Vitamina D', since('2026-12-01', null, { times: [{ ...BREAKFAST, id: 'd-vit' }] })),
+          supplement(
+            'd',
+            'Vitamina D',
+            since('2026-12-01', null, {
+              times: [{ ...BREAKFAST, id: 'd-vit' }],
+            }),
+          ),
           supplement('c', 'Creatina', since('2026-12-01', null, { times: [PRE] })),
-          supplement('w', 'Ferro', since('2026-12-01', null, { times: [{ id: 'd-w', moment: 'wake', meal: null }] })),
-          supplement('x', 'Zinco', since('2026-12-01', null, { times: [{ id: 'd-x', moment: 'meal', meal: 'via' }] })),
+          supplement(
+            'w',
+            'Ferro',
+            since('2026-12-01', null, {
+              times: [{ id: 'd-w', moment: 'wake', meal: null }],
+            }),
+          ),
+          supplement(
+            'x',
+            'Zinco',
+            since('2026-12-01', null, {
+              times: [{ id: 'd-x', moment: 'meal', meal: 'via' }],
+            }),
+          ),
         ],
       }),
     );
@@ -243,8 +311,12 @@ describe('dayDoses', () => {
 
   it('segue i giorni della settimana e il tipo di giornata', () => {
     const only = (days: DayRule, extra: Partial<DayInput> = {}) =>
-      dayDoses(day({ supplements: [supplement('m', 'M', since('2026-12-01', null, { days }))], ...extra }))
-        .length;
+      dayDoses(
+        day({
+          supplements: [supplement('m', 'M', since('2026-12-01', null, { days }))],
+          ...extra,
+        }),
+      ).length;
     // Il 25 dicembre 2026 è venerdì.
     expect(only({ kind: 'week', days: [4] })).toBe(1);
     expect(only({ kind: 'week', days: [0, 5] })).toBe(0);
@@ -257,7 +329,13 @@ describe('dayDoses', () => {
     const groups = dayDoses(
       day({
         meals: [{ id: 'cena', name: 'Cena tardi' }],
-        supplements: [supplement('s', 'Magnesio nuovo', since('2026-12-01', null, { dose: 3, times: [DINNER] }))],
+        supplements: [
+          supplement(
+            's',
+            'Magnesio nuovo',
+            since('2026-12-01', null, { dose: 3, times: [DINNER] }),
+          ),
+        ],
         marks: [mark('d-cena', { dose: 1 })],
       }),
     );
@@ -265,7 +343,15 @@ describe('dayDoses', () => {
       {
         place: 'Cena tardi',
         doses: [
-          { doseId: 'd-cena', supplementId: 's', name: 'Magnesio', dose: 1, unit: 'capsule', place: 'Cena tardi', status: 'taken' },
+          {
+            doseId: 'd-cena',
+            supplementId: 's',
+            name: 'Magnesio',
+            dose: 1,
+            unit: 'capsule',
+            place: 'Cena tardi',
+            status: 'taken',
+          },
         ],
       },
     ]);
@@ -309,11 +395,17 @@ describe('daySummary', () => {
     [['taken', 'skipped'], '1 di 2 presi', null],
     [['taken'], '1 di 1 preso', null],
   ] as const)('%j → %s', (statuses, text, action) => {
-    expect(daySummary(groups(...statuses), false)).toMatchObject({ text, action });
+    expect(daySummary(groups(...statuses), false)).toMatchObject({
+      text,
+      action,
+    });
   });
 
   it('un giorno futuro si guarda ma non si segna', () => {
-    expect(daySummary(groups(null), true)).toMatchObject({ text: '1 previsto', action: null });
+    expect(daySummary(groups(null), true)).toMatchObject({
+      text: '1 previsto',
+      action: null,
+    });
   });
 
   it('un tocco alterna presa e non presa, partendo da presa', () => {
@@ -337,7 +429,9 @@ describe('testi', () => {
 
   it('legge una dose con la virgola o il punto, mai zero', () => {
     expect(['5', '2,5', ' 0.25 '].map(parseDose)).toEqual([5, 2.5, 0.25]);
-    expect(['', '0', '0,00', '-1', '1,234', 'due', '1,'].map(parseDose)).toEqual(Array(7).fill(null));
+    expect(['', '0', '0,00', '-1', '1,234', 'due', '1,'].map(parseDose)).toEqual(
+      Array(7).fill(null),
+    );
   });
 
   it('giorni', () => {
@@ -347,7 +441,9 @@ describe('testi', () => {
     ];
     expect(daysText(EVERY, types)).toBe('Ogni giorno');
     expect(daysText({ kind: 'week', days: [3, 0] }, types)).toBe('Lunedì e giovedì');
-    expect(daysText({ kind: 'week', days: [4, 0, 2, 0] }, types)).toBe('Lunedì, mercoledì e venerdì');
+    expect(daysText({ kind: 'week', days: [4, 0, 2, 0] }, types)).toBe(
+      'Lunedì, mercoledì e venerdì',
+    );
     expect(daysText({ kind: 'week', days: [0, 1, 2, 3, 4, 5, 6] }, types)).toBe('Ogni giorno');
     expect(daysText({ kind: 'week', days: [] }, types)).toBe('Nessun giorno scelto');
     expect(daysText({ kind: 'types', ids: ['on'] }, types)).toBe('Solo Allenamento');
@@ -358,7 +454,9 @@ describe('testi', () => {
     expect(periodText(since('2026-12-01'), TODAY)).toBe('sempre');
     expect(periodText(since('2026-12-01', '2027-01-31'), TODAY)).toBe('fino al 31 gennaio 2027');
     expect(periodText(since('2026-12-28'), TODAY)).toBe('dal 28 dicembre');
-    expect(periodText(since('2026-12-28', '2026-12-30'), TODAY)).toBe('dal 28 dicembre al 30 dicembre');
+    expect(periodText(since('2026-12-28', '2026-12-30'), TODAY)).toBe(
+      'dal 28 dicembre al 30 dicembre',
+    );
     expect(periodText(NO_SCHEDULE, TODAY)).toBe('Programma da completare');
     expect(shortDate('2026-01-05', TODAY)).toBe('5 gennaio');
   });
@@ -368,8 +466,12 @@ describe('testi', () => {
     expect(scheduleWarning(intake(), MEALS, types)).toBeNull();
     expect(scheduleWarning(intake({ times: [DINNER] }), MEALS, types)).toBeNull();
     expect(scheduleWarning(intake({ times: [DINNER] }), [], types)).toContain('pasto');
-    expect(scheduleWarning(intake({ days: { kind: 'types', ids: ['via'] } }), MEALS, types)).toContain('tipo');
-    expect(scheduleWarning(intake({ days: { kind: 'types', ids: ['via', 'on'] } }), MEALS, types)).toBeNull();
+    expect(
+      scheduleWarning(intake({ days: { kind: 'types', ids: ['via'] } }), MEALS, types),
+    ).toContain('tipo');
+    expect(
+      scheduleWarning(intake({ days: { kind: 'types', ids: ['via', 'on'] } }), MEALS, types),
+    ).toBeNull();
   });
 });
 
@@ -377,16 +479,36 @@ describe('ripristino', () => {
   it('cambia gli id di pasti e tipi in tutta la storia, e lascia gli altri', () => {
     const plan: Schedule = {
       versions: [
-        { ...intake({ times: [BREAKFAST, BED], days: { kind: 'types', ids: ['on', 'off'] } }), from: '2026-12-01', to: null },
-        { ...intake({ times: [DINNER], days: { kind: 'types', ids: ['on'] } }), from: TODAY, to: null },
+        {
+          ...intake({
+            times: [BREAKFAST, BED],
+            days: { kind: 'types', ids: ['on', 'off'] },
+          }),
+          from: '2026-12-01',
+          to: null,
+        },
+        {
+          ...intake({ times: [DINNER], days: { kind: 'types', ids: ['on'] } }),
+          from: TODAY,
+          to: null,
+        },
       ],
     };
     expect(scheduleTypes(plan)).toEqual(new Set(['on', 'off']));
-    const mapped = mapSchedule(plan, new Map([['colazione', 'C'], ['on', 'ON']]));
+    const mapped = mapSchedule(
+      plan,
+      new Map([
+        ['colazione', 'C'],
+        ['on', 'ON'],
+      ]),
+    );
     expect(mapped.versions[0]).toMatchObject({
       times: [{ id: 'd-col', meal: 'C' }, { meal: null }],
       days: { ids: ['ON', 'off'] },
     });
-    expect(mapped.versions[1]).toMatchObject({ times: [{ meal: 'cena' }], days: { ids: ['ON'] } });
+    expect(mapped.versions[1]).toMatchObject({
+      times: [{ meal: 'cena' }],
+      days: { ids: ['ON'] },
+    });
   });
 });

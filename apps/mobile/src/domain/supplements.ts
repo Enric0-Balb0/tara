@@ -14,7 +14,10 @@ import { WEEKDAYS, weekdayOf } from './weekPlan';
 export type Moment = 'wake' | 'meal' | 'pre_workout' | 'post_workout' | 'bedtime';
 
 /** I momenti lontani dai pasti, nell'ordine della giornata: i pasti stanno dopo il primo. */
-export const MOMENTS: readonly { key: Exclude<Moment, 'meal'>; label: string }[] = [
+export const MOMENTS: readonly {
+  key: Exclude<Moment, 'meal'>;
+  label: string;
+}[] = [
   { key: 'wake', label: 'Al risveglio' },
   { key: 'pre_workout', label: 'Prima dell’allenamento' },
   { key: 'post_workout', label: 'Dopo l’allenamento' },
@@ -101,10 +104,16 @@ function parseDays(value: unknown): DayRule {
   if (isRecord(value)) {
     if (value.kind === 'all') return { kind: 'all' };
     if (value.kind === 'week' && Array.isArray(value.days)) {
-      return { kind: 'week', days: value.days.filter((day) => typeof day === 'number') };
+      return {
+        kind: 'week',
+        days: value.days.filter((day) => typeof day === 'number'),
+      };
     }
     if (value.kind === 'types' && Array.isArray(value.ids)) {
-      return { kind: 'types', ids: value.ids.filter((id) => typeof id === 'string') };
+      return {
+        kind: 'types',
+        ids: value.ids.filter((id) => typeof id === 'string'),
+      };
     }
   }
   throw new Error('days');
@@ -117,7 +126,15 @@ function parseVersion(value: unknown): ScheduleVersion {
   if (to !== null && (typeof to !== 'string' || !DATE.test(to))) throw new Error('to');
   if (typeof dose !== 'number' || !(dose > 0) || typeof unit !== 'string') throw new Error('dose');
   if (!Array.isArray(times)) throw new Error('times');
-  return { ...value, from, to, dose, unit, times: times.map(parseTime), days: parseDays(value.days) };
+  return {
+    ...value,
+    from,
+    to,
+    dose,
+    unit,
+    times: times.map(parseTime),
+    days: parseDays(value.days),
+  };
 }
 
 /** Il programma salvato; illeggibile vale vuoto: Oggi si apre lo stesso. */
@@ -180,12 +197,26 @@ export function keepTimeIds(
   newId: () => string,
 ): DoseTime[] {
   const known = schedule.versions.flatMap((version) => version.times).reverse();
-  return places.map((place) => ({
-    id: known.find((time) => samePlace(time, place))?.id ?? newId(),
-    moment: place.moment,
-    meal: place.meal,
-  }));
+  return places.map(
+    (place) =>
+      known.find((time) => samePlace(time, place)) ?? {
+        id: newId(),
+        moment: place.moment,
+        meal: place.meal,
+      },
+  );
 }
+
+/** Ciò che distingue due versioni, a parte l'inizio. Non il JSON: il server ne riordina i campi. */
+const versionKey = ({ to, dose, unit, times, days }: ScheduleVersion) =>
+  JSON.stringify([
+    to,
+    dose,
+    unit,
+    times.map((time) => [time.id, time.moment, time.meal]),
+    days.kind,
+    days.kind === 'week' ? days.days : days.kind === 'types' ? days.ids : null,
+  ]);
 
 /**
  * Il programma con la scelta nuova da `effective` in poi: le versioni prima restano, quelle da
@@ -204,9 +235,7 @@ export function editSchedule(
   const later = schedule.versions.some((version) => version.from > start);
   // Un inizio spostato in avanti è un cambio anche se il resto è uguale.
   const same = current && (start === effective || start === current.from);
-  if (same && !later && JSON.stringify({ ...next, from: current.from }) === JSON.stringify(current)) {
-    return schedule;
-  }
+  if (same && !later && versionKey(next) === versionKey(current)) return schedule;
   return {
     ...schedule,
     versions: [
@@ -375,7 +404,8 @@ export interface DaySummary {
 /** La riga di Oggi. `future`: i giorni a venire si guardano ma non si segnano. */
 export function daySummary(groups: readonly DayGroup[], future: boolean): DaySummary {
   const all = groups.flatMap((group) => group.doses);
-  const count = (status: IntakeStatus | null) => all.filter((dose) => dose.status === status).length;
+  const count = (status: IntakeStatus | null) =>
+    all.filter((dose) => dose.status === status).length;
   const total = all.length;
   const taken = count('taken');
   const skipped = count('skipped');

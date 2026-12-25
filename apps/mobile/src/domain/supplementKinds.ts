@@ -197,7 +197,16 @@ export function searchKinds(query: string): SupplementKind[] {
 }
 
 /** Polveri e barrette con calorie da contare: si registrano come alimento. */
-const FOODS = ['whey', 'protein', 'caseina', 'gainer', 'maltodestrin', 'destrosio', 'ciclodestrin', 'barrett'];
+const FOODS = [
+  'whey',
+  'protein',
+  'caseina',
+  'gainer',
+  'maltodestrin',
+  'destrosio',
+  'ciclodestrin',
+  'barrett',
+];
 
 export const FOOD_INSTEAD =
   'Proteine in polvere, barrette e carboidrati hanno calorie: registrali come alimento, così vengono conteggiati con i macro.';
@@ -258,7 +267,10 @@ export interface LabelValues {
 export function parseLabelValues(text: string | null): LabelValues | null {
   if (text === null) return null;
   try {
-    const { per, values } = JSON.parse(text) as { per: unknown; values: Record<string, unknown> };
+    const { per, values } = JSON.parse(text) as {
+      per: unknown;
+      values: Record<string, unknown>;
+    };
     if (typeof per !== 'number' || !(per > 0)) return null;
     const clean = Object.entries(values).filter(
       (entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] >= 0,

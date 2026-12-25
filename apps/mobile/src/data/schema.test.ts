@@ -564,7 +564,9 @@ describe('migrazione alla versione 22', () => {
       { key: 'initial_pull_done:u1', value: '1' },
       { key: 'resync:u1', value: 'supplements' },
     ]);
-    expect(await old.getAllAsync('SELECT id, ml FROM water_entry')).toEqual([{ id: 'w1', ml: 500 }]);
+    expect(await old.getAllAsync('SELECT id, ml FROM water_entry')).toEqual([
+      { id: 'w1', ml: 500 },
+    ]);
     expect(await old.getAllAsync('SELECT * FROM sync_outbox')).toEqual([]);
   });
 
@@ -586,7 +588,9 @@ describe('migrazione alla versione 22', () => {
     };
     return db.runAsync(
       `INSERT INTO supplement_intake (${Object.keys(row).join(', ')})
-       VALUES (${Object.keys(row).map(() => '?').join(', ')})`,
+       VALUES (${Object.keys(row)
+         .map(() => '?')
+         .join(', ')})`,
       ...Object.values(row),
     );
   };
@@ -596,14 +600,18 @@ describe('migrazione alla versione 22', () => {
     await expect(intake('i2')).rejects.toThrow('UNIQUE');
     await db.runAsync("UPDATE supplement_intake SET deleted_at = 'x' WHERE id = 'i1'");
     await intake('i2');
-    expect(await db.getAllAsync('SELECT table_name, row_key FROM sync_outbox ORDER BY row_key')).toEqual([
+    expect(
+      await db.getAllAsync('SELECT table_name, row_key FROM sync_outbox ORDER BY row_key'),
+    ).toEqual([
       { table_name: 'supplement_intake', row_key: '["i1"]' },
       { table_name: 'supplement_intake', row_key: '["i2"]' },
     ]);
   });
 
   it('rifiuta stati, dosi e programmi non validi', async () => {
-    await expect(intake('i1', { status: 'forse' })).rejects.toThrow('supplement_intake_status_valid');
+    await expect(intake('i1', { status: 'forse' })).rejects.toThrow(
+      'supplement_intake_status_valid',
+    );
     await expect(intake('i1', { dose: 0 })).rejects.toThrow('supplement_intake_dose_positive');
     const supplement = (name: string, schedule: string) =>
       db.runAsync(

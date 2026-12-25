@@ -23,6 +23,7 @@ import { copyEntries } from './quickStore';
 import { logSavedMeal, saveMealFromDiary } from './savedMealsStore';
 import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
+import { deleteSupplement, saveSupplement } from './supplementsStore';
 import { deleteDayType } from './targetsStore';
 import { trainingAndRest } from './testing/dayTypes';
 import { openTestDatabase } from './testing/nodeDatabase';
@@ -353,6 +354,44 @@ describe('deleteMealSlot e piani di tipi eliminati', () => {
     expect((await slotsInUse(db, USER)).size).toBe(0);
     await deleteMealSlot(db, USER, cena.id, NOW);
     expect(await names()).not.toContain('Cena');
+  });
+});
+
+describe('pasti usati dagli integratori (RF-81)', () => {
+  it('un pasto di un integratore si archivia e non si elimina, finché l integratore c è', async () => {
+    const cena = await slotNamed('Cena');
+    const pranzo = await slotNamed('Pranzo');
+    const id = await saveSupplement(
+      db,
+      USER,
+      {
+        id: null,
+        name: 'Magnesio',
+        brand: null,
+        kind: 'magnesium',
+        note: null,
+        labelValues: null,
+        dose: 1,
+        unit: 'tablet',
+        places: [
+          { moment: 'meal', meal: cena.id },
+          { moment: 'bedtime', meal: null },
+        ],
+        days: { kind: 'all' },
+        start: '2026-11-24',
+        end: null,
+      },
+      '2026-11-24',
+      NOW,
+    );
+    expect(await slotsInUse(db, USER)).toEqual(new Set([cena.id]));
+    expect(await rejection(deleteMealSlot(db, USER, cena.id, NOW))).toMatchObject({
+      code: 'in_use',
+    });
+    await deleteMealSlot(db, USER, pranzo.id, NOW);
+    await deleteSupplement(db, USER, id, NOW);
+    expect((await slotsInUse(db, USER)).size).toBe(0);
+    await deleteMealSlot(db, USER, cena.id, NOW);
   });
 });
 

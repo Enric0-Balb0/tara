@@ -590,7 +590,10 @@ describe('after the update that adds the supplements', () => {
     server.put('weight_entry', weight('w-1', '2026-12-01', 81));
     // L'app vecchia è già oltre l'integratore; la migrazione 22 ha chiesto il pull completo.
     await db.runAsync("INSERT INTO sync_state (key, value) VALUES (?, '2')", `cursor:${USER}`);
-    await db.runAsync("INSERT INTO sync_state (key, value) VALUES (?, 'supplements')", resyncKey(USER));
+    await db.runAsync(
+      "INSERT INTO sync_state (key, value) VALUES (?, 'supplements')",
+      resyncKey(USER),
+    );
 
     expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok' });
     expect(server.pulls()[0]?.query.get('since')).toBe('0');
