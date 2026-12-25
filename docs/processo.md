@@ -122,6 +122,7 @@ Regole per le migrazioni:
   - L'immagine vecchia rifiuta come `invalid` ogni riga di diario, piano, pasti salvati e ingredienti inviata dall'app nuova, anche in grammi.
   - Le righe rifiutate non ripartono da sole quando il server torna aggiornato: si rimandano solo se si modificano.
   - Finché non sono ripartite non si tocca "Scarta la modifica" in Profilo > Sincronizzazione: toglierebbe dal telefono voci che il server non ha mai avuto.
+- **Eccezione, alimenti del BLS (RF-01).** Dopo aver caricato in produzione un catalogo con alimenti del BLS non si torna a un'immagine del backend precedente alla migrazione `2f6d0a9b7c14`: si corregge solo in avanti. L'immagine vecchia non conosce quella fonte e risponde 500 al download del catalogo e alle ricerche che trovano uno di quegli alimenti. Per lo stesso motivo `catalog_load` si lancia a deploy finito, non solo a migrazione applicata.
 - Ogni tabella nuova attiva la sicurezza per riga: lo controlla un test.
 - Le migrazioni girano come `tara` (segreto `TARA_MIGRATIONS_DATABASE_URL`), che non può creare estensioni: un'estensione nuova va prima in `infra/supabase/bootstrap.sql`, eseguito come `postgres`.
 

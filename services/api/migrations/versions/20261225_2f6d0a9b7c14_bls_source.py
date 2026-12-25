@@ -4,8 +4,9 @@ Foods from the German table (Bundeslebensmittelschlüssel, BLS 4.0) in the share
 what CIQUAL lacks (RF-01).
 
 It only widens two checks, so it runs before the deploy: the previous image never writes the new
-value. Loading a catalog that contains it is a separate, manual step, to take only once every
-phone has schema version 20: an older app rejects the whole download and keeps its old catalog.
+value. It cannot read it either: loading a catalog that contains it is a separate, manual step,
+to take only once the new image is deployed and every phone has schema version 20. An older app
+rejects the whole download and keeps its old catalog; an older image answers 500.
 
 The downgrade fails while BLS foods exist, on purpose: diaries and recipes may cite them.
 

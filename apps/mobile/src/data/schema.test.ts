@@ -610,6 +610,24 @@ describe('migrazione alla versione 20', () => {
     ]);
   });
 
+  it('lascia in coda le modifiche non ancora inviate, con tentativi ed errori', async () => {
+    const old = await version19();
+    await old.execAsync(`
+      INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, created_at, updated_at)
+        VALUES ('p1', 'u1', 'Skyr mio', 'not_applicable', 'g', 'skyr mio', 'manual',
+          '2026-12-01T08:00:00.000Z', '2026-12-01T08:00:00.000Z');
+      UPDATE sync_outbox SET attempts = 3, last_error = 'invalid',
+        queued_at = '2026-12-01T08:00:00.000Z';
+    `);
+    const queue = 'SELECT * FROM sync_outbox ORDER BY table_name, row_key';
+    const before = await old.getAllAsync(queue);
+    expect(before).toMatchObject([{ row_key: '["p1"]', attempts: 3, last_error: 'invalid' }]);
+
+    await initDatabase(old);
+
+    expect(await old.getAllAsync(queue)).toEqual(before);
+  });
+
   it('accetta un alimento del BLS e rifiuta ancora una fonte sconosciuta', async () => {
     const insert = (id: string, source: string) =>
       db.runAsync(

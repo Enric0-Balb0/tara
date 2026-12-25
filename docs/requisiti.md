@@ -332,7 +332,7 @@ Tara è un'app Expo local-first con un backend FastAPI. Il catalogo dei generici
 
 ```
 Pipeline del catalogo (offline):
-  Fonti (CIQUAL, USDA) → Traduzione (LLM + glossario) → Validazione (regole + revisione) → Snapshot versionato
+  Fonti (CIQUAL, BLS, USDA) → Traduzione (LLM + glossario) → Validazione (regole + revisione) → Snapshot versionato
                                                                                                         │ import
                                                                                                         ▼
 App Expo (telefono)  ── sync ──▶  API FastAPI  ◀──▶  Postgres + pgvector (catalogo e dati utente)
@@ -394,7 +394,7 @@ sync_meta            epoch                                    (cambia a ogni rip
 food                 id, user_id (null = catalogo condiviso), name, brand, category_code,
                      barcode, base_unit (g|ml), density_g_ml, serving_size,
                      state (raw|cooked|not_applicable), cooking (solo cotti), parent_food_id,
-                     source (ciqual|usda|open_food_facts|label|manual|recipe),
+                     source (ciqual|bls|usda|open_food_facts|label|manual|recipe),
                      source_code (codice nella fonte; obbligatorio nel catalogo condiviso,
                      unico per fonte e catalogo), created_at, updated_at, deleted_at
                      (sul telefono: date obbligatorie per gli alimenti personali, vincolo
@@ -455,7 +455,7 @@ competition          id, user_id, date, goal_weight_kg
 notification_rule    id, user_id, kind, schedule_json, enabled, quiet_hours_json
 ```
 
-- `user_id` nullo indica il catalogo condiviso dei generici importati; valorizzato, il catalogo personale. Il catalogo condiviso accetta solo le tabelle di composizione (CIQUAL, USDA).
+- `user_id` nullo indica il catalogo condiviso dei generici importati; valorizzato, il catalogo personale. Il catalogo condiviso accetta solo le tabelle di composizione (CIQUAL, BLS, USDA).
 - Le tabelle del catalogo esistono dalla F0 (migrazione `services/api/migrations`); le regole sono vincoli del database. Le altre tabelle entrano con le loro fasi.
 - I valori fissi (stato, fonte, provenienza, lingua, origine del nome) sono in inglese nel database e nel codice; le etichette in italiano appartengono all'interfaccia.
 - `food.name` è il nome canonico in italiano mostrato nell'app; `food_name` contiene i nomi alternativi usati nella ricerca: originali delle fonti e alias italiani, unici per lingua senza distinguere maiuscole.
