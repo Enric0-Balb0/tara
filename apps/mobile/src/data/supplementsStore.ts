@@ -20,6 +20,7 @@ import {
   type Mark,
   NO_SCHEDULE,
   parseSchedule,
+  readSchedule,
   resumeSchedule,
   type Schedule,
   startIsOpen,
@@ -39,6 +40,22 @@ export interface Supplement {
   note: string | null;
   schedule: Schedule;
   labelValues: LabelValues | null;
+}
+
+/** Scritto da un'app più recente: riscriverlo ne perderebbe la storia, qui e sugli altri telefoni. */
+export class SupplementUnreadableError extends Error {
+  constructor() {
+    super(
+      'Il programma viene da una versione più recente di Tara. Aggiorna l’app per modificarlo.',
+    );
+    this.name = 'SupplementUnreadableError';
+  }
+}
+
+function scheduleOf(row: SupplementRow): Schedule {
+  const schedule = readSchedule(row.schedule);
+  if (schedule === null) throw new SupplementUnreadableError();
+  return schedule;
 }
 
 /** L'integratore non c'è più: eliminato qui o su un altro telefono mentre lo si modificava. */
@@ -97,6 +114,21 @@ export async function supplement(
   return row && fromRow(row);
 }
 
+/** Gli integratori con almeno una dose segnata quel giorno, presa o no. */
+export async function markedSupplements(
+  db: SqlDatabase,
+  userId: string,
+  date: string,
+): Promise<ReadonlySet<string>> {
+  const rows = await db.getAllAsync<{ id: string }>(
+    `SELECT DISTINCT supplement_id AS id FROM supplement_intake
+     WHERE user_id = ? AND date = ? AND deleted_at IS NULL`,
+    userId,
+    date,
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
 /**
  * Da quando vale una modifica: oggi, o domani se oggi una dose di quell'integratore è già
  * segnata. Così un giorno segnato non cambia sotto la spunta.
@@ -107,14 +139,7 @@ export async function effectiveDay(
   id: string,
   today: string,
 ): Promise<string> {
-  const marked = await db.getFirstAsync(
-    `SELECT 1 FROM supplement_intake
-     WHERE user_id = ? AND supplement_id = ? AND date = ? AND deleted_at IS NULL`,
-    userId,
-    id,
-    today,
-  );
-  return marked === null ? today : addDays(today, 1);
+  return (await markedSupplements(db, userId, today)).has(id) ? addDays(today, 1) : today;
 }
 
 export interface SupplementInput {
@@ -153,7 +178,7 @@ export async function saveSupplement(
   await db.withTransactionAsync(async (txn) => {
     const row = input.id === null ? null : await rowOf(txn, userId, input.id);
     if (input.id !== null && row === null) throw new SupplementMissingError();
-    const schedule = row === null ? NO_SCHEDULE : parseSchedule(row.schedule);
+    const schedule = row === null ? NO_SCHEDULE : scheduleOf(row);
     const effective = row === null ? today : await effectiveDay(txn, userId, row.id, today);
     const intake: Intake = {
       dose: input.dose,
@@ -217,7 +242,7 @@ async function changeSchedule(
     const from = await effectiveDay(txn, userId, id, today);
     await txn.runAsync(
       'UPDATE supplement SET schedule = ?, updated_at = ? WHERE id = ?',
-      JSON.stringify(change(parseSchedule(row.schedule), from)),
+      JSON.stringify(change(scheduleOf(row), from)),
       stampAbove(now.toISOString(), row.updated_at),
       id,
     );

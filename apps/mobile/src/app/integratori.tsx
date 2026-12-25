@@ -13,10 +13,10 @@ import { useReadView } from '@/components/useReadView';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { ensureMealSlots } from '@/data/diaryStore';
 import { useSession } from '@/data/SessionProvider';
-import { type Supplement, supplements } from '@/data/supplementsStore';
+import { markedSupplements, type Supplement, supplements } from '@/data/supplementsStore';
 import { useSync } from '@/data/SyncProvider';
 import { ensureDayTypes } from '@/data/targetsStore';
-import { toLocalDate } from '@/domain/diary';
+import { addDays, toLocalDate } from '@/domain/diary';
 import { type SupplementLines, supplementLines } from '@/domain/supplementDraft';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -46,16 +46,19 @@ export default function SupplementsScreen() {
   const read = useCallback(
     async (owner: string): Promise<Item[]> => {
       const now = new Date();
-      const [list, meals, types] = await Promise.all([
+      const today = toLocalDate(now);
+      const [list, meals, types, marked] = await Promise.all([
         supplements(db, owner),
         ensureMealSlots(db, owner, now),
         ensureDayTypes(db, owner, now),
+        markedSupplements(db, owner, today),
       ]);
       return list.map(({ id, name, brand, schedule }: Supplement) => ({
         id,
         name,
         brand,
-        ...supplementLines(schedule, toLocalDate(now), meals, types),
+        // Uno già segnato oggi si racconta da domani: sospeso stasera, risulta subito fermo.
+        ...supplementLines(schedule, marked.has(id) ? addDays(today, 1) : today, meals, types),
       }));
     },
     [db],

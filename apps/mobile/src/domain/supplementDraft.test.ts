@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canMoveStart,
   checkDraft,
+  draftKey,
   draftOf,
   newDraft,
   placeKey,
@@ -124,6 +125,28 @@ describe('scheda', () => {
     });
   });
 
+  it('riapre l’ultima scelta, anche se vale solo da domani', () => {
+    const one = saved();
+    one.schedule = {
+      versions: [version({ to: TODAY }), version({ from: '2026-12-26', dose: 5 })],
+    };
+    expect(draftOf(one, TODAY, MEALS, TYPES)).toMatchObject({ dose: '5', end: null });
+  });
+
+  it('togliere e rimettere una scelta non conta come una modifica', () => {
+    const draft = filled({ places: ['wake', 'bedtime'], week: [0, 4], types: ['on', 'off'] });
+    const again = { ...draft, places: ['bedtime', 'wake'], week: [4, 0], types: ['off', 'on'] };
+    expect(draftKey(again)).toBe(draftKey(draft));
+    expect(draftKey({ ...draft, places: ['wake'] })).not.toBe(draftKey(draft));
+  });
+
+  it('dice che cosa non va nella dose', () => {
+    expect(check({ dose: '' })).toMatchObject({ message: 'Scrivi la dose.' });
+    expect(check({ dose: '0,125' })).toMatchObject({
+      message: 'La dose è un numero maggiore di zero, con al massimo due decimali.',
+    });
+  });
+
   it('senza un programma leggibile parte vuota ma con il suo nome', () => {
     const one = { ...saved(), schedule: { versions: [] } };
     expect(draftOf(one, TODAY, MEALS, TYPES)).toMatchObject({ name: 'Creatina', dose: '' });
@@ -181,7 +204,10 @@ describe('supplementLines', () => {
     expect(
       lines({ versions: [version({ to: '2026-12-20', days: { kind: 'types', ids: ['via'] } })] }),
     ).toMatchObject({ when: 'Ultimo giorno: 20 dicembre', warning: null, stopped: true });
-    expect(lines({ versions: [] })).toMatchObject({ dose: '', when: 'Programma da completare' });
+    expect(lines({ versions: [] })).toMatchObject({
+      dose: '',
+      when: 'Aggiorna l’app per leggere il programma',
+    });
   });
 
   it('avvisa se manca un pasto, che va in fondo', () => {

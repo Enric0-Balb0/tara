@@ -137,8 +137,8 @@ function parseVersion(value: unknown): ScheduleVersion {
   };
 }
 
-/** Il programma salvato; illeggibile vale vuoto: Oggi si apre lo stesso. */
-export function parseSchedule(text: string): Schedule {
+/** Il programma salvato, o null se questa versione dell'app non lo sa leggere. */
+export function readSchedule(text: string): Schedule | null {
   try {
     const stored = JSON.parse(text) as Schedule;
     const byDate = new Map(stored.versions.map(parseVersion).map((v) => [v.from, v]));
@@ -147,8 +147,13 @@ export function parseSchedule(text: string): Schedule {
       versions: [...byDate.values()].sort((a, b) => (a.from < b.from ? -1 : 1)),
     };
   } catch {
-    return NO_SCHEDULE;
+    return null;
   }
+}
+
+/** Per leggere e basta: illeggibile vale vuoto, e Oggi si apre lo stesso. */
+export function parseSchedule(text: string): Schedule {
+  return readSchedule(text) ?? NO_SCHEDULE;
 }
 
 const inForce = (version: ScheduleVersion, date: string) =>
@@ -160,18 +165,20 @@ export function versionOn(schedule: Schedule, date: string): ScheduleVersion | n
   return last && inForce(last, date) ? last : null;
 }
 
-/** La versione da mostrare nella scheda: quella di oggi, la prossima, o l'ultima finita. */
-export function shownVersion(schedule: Schedule, today: string): ScheduleVersion | null {
-  return (
-    versionOn(schedule, today) ??
-    schedule.versions.find((version) => version.from > today) ??
-    schedule.versions.at(-1) ??
-    null
-  );
+/**
+ * L'ultima scelta fatta, in vigore o no: ogni modifica sostituisce ciò che viene dopo, quindi è
+ * sempre l'ultima versione. È quella che la scheda riapre e che «Riprendi» rimette in uso.
+ */
+export function lastChoice(schedule: Schedule): ScheduleVersion | null {
+  return schedule.versions.at(-1) ?? null;
 }
 
 export type SupplementState = 'active' | 'upcoming' | 'stopped';
 
+/**
+ * Come sta un integratore dal giorno `today` in poi. Con oggi già segnato quel giorno è domani,
+ * come per le modifiche: uno sospeso stasera risulta fermo subito.
+ */
 export function supplementState(schedule: Schedule, today: string): SupplementState {
   if (versionOn(schedule, today)) return 'active';
   return schedule.versions.some((v) => v.from > today && (v.to === null || v.to >= v.from))
@@ -213,15 +220,19 @@ const versionKey = ({ to, dose, unit, times, days }: ScheduleVersion) =>
     to,
     dose,
     unit,
-    times.map((time) => [time.id, time.moment, time.meal]),
+    times.map((time) => JSON.stringify([time.id, time.moment, time.meal])).sort(),
     days.kind,
-    days.kind === 'week' ? days.days : days.kind === 'types' ? days.ids : null,
+    days.kind === 'week'
+      ? [...days.days].sort()
+      : days.kind === 'types'
+        ? [...days.ids].sort()
+        : null,
   ]);
 
 /**
  * Il programma con la scelta nuova da `effective` in poi: le versioni prima restano, quelle da
- * lì in avanti si sostituiscono. `start` è un inizio più avanti, per chi non è ancora iniziato.
- * Se non cambia niente resta lo stesso.
+ * lì in avanti si sostituiscono. `start` è un inizio diverso, per chi non è ancora iniziato.
+ * Se la scelta è quella di prima il programma resta lo stesso, anche se era finito.
  */
 export function editSchedule(
   schedule: Schedule,
@@ -230,12 +241,10 @@ export function editSchedule(
   to: string | null,
   start: string = effective,
 ): Schedule {
-  const current = versionOn(schedule, start);
-  const next: ScheduleVersion = { ...current, ...intake, from: start, to };
-  const later = schedule.versions.some((version) => version.from > start);
-  // Un inizio spostato in avanti è un cambio anche se il resto è uguale.
-  const same = current && (start === effective || start === current.from);
-  if (same && !later && versionKey(next) === versionKey(current)) return schedule;
+  const last = lastChoice(schedule);
+  const next: ScheduleVersion = { ...last, ...intake, from: start, to };
+  const moved = startIsOpen(schedule, effective) && start !== last?.from;
+  if (last !== null && !moved && versionKey(next) === versionKey(last)) return schedule;
   return {
     ...schedule,
     versions: [
@@ -245,26 +254,25 @@ export function editSchedule(
   };
 }
 
-/** Fermo da `from` in poi: l'ultima configurazione resta, per riprenderla. */
+/** Fermo da `from` in poi: l'ultima scelta resta, chiusa, per riprenderla. */
 export function suspendSchedule(schedule: Schedule, from: string): Schedule {
-  const last = addDays(from, -1);
-  const started = schedule.versions.filter((version) => version.from <= from);
-  // Non ancora cominciato: resta la prima versione, che non entrerà mai in vigore.
-  const kept = started.length > 0 ? started : schedule.versions.slice(0, 1);
-  return {
-    ...schedule,
-    versions: kept.map((version, index) =>
-      index === kept.length - 1 && (version.to === null || version.to > last)
-        ? { ...version, to: last }
-        : version,
-    ),
-  };
+  const end = addDays(from, -1);
+  const close = (version: ScheduleVersion) =>
+    version.to === null || version.to > end ? { ...version, to: end } : version;
+  const last = lastChoice(schedule);
+  if (last === null) return schedule;
+  // Una scelta non ancora in vigore si chiude prima del suo inizio: non lo sarà mai.
+  const earlier = schedule.versions.filter((version) => version !== last && version.from <= end);
+  return { ...schedule, versions: [...earlier, last].map(close) };
 }
 
 /** Di nuovo in uso da `from`, come l'ultima volta e senza fine. */
 export function resumeSchedule(schedule: Schedule, from: string): Schedule {
-  const last = schedule.versions.at(-1);
-  return last === undefined ? schedule : editSchedule(schedule, from, last, null);
+  const last = lastChoice(schedule);
+  if (last === null) return schedule;
+  // Sospeso prima di cominciare: resta il giorno d'inizio che era stato scelto.
+  const start = startIsOpen(schedule, from) ? last.from : from;
+  return editSchedule(schedule, from, last, null, start);
 }
 
 /** Lo stesso programma con gli id di pasti e tipi cambiati, in tutta la storia (ripristino). */
@@ -475,8 +483,8 @@ export function shortDate(date: string, today: string): string {
 
 /** Da quando a quando, per la pagina: "sempre", "fino al 31 gennaio 2027", "Sospeso". */
 export function periodText(schedule: Schedule, today: string): string {
-  const version = shownVersion(schedule, today);
-  if (version === null) return 'Programma da completare';
+  const version = lastChoice(schedule);
+  if (version === null) return 'Aggiorna l’app per leggere il programma';
   const { from, to } = version;
   switch (supplementState(schedule, today)) {
     case 'active':
@@ -490,18 +498,29 @@ export function periodText(schedule: Schedule, today: string): string {
   }
 }
 
-/** I problemi che la pagina segnala, invece di far sparire l'integratore in silenzio. */
+/** Se tra i posti o i tipi scelti ce n'è qualcuno che non c'è più. */
+export function scheduleGaps(
+  { days, times }: Intake,
+  meals: readonly { id: string }[],
+  types: readonly { id: string }[],
+): { places: boolean; days: boolean } {
+  const gone = (list: readonly { id: string }[], id: string | null) =>
+    !list.some((item) => item.id === id);
+  return {
+    places: times.some((time) => time.moment === 'meal' && gone(meals, time.meal)),
+    days: days.kind === 'types' && days.ids.some((id) => gone(types, id)),
+  };
+}
+
+export const DAY_TYPE_GONE = 'Un tipo di giornata scelto non c’è più: controlla i giorni e salva.';
+export const MEAL_GONE = 'Un pasto scelto non c’è più: controlla quando e salva.';
+
+/** Ciò che la pagina segnala, invece di far sparire una dose in silenzio. */
 export function scheduleWarning(
   version: Intake,
   meals: readonly { id: string }[],
   types: readonly { id: string }[],
 ): string | null {
-  const { days, times } = version;
-  if (days.kind === 'types' && !types.some((type) => days.ids.includes(type.id))) {
-    return 'Il tipo di giornata scelto non c’è più: scegli di nuovo i giorni.';
-  }
-  if (times.some((t) => t.moment === 'meal' && !meals.some((meal) => meal.id === t.meal))) {
-    return 'Un pasto scelto non c’è più: scegli di nuovo quando.';
-  }
-  return null;
+  const gaps = scheduleGaps(version, meals, types);
+  return gaps.days ? DAY_TYPE_GONE : gaps.places ? MEAL_GONE : null;
 }

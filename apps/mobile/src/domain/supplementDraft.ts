@@ -10,13 +10,13 @@ import {
   doseNumber,
   doseText,
   type DoseTime,
+  lastChoice,
   MOMENTS,
   parseDose,
   periodText,
   placeName,
   type Schedule,
   scheduleWarning,
-  shownVersion,
   startIsOpen,
   supplementState,
 } from './supplements';
@@ -118,7 +118,7 @@ export function draftOf(
     ),
   };
   const draft = { ...empty, note: note ?? '', ...labels };
-  const version = shownVersion(schedule, today);
+  const version = lastChoice(schedule);
   if (version === null) return draft;
   const options = new Set(placeOptions(meals).map((option) => option.key));
   const { days } = version;
@@ -134,6 +134,18 @@ export function draftOf(
     end: version.to,
   };
 }
+
+/** Due schede con la stessa chiave dicono la stessa cosa: l'ordine dei tocchi non conta. */
+export const draftKey = ({ places, week, types, values, ...rest }: SupplementDraft): string =>
+  JSON.stringify([
+    [...places].sort(),
+    [...week].sort(),
+    [...types].sort(),
+    Object.entries(values)
+      .filter(([, text]) => text.trim() !== '')
+      .sort(([a], [b]) => a.localeCompare(b)),
+    Object.entries(rest).sort(([a], [b]) => a.localeCompare(b)),
+  ]);
 
 export interface CheckedDraft {
   name: string;
@@ -169,7 +181,14 @@ export function checkDraft(
   const name = draft.name.trim();
   if (name === '') return refuse('name', 'Scrivi il nome.');
   const dose = parseDose(draft.dose);
-  if (dose === null) return refuse('dose', 'Scrivi la dose, maggiore di zero.');
+  if (dose === null) {
+    return refuse(
+      'dose',
+      draft.dose.trim() === ''
+        ? 'Scrivi la dose.'
+        : 'La dose è un numero maggiore di zero, con al massimo due decimali.',
+    );
+  }
   const places = placeOptions(meals)
     .filter((option) => draft.places.includes(option.key))
     .map((option) => option.place);
@@ -231,14 +250,14 @@ export interface SupplementLines {
   stopped: boolean;
 }
 
-/** Come la pagina racconta un integratore. */
+/** Come la pagina racconta un integratore; `today` è il giorno da cui valgono le modifiche. */
 export function supplementLines(
   schedule: Schedule,
   today: string,
   meals: readonly Named[],
   types: readonly Named[],
 ): SupplementLines {
-  const version = shownVersion(schedule, today);
+  const version = lastChoice(schedule);
   const period = periodText(schedule, today);
   const stopped = supplementState(schedule, today) === 'stopped';
   if (version === null) return { dose: '', when: period, warning: null, stopped };

@@ -14,7 +14,7 @@ import { freshAccessToken } from '@/data/accountDeletion';
 import { resolveBarcode } from '@/data/barcodeChain';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { setPendingBarcode } from '@/data/pendingBarcode';
-import { lookupProduct, MANUAL_ENTRY_AFTER_MS } from '@/data/productLookup';
+import { lookupProduct, MANUAL_ENTRY_AFTER_MS, type LookupResult } from '@/data/productLookup';
 import { useSession } from '@/data/SessionProvider';
 import { supabase } from '@/data/supabase';
 import { API_URL } from '@/config';
@@ -26,6 +26,15 @@ import { useTheme } from '@/theme/useTheme';
 
 const INVALID_CODE = 'Inserisci un codice a barre da 8 a 14 cifre.';
 const WAITING = 'Ricerca del prodotto in corso…';
+
+/** Per la scheda dell'integratore: nome e marca, o perché vanno scritti a mano. */
+function supplementParams(result: LookupResult): Record<string, string> {
+  if (result.kind === 'found' && result.product.name) {
+    return { nome: result.product.name, marca: result.product.brand ?? '' };
+  }
+  const answered = result.kind === 'found' || result.kind === 'not_found';
+  return { esito: answered ? 'vuoto' : 'errore' };
+}
 
 /**
  * Scanner del codice a barre (RF-10). Legge un codice (EAN-13, EAN-8, UPC-A, UPC-E) e segue la
@@ -123,8 +132,7 @@ export default function ScanScreen() {
         const result = await lookup(barcode);
         if (running.signal.aborted) return;
         search.current = null;
-        const product = result.kind === 'found' ? result.product : null;
-        openSupplement(product?.name ? { nome: product.name, marca: product.brand ?? '' } : {});
+        router.replace({ pathname: '/integratore', params: supplementParams(result) });
         return;
       }
       const outcome = await resolveBarcode(db, userId, barcode, lookup);
@@ -173,14 +181,6 @@ export default function ScanScreen() {
       busy.current = false;
       setSearching(null);
     }
-  }
-
-  /** La scheda dell'integratore; senza un nome dice che va scritto a mano. */
-  function openSupplement(found: { nome?: string; marca?: string }) {
-    router.replace({
-      pathname: '/integratore',
-      params: found.nome === undefined ? { esito: 'vuoto' } : found,
-    });
   }
 
   /** Il form vuoto con il codice già scritto, senza aspettare la risposta. */

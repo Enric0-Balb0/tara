@@ -6,7 +6,8 @@
  * direttiva 2002/46/CE, come sostituito dal regolamento (CE) 1170/2009) e dall'elenco del
  * Ministero della Salute «Altri nutrienti e altre sostanze ad effetto nutritivo o fisiologico»
  * (ottobre 2022), più le piante e le combinazioni più comuni. L'elenco non è completo e non dice
- * che un integratore serva: ciò che manca si aggiunge con il suo nome.
+ * che un integratore serva: ciò che manca si aggiunge con il suo nome. Tra i sinonimi niente
+ * disturbi né effetti: cercare «sonno» e trovare un prodotto sarebbe un consiglio.
  */
 
 import { searchKey, searchWords } from './search';
@@ -114,7 +115,7 @@ const ROWS: readonly (readonly [string, string, KindGroup, DoseUnit, string])[] 
   ['lactulose', 'Lattulosio', 'gut', 'ml', ''],
   ['butyrate', 'Butirrato', 'gut', 'capsule', ''],
   ['red_yeast_rice', 'Riso rosso fermentato', 'gut', 'capsule', 'monacolina k'],
-  ['melatonin', 'Melatonina', 'other', 'tablet', 'sonno'],
+  ['melatonin', 'Melatonina', 'other', 'tablet', ''],
   ['collagen', 'Collagene', 'other', 'g', 'peptidi'],
   ['hyaluronic_acid', 'Acido ialuronico', 'other', 'capsule', ''],
   ['glucosamine', 'Glucosamina', 'other', 'tablet', ''],
@@ -131,7 +132,7 @@ const ROWS: readonly (readonly [string, string, KindGroup, DoseUnit, string])[] 
   ['gaba', 'GABA', 'other', 'capsule', ''],
   ['tryptophan', 'Triptofano', 'other', 'capsule', '5-htp griffonia'],
   ['astaxanthin', 'Astaxantina', 'other', 'softgel', ''],
-  ['lutein', 'Luteina e zeaxantina', 'other', 'softgel', 'occhi'],
+  ['lutein', 'Luteina e zeaxantina', 'other', 'softgel', ''],
   ['lycopene', 'Licopene', 'other', 'softgel', ''],
   ['resveratrol', 'Resveratrolo', 'other', 'capsule', ''],
   ['quercetin', 'Quercetina', 'other', 'capsule', ''],
@@ -142,14 +143,14 @@ const ROWS: readonly (readonly [string, string, KindGroup, DoseUnit, string])[] 
   ['lactoferrin', 'Lattoferrina', 'other', 'capsule', ''],
   ['colostrum', 'Colostro', 'other', 'capsule', ''],
   ['isoflavones', 'Isoflavoni', 'other', 'tablet', 'soia'],
-  ['d_mannose', 'D-mannosio', 'other', 'sachet', 'cistite'],
+  ['d_mannose', 'D-mannosio', 'other', 'sachet', ''],
   ['ashwagandha', 'Ashwagandha', 'other', 'capsule', 'withania ksm-66'],
   ['rhodiola', 'Rodiola', 'other', 'capsule', 'rhodiola rosea'],
   ['ginseng', 'Ginseng', 'other', 'capsule', 'eleuterococco'],
   ['turmeric', 'Curcuma', 'other', 'capsule', 'curcumina'],
   ['green_tea', 'Tè verde', 'other', 'capsule', 'egcg catechine'],
   ['milk_thistle', 'Cardo mariano', 'other', 'capsule', 'silimarina'],
-  ['valerian', 'Valeriana', 'other', 'tablet', 'sonno'],
+  ['valerian', 'Valeriana', 'other', 'tablet', ''],
   ['ginkgo', 'Ginkgo biloba', 'other', 'capsule', ''],
   ['garlic', 'Aglio', 'other', 'capsule', ''],
   ['ginger', 'Zenzero', 'other', 'capsule', ''],

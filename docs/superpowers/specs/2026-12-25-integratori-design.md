@@ -51,9 +51,10 @@ La storia sta in una riga sola, come i giorni della settimana (RF-164): vince l'
 
 ## Regole
 
-- **Modifica e sospensione** valgono da oggi, o da domani se oggi quell'integratore ha già un segno. «Riprendi» riparte con la stessa configurazione, senza fine.
+- **Modifica e sospensione** valgono da oggi, o da domani se oggi quell'integratore ha già un segno. «Riprendi» riparte con l'ultima configurazione scelta, senza fine; se non era ancora cominciato tiene l'inizio scelto. La scheda riapre sempre l'ultima scelta, anche se vale da domani, e risalvarla non tocca il programma. Uno sospeso con oggi già segnato sta subito tra i sospesi.
+- **Un programma scritto da un'app più recente** si legge come vuoto ma non si riscrive: la scheda chiede di aggiornare l'app.
 - **Inizio** modificabile solo finché l'integratore non è iniziato; la fine, sempre.
-- **«Tutti presi»** segna i non segnati; se qualcuno è «non preso» il pulsante diventa «Segna gli altri» e non lo tocca. Subito dopo c'è «Annulla», come per l'acqua.
+- **«Tutti presi»** segna i non segnati; se qualcuno è «non preso» il pulsante diventa «Segna gli altri» e non lo tocca. Subito dopo c'è «Annulla», come per l'acqua, finché non si cambia giorno o schermata.
 - Un tocco su una voce: non segnata → presa → non presa → presa.
 - **Giorni futuri:** l'elenco si vede, non si segna. **Giorni passati:** si segnano.
 - **Tipo di giornata:** la regola di RF-51 e RF-164. Se cambia, le assunzioni già segnate restano in elenco. Un tipo eliminato non corrisponde più a niente e la pagina lo dice. Con un tipo solo la scelta «Per tipo» non c'è.

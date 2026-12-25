@@ -35,7 +35,8 @@ export default function AddSupplementScreen() {
   const name = query.trim();
   const results = searchKinds(query);
 
-  // Al posto di questa schermata: salvato o annullato, si torna all'elenco.
+  // Al posto di questa schermata, così «Indietro» torna all'elenco. Dallo scanner invece si
+  // torna qui, dove cercare per nome.
   const choose = (kind: SupplementKind) =>
     router.replace({ pathname: '/integratore', params: { tipo: kind.key } });
 

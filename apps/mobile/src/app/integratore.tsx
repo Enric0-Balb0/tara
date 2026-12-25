@@ -28,6 +28,7 @@ import {
   type Supplement,
   supplement,
   SupplementMissingError,
+  SupplementUnreadableError,
   suspendSupplement,
 } from '@/data/supplementsStore';
 import { ensureDayTypes } from '@/data/targetsStore';
@@ -36,6 +37,7 @@ import {
   canMoveStart,
   checkDraft,
   type DraftField,
+  draftKey,
   draftOf,
   newDraft,
   placeOptions,
@@ -43,7 +45,16 @@ import {
   toggled,
 } from '@/domain/supplementDraft';
 import { FOOD_INSTEAD, isFoodInstead, kindOf, LABEL_VALUES } from '@/domain/supplementKinds';
-import { DOSE_UNITS, shortDate, supplementState, unitName } from '@/domain/supplements';
+import {
+  DAY_TYPE_GONE,
+  DOSE_UNITS,
+  lastChoice,
+  MEAL_GONE,
+  scheduleGaps,
+  shortDate,
+  supplementState,
+  unitName,
+} from '@/domain/supplements';
 import { WEEKDAYS } from '@/domain/weekPlan';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -77,7 +88,7 @@ export default function SupplementScreen() {
     tipo?: string;
     nome?: string;
     marca?: string;
-    /** Lo scanner non ha trovato il nome del prodotto. */
+    /** Dallo scanner: "vuoto" senza un nome per quel codice, "errore" se la ricerca non è riuscita. */
     esito?: string;
   }>();
   const { id, tipo, nome, marca } = params;
@@ -89,6 +100,8 @@ export default function SupplementScreen() {
   const userId = session?.user.id;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<SupplementDraft | null>(null);
+  // Eliminato qui o su un altro telefono: riprovare non serve.
+  const [missing, setMissing] = useState(false);
   const [error, setError] = useState<{ field: DraftField; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const writing = useRef(false);
@@ -133,6 +146,10 @@ export default function SupplementScreen() {
         succeed(READ);
       })
       .catch((cause: unknown) => {
+        if (cause instanceof SupplementMissingError) {
+          setMissing(true);
+          return;
+        }
         console.error('Integratore non letto', cause);
         fail(READ);
       });
@@ -143,7 +160,7 @@ export default function SupplementScreen() {
     void load();
   }, [load]);
 
-  const changed = loaded !== null && JSON.stringify(draft) !== JSON.stringify(loaded.initial);
+  const changed = loaded !== null && draft !== null && draftKey(draft) !== draftKey(loaded.initial);
   const release = useUnsavedGuard(changed, saving);
 
   /** Una scrittura alla volta; riuscita, si torna all'elenco. */
@@ -156,9 +173,18 @@ export default function SupplementScreen() {
       release();
       router.dismissTo('/integratori');
     } catch (cause: unknown) {
-      const missing = cause instanceof SupplementMissingError;
-      if (!missing) console.error(title, cause);
-      Alert.alert(title, missing ? cause.message : 'Riprova.');
+      if (cause instanceof SupplementMissingError) {
+        Alert.alert(title, cause.message);
+        release();
+        router.dismissTo('/integratori');
+        return;
+      }
+      if (cause instanceof SupplementUnreadableError) {
+        Alert.alert(title, cause.message);
+        return;
+      }
+      console.error(title, cause);
+      Alert.alert(title, 'Riprova.');
     } finally {
       writing.current = false;
       setSaving(false);
@@ -170,20 +196,28 @@ export default function SupplementScreen() {
       <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
         <BackHeader title="Integratore" testID="integratore-indietro" />
         <View style={styles.content}>
-          <ReadNotice
-            view={view}
-            waiting="Caricamento dell’integratore in corso…"
-            error="Impossibile caricare l’integratore."
-            onRetry={() => void retry(load)}
-          />
+          {missing ? (
+            <TaraText testID="integratore-assente">
+              Questo integratore non c’è più: è stato eliminato, forse da un altro telefono.
+            </TaraText>
+          ) : (
+            <ReadNotice
+              view={view}
+              waiting="Caricamento dell’integratore in corso…"
+              error="Impossibile caricare l’integratore."
+              onRetry={() => void retry(load)}
+            />
+          )}
         </View>
       </View>
     );
   }
 
   const { saved, meals, types, today, effective } = loaded;
-  const state = saved === null ? null : supplementState(saved.schedule, today);
+  const state = saved === null ? null : supplementState(saved.schedule, effective);
   const stopped = state === 'stopped';
+  const choice = saved && lastChoice(saved.schedule);
+  const gaps = choice ? scheduleGaps(choice, meals, types) : { places: false, days: false };
   const startOpen = canMoveStart(saved, today);
   const savedEnd = loaded.initial.end;
   const set = (change: Partial<SupplementDraft>) => {
@@ -260,7 +294,9 @@ export default function SupplementScreen() {
       >
         {params.esito === undefined ? null : (
           <TaraText accessibilityLiveRegion="polite" testID="integratore-esito">
-            Nessun nome per questo codice. Scrivi nome e marca dalla confezione.
+            {params.esito === 'errore'
+              ? 'Ricerca del codice non riuscita. Scrivi nome e marca dalla confezione.'
+              : 'Nessun nome per questo codice. Scrivi nome e marca dalla confezione.'}
           </TaraText>
         )}
         {isFoodInstead(draft.name) ? (
@@ -315,6 +351,7 @@ export default function SupplementScreen() {
             selected={draft.places}
             onToggle={(key) => set({ places: toggled(draft.places, key) })}
           />
+          {gaps.places ? <Gap text={MEAL_GONE} /> : null}
           {problem('places')}
         </Section>
 
@@ -347,6 +384,7 @@ export default function SupplementScreen() {
               onToggle={(key) => set({ types: toggled(draft.types, key) })}
             />
           ) : null}
+          {gaps.days ? <Gap text={DAY_TYPE_GONE} /> : null}
           {problem('days')}
         </Section>
 
@@ -605,7 +643,20 @@ function Picker({ prefix, value, label, onPress, testID }: PickerProps) {
   );
 }
 
+/** Una scelta salvata che non c'è più: salvando se ne andrebbe senza dirlo. */
+function Gap({ text }: { text: string }) {
+  return (
+    <View style={styles.gap}>
+      <Icon name="alert" color="error" size={16} />
+      <TaraText variant="caption" color="error" style={styles.fill} testID="scelta-assente">
+        {text}
+      </TaraText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  gap: { flexDirection: 'row', gap: space.xs },
   screen: { flex: 1 },
   content: { padding: space.l, gap: space.l },
   section: { gap: space.s },

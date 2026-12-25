@@ -119,6 +119,7 @@ import { copiedInto, type EntryCopy, steppedText } from '@/domain/entryMenu';
 import { type Amount, amountSteps, entryPieceRule, type PieceWeight } from '@/domain/pieces';
 import { recipeShortcuts } from '@/domain/recipe';
 import { createTapGuard } from '@/domain/tapGuard';
+import { createSettle } from '@/domain/stepGuard';
 import { nextStatus } from '@/domain/supplements';
 import { type Undoable, undoRefusal } from '@/domain/undoNotice';
 import { movingAverage } from '@/domain/weight';
@@ -222,6 +223,8 @@ export default function TodayScreen() {
     visible: false,
   });
   const [justTaken, setJustTaken] = useState<{ day: string; ids: readonly string[] } | null>(null);
+  // Cambiato giorno non sono più «appena messe»: tornando, «Annulla» non deve ricomparire.
+  if (justTaken !== null && justTaken.day !== date) setJustTaken(null);
   // Media mobile del peso alla data mostrata, per le proteine in g/kg (RF-57).
   const [averageKg, setAverageKg] = useState<number | null>(null);
   const [plan, setPlan] = useState<PlanItem[]>([]);
@@ -262,8 +265,10 @@ export default function TodayScreen() {
   const [guardAdd] = useState(createTapGuard);
   // Un'acqua alla volta: due tocchi veloci non aggiungono due volte.
   const drinking = useRef(false);
-  // Anche per gli integratori: un tocco alla volta.
-  const taking = useRef(false);
+  // Anche per gli integratori, e «Annulla» compare dov'era «Tutti presi»: il secondo tocco di un
+  // doppio tocco toglierebbe le spunte appena messe.
+  const [guardTaking] = useState(createTapGuard);
+  const [undoTakenButton] = useState(createSettle);
   // Una modifica dal foglio alla volta: un secondo "Rimuovi" chiuderebbe l'avviso del primo.
   const writing = useRef(false);
   const undoing = useRef(false);
@@ -435,6 +440,7 @@ export default function TodayScreen() {
       return () => {
         focused.current = false;
         closeUndo();
+        setJustTaken(null);
       };
     }, [closeUndo]),
   );
@@ -867,21 +873,38 @@ export default function TodayScreen() {
     await loadRef.current(date);
   }
 
-  /** Segna gli integratori; `change` restituisce le spunte che «Annulla» può togliere. */
-  async function mark(change: (owner: string) => Promise<readonly string[]>) {
-    if (userId === undefined || !settled || taking.current) return;
-    taking.current = true;
-    closeUndo();
-    try {
-      const ids = await change(userId);
-      setJustTaken(ids.length > 0 ? { day: date, ids } : null);
-    } catch (error: unknown) {
-      console.error('Integratori non salvati', error);
-      Alert.alert('Impossibile segnare gli integratori', 'Riprova.');
-    } finally {
-      taking.current = false;
-    }
-    await loadRef.current(date);
+  /**
+   * Segna una dose, o tutte senza `doseId`; `change` restituisce le spunte che «Annulla» può
+   * togliere.
+   */
+  async function mark(
+    change: (owner: string) => Promise<readonly string[]>,
+    doseId?: string,
+  ): Promise<void> {
+    if (userId === undefined || !settled) return;
+    await guardTaking({
+      keys: [doseId === undefined ? 'integratori' : `integratori:${doseId}`],
+      write: async () => {
+        closeUndo();
+        try {
+          const ids = await change(userId);
+          setJustTaken(ids.length > 0 ? { day: date, ids } : null);
+        } catch (error: unknown) {
+          console.error('Integratori non salvati', error);
+          Alert.alert('Impossibile segnare gli integratori', 'Riprova.');
+        }
+      },
+      reread: () => rereadShown(date),
+    });
+    undoTakenButton.changed();
+  }
+
+  function undoTaken() {
+    if (!undoTakenButton.settled()) return;
+    void mark(async (owner) => {
+      await undoTakeAll(db, owner, justTaken?.ids ?? [], new Date());
+      return [];
+    });
   }
 
   const previousDate = addDays(shownDate, -1);
@@ -1108,17 +1131,12 @@ export default function TodayScreen() {
                     future={shownDate > today}
                     canUndo={justTaken?.day === shownDate}
                     onTakeAll={() => void mark((owner) => takeAll(db, owner, date, new Date()))}
-                    onUndo={() =>
-                      void mark(async (owner) => {
-                        await undoTakeAll(db, owner, justTaken?.ids ?? [], new Date());
-                        return [];
-                      })
-                    }
+                    onUndo={undoTaken}
                     onToggle={(dose) =>
                       void mark(async (owner) => {
                         await setIntake(db, owner, date, dose, nextStatus(dose.status), new Date());
                         return [];
-                      })
+                      }, dose.doseId)
                     }
                     onManage={() => router.push('/integratori')}
                   />

@@ -8,6 +8,8 @@ import { initDatabase } from './schema';
 import type { SqlDatabase } from './sql';
 import {
   deleteSupplement,
+  effectiveDay,
+  markedSupplements,
   resumeSupplement,
   saveSupplement,
   setIntake,
@@ -100,6 +102,38 @@ describe('salvare', () => {
     expect(await doses()).toMatchObject([{ dose: 1, status: 'taken' }]);
     expect(await doses(TOMORROW)).toMatchObject([{ dose: 2, status: null }]);
     expect((await doses(TOMORROW))[0]!.doseId).toBe((await doses())[0]!.doseId);
+  });
+
+  it('una modifica valida da domani resta anche salvando di nuovo solo la nota', async () => {
+    const id = await save();
+    await takeAll(db, USER, TODAY, NOW);
+    await save({ id, dose: 2 });
+    await save({ id, dose: 2, note: 'con acqua' });
+    expect(await doses()).toMatchObject([{ dose: 1 }]);
+    expect(await doses(TOMORROW)).toMatchObject([{ dose: 2 }]);
+    expect((await supplement(db, USER, id))!.schedule.versions).toHaveLength(2);
+  });
+
+  it('non riscrive un programma che non sa leggere, ma lo elimina', async () => {
+    const id = await save();
+    const newer = '{"versions":[{"from":"2026-12-01","days":{"kind":"cycle"}}]}';
+    await db.runAsync('UPDATE supplement SET schedule = ?', newer);
+    await expect(save({ id })).rejects.toThrow('Aggiorna l’app');
+    await expect(suspendSupplement(db, USER, id, TODAY, NOW)).rejects.toThrow('Aggiorna l’app');
+    expect(await db.getFirstAsync('SELECT schedule FROM supplement')).toEqual({ schedule: newer });
+    expect(await doses()).toEqual([]);
+    await deleteSupplement(db, USER, id, NOW);
+    expect(await supplements(db, USER)).toEqual([]);
+  });
+
+  it('dice da quando vale una modifica, per ogni integratore', async () => {
+    const id = await save();
+    const other = await save({ name: 'Creatina' });
+    expect((await markedSupplements(db, USER, TODAY)).size).toBe(0);
+    await setIntake(db, USER, TODAY, (await doses())[1]!, 'skipped', NOW);
+    expect(await markedSupplements(db, USER, TODAY)).toEqual(new Set([id]));
+    expect(await effectiveDay(db, USER, id, TODAY)).toBe(TOMORROW);
+    expect(await effectiveDay(db, USER, other, TODAY)).toBe(TODAY);
   });
 
   it('l’inizio si sposta solo finché non è iniziato', async () => {

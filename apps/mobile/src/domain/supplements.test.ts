@@ -10,6 +10,7 @@ import {
   editSchedule,
   type Intake,
   keepTimeIds,
+  lastChoice,
   mapSchedule,
   type Mark,
   nextStatus,
@@ -18,12 +19,12 @@ import {
   parseSchedule,
   periodText,
   placeName,
+  readSchedule,
   resumeSchedule,
   type Schedule,
   scheduleTypes,
   scheduleWarning,
   shortDate,
-  shownVersion,
   startIsOpen,
   supplementState,
   suspendSchedule,
@@ -116,6 +117,7 @@ describe('parseSchedule', () => {
     ['versione assente', JSON.stringify({ versions: [null] })],
   ])('illeggibile vale vuoto: %s', (_, text) => {
     expect(parseSchedule(text)).toEqual(NO_SCHEDULE);
+    expect(readSchedule(text)).toBeNull();
   });
 
   it('un momento di un’app più recente finisce tra quelli da assegnare', () => {
@@ -168,9 +170,9 @@ describe('versione in vigore', () => {
     expect(supplementState(plan, '2026-11-01')).toBe('upcoming');
     expect(supplementState(plan, '2027-02-01')).toBe('stopped');
     expect(supplementState(NO_SCHEDULE, TODAY)).toBe('stopped');
-    expect(shownVersion(plan, '2026-11-01')?.dose).toBe(1);
-    expect(shownVersion(plan, '2027-02-01')?.dose).toBe(2);
-    expect(shownVersion(NO_SCHEDULE, TODAY)).toBeNull();
+    // La scheda e la pagina mostrano sempre l'ultima scelta, anche se vale da domani.
+    expect(lastChoice(plan)?.dose).toBe(2);
+    expect(lastChoice(NO_SCHEDULE)).toBeNull();
     expect(startIsOpen(plan, '2026-11-30')).toBe(true);
     expect(startIsOpen(plan, '2026-12-01')).toBe(false);
   });
@@ -229,8 +231,39 @@ describe('modifica, sospensione, ripresa', () => {
       expect(supplementState(stopped, TODAY)).toBe('stopped');
       expect(supplementState(stopped, '2027-02-01')).toBe('stopped');
       expect(periodText(stopped, TODAY)).toBe('Sospeso');
-      expect(resumeSchedule(stopped, TODAY).versions).toMatchObject([{ from: TODAY, to: null }]);
+      expect(resumeSchedule(stopped, TODAY).versions).toHaveLength(1);
     }
+  });
+
+  it('risalvare l’ultima scelta non tocca il programma, neanche se vale da domani o è finito', () => {
+    const changed = editSchedule(since('2026-12-01'), '2026-12-26', intake({ dose: 2 }), null);
+    expect(editSchedule(changed, '2026-12-26', intake({ dose: 2 }), null)).toBe(changed);
+    expect(editSchedule(changed, TODAY, intake({ dose: 2 }), null)).toBe(changed);
+    const over = since('2026-12-01', '2026-12-10');
+    expect(editSchedule(over, TODAY, intake(), '2026-12-10')).toBe(over);
+  });
+
+  it('sospendere tiene la scelta più recente, anche se non era ancora in vigore', () => {
+    const changed = editSchedule(since('2026-12-01'), '2026-12-26', intake({ dose: 2 }), null);
+    const stopped = suspendSchedule(changed, TODAY);
+    expect(versionOn(stopped, '2026-12-24')?.dose).toBe(1);
+    for (const day of [TODAY, '2026-12-26', '2027-03-01'])
+      expect(versionOn(stopped, day)).toBeNull();
+    expect(versionOn(resumeSchedule(stopped, TODAY), TODAY)).toMatchObject({ dose: 2, to: null });
+  });
+
+  it('ripreso prima di cominciare, tiene l’inizio scelto', () => {
+    const again = resumeSchedule(suspendSchedule(since('2027-02-01'), TODAY), TODAY);
+    expect(again.versions).toMatchObject([{ from: '2027-02-01', to: null }]);
+    expect(supplementState(again, TODAY)).toBe('upcoming');
+  });
+
+  it('sospeso con oggi già segnato, da domani risulta fermo', () => {
+    const stopped = suspendSchedule(since('2026-12-01'), '2026-12-26');
+    expect(versionOn(stopped, TODAY)).not.toBeNull();
+    expect(supplementState(stopped, '2026-12-26')).toBe('stopped');
+    expect(periodText(stopped, '2026-12-26')).toBe('Ultimo giorno: 25 dicembre');
+    expect(periodText(resumeSchedule(stopped, '2026-12-26'), '2026-12-26')).toBe('sempre');
   });
 
   it('sospendere non allunga un periodo già finito', () => {
@@ -457,11 +490,11 @@ describe('testi', () => {
     expect(periodText(since('2026-12-28', '2026-12-30'), TODAY)).toBe(
       'dal 28 dicembre al 30 dicembre',
     );
-    expect(periodText(NO_SCHEDULE, TODAY)).toBe('Programma da completare');
+    expect(periodText(NO_SCHEDULE, TODAY)).toBe('Aggiorna l’app per leggere il programma');
     expect(shortDate('2026-01-05', TODAY)).toBe('5 gennaio');
   });
 
-  it('avvisa se il tipo o il pasto scelto non ci sono più', () => {
+  it('avvisa se un tipo o un pasto scelto non c’è più, anche se ne restano altri', () => {
     const types = [{ id: 'on' }];
     expect(scheduleWarning(intake(), MEALS, types)).toBeNull();
     expect(scheduleWarning(intake({ times: [DINNER] }), MEALS, types)).toBeNull();
@@ -471,7 +504,7 @@ describe('testi', () => {
     ).toContain('tipo');
     expect(
       scheduleWarning(intake({ days: { kind: 'types', ids: ['via', 'on'] } }), MEALS, types),
-    ).toBeNull();
+    ).toContain('tipo');
   });
 });
 
