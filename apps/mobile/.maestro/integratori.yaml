@@ -133,8 +133,10 @@ tags:
 - extendedWaitUntil:
     visible: Integratori, 2 previsti
     timeout: 10000
-- tapOn:
+# "Annulla" prende il posto del pulsante: il secondo tocco di un doppio tocco non conta.
+- doubleTapOn:
     id: integratori-tutti
+    delay: 120
 - extendedWaitUntil:
     visible: Integratori, 2 di 2 presi
     timeout: 10000
@@ -193,10 +195,11 @@ tags:
     centerElement: true
 - tapOn:
     id: sospendi
+# Oggi è segnato, quindi si ferma da domani, ma sta subito tra i sospesi.
 - extendedWaitUntil:
-    visible:
-      id: voce-Zeta
+    visible: Sospesi
     timeout: 10000
+- takeScreenshot: screenshots/integratori-sospesi
 - tapOn:
     id: integratori-indietro
 - tapOn: Giorno successivo

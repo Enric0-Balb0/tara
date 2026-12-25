@@ -265,10 +265,10 @@ export default function TodayScreen() {
   const [guardAdd] = useState(createTapGuard);
   // Un'acqua alla volta: due tocchi veloci non aggiungono due volte.
   const drinking = useRef(false);
-  // Anche per gli integratori, e «Annulla» compare dov'era «Tutti presi»: il secondo tocco di un
-  // doppio tocco toglierebbe le spunte appena messe.
+  // Anche per gli integratori, e «Annulla» e «Tutti presi» si alternano nello stesso posto: il
+  // secondo tocco di un doppio tocco disfarebbe il primo.
   const [guardTaking] = useState(createTapGuard);
-  const [undoTakenButton] = useState(createSettle);
+  const [takenButton] = useState(createSettle);
   // Una modifica dal foglio alla volta: un secondo "Rimuovi" chiuderebbe l'avviso del primo.
   const writing = useRef(false);
   const undoing = useRef(false);
@@ -896,11 +896,16 @@ export default function TodayScreen() {
       },
       reread: () => rereadShown(date),
     });
-    undoTakenButton.changed();
+    takenButton.changed();
+  }
+
+  function takeEverything() {
+    if (!takenButton.settled()) return;
+    void mark((owner) => takeAll(db, owner, date, new Date()));
   }
 
   function undoTaken() {
-    if (!undoTakenButton.settled()) return;
+    if (!takenButton.settled()) return;
     void mark(async (owner) => {
       await undoTakeAll(db, owner, justTaken?.ids ?? [], new Date());
       return [];
@@ -1130,7 +1135,7 @@ export default function TodayScreen() {
                     groups={supplementsOfDay.groups}
                     future={shownDate > today}
                     canUndo={justTaken?.day === shownDate}
-                    onTakeAll={() => void mark((owner) => takeAll(db, owner, date, new Date()))}
+                    onTakeAll={takeEverything}
                     onUndo={undoTaken}
                     onToggle={(dose) =>
                       void mark(async (owner) => {

@@ -216,6 +216,8 @@ export default function SupplementScreen() {
   const { saved, meals, types, today, effective } = loaded;
   const state = saved === null ? null : supplementState(saved.schedule, effective);
   const stopped = state === 'stopped';
+  // L'ultimo giorno è oggi, già segnato: da domani è fermo, ma il periodo si può ancora allungare.
+  const over = stopped && supplementState(saved!.schedule, today) === 'stopped';
   const choice = saved && lastChoice(saved.schedule);
   const gaps = choice ? scheduleGaps(choice, meals, types) : { places: false, days: false };
   const startOpen = canMoveStart(saved, today);
@@ -238,7 +240,9 @@ export default function SupplementScreen() {
 
   function save() {
     if (draft === null) return;
-    const checked = checkDraft(draft, meals, savedEnd, effective);
+    // Già iniziato, `start` può essere il domani di una modifica: non limita l'ultimo giorno.
+    const dated = startOpen ? draft : { ...draft, start: effective };
+    const checked = checkDraft(dated, meals, savedEnd, effective);
     if (!checked.ok) {
       setError({ field: checked.field, message: checked.message });
       if (checked.field === 'values') setShowValues(true);
@@ -388,7 +392,7 @@ export default function SupplementScreen() {
           {problem('days')}
         </Section>
 
-        {stopped ? null : (
+        {over ? null : (
           <Section title="Per quanto tempo">
             <Segmented
               testID="durata"
