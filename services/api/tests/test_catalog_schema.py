@@ -18,7 +18,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from tara_api.db.models import AppUser, Category, Food, FoodName, Nutrient, NutrientValue
-from tara_api.enums import BaseUnit, FoodSource, FoodState, Language, NameOrigin, Provenance
+from tara_api.enums import (
+    REFERENCE_SOURCES,
+    BaseUnit,
+    FoodSource,
+    FoodState,
+    Language,
+    NameOrigin,
+    Provenance,
+)
 from tests.sync_rows import SYNCED
 
 NUTRIENT_TABLE = Path(__file__).resolve().parents[3] / "pipelines/catalog/data/nutrienti.csv"
@@ -103,6 +111,12 @@ def test_food_defaults_to_raw_weight_in_grams(session: Session) -> None:
 def test_shared_catalog_accepts_only_reference_tables(session: Session) -> None:
     with violates("ck_food_shared_only_reference_sources"):
         add_food(session, user_id=None, source=FoodSource.LABEL)
+
+
+def test_shared_catalog_accepts_every_reference_table(session: Session) -> None:
+    for source in REFERENCE_SOURCES:
+        food = add_food(session, user_id=None, source=source, name=f"Skyr {source.value}")
+        assert food.source is source
 
 
 def test_shared_food_needs_its_source_code(session: Session) -> None:

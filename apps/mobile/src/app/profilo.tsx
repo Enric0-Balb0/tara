@@ -22,7 +22,7 @@ import { toLocalDate } from '@/domain/diary';
 import { WIPE_PROMPT } from '@/domain/privacyPrompts';
 import { MISSING } from '@/domain/format';
 import { type Profile, profileSummary } from '@/domain/profile';
-import { CIQUAL_ATTRIBUTION } from '@/domain/sources';
+import { BLS_ATTRIBUTION, CIQUAL_ATTRIBUTION } from '@/domain/sources';
 import { describeSync } from '@/domain/syncText';
 import { useAppearance } from '@/theme/AppearanceProvider';
 import { avatarSize, radius, space, touch } from '@/theme/layout';
@@ -259,6 +259,9 @@ export default function ProfileScreen() {
         </TaraText>
         <TaraText variant="caption" color="textSecondary">
           Valori nutrizionali degli alimenti generici: {CIQUAL_ATTRIBUTION}
+        </TaraText>
+        <TaraText variant="caption" color="textSecondary">
+          Alcuni alimenti e valori: {BLS_ATTRIBUTION}
         </TaraText>
       </View>
 

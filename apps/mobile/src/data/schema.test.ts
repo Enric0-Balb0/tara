@@ -77,7 +77,7 @@ describe('initDatabase', () => {
     ]);
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(19);
+    expect(SCHEMA_VERSION).toBe(20);
   });
 
   it('chi trova il database occupato aspetta invece di fallire subito', async () => {
@@ -559,5 +559,66 @@ describe('PERSONAL_TABLES', () => {
         if (parent >= 0) expect(PERSONAL_TABLES.indexOf(table)).toBeLessThan(parent);
       }
     }
+  });
+});
+
+describe('migrazione alla versione 20', () => {
+  async function version19(): Promise<SqlDatabase> {
+    const old = openTestDatabase();
+    for (const migration of MIGRATIONS.slice(0, 19)) await old.execAsync(migration);
+    await old.execAsync('PRAGMA user_version = 19');
+    return old;
+  }
+
+  const triggers = (database: SqlDatabase) =>
+    database.getAllAsync<{ name: string; sql: string }>(
+      "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name",
+    );
+
+  it('conserva alimenti, valori e trigger, senza riaccodare niente', async () => {
+    const old = await version19();
+    await old.execAsync(`
+      INSERT INTO food (id, name, state, base_unit, search_text, source)
+        VALUES ('f1', 'Riso', 'raw', 'g', 'riso', 'ciqual'), ('f2', 'Pane', 'raw', 'g', 'pane', NULL);
+      INSERT INTO food (id, user_id, name, state, base_unit, search_text, source, created_at, updated_at)
+        VALUES ('p1', 'u1', 'Skyr mio', 'not_applicable', 'g', 'skyr mio', 'manual',
+          '2026-12-01T08:00:00.000Z', '2026-12-01T08:00:00.000Z');
+      INSERT INTO nutrient_value (food_id, nutrient_code, amount_per_100, provenance, confidence)
+        VALUES ('p1', 'protein_g', 10, 'manual', 1);
+      DELETE FROM sync_outbox;
+    `);
+    const before = await triggers(old);
+
+    await initDatabase(old);
+
+    expect(await triggers(old)).toEqual(before);
+    expect(await old.getAllAsync('SELECT id, source FROM food ORDER BY id')).toEqual([
+      { id: 'f1', source: 'ciqual' },
+      { id: 'f2', source: null },
+      { id: 'p1', source: 'manual' },
+    ]);
+    expect(await old.getAllAsync('SELECT food_id FROM nutrient_value')).toEqual([
+      { food_id: 'p1' },
+    ]);
+    expect(await old.getAllAsync('SELECT row_key FROM sync_outbox')).toEqual([]);
+    expect(await old.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
+
+    // La coda funziona ancora: per l'alimento personale e per i suoi valori.
+    await old.execAsync("UPDATE nutrient_value SET amount_per_100 = 11 WHERE food_id = 'p1'");
+    expect(await old.getAllAsync('SELECT table_name, row_key FROM sync_outbox')).toEqual([
+      { table_name: 'food', row_key: '["p1"]' },
+    ]);
+  });
+
+  it('accetta un alimento del BLS e rifiuta ancora una fonte sconosciuta', async () => {
+    const insert = (id: string, source: string) =>
+      db.runAsync(
+        `INSERT INTO food (id, name, state, base_unit, search_text, source)
+         VALUES (?, 'Skyr', 'not_applicable', 'g', 'skyr', ?)`,
+        id,
+        source,
+      );
+    await insert('b1', 'bls');
+    await expect(insert('b2', 'wiki')).rejects.toThrow(/food_source_valid/);
   });
 });

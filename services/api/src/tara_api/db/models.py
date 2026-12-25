@@ -210,7 +210,7 @@ class Food(Base):
     """Alimento generico di riferimento: ricerca, sostituzioni, micronutrienti ereditati."""
     source: Mapped[FoodSource] = mapped_column(str_enum(FoodSource, "source"))
     source_code: Mapped[str | None] = mapped_column(Text)
-    """Codice dell'alimento nella fonte (CIQUAL `alim_code`, USDA `fdc_id`)."""
+    """Codice dell'alimento nella fonte (CIQUAL `alim_code`, BLS `BLS Code`, USDA `fdc_id`)."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

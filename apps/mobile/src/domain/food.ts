@@ -5,7 +5,7 @@ export type FoodState = 'raw' | 'cooked' | 'not_applicable';
 export type BaseUnit = 'g' | 'ml';
 
 /** Da dove arriva un alimento: gli stessi valori di `food.source` nel backend. */
-export type FoodSource = 'ciqual' | 'usda' | 'open_food_facts' | 'label' | 'manual' | 'recipe';
+export type FoodSource = 'ciqual' | 'bls' | 'usda' | 'open_food_facts' | 'label' | 'manual' | 'recipe';
 
 /**
  * Stato e cottura come li dice il lettore dello schermo: "cotto, al vapore". Crudo (il

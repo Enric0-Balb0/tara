@@ -10,7 +10,7 @@ import type { BaseUnit } from './food';
 import { formatAmount } from './format';
 import { amountText, type Pieces } from './pieces';
 import { type RulerGeometry, rulerGeometry } from './ruler';
-import { CIQUAL_ATTRIBUTION } from './sources';
+import { BLS_ATTRIBUTION, CIQUAL_ATTRIBUTION } from './sources';
 import { goalFigures } from './targets';
 import { waterFigures } from './water';
 
@@ -80,7 +80,9 @@ const MACROS: readonly { code: Macro; label: string }[] = [
 
 // Provenienza salvata nello snapshot, e la fonte da citare, nell'ordine in cui compare.
 const SOURCES: { provenances: readonly string[]; text: string }[] = [
+  // Lo snapshot non dice da quale tabella viene un valore di riferimento: si citano entrambe.
   { provenances: ['reference'], text: CIQUAL_ATTRIBUTION },
+  { provenances: ['reference'], text: BLS_ATTRIBUTION },
   {
     provenances: ['open_food_facts'],
     text: '© Open Food Facts contributors, ODbL',
