@@ -19,6 +19,7 @@ export default defineConfig({
         'src/components/shareDayImage.ts',
       ],
       // useTheme usa React Native, fonts.ts i require dei .ttf: non girano in Node.
+      // haptics.ts è una chiamata a expo-haptics.
       // src/data/testing contiene solo gli strumenti dei test; supabase.ts è il client di
       // Supabase Auth, colla con expo-sqlite e AppState (la logica sta in domain/accesso.ts);
       // secureStore.ts lega expo-secure-store alle sue opzioni (la logica sta in dbKey.ts);
@@ -29,6 +30,7 @@ export default defineConfig({
         'src/**/*.test.ts',
         'src/theme/useTheme.ts',
         'src/theme/fonts.ts',
+        'src/theme/haptics.ts',
         'src/data/testing/**',
         'src/data/supabase.ts',
         'src/data/secureStore.ts',

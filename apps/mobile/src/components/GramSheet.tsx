@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -35,7 +34,6 @@ import {
   pressGramKey,
   type QuantityEntry,
   type QuantityUnit,
-  startQuantity,
   switchUnit,
 } from '@/domain/quantityEntry';
 import { gramSheetCaption } from '@/domain/recipeSummary';
@@ -194,13 +192,10 @@ function OpenSheet({
   }
 
   function confirm(andContinue: boolean) {
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    if (andContinue && onConfirmAndContinue) {
-      onConfirmAndContinue(amount);
-      setEntry(startQuantity(undefined, entry.unit, weight));
-    } else {
-      onConfirm(amount);
-    }
+    // La quantità resta com'è: se la scrittura fallisce è ancora lì, se riesce la schermata se
+    // ne va con il foglio aperto. La vibrazione la fa chi scrive, a scrittura riuscita.
+    if (andContinue && onConfirmAndContinue) onConfirmAndContinue(amount);
+    else onConfirm(amount);
   }
 
   return (

@@ -36,10 +36,13 @@ const INVALID_CODE = 'Inserisci un codice a barre da 8 a 14 cifre.';
  * catena di `resolveBarcode`: scheda dell'alimento personale, form precompilato da Open Food
  * Facts, oppure form vuoto con il codice già scritto. Il codice si può anche scrivere a mano,
  * senza fotocamera. Con `collega` (dal form del nuovo alimento) non cerca niente: restituisce
- * il codice al form. Unica schermata che importa expo-camera.
+ * il codice al form. `date` è il giorno in vista in Oggi: passa alla scheda e al form. Unica
+ * schermata che importa expo-camera.
  */
 export default function ScanScreen() {
-  const collega = useLocalSearchParams<{ collega?: string }>().collega === '1';
+  const params = useLocalSearchParams<{ collega?: string; date?: string }>();
+  const collega = params.collega === '1';
+  const day = params.date ? { date: params.date } : {};
   const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -101,7 +104,7 @@ export default function ScanScreen() {
       );
       if (left.current) return;
       if (outcome.kind === 'own') {
-        router.replace({ pathname: '/alimento/[id]', params: { id: outcome.foodId } });
+        router.replace({ pathname: '/alimento/[id]', params: { id: outcome.foodId, ...day } });
       } else if (outcome.kind === 'product') {
         router.replace({
           pathname: '/nuovo-alimento',
@@ -109,12 +112,18 @@ export default function ScanScreen() {
             from: 'scansiona',
             barcode: outcome.barcode,
             prodotto: serializeProduct(outcome.product),
+            ...day,
           },
         });
       } else if (outcome.kind === 'empty') {
         router.replace({
           pathname: '/nuovo-alimento',
-          params: { from: 'scansiona', barcode: outcome.barcode, esito: outcome.reason },
+          params: {
+            from: 'scansiona',
+            barcode: outcome.barcode,
+            esito: outcome.reason,
+            ...day,
+          },
         });
       } else {
         setError(INVALID_CODE);

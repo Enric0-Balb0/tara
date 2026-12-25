@@ -33,20 +33,28 @@ import { isFavorite, setFavorite } from '@/data/quickStore';
 import { foodGroup, setFoodGroup } from '@/data/pantryStore';
 import { addToSavedMeal } from '@/data/savedMealsStore';
 import { useSession } from '@/data/SessionProvider';
+import { type AddedTo, addedNotice, serializeAdded } from '@/domain/addedNotice';
 import { minutesOfDay, slotForTime, toLocalDate } from '@/domain/diary';
 import { parseLabelValue } from '@/domain/foodForm';
 import { FOOD_GROUPS, type FoodGroup, foodGroupLabel } from '@/domain/foodGroup';
 import { formatTime } from '@/domain/format';
+import { newId } from '@/domain/ids';
 import { type Amount, fullAmountText, ingredientAmount, spokenAmount } from '@/domain/pieces';
 import { MISSING_INGREDIENT_TEXT, recipeShortcuts } from '@/domain/recipe';
+import { registrationDayLabel } from '@/domain/registrationDay';
 import { sourceLabel } from '@/domain/sources';
+import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 /**
  * Scheda alimento: etichetta per 100 g con la fonte, o il riepilogo di tutta la ricetta
- * (RF-26), il pasto a cui va e il foglio dei grammi (RF-41). Pasto e giorno arrivano da "Aggiungi" in Oggi; dalla barra di ricerca il
- * giorno è oggi e il pasto quello con l'orario più vicino, sempre modificabile.
+ * (RF-26), il pasto a cui va e il foglio dei grammi (RF-41). Pasto e giorno arrivano da
+ * "Aggiungi" in Oggi; dalla barra di ricerca e dallo scanner il giorno è quello in vista in Oggi
+ * (dalle altre tab oggi) e il pasto quello con l'orario più vicino, sempre modificabile. Se il
+ * giorno non è oggi la scheda lo scrive.
+ * Dopo un'aggiunta riuscita il foglio non si chiude: se ne va con la schermata, in un movimento
+ * solo.
  * L'intestazione nativa è nascosta perché il foglio copra tutta la schermata.
  */
 export default function FoodScreen() {
@@ -102,7 +110,10 @@ export default function FoodScreen() {
   const starTouched = useRef(false);
   // Una sola scrittura alla volta: un doppio tocco su "Aggiungi" non registra due voci.
   const saving = useRef(false);
-  const date = params.date ?? toLocalDate(new Date());
+  const today = toLocalDate(new Date());
+  const date = params.date ?? today;
+  // Il piano non ha un giorno.
+  const dayNote = params.plan ? null : registrationDayLabel(date, today);
 
   const load = useCallback(
     async (isCurrent: () => boolean) => {
@@ -325,6 +336,12 @@ export default function FoodScreen() {
     }
   }
 
+  // "Aggiungi e continua": la ricerca riparte vuota e dice che cosa è entrato. L'id è sempre
+  // nuovo, così due aggiunte uguali di seguito cambiano comunque i parametri.
+  function addedParam(to: AddedTo, added: FoodDetail, amount: Amount): string {
+    return serializeAdded({ id: newId(), ...addedNotice(to, added, amount, added.baseUnit) });
+  }
+
   // Ingrediente di una ricetta: va nella bozza in memoria, non nel database.
   function addToRecipe(amount: Amount) {
     if (!food || saving.current) return;
@@ -333,7 +350,7 @@ export default function FoodScreen() {
       { id: food.id, name: food.name, state: food.state, baseUnit: food.baseUnit },
       amount,
     );
-    setSheetOpen(false);
+    successHaptic();
     // Tornando al editor i parametri si sostituiscono: senza `id` una ricetta in modifica
     // si presenterebbe come nuova.
     const recipeId = getDraft().recipeId;
@@ -378,8 +395,17 @@ export default function FoodScreen() {
     try {
       const copy = await duplicateRecipe(db, userId, recipe.id, new Date());
       if (copy !== null) {
-        // La scheda diventa quella della copia: tornando dall'editor si vede la copia.
-        router.replace({ pathname: '/alimento/[id]', params: { id: copy } });
+        // La scheda diventa quella della copia: tornando dall'editor si vede la copia, con il
+        // pasto scelto e il giorno o il piano di prima.
+        router.replace({
+          pathname: '/alimento/[id]',
+          params: {
+            id: copy,
+            ...(slotId ? { slot: slotId } : {}),
+            ...(params.date ? { date: params.date } : {}),
+            ...(params.plan ? { plan: params.plan } : {}),
+          },
+        });
         router.push({ pathname: '/ricetta', params: { id: copy } });
       }
     } catch (error: unknown) {
@@ -419,13 +445,14 @@ export default function FoodScreen() {
       );
       return;
     }
-    setSheetOpen(false);
+    successHaptic();
     if (andContinue) {
       router.dismissTo({
         pathname: '/cerca',
         params: {
           pasto: params.pasto,
           ...(params.nomePasto ? { nomePasto: params.nomePasto } : {}),
+          aggiunto: addedParam({ kind: 'savedMeal' }, food, amount),
         },
       });
       return;
@@ -460,14 +487,24 @@ export default function FoodScreen() {
       Alert.alert('Voce non salvata', 'Riprova.');
       return;
     }
-    setSheetOpen(false);
-    // "Aggiungi e continua" torna ai risultati per il prossimo alimento dello stesso pasto,
+    successHaptic();
+    // "Aggiungi e continua" torna alla ricerca per il prossimo alimento dello stesso pasto,
     // con pasto e giorno scelti qui; altrimenti si torna a Oggi, dove la voce compare.
     // Dal piano si torna al Piano, dal diario a Oggi.
     if (andContinue) {
       router.dismissTo({
         pathname: '/cerca',
-        params: params.plan ? { slot: slot.id, plan: params.plan } : { slot: slot.id, date },
+        params: params.plan
+          ? {
+              slot: slot.id,
+              plan: params.plan,
+              aggiunto: addedParam({ kind: 'plan', mealName: slot.name }, food, amount),
+            }
+          : {
+              slot: slot.id,
+              date,
+              aggiunto: addedParam({ kind: 'meal', name: slot.name }, food, amount),
+            },
       });
     } else router.dismissTo(params.plan ? '/piano' : '/');
   }
@@ -652,12 +689,19 @@ export default function FoodScreen() {
         </ScrollView>
         <View style={[styles.actions, { paddingBottom: space.l + insets.bottom }]}>
           {choosing || params.dispensa ? null : (
-            <Segmented
-              label="Pasto"
-              options={slots.map((candidate) => ({ key: candidate.id, label: candidate.name }))}
-              selectedKey={slotId}
-              onSelect={setSlotId}
-            />
+            <>
+              {dayNote ? (
+                <TaraText variant="bodyStrong" testID="giorno-registrazione">
+                  {dayNote}
+                </TaraText>
+              ) : null}
+              <Segmented
+                label="Pasto"
+                options={slots.map((candidate) => ({ key: candidate.id, label: candidate.name }))}
+                selectedKey={slotId}
+                onSelect={setSlotId}
+              />
+            </>
           )}
           {params.dispensa ? (
             <Button
