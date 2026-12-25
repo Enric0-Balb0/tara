@@ -1,5 +1,5 @@
 /**
- * Le modifiche alle voci di Oggi, una alla volta e nell'ordine dei tocchi: "−" e "+" si ripetono
+ * Le modifiche alle voci di Oggi o del Piano, una alla volta e nell'ordine dei tocchi: "−" e "+" si ripetono
  * senza aspettare il database, perché la schermata mostra già il valore nuovo, e la giornata si
  * rilegge una volta sola alla fine.
  */

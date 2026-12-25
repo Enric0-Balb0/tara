@@ -17,7 +17,8 @@ interface Props {
   testID?: string;
   /** Gli alimenti del pasto nel piano; senza, "Alimenti nel piano" è spento (RF-130). */
   foods?: {
-    entries: readonly { key: string; row: ReactNode }[];
+    /** `menu`: quello aperto sotto la voce (`EntryMenu`). */
+    entries: readonly { key: string; row: ReactNode; menu?: ReactNode }[];
     kcal: Total;
     macro: Total;
     onAdd: () => void;
@@ -51,8 +52,11 @@ export function PlanMeal({ name, time, testID, foods }: Props) {
               <MealLegend />
             </View>
           ) : null}
-          {foods.entries.map(({ key, row }) => (
-            <View key={key}>{row}</View>
+          {foods.entries.map(({ key, row, menu }) => (
+            <View key={key}>
+              {row}
+              {menu}
+            </View>
           ))}
           {foods.entries.length > 1 ? (
             <MealTotals name={name} kcal={foods.kcal} macro={foods.macro} />

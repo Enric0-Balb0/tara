@@ -1,7 +1,7 @@
 # Quantità a pezzi (RF-41; serve il backend per il primo download): la prima volta dico che un
 # uovo di albume pesa 33 g e ne registro 2 a pranzo; porto la voce a 1,5; riaprendo il foglio è
-# già a pezzi, e cambiando il peso a 35 g la voce registrata resta com'era; nel piano ne metto 3,
-# in un pasto salvato nuovo 2.
+# già a pezzi, e cambiando il peso a 35 g la voce registrata resta com'era; nel piano ne metto 3
+# e dal menù passo a 4, in un pasto salvato nuovo 2.
 appId: com.enricobalbo.tara
 name: Quantità a pezzi
 tags:
@@ -171,6 +171,20 @@ tags:
     env:
       ELEMENTO: "Albume d'uovo, 3 uova, 105 grammi, .*"
 - takeScreenshot: screenshots/pezzi-piano
+# Un passo è un uovo intero, con il suo peso.
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: "Albume d'uovo, 3 uova, 105 grammi, .*"
+- extendedWaitUntil:
+    visible: Porta a 4 uova, 140 grammi
+    timeout: 5000
+- tapOn:
+    text: Porta a 4 uova, 140 grammi
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Albume d'uovo, 4 uova, 140 grammi, .*"
+    timeout: 5000
 
 # In un pasto salvato creato da zero (RF-33): 2 uova, con i pezzi.
 - tapOn:
