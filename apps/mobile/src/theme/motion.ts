@@ -26,6 +26,15 @@ export const PRESS_SCALE = 0.97;
  */
 export const ROW_PRESS_DELAY_MS = 60;
 
+/**
+ * Il foglio lasciato dal dito dopo un trascinamento: torna su o finisce di scendere partendo
+ * dalla velocità del dito, senza rimbalzo, che sotto il foglio scoprirebbe la schermata.
+ */
+export const SHEET_SPRING = { duration: 300, dampingRatio: 1, overshootClamping: true } as const;
+
+/** Il trascinamento del foglio parte dopo questi punti verso il basso: un tocco resta un tocco. */
+export const SHEET_DRAG_START = 10;
+
 /** Una lettura più lunga di così si dice a parole; sotto, le parole lampeggerebbero. */
 export const WAIT_WORDS_MS = 500;
 

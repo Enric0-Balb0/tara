@@ -1,13 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, View } from 'react-native';
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeOut,
-  SlideInDown,
-  SlideOutDown,
-} from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AccessibilityInfo, BackHandler, StyleSheet, View } from 'react-native';
 
 import {
   pressWeightKey,
@@ -16,9 +8,9 @@ import {
   weightFromInput,
 } from '@/domain/weight';
 import { radius, space, touch } from '@/theme/layout';
-import { curves, durations } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
+import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
 import { Keypad } from './Keypad';
 import { PressableScale } from './PressableScale';
@@ -56,8 +48,7 @@ export function WeightSheet(props: Props) {
 }
 
 function OpenSheet({ dayKey, title, startKg, picker, onConfirm, onDelete, onClose }: Props) {
-  const { colors, reduceMotion } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const [input, setInput] = useState<WeightInput>(() => startWeightInput(startKg));
 
   // Cambiando giorno il tastierino riparte dalla pesata di quel giorno, se c'è.
@@ -75,43 +66,14 @@ function OpenSheet({ dayKey, title, startKg, picker, onConfirm, onDelete, onClos
     AccessibilityInfo.announceForAccessibility(title);
   }, [dayKey, title]);
 
-  const fadeIn = FadeIn.duration(durations.quick);
-  const fadeOut = FadeOut.duration(durations.quick);
-  const sheetIn = reduceMotion
-    ? fadeIn
-    : SlideInDown.duration(durations.sheetIn).easing(Easing.bezier(...curves.standard));
-  const sheetOut = reduceMotion
-    ? fadeOut
-    : SlideOutDown.duration(durations.sheetOut).easing(Easing.bezier(...curves.exit));
-
   const kg = weightFromInput(input);
   // "82," si legge e si salva come 82.
   const shown = input.text.replace(/,$/, '');
 
   return (
-    <>
-      <Animated.View entering={fadeIn} exiting={fadeOut} style={StyleSheet.absoluteFill}>
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
-          onPress={onClose}
-          accessible={false}
-          importantForAccessibility="no"
-        />
-      </Animated.View>
-      <Animated.View
-        entering={sheetIn}
-        exiting={sheetOut}
-        accessibilityViewIsModal
-        style={[
-          styles.sheet,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.borderStrong,
-            paddingBottom: space.l + insets.bottom,
-          },
-        ]}
-      >
-        <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
+    <BottomSheet
+      onClose={onClose}
+      header={
         <View style={styles.headerRow}>
           {picker ? (
             <View style={styles.picker}>
@@ -154,94 +116,80 @@ function OpenSheet({ dayKey, title, startKg, picker, onConfirm, onDelete, onClos
             <Icon name="close" color="textSecondary" />
           </PressableScale>
         </View>
-
-        <View
-          style={[
-            styles.readoutPanel,
-            { backgroundColor: colors.background, borderColor: colors.border },
-          ]}
-        >
-          <View style={styles.readoutRow}>
-            <TaraText
-              variant="readout"
-              color={kg === null ? 'textSecondary' : 'text'}
-              accessibilityLabel={shown === '' ? 'Nessun peso inserito' : `${shown} chili`}
-              accessibilityLiveRegion="polite"
-              adjustsFontSizeToFit
-              numberOfLines={1}
-              maxFontSizeMultiplier={1}
-              style={styles.readout}
-            >
-              {shown === '' ? '0' : input.text}
-            </TaraText>
-            <TaraText variant="section" color="textSecondary">
-              kg
-            </TaraText>
-          </View>
-          <TaraText variant="minimum" color="textSecondary">
-            Tra 20 e 400 kg, con un decimale
+      }
+    >
+      <View
+        style={[
+          styles.readoutPanel,
+          { backgroundColor: colors.background, borderColor: colors.border },
+        ]}
+      >
+        <View style={styles.readoutRow}>
+          <TaraText
+            variant="readout"
+            color={kg === null ? 'textSecondary' : 'text'}
+            accessibilityLabel={shown === '' ? 'Nessun peso inserito' : `${shown} chili`}
+            accessibilityLiveRegion="polite"
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            maxFontSizeMultiplier={1}
+            style={styles.readout}
+          >
+            {shown === '' ? '0' : input.text}
           </TaraText>
-          <TaraText variant="minimum" color="textSecondary">
-            Consigliato al mattino, a digiuno, dopo il bagno.
+          <TaraText variant="section" color="textSecondary">
+            kg
           </TaraText>
         </View>
+        <TaraText variant="minimum" color="textSecondary">
+          Tra 20 e 400 kg, con un decimale
+        </TaraText>
+        <TaraText variant="minimum" color="textSecondary">
+          Consigliato al mattino, a digiuno, dopo il bagno.
+        </TaraText>
+      </View>
 
-        <Keypad decimal onKey={(key) => setInput((current) => pressWeightKey(current, key))} />
+      <Keypad decimal onKey={(key) => setInput((current) => pressWeightKey(current, key))} />
 
-        <View style={styles.actions}>
-          {onDelete ? (
-            <PressableScale
-              testID="elimina-peso"
-              onPress={onDelete}
-              accessibilityLabel="Elimina la pesata"
-              style={[styles.action, { borderColor: colors.error, borderWidth: 1 }]}
-            >
-              <TaraText variant="bodyStrong" color="error" style={styles.actionLabel}>
-                Elimina
-              </TaraText>
-            </PressableScale>
-          ) : null}
+      <View style={styles.actions}>
+        {onDelete ? (
           <PressableScale
-            testID="salva-peso"
-            disabled={kg === null}
-            onPress={() => {
-              if (kg === null) return;
-              onConfirm(kg);
-            }}
-            accessibilityLabel={kg === null ? 'Salva' : `Salva ${shown} chili`}
-            style={[styles.action, { backgroundColor: colors.action }]}
+            testID="elimina-peso"
+            onPress={onDelete}
+            accessibilityLabel="Elimina la pesata"
+            style={[styles.action, { borderColor: colors.error, borderWidth: 1 }]}
           >
-            <TaraText
-              variant="bodyStrong"
-              color="background"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={styles.actionLabel}
-            >
-              {kg === null ? 'Salva' : `Salva ${shown} kg`}
+            <TaraText variant="bodyStrong" color="error" style={styles.actionLabel}>
+              Elimina
             </TaraText>
           </PressableScale>
-        </View>
-      </Animated.View>
-    </>
+        ) : null}
+        <PressableScale
+          testID="salva-peso"
+          disabled={kg === null}
+          onPress={() => {
+            if (kg === null) return;
+            onConfirm(kg);
+          }}
+          accessibilityLabel={kg === null ? 'Salva' : `Salva ${shown} chili`}
+          style={[styles.action, { backgroundColor: colors.action }]}
+        >
+          <TaraText
+            variant="bodyStrong"
+            color="background"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.actionLabel}
+          >
+            {kg === null ? 'Salva' : `Salva ${shown} kg`}
+          </TaraText>
+        </PressableScale>
+      </View>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    maxHeight: '100%',
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderTopWidth: 1,
-    paddingHorizontal: space.l,
-    paddingTop: space.s,
-    gap: space.m,
-  },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   picker: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   pickerTitle: { flexShrink: 1 },

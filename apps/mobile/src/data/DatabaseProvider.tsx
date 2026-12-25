@@ -27,6 +27,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { firstScreenReady } from '@/components/splash';
 import { TaraText } from '@/components/TaraText';
 import { space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -64,9 +65,9 @@ const WriteGateContext = createContext<WriteGate | null>(null);
 const DatabaseStatusContext = createContext<DatabaseStatus | null>(null);
 
 /**
- * Gate d'avvio: finché database e sessione non sono pronti non mostra niente, come il gate dei
- * caratteri. Se qualcosa fallisce (SecureStore, chiave, file, apertura del database) mostra
- * una schermata con "Riprova", che ripete l'avvio da capo.
+ * Gate d'avvio: finché database e sessione non sono pronti non mostra niente, e resta la
+ * schermata di avvio. Se qualcosa fallisce (SecureStore, chiave, file, apertura del database)
+ * mostra una schermata con "Riprova", che ripete l'avvio da capo.
  */
 export function DatabaseProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
@@ -176,6 +177,8 @@ function BootFailure({ onRetry }: { onRetry: () => void }) {
         },
       ]}
       testID="avvio-fallito"
+      // L'errore si vede: senza, la schermata di avvio lo coprirebbe.
+      onLayout={firstScreenReady}
     >
       <TaraText variant="section" accessibilityRole="header" style={styles.center}>
         Impossibile aprire i dati sul dispositivo

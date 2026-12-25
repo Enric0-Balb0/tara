@@ -1,7 +1,9 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { StyleSheet, View } from 'react-native';
 
+import { firstScreenReady } from '@/components/splash';
 import { CatalogProvider } from '@/data/CatalogProvider';
 import { ConsentProvider, useConsent } from '@/data/ConsentProvider';
 import { consentGate } from '@/data/consentGate';
@@ -17,10 +19,18 @@ import { useTheme } from '@/theme/useTheme';
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
+  const { colors } = useTheme();
 
-  // Un attimo all'avvio; se i caratteri non si caricano si usa quello di sistema.
-  if (!fontsLoaded && !fontError) return null;
+  // Finché non è pronto tutto resta la schermata di avvio (`splash.ts`); sotto c'è già il fondo
+  // del tema, mai la finestra bianca. Se i caratteri non si caricano si usa quello di sistema.
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      {fontsLoaded || fontError ? <Providers /> : null}
+    </View>
+  );
+}
 
+function Providers() {
   // Database cifrato e sessione si preparano, poi il database si apre e si migra, prima della
   // prima schermata (RNF-15); il catalogo si controlla con il server subito dopo, senza
   // bloccare l'app. Il catalogo sta sopra l'accesso: il download parte mentre si inserisce
@@ -38,7 +48,9 @@ export default function RootLayout() {
                 <MacroColorsProvider>
                   <ThemedStatusBar />
                   <FirstAccessProvider>
-                    <Screens />
+                    <View style={styles.fill} onLayout={firstScreenReady}>
+                      <Screens />
+                    </View>
                   </FirstAccessProvider>
                 </MacroColorsProvider>
               </AppearanceProvider>
@@ -119,3 +131,7 @@ function Screens() {
     </Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+});

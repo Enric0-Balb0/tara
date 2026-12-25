@@ -51,7 +51,14 @@ export function monthRange(month: string): { first: string; last: string } {
   return { first: `${month}-01`, last: `${month}-${twoDigits(days)}` };
 }
 
-/** Le settimane del mese, da lunedì a domenica; null dove il giorno è di un altro mese. */
+/** Un mese occupa al massimo sei settimane. */
+const GRID_WEEKS = 6;
+
+/**
+ * Le settimane del mese, da lunedì a domenica; null dove il giorno è di un altro mese. Sempre
+ * sei, le ultime anche vuote: la griglia ha la stessa altezza in ogni mese e le frecce del
+ * calendario non si spostano sotto il dito.
+ */
 export function monthWeeks(month: string): (string | null)[][] {
   const { year, index } = parts(month);
   const days = Number(monthRange(month).last.slice(8));
@@ -61,8 +68,8 @@ export function monthWeeks(month: string): (string | null)[][] {
     ...Array.from({ length: lead }, () => null),
     ...Array.from({ length: days }, (_, day) => `${month}-${twoDigits(day + 1)}`),
   ];
-  while (cells.length % 7 !== 0) cells.push(null);
-  return Array.from({ length: cells.length / 7 }, (_, week) =>
+  while (cells.length < GRID_WEEKS * 7) cells.push(null);
+  return Array.from({ length: GRID_WEEKS }, (_, week) =>
     cells.slice(week * 7, week * 7 + 7),
   );
 }

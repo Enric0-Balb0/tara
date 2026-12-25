@@ -1,13 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeOut,
-  SlideInDown,
-  SlideOutDown,
-} from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
   addMonths,
@@ -23,9 +15,9 @@ import {
 import { dayLabel } from '@/domain/diary';
 import { MISSING } from '@/domain/format';
 import { calendarInset, radius, space, touch } from '@/theme/layout';
-import { curves, durations } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';
 
+import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
@@ -50,9 +42,7 @@ type Days = Readonly<Record<string, CalendarDay>>;
  * giorno in vista. Toccare un giorno lo sceglie e chiude. Sta dentro un Modal.
  */
 export function CalendarSheet({ selected, today, loadMonth, onSelect, onClose }: Props) {
-  const { colors, reduceMotion } = useTheme();
   const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const [month, setMonth] = useState(() => monthOf(selected));
   const [days, setDays] = useState<Days>({});
   // Il mese la cui lettura non è riuscita: sfogliare e tornarci riprova.
@@ -79,144 +69,118 @@ export function CalendarSheet({ selected, today, loadMonth, onSelect, onClose }:
     };
   }, [month, loadMonth]);
 
-  const fadeIn = FadeIn.duration(durations.quick);
-  const fadeOut = FadeOut.duration(durations.quick);
-  const sheetIn = reduceMotion
-    ? fadeIn
-    : SlideInDown.duration(durations.sheetIn).easing(Easing.bezier(...curves.standard));
-  const sheetOut = reduceMotion
-    ? fadeOut
-    : SlideOutDown.duration(durations.sheetOut).easing(Easing.bezier(...curves.exit));
-
-  const weeks = monthWeeks(month);
-  const dots = weeks
-    .flat()
-    .some((date) => date !== null && calendarMark(days[date]).kind === 'dot');
+  const unread = failed === month;
 
   return (
-    <>
-      <Animated.View entering={fadeIn} exiting={fadeOut} style={StyleSheet.absoluteFill}>
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
-          onPress={onClose}
-          accessible={false}
-          importantForAccessibility="no"
-        />
-      </Animated.View>
-      {/* Sotto la barra di stato: un foglio alto quanto lo schermo non ci finisce dietro. */}
-      <View pointerEvents="box-none" style={[styles.frame, { paddingTop: insets.top }]}>
-        <Animated.View
-          testID="calendario"
-          entering={sheetIn}
-          exiting={sheetOut}
-          accessibilityViewIsModal
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.borderStrong,
-              paddingBottom: space.s + insets.bottom,
-            },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: colors.borderStrong }]} />
-          {/* Scorre solo se non ci sta: schermi bassi, sei settimane, testo grande. */}
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.content} bounces={false}>
-            <View style={styles.header}>
+    <BottomSheet
+      testID="calendario"
+      flush
+      onClose={onClose}
+      header={
+        <View style={styles.header}>
+          <TaraText
+            testID="calendario-mese"
+            variant="section"
+            accessibilityRole="header"
+            accessibilityLiveRegion="polite"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            style={styles.month}
+          >
+            {monthLabel(month)}
+          </TaraText>
+          <PressableScale
+            testID="calendario-oggi"
+            onPress={() => onSelect(today)}
+            accessibilityLabel={`Oggi, ${dayLabel(today)}`}
+            style={styles.todayButton}
+          >
+            <TaraText variant="bodyStrong">Oggi</TaraText>
+          </PressableScale>
+          <PressableScale
+            testID="mese-precedente"
+            onPress={() => setMonth(addMonths(month, -1))}
+            accessibilityLabel="Mese precedente"
+            style={styles.iconButton}
+          >
+            <Icon name="chevronLeft" color="text" />
+          </PressableScale>
+          <PressableScale
+            testID="mese-successivo"
+            onPress={() => setMonth(addMonths(month, 1))}
+            accessibilityLabel="Mese successivo"
+            style={styles.iconButton}
+          >
+            <Icon name="chevronRight" color="text" />
+          </PressableScale>
+        </View>
+      }
+    >
+      {/* Scorre solo se non ci sta: schermi bassi, testo grande. */}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} bounces={false}>
+        <View style={[styles.grid, { marginHorizontal: calendarInset(width) }]}>
+          {/* Ogni giorno si legge già con il nome della settimana. */}
+          <View
+            style={styles.week}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {CALENDAR_WEEKDAYS.map((name) => (
               <TaraText
-                testID="calendario-mese"
-                variant="section"
-                accessibilityRole="header"
-                accessibilityLiveRegion="polite"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
-                style={styles.month}
+                key={name}
+                variant="minimum"
+                color="textSecondary"
+                style={styles.weekday}
               >
-                {monthLabel(month)}
+                {name}
               </TaraText>
-              <PressableScale
-                testID="calendario-oggi"
-                onPress={() => onSelect(today)}
-                accessibilityLabel={`Oggi, ${dayLabel(today)}`}
-                style={styles.todayButton}
-              >
-                <TaraText variant="bodyStrong">Oggi</TaraText>
-              </PressableScale>
-              <PressableScale
-                testID="mese-precedente"
-                onPress={() => setMonth(addMonths(month, -1))}
-                accessibilityLabel="Mese precedente"
-                style={styles.iconButton}
-              >
-                <Icon name="chevronLeft" color="text" />
-              </PressableScale>
-              <PressableScale
-                testID="mese-successivo"
-                onPress={() => setMonth(addMonths(month, 1))}
-                accessibilityLabel="Mese successivo"
-                style={styles.iconButton}
-              >
-                <Icon name="chevronRight" color="text" />
-              </PressableScale>
+            ))}
+          </View>
+          {monthWeeks(month).map((week, index) => (
+            <View key={`${month}-${index}`} style={styles.week}>
+              {week.map((date, weekday) =>
+                date === null ? (
+                  <View key={weekday} style={styles.cell} />
+                ) : (
+                  <DayCell
+                    key={date}
+                    date={date}
+                    day={days[date]}
+                    today={today}
+                    selected={date === selected}
+                    onPress={() => onSelect(date)}
+                  />
+                ),
+              )}
             </View>
+          ))}
+        </View>
 
-            <View style={[styles.grid, { marginHorizontal: calendarInset(width) }]}>
-              {/* Ogni giorno si legge già con il nome della settimana. */}
-              <View
-                style={styles.week}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                {CALENDAR_WEEKDAYS.map((name) => (
-                  <TaraText
-                    key={name}
-                    variant="minimum"
-                    color="textSecondary"
-                    style={styles.weekday}
-                  >
-                    {name}
-                  </TaraText>
-                ))}
-              </View>
-              {weeks.map((week, index) => (
-                <View key={`${month}-${index}`} style={styles.week}>
-                  {week.map((date, weekday) =>
-                    date === null ? (
-                      <View key={weekday} style={styles.cell} />
-                    ) : (
-                      <DayCell
-                        key={date}
-                        date={date}
-                        day={days[date]}
-                        today={today}
-                        selected={date === selected}
-                        onPress={() => onSelect(date)}
-                      />
-                    ),
-                  )}
-                </View>
-              ))}
-            </View>
+        {/* L'errore prende il posto della nota, che resta a tenere l'altezza: una riga in più
+            sposterebbe le frecce. */}
+        <View style={styles.notes}>
+          <TaraText
+            variant="minimum"
+            color="textSecondary"
+            accessibilityElementsHidden={unread}
+            importantForAccessibility={unread ? 'no-hide-descendants' : 'auto'}
+            style={unread ? styles.covered : null}
+          >
+            La barra indica la quota registrata del target di calorie. Il punto indica un giorno
+            con registrazioni e senza target.
+          </TaraText>
+          {unread ? (
+            <TaraText variant="caption" color="error" style={styles.error}>
+              Impossibile caricare il mese. Riapri il calendario per riprovare.
+            </TaraText>
+          ) : null}
+        </View>
 
-            <View style={styles.notes}>
-              <TaraText variant="minimum" color="textSecondary">
-                La barra indica la quota registrata del target di calorie.
-                {dots ? ' Il punto indica un giorno con registrazioni e senza target.' : ''}
-              </TaraText>
-              {failed === month ? (
-                <TaraText variant="caption" color="error">
-                  Impossibile caricare il mese. Riapri il calendario per riprovare.
-                </TaraText>
-              ) : null}
-            </View>
-
-            <Summary date={selected} day={days[selected]} />
-          </ScrollView>
-          <Button label="Chiudi" kind="quiet" onPress={onClose} />
-        </Animated.View>
-      </View>
-    </>
+        <Summary date={selected} day={days[selected]} />
+      </ScrollView>
+      <Button label="Chiudi" kind="quiet" onPress={onClose} />
+    </BottomSheet>
   );
 }
 
@@ -308,17 +272,8 @@ function Summary({ date, day }: { date: string; day: CalendarDay | undefined }) 
 const MARK = { width: space.xxl, height: space.xs } as const;
 
 const styles = StyleSheet.create({
-  frame: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
-  sheet: {
-    flexShrink: 1,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderTopWidth: 1,
-    paddingTop: space.s,
-  },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  content: { gap: space.m, paddingTop: space.s },
+  content: { gap: space.m },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -362,7 +317,10 @@ const styles = StyleSheet.create({
   // Poche calorie restano una tacca visibile.
   fill: { height: MARK.height, minWidth: 2, borderRadius: MARK.height / 2 },
   dot: { width: MARK.height, height: MARK.height, borderRadius: MARK.height / 2 },
-  notes: { paddingHorizontal: space.l, gap: space.xs },
+  notes: { marginHorizontal: space.l },
+  covered: { opacity: 0 },
+  // Più corto della nota: ci sta sopra a ogni larghezza e con il testo ingrandito.
+  error: { position: 'absolute', top: 0, left: 0, right: 0 },
   summary: {
     marginHorizontal: space.l,
     borderRadius: radius.panel,

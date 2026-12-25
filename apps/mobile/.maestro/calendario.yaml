@@ -1,7 +1,7 @@
 # Calendario di Oggi (RF-48; serve il backend per il primo download): registro 200 g di albume
 # oggi, tocco la data e vedo il mese con il segno di oggi e il riepilogo; scelgo il 15 del mese
 # prima, Oggi lo mostra, e "Oggi" del calendario riporta qui. Il tasto indietro chiude solo il
-# calendario. Le date cambiano ogni giorno: i giorni si cercano per id, con un'espressione.
+# calendario, e così trascinarlo giù dalla maniglia. Le date cambiano ogni giorno: i giorni si cercano per id, con un'espressione.
 appId: com.enricobalbo.tara
 name: Calendario di Oggi
 tags:
@@ -66,6 +66,25 @@ tags:
     timeout: 10000
 - assertVisible:
     id: diario
+- assertVisible:
+    id: apri-calendario
+    text: 'Oggi, .*'
+
+# Trascinato giù dalla maniglia si chiude allo stesso modo.
+- tapOn:
+    id: apri-calendario
+- extendedWaitUntil:
+    visible:
+      id: calendario-mese
+    timeout: 10000
+- swipe:
+    from:
+      id: maniglia
+    direction: DOWN
+- extendedWaitUntil:
+    notVisible:
+      id: calendario-mese
+    timeout: 10000
 - assertVisible:
     id: apri-calendario
     text: 'Oggi, .*'
