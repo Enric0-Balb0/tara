@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 SOURCES_PATH = DATA_DIR / "fonti.toml"
 RAW_DIR = DATA_DIR / "raw"
-USER_AGENT = "Tara/0.1 (progetto personale; pipeline del catalogo)"
+USER_AGENT = "Tara/0.1 (+https://github.com/Enric0-Balb0/tara; pipeline del catalogo)"
 CHUNK = 1 << 20
 DESCRIPTION = "Scarica le fonti del catalogo elencate in data/fonti.toml e ne verifica l'MD5."
 
