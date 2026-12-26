@@ -3,11 +3,11 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
-import { PressableScale } from '@/components/PressableScale';
-import { TaraText } from '@/components/TaraText';
-import { TextField } from '@/components/TextField';
+import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { TaraText } from '@/components/ui/TaraText';
+import { TextField } from '@/components/ui/TextField';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { archivedMealSlots, ensureMealSlots, type MealSlot } from '@/data/diaryStore';
 import {

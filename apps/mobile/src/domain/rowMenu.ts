@@ -1,7 +1,7 @@
 /**
  * Il menù che si apre sotto una riga (docs/design.md, "Menù di riga"): uno solo per schermata,
  * con un secondo livello facoltativo. Qui le regole, uguali per ogni schermata; misure e gesti
- * stanno in `components/useRowMenu.ts`.
+ * stanno in `components/ui/useRowMenu.ts`.
  */
 
 export interface OpenMenu {

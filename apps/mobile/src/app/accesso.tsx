@@ -11,11 +11,11 @@ import {
 import Animated, { FadeIn, FadeInRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
-import { StepRuler } from '@/components/StepRuler';
-import { TaraText } from '@/components/TaraText';
-import { TextField } from '@/components/TextField';
+import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { StepRuler } from '@/components/ui/StepRuler';
+import { TaraText } from '@/components/ui/TaraText';
+import { TextField } from '@/components/ui/TextField';
 import { announceSignIn } from '@/providers/SessionProvider';
 import { supabase } from '@/data/account/supabase';
 import {

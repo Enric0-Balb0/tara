@@ -1,4 +1,4 @@
-import { SetupFlow } from '@/components/SetupFlow';
+import { SetupFlow } from '@/components/profilo/SetupFlow';
 import { useFirstAccess } from '@/providers/FirstAccessProvider';
 
 /**

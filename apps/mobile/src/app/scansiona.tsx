@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, StyleSheet, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
-import { PressableScale } from '@/components/PressableScale';
-import { ProgressTrack } from '@/components/ProgressTrack';
-import { TaraText } from '@/components/TaraText';
-import { TextField } from '@/components/TextField';
+import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { ProgressTrack } from '@/components/ui/ProgressTrack';
+import { TaraText } from '@/components/ui/TaraText';
+import { TextField } from '@/components/ui/TextField';
 import { freshAccessToken } from '@/data/account/accountDeletion';
 import { resolveBarcode } from '@/data/barcodeChain';
 import { useDatabase } from '@/providers/DatabaseProvider';

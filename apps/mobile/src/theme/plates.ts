@@ -1,7 +1,7 @@
 /**
  * I segni dei traguardi (RF-163; docs/design.md, "Disco dei traguardi"): un disco da bilanciere
  * di fronte, pieno se raggiunto e solo contorno se è il prossimo, più grande a ogni soglia. Con i
- * colori del testo, mai quelli dei macro. Solo dati: li disegna `components/PlateMark.tsx`.
+ * colori del testo, mai quelli dei macro. Solo dati: li disegna `components/traguardi/PlateMark.tsx`.
  */
 
 import { type Milestone, TRACKS } from '@/domain/achievements';

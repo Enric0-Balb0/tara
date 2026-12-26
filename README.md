@@ -84,7 +84,7 @@ Le scelte e le alternative scartate sono in [docs/requisiti.md, «Architettura»
 apps/mobile/        App Expo
   src/app/          schermate (Expo Router)
   src/providers/    provider React: database, sessione, consenso, sincronizzazione
-  src/components/   componenti dell'interfaccia
+  src/components/   componenti dell'interfaccia, generici (ui) e per area
   src/domain/       regole e calcoli, TypeScript puro
   src/data/         database sul telefono e sincronizzazione
   src/theme/        colori, caratteri, spazi

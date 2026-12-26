@@ -16,7 +16,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/domain/**/*.ts', 'src/theme/**/*.ts', 'src/data/**/*.ts',
-        'src/components/shareDayImage.ts',
+        'src/components/diario/shareDayImage.ts',
       ],
       // useTheme usa React Native, fonts.ts i require dei .ttf: non girano in Node.
       // haptics.ts è una chiamata a expo-haptics.

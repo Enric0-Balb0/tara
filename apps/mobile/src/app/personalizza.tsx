@@ -3,14 +3,14 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppearancePreview } from '@/components/AppearancePreview';
-import { Avatar } from '@/components/Avatar';
-import { BackHeader } from '@/components/BackHeader';
-import { Icon } from '@/components/Icon';
-import { PressableScale } from '@/components/PressableScale';
-import { Segmented } from '@/components/Segmented';
-import { SwitchCard } from '@/components/SwitchCard';
-import { TaraText } from '@/components/TaraText';
+import { AppearancePreview } from '@/components/profilo/AppearancePreview';
+import { Avatar } from '@/components/ui/Avatar';
+import { BackHeader } from '@/components/ui/BackHeader';
+import { Icon } from '@/components/ui/Icon';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { Segmented } from '@/components/ui/Segmented';
+import { SwitchCard } from '@/components/ui/SwitchCard';
+import { TaraText } from '@/components/ui/TaraText';
 import {
   type Appearance,
   avatarName,

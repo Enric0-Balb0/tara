@@ -2,12 +2,12 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
-import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
-import { PressableScale } from '@/components/PressableScale';
-import { showPrompt } from '@/components/showPrompt';
-import { TaraText } from '@/components/TaraText';
+import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { showPrompt } from '@/components/ui/showPrompt';
+import { TaraText } from '@/components/ui/TaraText';
 import { achievementDates } from '@/data/achievementsStore';
 import { useCatalog } from '@/providers/CatalogProvider';
 import { describeCatalog } from '@/data/catalogStatus';

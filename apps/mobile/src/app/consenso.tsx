@@ -3,11 +3,11 @@ import { useRef, useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
-import { PressableScale } from '@/components/PressableScale';
-import { showPrompt } from '@/components/showPrompt';
-import { TaraText } from '@/components/TaraText';
+import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { showPrompt } from '@/components/ui/showPrompt';
+import { TaraText } from '@/components/ui/TaraText';
 import { POLICY_URL } from '@/config';
 import { useConsent } from '@/providers/ConsentProvider';
 import { signOutFailure } from '@/data/account/session';

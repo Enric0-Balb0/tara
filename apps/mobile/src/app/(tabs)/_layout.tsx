@@ -2,8 +2,8 @@ import { Tabs, useRouter } from 'expo-router';
 import { BottomTabBar } from 'expo-router/tabs';
 import { View } from 'react-native';
 
-import { Icon, type IconName } from '@/components/Icon';
-import { SearchDock } from '@/components/SearchDock';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { SearchDock } from '@/components/alimenti/SearchDock';
 import { getViewedDay } from '@/data/viewedDay';
 import { toLocalDate } from '@/domain/diary';
 import { searchDay } from '@/domain/registrationDay';

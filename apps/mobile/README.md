@@ -22,7 +22,7 @@ Dall'emulatore l'API locale è già raggiungibile. Per un telefono vero, per l'a
 | --- | --- |
 | `src/app/` | Schermate: ogni file è una pagina di Expo Router |
 | `src/providers/` | Provider React: database, sessione, consenso, sincronizzazione, catalogo, aspetto |
-| `src/components/` | Componenti dell'interfaccia |
+| `src/components/` | Componenti dell'interfaccia: in `ui/` quelli generici, gli altri per area (`diario/`, `piano/`, `alimenti/`…) |
 | `src/domain/` | Regole e calcoli in TypeScript puro, senza React |
 | `src/data/` | Letture e scritture, un file per tabella; in `database/` schema, cifratura e transazioni, in `sync/` la sincronizzazione, in `account/` sessione, consenso, export ed eliminazione |
 | `src/theme/` | Colori, caratteri, spazi e movimento ([design](../../docs/design.md)) |

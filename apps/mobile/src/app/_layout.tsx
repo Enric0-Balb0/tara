@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { firstScreenReady } from '@/components/splash';
+import { firstScreenReady } from '@/components/ui/splash';
 import { CatalogProvider } from '@/providers/CatalogProvider';
 import { ConsentProvider, useConsent } from '@/providers/ConsentProvider';
 import { consentGate } from '@/data/account/consentGate';

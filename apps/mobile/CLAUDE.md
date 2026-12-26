@@ -50,7 +50,7 @@ Ogni modifica visibile si controlla sull'emulatore, non solo nel codice: screens
 
 - `src/app/`: route di Expo Router. Ogni file è una schermata, `_layout.tsx` definisce i navigatori. Niente codice non-route qui.
 - `src/providers/`: i provider React (database, sessione, consenso, sincronizzazione, catalogo, aspetto).
-- `src/components/`: componenti riutilizzabili.
+- `src/components/`: componenti riutilizzabili. In `ui/` quelli generici, che non importano dalle aree; il resto per area: `diario/`, `piano/`, `alimenti/`, `andamento/`, `traguardi/`, `profilo/`.
 - `src/domain/`: logica di dominio in TypeScript puro, senza React, testata con Vitest.
 - `src/data/`: database sul telefono (expo-sqlite) e sincronizzazione con il backend, in TypeScript puro dietro l'interfaccia `SqlDatabase`. I test usano SQLite vero in memoria con `node:sqlite`; nelle transazioni di expo-sqlite la connessione è nuova, quindi l'SQL non deve dipendere da pragma come `foreign_keys`.
   - `database/`: schema e migrazioni, cifratura, transazioni e cancello delle scritture;

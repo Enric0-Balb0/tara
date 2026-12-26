@@ -26,9 +26,9 @@ import {
 import { Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
-import { firstScreenReady } from '@/components/splash';
-import { TaraText } from '@/components/TaraText';
+import { Button } from '@/components/ui/Button';
+import { firstScreenReady } from '@/components/ui/splash';
+import { TaraText } from '@/components/ui/TaraText';
 import { space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
