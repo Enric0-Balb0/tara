@@ -13,7 +13,7 @@ import {
   pastDayTotal,
 } from '@/domain/mealMenu';
 import { type Amount, amountText } from '@/domain/pieces';
-import { useFoodColumn } from '@/theme/AppearanceProvider';
+import { useFoodColumn } from '@/providers/AppearanceProvider';
 import { radius, space, touch } from '@/theme/layout';
 import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 import { useTheme } from '@/theme/useTheme';

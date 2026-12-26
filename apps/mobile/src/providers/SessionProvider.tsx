@@ -13,14 +13,14 @@ import {
 import { API_URL } from '@/config';
 
 import { useWriteGate } from './DatabaseProvider';
-import { clearAsideDatabases } from './dbEncryption';
-import { asideDatabasesPorts } from './dbEncryptionPorts';
-import { registerMe } from './me';
-import { wipePersonalData } from './privacyStore';
-import { type Exclusive, nextSession, readStoredSession, runSignOut } from './session';
-import { clearSharedFiles } from './sharedFiles';
-import { sharedFilesPorts } from './sharedFilesPorts';
-import { AUTH_STORAGE_KEY, authStorage, supabase } from './supabase';
+import { clearAsideDatabases } from '@/data/dbEncryption';
+import { asideDatabasesPorts } from '@/data/dbEncryptionPorts';
+import { registerMe } from '@/data/me';
+import { wipePersonalData } from '@/data/privacyStore';
+import { type Exclusive, nextSession, readStoredSession, runSignOut } from '@/data/session';
+import { clearSharedFiles } from '@/data/sharedFiles';
+import { sharedFilesPorts } from '@/data/sharedFilesPorts';
+import { AUTH_STORAGE_KEY, authStorage, supabase } from '@/data/supabase';
 
 interface SessionState {
   /** Sessione salvata sul telefono: c'è finché non si esce (vedi `session.ts`). */

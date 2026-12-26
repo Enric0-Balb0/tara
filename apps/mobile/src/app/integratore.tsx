@@ -17,9 +17,9 @@ import { TextField } from '@/components/TextField';
 import { UnitField } from '@/components/UnitField';
 import { useReadView } from '@/components/useReadView';
 import { useUnsavedGuard } from '@/components/useUnsavedGuard';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import { ensureMealSlots } from '@/data/diaryStore';
-import { useSession } from '@/data/SessionProvider';
+import { useSession } from '@/providers/SessionProvider';
 import {
   deleteSupplement,
   effectiveDay,

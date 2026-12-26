@@ -17,10 +17,10 @@ import {
   rereadPersonalization,
   savedPersonalization,
 } from '@/data/appearanceStore';
-import { useDatabase } from '@/data/DatabaseProvider';
-import { useSession } from '@/data/SessionProvider';
+import { useDatabase } from './DatabaseProvider';
+import { useSession } from './SessionProvider';
 import { createSettingController } from '@/data/settingController';
-import { useSync } from '@/data/SyncProvider';
+import { useSync } from './SyncProvider';
 import { WritesClosedError } from '@/data/writeGate';
 import {
   type Appearance,

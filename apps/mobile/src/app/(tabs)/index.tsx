@@ -45,7 +45,7 @@ import { useUndoNotice } from '@/components/useUndoNotice';
 import { WaterRow } from '@/components/WaterRow';
 import { monthSummary } from '@/data/calendarStore';
 import { getFood } from '@/data/catalogStore';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import {
   addEntry,
   type DiaryEntry,
@@ -58,7 +58,7 @@ import {
   updateEntryQuantity,
 } from '@/data/diaryStore';
 import { undoEntries } from '@/data/entryUndo';
-import { useFirstAccess } from '@/data/FirstAccessProvider';
+import { useFirstAccess } from '@/providers/FirstAccessProvider';
 import { type Habit, mealHistory, type MealMenu, mealMenus } from '@/data/mealMenuStore';
 import { planFoods } from '@/data/planFoodsStore';
 import {
@@ -70,8 +70,8 @@ import {
 } from '@/data/planStore';
 import { copyEntries } from '@/data/quickStore';
 import { saveMealFromDiary } from '@/data/savedMealsStore';
-import { useSession } from '@/data/SessionProvider';
-import { useSync } from '@/data/SyncProvider';
+import { useSession } from '@/providers/SessionProvider';
+import { useSync } from '@/providers/SyncProvider';
 import { defaultsAllowed, initialPullDone, restoreThenDefaults } from '@/data/syncRestore';
 import {
   type DayTarget,
@@ -126,7 +126,7 @@ import { movingAverage } from '@/domain/weight';
 import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
 import { STEP_REREAD_MS } from '@/theme/motion';
-import { useAppearance, useFoodColumn } from '@/theme/AppearanceProvider';
+import { useAppearance, useFoodColumn } from '@/providers/AppearanceProvider';
 import { useTheme } from '@/theme/useTheme';
 
 const entryKey = (entry: DiaryEntry) => `voce:${entry.id}`;

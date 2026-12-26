@@ -11,7 +11,7 @@ import { SavedMealItemName } from '@/components/SavedMealItemName';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { usePieceRules } from '@/components/usePieceRules';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import {
   deleteSavedMeal,
   removeSavedMealItem,
@@ -22,7 +22,7 @@ import {
   updateSavedMealItem,
 } from '@/data/savedMealsStore';
 import { ingredientValues } from '@/data/recipesStore';
-import { useSession } from '@/data/SessionProvider';
+import { useSession } from '@/providers/SessionProvider';
 import { SAVED_MEAL_TEXT, spokenItemName } from '@/domain/pantry';
 import { entryPieceRule, fullAmountText, spokenAmount } from '@/domain/pieces';
 import { space, touch } from '@/theme/layout';

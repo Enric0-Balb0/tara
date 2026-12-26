@@ -24,9 +24,9 @@ import { SearchField, type SearchFieldHandle } from '@/components/SearchField';
 import { TaraText } from '@/components/TaraText';
 import { useFoodMenu } from '@/components/useFoodMenu';
 import { usePieceRules } from '@/components/usePieceRules';
-import { useCatalog } from '@/data/CatalogProvider';
+import { useCatalog } from '@/providers/CatalogProvider';
 import { type FoodHit, searchFoods } from '@/data/catalogStore';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import { ensureMealSlots } from '@/data/diaryStore';
 import { getDraft } from '@/data/recipeDraft';
 import { ingredientValues, recipesContaining } from '@/data/recipesStore';
@@ -44,7 +44,7 @@ import {
   savedMeals as loadSavedMeals,
   unavailableFoodIds,
 } from '@/data/savedMealsStore';
-import { useSession } from '@/data/SessionProvider';
+import { useSession } from '@/providers/SessionProvider';
 import { type AddedNotice, addedNotice, parseAdded } from '@/domain/addedNotice';
 import { addTarget } from '@/domain/addTarget';
 import { toLocalDate } from '@/domain/diary';

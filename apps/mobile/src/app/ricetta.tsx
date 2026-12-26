@@ -14,7 +14,7 @@ import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
 import { usePieceRules } from '@/components/usePieceRules';
 import { useUnsavedGuard } from '@/components/useUnsavedGuard';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import {
   clearDraft,
   getDraft,
@@ -35,7 +35,7 @@ import {
   recipeDetail,
   updateRecipe,
 } from '@/data/recipesStore';
-import { useSession } from '@/data/SessionProvider';
+import { useSession } from '@/providers/SessionProvider';
 import { entryPieceRule, fullAmountText, ingredientAmount, spokenAmount } from '@/domain/pieces';
 import { RECIPE_TEXT } from '@/domain/pantry';
 import { MISSING_INGREDIENT_TEXT, recipeValues } from '@/domain/recipe';

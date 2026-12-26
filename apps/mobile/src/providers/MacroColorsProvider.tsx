@@ -1,15 +1,15 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from './DatabaseProvider';
 import { macroColorChoice, setMacroColorChoice } from '@/data/macroColorsStore';
-import { useSession } from '@/data/SessionProvider';
-import { useSync } from '@/data/SyncProvider';
+import { useSession } from './SessionProvider';
+import { useSync } from './SyncProvider';
 import { WritesClosedError } from '@/data/writeGate';
 
-import type { MacroToken } from './colors';
-import type { MacroColorChoice } from './macroColors';
-import { createMacroColorsController } from './macroColorsController';
+import type { MacroToken } from '@/theme/colors';
+import type { MacroColorChoice } from '@/theme/macroColors';
+import { createMacroColorsController } from '@/theme/macroColorsController';
 
 interface MacroColorsState {
   choice: MacroColorChoice;

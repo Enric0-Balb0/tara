@@ -15,18 +15,18 @@ import { UNSENT_PROMPT } from '@/domain/syncText';
 
 import { useConsent } from './ConsentProvider';
 import { useDatabase } from './DatabaseProvider';
-import { refreshStaleRecipes } from './recipesStore';
-import { signOutFailure } from './session';
+import { refreshStaleRecipes } from '@/data/recipesStore';
+import { signOutFailure } from '@/data/session';
 import { useSession } from './SessionProvider';
-import { supabase } from './supabase';
-import { type SyncOutcome, syncStatus, syncWithConsent } from './syncEngine';
-import { pendingCount } from './syncOutbox';
+import { supabase } from '@/data/supabase';
+import { type SyncOutcome, syncStatus, syncWithConsent } from '@/data/syncEngine';
+import { pendingCount } from '@/data/syncOutbox';
 import {
   createSyncScheduler,
   signOutProtectingChanges,
   type SyncScheduler,
   type SyncState,
-} from './syncScheduler';
+} from '@/data/syncScheduler';
 
 interface SyncContextValue {
   state: SyncState;

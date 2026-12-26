@@ -5,16 +5,16 @@ import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { firstScreenReady } from '@/components/splash';
-import { CatalogProvider } from '@/data/CatalogProvider';
-import { ConsentProvider, useConsent } from '@/data/ConsentProvider';
+import { CatalogProvider } from '@/providers/CatalogProvider';
+import { ConsentProvider, useConsent } from '@/providers/ConsentProvider';
 import { consentGate } from '@/data/consentGate';
-import { DatabaseProvider } from '@/data/DatabaseProvider';
-import { FirstAccessProvider, useFirstAccess } from '@/data/FirstAccessProvider';
-import { SessionProvider, useSession } from '@/data/SessionProvider';
-import { SyncProvider } from '@/data/SyncProvider';
+import { DatabaseProvider } from '@/providers/DatabaseProvider';
+import { FirstAccessProvider, useFirstAccess } from '@/providers/FirstAccessProvider';
+import { SessionProvider, useSession } from '@/providers/SessionProvider';
+import { SyncProvider } from '@/providers/SyncProvider';
 import { FONT_FILES } from '@/theme/fonts';
-import { AppearanceProvider } from '@/theme/AppearanceProvider';
-import { MacroColorsProvider } from '@/theme/MacroColorsProvider';
+import { AppearanceProvider } from '@/providers/AppearanceProvider';
+import { MacroColorsProvider } from '@/providers/MacroColorsProvider';
 import { textStyles } from '@/theme/typography';
 import { useTheme } from '@/theme/useTheme';
 

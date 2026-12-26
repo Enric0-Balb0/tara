@@ -7,7 +7,7 @@ const expoConfig = require('eslint-config-expo/flat');
 const ungatedDatabase = {
   selector: "ImportSpecifier[imported.name='useWriteGate']",
   message:
-    'Usa useDatabase di @/data/DatabaseProvider: useWriteGate dà anche il database senza cancello, riservato a pulizia e catalogo.',
+    'Usa useDatabase di @/providers/DatabaseProvider: useWriteGate dà anche il database senza cancello, riservato a pulizia e catalogo.',
 };
 
 module.exports = defineConfig([
@@ -17,7 +17,7 @@ module.exports = defineConfig([
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/data/{SessionProvider,CatalogProvider,DatabaseProvider}.tsx'],
+    ignores: ['src/providers/{SessionProvider,CatalogProvider,DatabaseProvider}.tsx'],
     rules: { 'no-restricted-syntax': ['error', ungatedDatabase] },
   },
   {
@@ -39,7 +39,7 @@ module.exports = defineConfig([
     // RNF-15: il database è cifrato e le transazioni esclusive di useSQLiteContext aprono una
     // connessione senza chiave. Solo DatabaseProvider lo usa, per costruire useDatabase.
     files: ['**/*.{js,jsx,ts,tsx,mjs,cjs}'],
-    ignores: ['src/data/DatabaseProvider.tsx'],
+    ignores: ['src/providers/DatabaseProvider.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -49,7 +49,7 @@ module.exports = defineConfig([
               name: 'expo-sqlite',
               importNames: ['useSQLiteContext'],
               message:
-                'Usa useDatabase di @/data/DatabaseProvider: le transazioni esclusive di useSQLiteContext aprono una connessione senza chiave, che sul database cifrato fallisce.',
+                'Usa useDatabase di @/providers/DatabaseProvider: le transazioni esclusive di useSQLiteContext aprono una connessione senza chiave, che sul database cifrato fallisce.',
             },
           ],
         },

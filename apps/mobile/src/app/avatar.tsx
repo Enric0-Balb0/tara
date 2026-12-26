@@ -18,7 +18,7 @@ import {
   avatarName,
 } from '@/domain/appearance';
 import { MAX_NAME } from '@/domain/profile';
-import { useAppearance } from '@/theme/AppearanceProvider';
+import { useAppearance } from '@/providers/AppearanceProvider';
 import { avatarSize, space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 

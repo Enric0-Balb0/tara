@@ -12,8 +12,8 @@ import {
 import { API_URL } from '@/config';
 import type { CatalogProgress } from '@/domain/searchStatus';
 
-import { type CatalogInfo, catalogInfo, clearCatalog } from './catalogStore';
-import { type SyncResult, syncCatalog } from './catalogSync';
+import { type CatalogInfo, catalogInfo, clearCatalog } from '@/data/catalogStore';
+import { type SyncResult, syncCatalog } from '@/data/catalogSync';
 import { useWriteGate } from './DatabaseProvider';
 
 interface CatalogState {

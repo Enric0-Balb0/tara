@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { formatTotal, type Total } from '@/domain/diary';
-import { useFoodColumn } from '@/theme/AppearanceProvider';
+import { useFoodColumn } from '@/providers/AppearanceProvider';
 import { columns, space } from '@/theme/layout';
 
 import { TaraText } from './TaraText';

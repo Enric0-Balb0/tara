@@ -1,5 +1,5 @@
 import { SetupFlow } from '@/components/SetupFlow';
-import { useFirstAccess } from '@/data/FirstAccessProvider';
+import { useFirstAccess } from '@/providers/FirstAccessProvider';
 
 /**
  * Primo accesso guidato (RF-160): dopo il consenso e il ripristino, una volta sola, per chi non

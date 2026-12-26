@@ -11,9 +11,9 @@ import {
   isDeletionConfirmed,
   runAccountDeletion,
 } from '@/data/accountDeletion';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import { SharingUnavailableError, sharePersonalExport } from '@/data/personalExport';
-import { useSession } from '@/data/SessionProvider';
+import { useSession } from '@/providers/SessionProvider';
 import { clearSharedDirectory, sharedFile } from '@/data/sharedFilesPorts';
 import { supabase } from '@/data/supabase';
 import { DELETE_ACCOUNT_PROMPT } from '@/domain/privacyPrompts';

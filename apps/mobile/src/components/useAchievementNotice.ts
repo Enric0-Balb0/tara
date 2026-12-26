@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { createAchievementNotice } from '@/data/achievementNotice';
 import { newMilestones, stillReached } from '@/data/achievementsStore';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import type { Milestone } from '@/domain/achievements';
 import { toLocalDate } from '@/domain/diary';
 

@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
 import { useDatabase } from './DatabaseProvider';
-import { type FirstAccessState, firstAccessNeeded, syncFirstAccess } from './firstAccess';
+import { type FirstAccessState, firstAccessNeeded, syncFirstAccess } from '@/data/firstAccess';
 import { useSession } from './SessionProvider';
 
 interface FirstAccessValue extends Pick<FirstAccessState, 'needed' | 'landing'> {

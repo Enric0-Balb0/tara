@@ -9,7 +9,7 @@ import { TaraText } from '@/components/TaraText';
 import { MACRO_TOKENS, type MacroToken } from '@/theme/colors';
 import { radius, space, touch } from '@/theme/layout';
 import { macroSwatches, type MacroSwatch } from '@/theme/macroColors';
-import { useMacroColors } from '@/theme/MacroColorsProvider';
+import { useMacroColors } from '@/providers/MacroColorsProvider';
 import { useTheme } from '@/theme/useTheme';
 
 const MACRO_LABELS: Record<MacroToken, string> = {
