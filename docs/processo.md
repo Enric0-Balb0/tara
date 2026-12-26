@@ -257,11 +257,11 @@ Maestro richiede JDK 17+: lo script lo passa solo al processo di Maestro (il JDK
 
 Queste impostazioni non stanno nel repository e si fanno una volta dalla pagina *Settings*:
 
-- **Ruleset su `main`**: PR obbligatoria con solo squash merge, controlli obbligatori *CI passata* e *Titolo Conventional Commits* (app GitHub Actions, id 15368), branch aggiornato prima del merge, storia lineare, niente force push né cancellazione, nessuna eccezione nemmeno per gli amministratori. La regola è versionata in `.github/rulesets/main.json`. Per applicarla: *Settings → Rules → Rulesets → New ruleset → Import a ruleset*, scegliere il file e salvare. Per cambiarla si modifica il file con una PR e lo si reimporta. Il repository è pubblico, quindi i ruleset non richiedono GitHub Pro. Al 26/12/2026 la regola non è ancora importata.
+- **Ruleset su `main`**: PR obbligatoria con solo squash merge, controlli obbligatori *CI passata* e *Titolo Conventional Commits* (app GitHub Actions, id 15368), branch aggiornato prima del merge, storia lineare, niente force push né cancellazione, nessuna eccezione nemmeno per gli amministratori. La regola è versionata in `.github/rulesets/main.json`. Per applicarla: *Settings → Rules → Rulesets → New ruleset → Import a ruleset*, scegliere il file e salvare. Per cambiarla si modifica il file con una PR e lo si reimporta. Il repository è pubblico, quindi i ruleset non richiedono GitHub Pro. La regola è attiva dal 26/12/2026.
   - Con "branch aggiornato" una PR rimasta indietro va riallineata prima del merge (`@dependabot rebase` per quelle di Dependabot, *Update branch* per le altre).
 - **Pull request**: solo *squash merge*, titolo della PR come messaggio predefinito, cancellazione automatica dei branch dopo il merge.
 - **Actions**: permessi del `GITHUB_TOKEN` in sola lettura per impostazione predefinita (i workflow chiedono solo ciò che serve).
-- **Sicurezza**: Dependabot alerts e security updates, scansione dei segreti con blocco dei push e segnalazione privata delle vulnerabilità, gratuiti sul repository pubblico. Al 26/12/2026 sono spenti: si accendono da *Settings → Advanced Security*.
+- **Sicurezza**: Dependabot alerts e security updates, scansione dei segreti con blocco dei push, CodeQL con la configurazione predefinita e segnalazione privata delle vulnerabilità ([SECURITY.md](../SECURITY.md)). Sono gratuiti sul repository pubblico, attivi dal 26/12/2026 e si gestiscono da *Settings → Advanced Security*.
 - **Packages**: l'immagine su GHCR è privata ed eredita l'accesso dal repository.
 
 ## Segreti
