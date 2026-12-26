@@ -3,6 +3,10 @@ description: Un comportamento sbagliato dell'app, del backend o della pipeline
 title: "fix: "
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        **Questa issue è pubblica.** Non scrivere email, peso, diario o altri dati personali, e controlla le schermate prima di allegarle.
   - type: dropdown
     id: pacchetto
     attributes:

@@ -100,8 +100,10 @@ Muoviti come un software engineer: chiarisci il requisito (ID in `docs/requisiti
 
 ### Agenti e chat
 
-Regole fisse, complete in `docs/processo.md`, sezione "Lavoro con agenti e chat":
-- **Una chat coordinatrice alla volta.** Fa merge (solo con l'ok di Enrico), rebase, CI, emulatore e domande a Enrico; il codice di funzione lo scrivono agenti in background, uno per task, ciascuno nel suo worktree.
-- **Al massimo due agenti attivi**, mai sugli stessi file. Review con un agente solo per dati, sync, privacy, migrazioni e sicurezza; le correzioni piccole le verifica la coordinatrice (diff e gate). I giri di correzione vanno allo stesso agente con `SendMessage`.
-- **Una chat dura un traguardo** (una catena di PR unita, una build, un gate), o meno se il contesto è stato compattato più di due volte. Prima di chiuderla si aggiorna `STATO.md`, sezione "RIPRENDERE QUI", nella cartella di coordinamento `C:\Users\enric\tara-wt\coordinamento`.
-- **Niente attese ferme:** due code in `STATO.md`, "Lavorabile ora" e "Bloccato su Enrico"; le domande a Enrico si raggruppano, ognuna con un default.
+Regole fisse, complete in `docs/processo.md`, sezione "Lavoro con agenti e chat", con nomi, tipi di lavoro e percorsi:
+- **Una chat coordinatrice alla volta.** Coordina soltanto: non sviluppa, non fa commit, non unisce e non rilascia.
+- **Ogni lavoro in una chat propria**, con nome `Tara <fase> · <Tipo> · <Obiettivo>` e, per il codice, un worktree da `origin/main`. Al massimo due al lavoro insieme, mai sugli stessi file.
+- **Revisione indipendente** per dati, sync, privacy, migrazioni e sicurezza.
+- **Resoconto breve** (al massimo 10 righe, i dettagli in un file). `STATO.md`, nella cartella di coordinamento `C:\Users\enric\tara-wt\coordinamento`, lo scrive solo la coordinatrice.
+- **Ok esplicito di Enrico** per unioni, deploy, APK, cancellazioni e scelte di prodotto.
+- **Consegne:** la coordinatrice le passa solo se il contesto è stato compattato più di due volte, se le risposte diventano lente o incoerenti, o se lo chiede Enrico.

@@ -2,13 +2,74 @@
 
 Questo file riassume la conversazione di progettazione del 22 ottobre 2026 (claude.ai) da cui nasce il repository, così che una nuova sessione di Claude Code possa ripartire senza perdere contesto.
 
-## Riprendere il lavoro (aggiornato al 19/12/2026)
+## Riprendere il lavoro (aggiornato al 26/12/2026)
 
-Questa sezione è lo stato vivo. La sezione successiva ("Dettaglio della F1 fino al 2/12") resta come storia dei passi fatti e come raccolta di note pratiche, ancora valide salvo dove questa le corregge.
+Questa sezione è lo stato vivo. Tutto quello che la segue è storico: restano utili le note pratiche, ma dove dice altro vale questa sezione.
 
 ### Dove siamo
 
-- **Fase:** F1 (MVP «disinstallo FatSecret»). Le funzioni d'interfaccia e la sincronizzazione (RNF-03) sono tutte su `main`. L'APK per il telefono vero è compilato e provato sull'emulatore. Mancano la prova sul telefono e il gate: due settimane senza FatSecret.
+- **Fase:** F1 chiusa il 26/12/2026 per decisione di Enrico («gate f1 raggiunto»); F2 in corso. Il gate chiedeva due settimane di uso esclusivo senza FatSecret: il primo APK firmato è del 19/12 e le due settimane non sono state verificate.
+- **Server in produzione:** il codice di b15cd5f (#162). Il 26/12 CI e CD erano verdi e `/health` di https://tara-api-eu.onrender.com riportava quel commit.
+- **Catalogo in produzione:** 3.534 alimenti, versione `28730117099a0fc7`, caricato da Enrico il 26/12. Con gli alimenti del BLS il server non torna a un'immagine precedente alla migrazione `2f6d0a9b7c14` (`docs/processo.md`, "Delivery").
+- **App sul telefono di Enrico:** APK firmato del 26/12, da b15cd5f, schema 22, informativa del 2026-12-25.
+- **Che cosa è entrato dal 19/12:**
+  - correzioni dalla prova sul telefono, primo accesso guidato (RF-160) e quantità a pezzi (RF-41);
+  - ricette distinte dai pasti salvati, avatar, traguardi, giorni della settimana, testi riscritti;
+  - fogli trascinabili, «Annulla» e menu per fare le cose con meno tocchi;
+  - alimenti e valori da BLS e USDA, alimenti di nicchia in fondo alla ricerca;
+  - scanner dal «+» di un pasto e «solo in Dispensa»;
+  - integratori con una spunta al giorno (RF-80, RF-81, RF-82).
+
+### Che cosa resta aperto
+
+- **Backup: non esiste nessun backup automatico** del database di produzione, che contiene dati veri. RNF-08 lo voleva in F1. È il rischio più alto. Prima i passi di Enrico su Backblaze B2 (account, bucket, chiave) e la chiave `age`, poi il workflow del backup.
+- **Prova sul telefono vero:** fogli, menu e trascinamento, scanner e «solo in Dispensa», integratori.
+- **`main` non è protetto:** il repository è pubblico e il ruleset `.github/rulesets/main.json` non è importato.
+- **Dependabot:** #132, #133 e #134 hanno la CI verde. La #135 è rossa: il nuovo mypy chiede tre annotazioni di tipo in `services/api/tests/test_sync_push.py`.
+- **Debiti piccoli:**
+  - cancellare un alimento o una ricetta può chiudere le schermate sbagliate, e due scritture del Piano falliscono in silenzio;
+  - testi e dettagli: «1 ricetta» al posto di «4 porzioni», «Calcolato da ricette» in una giornata di sole ricette, data in formato ISO nel titolo dell'immagine condivisa, posizione di «pan» nella ricerca;
+  - integratori: cambiando la dose a uno terminato si legge «Sospeso» invece di «Ultimo giorno», e uno sospeso prima di cominciare non lascia spostare l'inizio se la data è passata;
+  - da verificare: il test su `saveDayType`, «Cancella tutti i miei dati» che tiene l'account, due telefoni che partono da un account vuoto, un eventuale seguito di `has_active_consent`, `npm audit`;
+  - prima di F5: la telemetria di ML Kit.
+
+### F2
+
+Il primo filone è quello delle **notifiche** (RF-150…RF-157, RNF-11), con l'ok di Enrico del 26/12 per **solo studio e bozzetti**: lo sviluppo parte dopo la sua scelta. Servirà `expo-notifications`, quindi una build nativa.
+
+Gli altri filoni, di cui scegliere l'ordine con Enrico:
+
+- **Integratori, seguito:** scorta (RF-83), storico (RF-84), limiti e caffeina (RF-58); idee discusse: cicli con pause e somma dei nutrienti.
+- **Cardio e passi** (RF-110…RF-114): Health Connect è nativo e apre un tema di privacy.
+- **Fasi della dieta e TDEE adattivo** (RF-54, RF-55, RF-56, RF-71).
+- **Corpo:** misure (RF-72), foto dei progressi (RF-73, cifrate e mai a un modello AI), grasso corporeo (RF-74).
+- **Biofeedback e check-in settimanale** (RF-120, RF-121, RF-122): dopo cardio, misure e fasi, che il check-in usa.
+- **Inserimento testuale rapido e meal prep** (RF-46, RF-131, RF-132).
+- **Etichetta e valori mancanti:** per Enrico (25/12) non possono mancare la foto dell'etichetta e i valori mancanti presi dall'alimento simile del catalogo, compilati da soli, visibili prima di «Salva», con un segno e un interruttore. Tempi, lettura e tetto di spesa sono solo proposte, senza sua risposta. La roadmap chiede ancora due settimane di uso reale prima di altre funzioni AI.
+- **Chiudere i macro:** «come chiudo i macro» e sostituzioni a pari macro, senza AI; proposta senza risposta.
+
+### Bloccato su Enrico
+
+- Ordine dei filoni di F2 dopo le notifiche.
+- Backup: account, bucket e chiave su Backblaze B2, segreti su GitHub, chiave `age`.
+- Ruleset su `main` e registro delle violazioni in un posto privato.
+- Scelte sui testi ancora aperte.
+- Conferma del minimo di calorie per il Cut (1200 o 1500 kcal) e dei 100 g di carboidrati.
+- Riga delle fibre in Oggi (facoltativa). Registrando da un'altra scheda mentre Oggi mostra ieri, deve saltare al giorno corrente?
+- Rimozione dei worktree finiti e degli APK vecchi: solo dopo averglielo chiesto.
+
+### Cose da ricordare
+
+- **Email con il codice:** partono da Brevo, con mittente `brevosend.com`: da valutare un dominio prima di invitare altri. La chiave SMTP scade il 19/12/2027 (`docs/processo.md`, "Segreti").
+- **`expo-router` fissato a `~58.0.35`** ed escluso dal controllo di `expo-doctor`: con 58.1.0 `useFocusEffect` non rigirava quando cambiava la callback. Il pin va tolto quando Expo corregge il problema.
+- **Il codice a barre di un alimento personale resta solo sul telefono** (RF-10, decisione provvisoria).
+
+### Come lavora Claude su questo progetto
+
+Regole in `docs/processo.md`, sezione "Lavoro con agenti e chat": una chat coordinatrice che non sviluppa e non rilascia, e una chat per ogni lavoro. Stato vivo e code di lavoro in `C:\Users\enric\tara-wt\coordinamento\STATO.md`, sezione "RIPRENDERE QUI". Restano le regole di sempre: Enrico unico autore di commit e PR; niente stringhe di connessione o chiavi in chat, nel repository o negli screenshot; le azioni nei pannelli di Render, Supabase e GitHub che creano, cancellano o pagano le fa Enrico; build solo in locale, niente EAS senza chiedere; non cancellare `C:\tb`.
+
+## Dal 3/12 al 19/12: sync e primo APK (storico)
+
 - **Sync lato app, su `main` dal 19/12** (piano `docs/superpowers/plans/2026-12-05-sync.md`, task A1–A6):
   - **coda delle modifiche** con trigger (migrazione 18; la 17 è il barcode) (#105);
   - **client HTTP** della sync (#106);
@@ -16,44 +77,13 @@ Questa sezione è lo stato vivo. La sezione successiva ("Dettaglio della F1 fino
   - **giro di sync:** pull tutto o niente in una transazione, reset ed epoch nuovo, token ricontrollato prima di ogni richiesta, pulizia dei tombstone che risparmia gli alimenti ancora usati, ricalcolo delle ricette con nuovo tentativo (#113);
   - **quando sincronizzare:** avvio, primo piano, 10 s dopo una modifica, con attese crescenti dopo un errore. Riga "Sincronizzazione" nel Profilo e schermata `/sincronizzazione` con le modifiche rifiutate. Senza consenso valido sul telefono, il giro invia solo le righe del consenso. Uscita con cancellazione protetta (#115);
   - **ripristino al primo avvio:** i predefiniti si creano dopo il primo pull (o dopo 90 s offline); unione per nome di pasti e tipi di giornata (#116).
-- **Primo accesso guidato (RF-160), sul branch `feat/F1-primo-accesso`:** tre schermate che propongono i target, e "Obiettivo e misure" nel Profilo. Da provare sull'emulatore: i flussi Maestro sono scritti (`primo-accesso.yaml`, e `accedi.yaml` che lo salta) ma non ancora eseguiti.
-- **E2e:** prima di ogni flusso `scripts/e2e.mjs` azzera l'account `+e2e@` (`DELETE /v1/me` e ricreazione dello stesso indirizzo confermato). Il 19/12 il giro completo è stato verde contro la produzione: 21 flussi su 21, compreso `ripristino`.
-- **Produzione:** la chiave `TARA_SUPABASE_SECRET_KEY` su Render era rifiutata da Supabase Auth (401), quindi la cancellazione dell'account si fermava a metà (503). Il 19/12 Enrico l'ha sostituita con la chiave `render_account_deletion`; ora funziona.
-- **Regole di lavoro con agenti e chat:** fisse dal 19/12, in `docs/processo.md`, sezione "Lavoro con agenti e chat" (#117).
-
-### Prossimi passi, in ordine
-
-1. **Prova sul telefono vero (arm64).** L'APK si compila come descritto in `docs/processo.md`, "Build nativa in locale"; i percorsi lunghi li risolve il config plugin `plugins/withShortCmakeStaging.js`. Il 19/12 un APK release da `main`, con `react-native-worklets` 0.13.3 (#119) e le correzioni della sync (#120), ha passato tutti i flussi e2e sull'emulatore. Prima di metterci dati veri va scelta la chiave di firma. Sul telefono restano da provare l'accesso con il codice via email, la fotocamera, l'architettura arm64 e i tempi.
-2. **Gate della F1:** due settimane senza FatSecret.
-3. **Nei tempi morti, senza emulatore:**
-   - fatti il 19/12: Dependabot #107–#110, patch di Expo (#119), minori della sync (#120);
-   - `npm audit`: `cross-spawn` (critica), `ws` e `zod` (alte) arrivano solo dagli strumenti di sviluppo, non dall'app; corrette con la #122;
-   - restano: le altre schermate vuote durante il primo ripristino.
-4. **K1 e K2, backup:** K1 è di Enrico (Backblaze B2 EU Central, bucket con ciclo di vita, chiave di sola scrittura, segreti `BACKUP_S3_*`, chiave pubblica `age`); poi K2, il workflow del backup.
-
-### Cose aperte da ricordare
-
-- **Email con il codice:** dal 19/12 partono da Brevo, e la prova è arrivata. Senza un dominio il mittente diventa un indirizzo `brevosend.com`: da valutare un dominio prima di invitare altri. La chiave SMTP scade il 19/12/2027 (`docs/processo.md`, "Segreti"). Il tracciamento è anonimo, non spento (`docs/privacy/fornitori.md`).
-- **`expo-router` fissato a `~58.0.35`** ed escluso dal controllo di `expo-doctor`: con 58.1.0 `useFocusEffect` non rigira quando cambia la callback. Il pin va tolto quando Expo corregge il problema.
-- **Seconda lettura dello stesso barcode:** lenta una volta il 12/12 sull'emulatore, immediata il 19/12 con l'APK release. Da ricontrollare sul telefono.
-- **Testo di "Esci e cancella":** dice ancora che i dati non si recuperano, mentre con la sync quelli già sul server tornano al prossimo accesso. Enrico ha scelto di lasciarlo così per ora.
-- **Versione dell'informativa:** 2026-12-25, per gli integratori (RF-80, RF-81, RF-82); la 2026-12-22 era perché il nome compare anche fuori dal Profilo (RF-161); la 2026-12-20 era per obiettivo e misure del primo accesso (RF-160), la 2026-12-19 aveva aggiunto la copia sul server e Google ML Kit (#124). L'app chiede di nuovo il consenso a chi aveva accettato la precedente; finché manca, la sync invia solo le righe del consenso.
-- **Ruleset su `main`:** non ancora importato.
-
-### Bloccato su Enrico
-
-- **Merge:** ok per ogni PR verso `main`.
-- **K1:** Backblaze B2 e la chiave pubblica `age`.
-- **Barcode:** solo sul telefono (oggi) o anche nella sync.
-- **Ruleset su `main`** e **registro delle violazioni** in un posto privato fuori dal repository.
-
-### Come lavora Claude su questo progetto
-
-Regole in `docs/processo.md`, sezione "Lavoro con agenti e chat". Stato vivo e code di lavoro in `C:\Users\enric\tara-wt\coordinamento\STATO.md`, sezione "RIPRENDERE QUI". Restano le regole di sempre: Enrico unico autore di commit e PR; niente stringhe di connessione o chiavi in chat, nel repository o negli screenshot; le azioni nei pannelli di Render, Supabase e GitHub che creano, cancellano o pagano le fa Enrico; build solo in locale, niente EAS senza chiedere; non cancellare `C:\tb`.
+- **E2e:** prima di ogni flusso `scripts/e2e.mjs` azzera l'account di prova (`DELETE /v1/me` e ricreazione dello stesso indirizzo confermato).
+- **Chiave di cancellazione su Render:** quella vecchia era rifiutata da Supabase Auth (401), quindi la cancellazione dell'account si fermava a metà (503). Il 19/12 Enrico l'ha sostituita.
+- **Primo APK release** per il telefono compilato e provato il 19/12 con tutti i flussi e2e sull'emulatore.
 
 ## Dettaglio della F1 fino al 2/12 (storico)
 
-Stato al 23/11, con aggiornamenti fino al 2/12. Per lo stato attuale vale la sezione sopra.
+Stato al 23/11, con aggiornamenti fino al 2/12. Per lo stato attuale vale "Riprendere il lavoro".
 
 - **Fase:** F1 (MVP «disinstallo FatSecret»), passo 8 di 9 (i passi d'interfaccia prima della sincronizzazione, che va fatta prima della build per il telefono). Dal 21/11 Enrico chiede di completare in autonomia l'MVP lato interfaccia; le funzioni AI vengono dopo. La F0 è chiusa salvo il ruleset (vedi sotto); gate F0 superato il 18/11, autenticazione fatta il 19/11.
   - Backend online dall'08/11: ogni merge su `main` con CI verde va online da solo su `https://tara-api-eu.onrender.com`.
