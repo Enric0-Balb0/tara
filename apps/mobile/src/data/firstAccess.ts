@@ -6,8 +6,8 @@
 import { parseProfile, setupDone } from '@/domain/profile';
 
 import { PROFILE_KEY } from './profileStore';
-import type { SqlSyncReader } from './sql';
-import { initialPullDoneSync } from './syncRestore';
+import type { SqlSyncReader } from './database/sql';
+import { initialPullDoneSync } from './sync/syncRestore';
 
 /**
  * Se mostrare il questionario: il primo ripristino è riuscito, nessuno l'ha finito o saltato (il

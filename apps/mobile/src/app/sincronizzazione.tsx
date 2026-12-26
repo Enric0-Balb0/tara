@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import { TaraText } from '@/components/TaraText';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { useSession } from '@/providers/SessionProvider';
-import { discardRejected, type RejectedEntry, rejectedEntries } from '@/data/syncOutbox';
+import { discardRejected, type RejectedEntry, rejectedEntries } from '@/data/sync/syncOutbox';
 import { useSync } from '@/providers/SyncProvider';
 import { formatDate, formatTime } from '@/domain/format';
 import { describeSync, failureDetail, rejectionReason, tableLabel } from '@/domain/syncText';

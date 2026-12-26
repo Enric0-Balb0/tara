@@ -72,7 +72,7 @@ import { copyEntries } from '@/data/quickStore';
 import { saveMealFromDiary } from '@/data/savedMealsStore';
 import { useSession } from '@/providers/SessionProvider';
 import { useSync } from '@/providers/SyncProvider';
-import { defaultsAllowed, initialPullDone, restoreThenDefaults } from '@/data/syncRestore';
+import { defaultsAllowed, initialPullDone, restoreThenDefaults } from '@/data/sync/syncRestore';
 import {
   type DayTarget,
   type DayType,

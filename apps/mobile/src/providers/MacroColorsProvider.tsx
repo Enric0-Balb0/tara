@@ -5,7 +5,7 @@ import { useDatabase } from './DatabaseProvider';
 import { macroColorChoice, setMacroColorChoice } from '@/data/macroColorsStore';
 import { useSession } from './SessionProvider';
 import { useSync } from './SyncProvider';
-import { WritesClosedError } from '@/data/writeGate';
+import { WritesClosedError } from '@/data/database/writeGate';
 
 import type { MacroToken } from '@/theme/colors';
 import type { MacroColorChoice } from '@/theme/macroColors';

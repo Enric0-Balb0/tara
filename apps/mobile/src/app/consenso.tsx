@@ -10,7 +10,7 @@ import { showPrompt } from '@/components/showPrompt';
 import { TaraText } from '@/components/TaraText';
 import { POLICY_URL } from '@/config';
 import { useConsent } from '@/providers/ConsentProvider';
-import { signOutFailure } from '@/data/session';
+import { signOutFailure } from '@/data/account/session';
 import { useSession } from '@/providers/SessionProvider';
 import { REFUSE_PROMPT } from '@/domain/privacyPrompts';
 import { radius, space, touch } from '@/theme/layout';

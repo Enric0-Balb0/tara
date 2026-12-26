@@ -16,7 +16,7 @@ import { type PieceRule, piecesOf, reusableAmount } from '@/domain/pieces';
 
 import { pieceRules } from './piecesStore';
 import { ingredientValues } from './recipesStore';
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 import { dayTypesFor } from './targetsStore';
 
 export interface SlotEntry extends HistoryEntry {

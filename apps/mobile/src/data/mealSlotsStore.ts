@@ -9,7 +9,7 @@ import { newId } from '@/domain/ids';
 import { placeByTime } from '@/domain/mealTime';
 
 import { ensureMealSlots, type MealSlot } from './diaryStore';
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 export type MealSlotErrorCode = 'name' | 'duplicate' | 'time' | 'missing' | 'in_use' | 'last';
 

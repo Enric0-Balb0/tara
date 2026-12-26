@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { SYNC_TABLES } from '@/data/syncContract';
+import { SYNC_TABLES } from '@/data/sync/syncContract';
 
 import {
   describeSync,

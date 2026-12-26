@@ -11,7 +11,7 @@ import { TaraText } from '@/components/TaraText';
 import { POLICY_URL } from '@/config';
 import { useConsent } from '@/providers/ConsentProvider';
 import { useDatabaseStatus } from '@/providers/DatabaseProvider';
-import { encryptionStatusLabel } from '@/data/databaseStatus';
+import { encryptionStatusLabel } from '@/data/database/databaseStatus';
 import { formatDate, formatTime } from '@/domain/format';
 import { REVOKE_PROMPT } from '@/domain/privacyPrompts';
 import { radius, space } from '@/theme/layout';

@@ -14,7 +14,7 @@ import {
 } from '@/domain/pieces';
 
 import { recipeWeightColumn } from './recipesStore';
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 const keyOf = (foodId: string) => `piece:${foodId}`;
 

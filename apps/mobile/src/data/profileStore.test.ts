@@ -17,7 +17,7 @@ import {
   setMealSlotTime,
 } from './mealSlotsStore';
 import { addPlanItem } from './planStore';
-import { exportPersonalData, wipePersonalData } from './privacyStore';
+import { exportPersonalData, wipePersonalData } from './account/privacyStore';
 import {
   loadSetup,
   type ProfileChoice,
@@ -27,11 +27,11 @@ import {
   skipSetup,
 } from './profileStore';
 import { renameProfile } from './appearanceStore';
-import { grantConsent } from './consentStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
-import { applyRows, withApplying } from './syncApply';
-import { readWireRow } from './syncRows';
+import { grantConsent } from './account/consentStore';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
+import { applyRows, withApplying } from './sync/syncApply';
+import { readWireRow } from './sync/syncRows';
 import { addDayType, ensureDayTypes, renameDayType, setTarget, targetOn } from './targetsStore';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';

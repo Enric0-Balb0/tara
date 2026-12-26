@@ -13,8 +13,8 @@ import {
   type MealSlot,
 } from './diaryStore';
 import { addMealSlot, archiveMealSlot } from './mealSlotsStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import {
   addDayType,
   type DayType,

@@ -16,17 +16,17 @@ import { UNSENT_PROMPT } from '@/domain/syncText';
 import { useConsent } from './ConsentProvider';
 import { useDatabase } from './DatabaseProvider';
 import { refreshStaleRecipes } from '@/data/recipesStore';
-import { signOutFailure } from '@/data/session';
+import { signOutFailure } from '@/data/account/session';
 import { useSession } from './SessionProvider';
-import { supabase } from '@/data/supabase';
-import { type SyncOutcome, syncStatus, syncWithConsent } from '@/data/syncEngine';
-import { pendingCount } from '@/data/syncOutbox';
+import { supabase } from '@/data/account/supabase';
+import { type SyncOutcome, syncStatus, syncWithConsent } from '@/data/sync/syncEngine';
+import { pendingCount } from '@/data/sync/syncOutbox';
 import {
   createSyncScheduler,
   signOutProtectingChanges,
   type SyncScheduler,
   type SyncState,
-} from '@/data/syncScheduler';
+} from '@/data/sync/syncScheduler';
 
 interface SyncContextValue {
   state: SyncState;

@@ -1,6 +1,6 @@
 import { LEGACY_DAY_TYPES } from '@/domain/targets';
 
-import type { SqlDatabase } from '../sql';
+import type { SqlDatabase } from '../database/sql';
 import { addDayType, type DayType, ensureDayTypes, renameDayType } from '../targetsStore';
 
 /**

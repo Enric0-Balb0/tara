@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SqlDatabase } from '../sql';
+import type { SqlDatabase } from '../database/sql';
 import { openTestDatabase } from './nodeDatabase';
 
 describe('openTestDatabase', () => {

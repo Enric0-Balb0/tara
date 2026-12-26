@@ -1,5 +1,5 @@
-import type { SqlDatabase } from '../sql';
-import { initialPullKey } from '../syncRestore';
+import type { SqlDatabase } from '../database/sql';
+import { initialPullKey } from '../sync/syncRestore';
 
 /**
  * Segna come già fatto il primo pull (il ripristino) degli utenti dati: gli store creano i

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from tara_api.db.models import AppUser
 from tests.sync_rows import TABLES, insert_generic_food, insert_row, insert_user_rows
 
-PHONE_SCHEMA = Path(__file__).resolve().parents[3] / "apps/mobile/src/data/schema.ts"
+PHONE_SCHEMA = Path(__file__).resolve().parents[3] / "apps/mobile/src/data/database/schema.ts"
 
 
 @dataclass(frozen=True)

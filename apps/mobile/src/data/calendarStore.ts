@@ -7,7 +7,7 @@
 
 import { type CalendarDay, monthRange } from '@/domain/calendar';
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 import { readWeekPlan } from './weekPlanSetting';
 
 interface DayRow {

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { addEntry, deleteEntry, ensureMealSlots, entriesForDay } from './diaryStore';
 import { copyEntries, favorites, isFavorite, recentFoods, setFavorite } from './quickStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
 

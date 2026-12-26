@@ -3,8 +3,8 @@ import { createContext, type ReactNode, useCallback, useContext, useMemo, useSta
 
 import { type ConsentRow, CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
 
-import { refreshConsent, syncConsent } from '@/data/consentGate';
-import { grantConsent, latestConsent, revokeConsent } from '@/data/consentStore';
+import { refreshConsent, syncConsent } from '@/data/account/consentGate';
+import { grantConsent, latestConsent, revokeConsent } from '@/data/account/consentStore';
 import { useDatabase } from './DatabaseProvider';
 import { useSession } from './SessionProvider';
 

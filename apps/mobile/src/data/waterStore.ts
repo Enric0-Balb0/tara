@@ -6,7 +6,7 @@
 import { newId } from '@/domain/ids';
 import { DEFAULT_INCREMENTS, validIncrements } from '@/domain/water';
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 const INCREMENTS_KEY = 'water_increments';
 

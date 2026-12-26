@@ -5,7 +5,7 @@
  * ne tocca nessuno: riacceso, tornano.
  */
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 const KEY = 'plan_foods';
 

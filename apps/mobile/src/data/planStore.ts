@@ -12,8 +12,8 @@ import { type Amount, type Pieces, piecesOf } from "@/domain/pieces";
 
 import { addEntry, type DiaryEntry, type EntryFood } from "./diaryStore";
 import { keepPlanFoods } from "./planFoodsStore";
-import type { SqlDatabase } from "./sql";
-import { stampAbove } from "./syncApply";
+import type { SqlDatabase } from "./database/sql";
+import { stampAbove } from "./sync/syncApply";
 
 export interface PlanItem {
   id: string;

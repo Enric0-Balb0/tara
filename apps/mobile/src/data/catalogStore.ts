@@ -8,7 +8,7 @@ import type { BaseUnit, FoodSource, FoodState } from '@/domain/food';
 import { MIN_QUERY_LENGTH, searchKey, searchWords } from '@/domain/search';
 
 import { recipeWeightColumn } from './recipesStore';
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 export class SnapshotError extends Error {
   constructor(message: string) {

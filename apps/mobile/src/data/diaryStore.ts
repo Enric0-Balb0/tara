@@ -15,9 +15,9 @@ import { newId } from '@/domain/ids';
 import type { MealAmount } from '@/domain/lastAmount';
 import { type Pieces, piecesOf } from '@/domain/pieces';
 
-import type { SqlDatabase } from './sql';
-import { stampAbove } from './syncApply';
-import { defaultsAllowed } from './syncRestore';
+import type { SqlDatabase } from './database/sql';
+import { stampAbove } from './sync/syncApply';
+import { defaultsAllowed } from './sync/syncRestore';
 
 export type MealSlot = SlotRef;
 

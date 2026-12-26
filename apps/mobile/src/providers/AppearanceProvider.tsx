@@ -21,7 +21,7 @@ import { useDatabase } from './DatabaseProvider';
 import { useSession } from './SessionProvider';
 import { createSettingController } from '@/data/settingController';
 import { useSync } from './SyncProvider';
-import { WritesClosedError } from '@/data/writeGate';
+import { WritesClosedError } from '@/data/database/writeGate';
 import {
   type Appearance,
   DEFAULT_APPEARANCE,

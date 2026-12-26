@@ -7,7 +7,7 @@
 
 import { mapWeekTypes, parseWeekPlan, type WeekPlan } from '@/domain/weekPlan';
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 export const WEEK_PLAN_KEY = 'week_plan';
 

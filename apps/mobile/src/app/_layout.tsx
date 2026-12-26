@@ -7,7 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { firstScreenReady } from '@/components/splash';
 import { CatalogProvider } from '@/providers/CatalogProvider';
 import { ConsentProvider, useConsent } from '@/providers/ConsentProvider';
-import { consentGate } from '@/data/consentGate';
+import { consentGate } from '@/data/account/consentGate';
 import { DatabaseProvider } from '@/providers/DatabaseProvider';
 import { FirstAccessProvider, useFirstAccess } from '@/providers/FirstAccessProvider';
 import { SessionProvider, useSession } from '@/providers/SessionProvider';

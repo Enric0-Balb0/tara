@@ -19,8 +19,8 @@ import { roundedLeft } from '@/domain/targets';
 import { waterLeft } from '@/domain/water';
 
 import { firstAccessNeeded } from './firstAccess';
-import type { SqlDatabase } from './sql';
-import { initialPullDone } from './syncRestore';
+import type { SqlDatabase } from './database/sql';
+import { initialPullDone } from './sync/syncRestore';
 import { dayTypeFor } from './targetsStore';
 
 type DayTrack = 'diary' | 'protein' | 'water';

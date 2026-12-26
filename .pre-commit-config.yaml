@@ -107,7 +107,7 @@ repos:
         entry: uv --directory services/api run --locked pytest -q --cov
         language: system
         # Con i due file di altri pacchetti che questi test leggono (come i filtri di ci.yml).
-        files: ^(services/api/|pipelines/catalog/data/nutrienti\.csv$|apps/mobile/src/data/schema\.ts$)
+        files: ^(services/api/|pipelines/catalog/data/nutrienti\.csv$|apps/mobile/src/data/database/schema\.ts$)
         pass_filenames: false
         stages: [pre-push]
 

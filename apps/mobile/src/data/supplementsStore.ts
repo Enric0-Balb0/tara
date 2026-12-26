@@ -27,8 +27,8 @@ import {
   suspendSchedule,
 } from '@/domain/supplements';
 
-import type { SqlDatabase } from './sql';
-import { stampAbove } from './syncApply';
+import type { SqlDatabase } from './database/sql';
+import { stampAbove } from './sync/syncApply';
 import { dayTypeFor } from './targetsStore';
 
 export interface Supplement {

@@ -11,10 +11,10 @@ import {
 import { undoEntries } from './entryUndo';
 import { addPlanItem, confirmPlanItem, confirmPlanItems, pendingPlan } from './planStore';
 import { copyEntries } from './quickStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
-import { runSync } from './syncEngine';
-import { queuedKeys } from './syncOutbox';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
+import { runSync } from './sync/syncEngine';
+import { queuedKeys } from './sync/syncOutbox';
 import { trainingAndRest } from './testing/dayTypes';
 import { fakeServer, type FakeServer } from './testing/fakeSyncServer';
 import { openTestDatabase } from './testing/nodeDatabase';

@@ -60,7 +60,7 @@ NUTRIENT_FIELDS: Final = {
 }
 """Codice dell'API -> campo di `nutriments` di Open Food Facts, sempre per 100 g o 100 ml.
 
-I codici sono quelli della tabella `nutrient` dell'app (`apps/mobile/src/data/schema.ts`).
+I codici sono quelli della tabella `nutrient` dell'app (`apps/mobile/src/data/database/schema.ts`).
 """
 TO_MILLIGRAMS: Final = frozenset({"sodium_mg"})
 """Open Food Facts dà il sodio in grammi; l'app lo tiene in mg (stesso valore, altra unità)."""

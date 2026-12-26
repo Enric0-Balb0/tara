@@ -47,7 +47,7 @@ Oggi tutti i dati personali di Enrico (diario, piano, target, ricette, pasti sal
 
 ## 4. Cosa c'è già
 
-**Telefono** (`apps/mobile/src/data/schema.ts`):
+**Telefono** (`apps/mobile/src/data/database/schema.ts`):
 - 17 tabelle personali in `PERSONAL_TABLES`, nell'ordine figli → genitori, tutte con `user_id`. Un test le tiene allineate allo schema.
 - Id UUIDv7 creati sul telefono (`domain/ids.ts`), date `YYYY-MM-DD`, istanti ISO 8601 in millisecondi da `toISOString()`.
 - Quasi tutte hanno `updated_at` e `deleted_at` ("già pronto per la sincronizzazione", commento della v4). Eccezioni:

@@ -32,13 +32,13 @@ import { TaraText } from '@/components/TaraText';
 import { space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
-import { appDatabase, createBoot, initAppDatabase } from '@/data/databaseBoot';
-import { bootNotice } from '@/data/databaseStatus';
-import { DB_NAME, type PrepareOutcome, prepareDatabase } from '@/data/dbEncryption';
-import { dbEncryptionPorts } from '@/data/dbEncryptionPorts';
-import type { SqlDatabase } from '@/data/sql';
-import { AUTH_STORAGE_KEY, authStorage } from '@/data/supabase';
-import { type WriteGate, writeGate } from '@/data/writeGate';
+import { appDatabase, createBoot, initAppDatabase } from '@/data/database/databaseBoot';
+import { bootNotice } from '@/data/database/databaseStatus';
+import { DB_NAME, type PrepareOutcome, prepareDatabase } from '@/data/database/dbEncryption';
+import { dbEncryptionPorts } from '@/data/database/dbEncryptionPorts';
+import type { SqlDatabase } from '@/data/database/sql';
+import { AUTH_STORAGE_KEY, authStorage } from '@/data/account/supabase';
+import { type WriteGate, writeGate } from '@/data/database/writeGate';
 
 /** Un avvio per volta in tutto il processo (vedi `createBoot`). */
 const boot = createBoot({

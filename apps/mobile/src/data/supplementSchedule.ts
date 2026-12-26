@@ -7,9 +7,9 @@
 
 import { mapSchedule, parseSchedule, scheduleTypes } from '@/domain/supplements';
 
-import type { SqlDatabase } from './sql';
-import { queueRow } from './syncApply';
-import { rowKeyOf } from './syncRows';
+import type { SqlDatabase } from './database/sql';
+import { queueRow } from './sync/syncApply';
+import { rowKeyOf } from './sync/syncRows';
 
 interface StoredSchedule {
   id: string;

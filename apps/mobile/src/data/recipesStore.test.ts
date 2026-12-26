@@ -17,8 +17,8 @@ import {
   setCookedWeight,
   updateRecipe,
 } from './recipesStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import { snapshotText, TEST_FOODS } from './testing/snapshot';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';

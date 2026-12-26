@@ -24,7 +24,7 @@ Dall'emulatore l'API locale è già raggiungibile. Per un telefono vero, per l'a
 | `src/providers/` | Provider React: database, sessione, consenso, sincronizzazione, catalogo, aspetto |
 | `src/components/` | Componenti dell'interfaccia |
 | `src/domain/` | Regole e calcoli in TypeScript puro, senza React |
-| `src/data/` | Database, sincronizzazione, sessione e consenso |
+| `src/data/` | Letture e scritture, un file per tabella; in `database/` schema, cifratura e transazioni, in `sync/` la sincronizzazione, in `account/` sessione, consenso, export ed eliminazione |
 | `src/theme/` | Colori, caratteri, spazi e movimento ([design](../../docs/design.md)) |
 | `plugins/` | Modifiche alla build nativa |
 | `scripts/` | Flussi sull'emulatore, caratteri e icone |

@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDays } from '@/domain/diary';
 
 import { addEntry, type EntryFood, ensureMealSlots } from './diaryStore';
-import { exportPersonalData, wipePersonalData } from './privacyStore';
+import { exportPersonalData, wipePersonalData } from './account/privacyStore';
 import { copyEntries } from './quickStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
-import { resyncKey } from './syncOutbox';
-import { runSync } from './syncEngine';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
+import { resyncKey } from './sync/syncOutbox';
+import { runSync } from './sync/syncEngine';
 import {
   addDayType,
   dayTypeFor,

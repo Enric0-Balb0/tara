@@ -10,7 +10,7 @@ import { lastUse, pieceRules } from '@/data/piecesStore';
 import { addPlanItem, deletePlanItems } from '@/data/planStore';
 import { type RecipeDetail, recipeDetail } from '@/data/recipesStore';
 import { useSession } from '@/providers/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
+import type { SqlDatabase } from '@/data/database/sql';
 import { minutesOfDay, slotForTime, toLocalDate } from '@/domain/diary';
 import { type MenuAdded, menuAmounts } from '@/domain/foodMenu';
 import { formatTime } from '@/domain/format';
