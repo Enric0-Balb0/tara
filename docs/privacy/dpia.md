@@ -20,7 +20,7 @@ La piccola scala non esenta. Questa bozza copre la F5 senza AI; la sezione 6 ele
 
 **Interessati.** Lo sviluppatore e, dalla F5, una cerchia ristretta di amici maggiorenni, con account creati a mano. Nessuna iscrizione libera.
 
-**Dati.** Vedi `registro-trattamenti.md`. In breve: dati di salute (diario, peso, acqua, obiettivo, sesso per il calcolo, anno di nascita, altezza, allenamenti a settimana, target, piano, ricette e pasti), nome facoltativo, email, identificativo pseudonimo, prova del consenso, traccia degli account eliminati, dati tecnici.
+**Dati.** Vedi `registro-trattamenti.md`. In breve: dati di salute (diario, peso, acqua, integratori e assunzioni, obiettivo, sesso per il calcolo, anno di nascita, altezza, allenamenti a settimana, target, piano, ricette e pasti), nome facoltativo, email, identificativo pseudonimo, prova del consenso, traccia degli account eliminati, dati tecnici.
 
 **Flusso oggi.**
 

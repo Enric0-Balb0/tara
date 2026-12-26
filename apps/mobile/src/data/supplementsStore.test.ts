@@ -278,3 +278,14 @@ describe('la spunta del giorno', () => {
     expect(await statuses()).toEqual([['Magnesio', 'taken']]);
   });
 });
+
+describe('periodo che finisce oggi, già segnato', () => {
+  it('si allunga da domani senza cambiare oggi', async () => {
+    const id = await save({ end: TODAY });
+    await takeAll(db, USER, TODAY, NOW);
+    expect(await doses(TOMORROW)).toEqual([]);
+    await save({ id, end: '2027-01-31' });
+    expect(await doses()).toMatchObject([{ status: 'taken' }]);
+    expect(await doses(TOMORROW)).toHaveLength(1);
+  });
+});

@@ -33,6 +33,7 @@ import { Segmented } from '@/components/Segmented';
 import { shareDayImage } from '@/components/shareDayImage';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
+import { SupplementsRow } from '@/components/SupplementsRow';
 import { UndoNotice } from '@/components/UndoNotice';
 import { useAchievementNotice } from '@/components/useAchievementNotice';
 import { useEntryDrag } from '@/components/useEntryDrag';
@@ -83,6 +84,13 @@ import {
 } from '@/data/targetsStore';
 import { setViewedDay } from '@/data/viewedDay';
 import {
+  setIntake,
+  type SupplementDay,
+  supplementDay,
+  takeAll,
+  undoTakeAll,
+} from '@/data/supplementsStore';
+import {
   addWater,
   lastWater,
   undoLastWater,
@@ -111,6 +119,8 @@ import { copiedInto, type EntryCopy, steppedText } from '@/domain/entryMenu';
 import { type Amount, amountSteps, entryPieceRule, type PieceWeight } from '@/domain/pieces';
 import { recipeShortcuts } from '@/domain/recipe';
 import { createTapGuard } from '@/domain/tapGuard';
+import { createSettle } from '@/domain/stepGuard';
+import { nextStatus } from '@/domain/supplements';
 import { type Undoable, undoRefusal } from '@/domain/undoNotice';
 import { movingAverage } from '@/domain/weight';
 import { successHaptic } from '@/theme/haptics';
@@ -207,6 +217,14 @@ export default function TodayScreen() {
     target: null as number | null,
     increments: [250],
   });
+  // Integratori del giorno mostrato (RF-82), e le spunte appena messe da «Tutti presi».
+  const [supplementsOfDay, setSupplementsOfDay] = useState<SupplementDay>({
+    groups: [],
+    visible: false,
+  });
+  const [justTaken, setJustTaken] = useState<{ day: string; ids: readonly string[] } | null>(null);
+  // Cambiato giorno non sono più «appena messe»: tornando, «Annulla» non deve ricomparire.
+  if (justTaken !== null && justTaken.day !== date) setJustTaken(null);
   // Media mobile del peso alla data mostrata, per le proteine in g/kg (RF-57).
   const [averageKg, setAverageKg] = useState<number | null>(null);
   const [plan, setPlan] = useState<PlanItem[]>([]);
@@ -247,6 +265,10 @@ export default function TodayScreen() {
   const [guardAdd] = useState(createTapGuard);
   // Un'acqua alla volta: due tocchi veloci non aggiungono due volte.
   const drinking = useRef(false);
+  // Anche per gli integratori, e «Annulla» e «Tutti presi» si alternano nello stesso posto: il
+  // secondo tocco di un doppio tocco disfarebbe il primo.
+  const [guardTaking] = useState(createTapGuard);
+  const [takenButton] = useState(createSettle);
   // Una modifica dal foglio alla volta: un secondo "Rimuovi" chiuderebbe l'avviso del primo.
   const writing = useRef(false);
   const undoing = useRef(false);
@@ -302,12 +324,14 @@ export default function TodayScreen() {
       }
       const typeId = await dayTypeFor(db, userId, date);
       const dayTarget = typeId ? await targetOn(db, userId, typeId, date) : undefined;
-      const [dayWater, dayLast, dayWaterTarget, steps, dayWeights] = await Promise.all([
+      const [dayWater, dayLast, dayWaterTarget, steps, dayWeights, daySupplements] =
+        await Promise.all([
         waterOn(db, userId, date),
         lastWater(db, userId, date),
         typeId ? waterTarget(db, userId, typeId) : null,
         waterIncrements(db, userId),
         weights(db, userId, addDays(date, -6), date),
+        supplementDay(db, userId, date),
       ]);
       // Il piano vale da oggi in avanti, come i target: un giorno passato non ha voci
       // previste, e cambiare il piano oggi non riapre i pasti di ieri. Con "Alimenti nel piano"
@@ -346,6 +370,7 @@ export default function TodayScreen() {
       setTarget(dayTarget);
       setAverageKg(movingAverage(dayWeights, date));
       setWater({ ml: dayWater, last: dayLast, target: dayWaterTarget, increments: steps });
+      setSupplementsOfDay(daySupplements);
       setPlan(dayPlan);
       setPending(dayPending);
       setMenus(dayMenus);
@@ -415,6 +440,7 @@ export default function TodayScreen() {
       return () => {
         focused.current = false;
         closeUndo();
+        setJustTaken(null);
       };
     }, [closeUndo]),
   );
@@ -847,6 +873,45 @@ export default function TodayScreen() {
     await loadRef.current(date);
   }
 
+  /**
+   * Segna una dose, o tutte senza `doseId`; `change` restituisce le spunte che «Annulla» può
+   * togliere.
+   */
+  async function mark(
+    change: (owner: string) => Promise<readonly string[]>,
+    doseId?: string,
+  ): Promise<void> {
+    if (userId === undefined || !settled) return;
+    await guardTaking({
+      keys: [doseId === undefined ? 'integratori' : `integratori:${doseId}`],
+      write: async () => {
+        closeUndo();
+        try {
+          const ids = await change(userId);
+          setJustTaken(ids.length > 0 ? { day: date, ids } : null);
+        } catch (error: unknown) {
+          console.error('Integratori non salvati', error);
+          Alert.alert('Impossibile segnare gli integratori', 'Riprova.');
+        }
+      },
+      reread: () => rereadShown(date),
+    });
+    takenButton.changed();
+  }
+
+  function takeEverything() {
+    if (!takenButton.settled()) return;
+    void mark((owner) => takeAll(db, owner, date, new Date()));
+  }
+
+  function undoTaken() {
+    if (!takenButton.settled()) return;
+    void mark(async (owner) => {
+      await undoTakeAll(db, owner, justTaken?.ids ?? [], new Date());
+      return [];
+    });
+  }
+
   const previousDate = addDays(shownDate, -1);
   const previousName =
     shownDate === today ? 'ieri' : previousDate === today ? 'oggi' : dayLabel(previousDate);
@@ -1050,17 +1115,38 @@ export default function TodayScreen() {
             display={appearance.goals}
             onSetTargets={() => router.navigate('/piano')}
           >
-            {isShown(appearance.hidden, 'water') ? (
-              <WaterRow
-                display={appearance.goals}
-                ml={water.ml}
-                target={water.target}
-                increments={water.increments}
-                lastAdded={water.last}
-                day={loadedDate}
-                onAdd={(ml) => void drink((owner) => addWater(db, owner, date, ml, new Date()))}
-                onUndo={() => void drink((owner) => undoLastWater(db, owner, date, new Date()))}
-              />
+            {isShown(appearance.hidden, 'water') || supplementsOfDay.visible ? (
+              <View style={styles.dayRows}>
+                {isShown(appearance.hidden, 'water') ? (
+                  <WaterRow
+                    display={appearance.goals}
+                    ml={water.ml}
+                    target={water.target}
+                    increments={water.increments}
+                    lastAdded={water.last}
+                    day={loadedDate}
+                    onAdd={(ml) => void drink((owner) => addWater(db, owner, date, ml, new Date()))}
+                    onUndo={() => void drink((owner) => undoLastWater(db, owner, date, new Date()))}
+                  />
+                ) : null}
+                {supplementsOfDay.visible ? (
+                  <SupplementsRow
+                    divided={isShown(appearance.hidden, 'water')}
+                    groups={supplementsOfDay.groups}
+                    future={shownDate > today}
+                    canUndo={justTaken?.day === shownDate}
+                    onTakeAll={takeEverything}
+                    onUndo={undoTaken}
+                    onToggle={(dose) =>
+                      void mark(async (owner) => {
+                        await setIntake(db, owner, date, dose, nextStatus(dose.status), new Date());
+                        return [];
+                      }, dose.doseId)
+                    }
+                    onManage={() => router.push('/integratori')}
+                  />
+                ) : null}
+              </View>
             ) : null}
           </DayGoals>
         )}
@@ -1443,6 +1529,7 @@ export default function TodayScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   offscreen: { position: 'absolute', left: -10000, top: 0 },
+  dayRows: { gap: space.m },
   content: {
     paddingHorizontal: space.l,
     paddingTop: space.xs,

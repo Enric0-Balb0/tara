@@ -89,7 +89,7 @@ name: Consenso ai dati di salute
     id: privacy-consensi
 - assertVisible:
     id: stato-consenso
-- assertVisible: Informativa versione 2026-12-22
+- assertVisible: Informativa versione 2026-12-25
 - assertVisible: Scarica i miei dati
 - assertVisible: 'Dati sul dispositivo: cifrati'
 - takeScreenshot: screenshots/privacy
@@ -183,6 +183,13 @@ name: Consenso ai dati di salute
       id: campo-elimina
     timeout: 10000
 - takeScreenshot: screenshots/elimina-account
+# Il campo prende il fuoco: se l'emulatore mostra la tastiera, copre il pulsante.
+- runFlow:
+    when:
+      notVisible:
+        id: elimina-per-sempre
+    commands:
+      - hideKeyboard
 - assertVisible:
     id: elimina-per-sempre
 - scrollUntilVisible:

@@ -11,3 +11,17 @@ export function stepSettled(changedAt: number | null, now: number): boolean {
   // Un orologio spostato indietro non deve bloccare il pulsante.
   return changedAt === null || now < changedAt || now - changedAt >= STEP_SETTLE_MS;
 }
+
+/** Lo stesso controllo per un pulsante che ne sostituisce un altro nella stessa posizione. */
+export function createSettle(clock: () => number = Date.now): {
+  changed: () => void;
+  settled: () => boolean;
+} {
+  let changedAt: number | null = null;
+  return {
+    changed: () => {
+      changedAt = clock();
+    },
+    settled: () => stepSettled(changedAt, clock()),
+  };
+}

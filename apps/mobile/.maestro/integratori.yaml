@@ -1,0 +1,231 @@
+# Integratori (RF-80, RF-81, RF-82): dal Piano aggiungo Magnesio dall'elenco e uno con un nome
+# libero, con dose e momento; in Oggi una spunta li segna tutti, "Annulla" la toglie, e aprendo
+# la riga ne segno uno come non preso. Una dose nuova, con oggi già segnato, vale da domani.
+# Sospeso, domani resta solo l'altro. I testi sono quelli del lettore dello schermo.
+# Non lanciarlo a mezzanotte.
+appId: com.enricobalbo.tara
+name: Integratori
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+
+# Senza integratori Oggi resta com'era.
+- assertNotVisible:
+    id: integratori
+
+- tapOn:
+    id: tab-piano
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: piano
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: piano-integratori
+    centerElement: true
+- tapOn:
+    id: piano-integratori
+- assertVisible:
+    id: integratori-vuoto
+
+# Dall'elenco: la dose è vuota e senza dose non si salva.
+- tapOn:
+    id: aggiungi-integratore
+- tapOn:
+    id: campo-ricerca
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: magn
+- hideKeyboard
+- takeScreenshot: screenshots/integratori-aggiungi
+- tapOn:
+    id: tipo-magnesium
+- extendedWaitUntil:
+    visible:
+      id: integratore-dose
+    timeout: 10000
+- tapOn:
+    id: salva-integratore
+- assertVisible:
+    id: errore-salva
+- runFlow:
+    file: subflows/etichetta.yaml
+    env:
+      CAMPO: integratore-dose
+      TESTO: '2'
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: quando-bedtime
+    centerElement: true
+- tapOn:
+    id: quando-bedtime
+- assertVisible:
+    id: quando-bedtime
+    checked: true
+- takeScreenshot: screenshots/integratori-scheda
+- tapOn:
+    id: salva-integratore
+- extendedWaitUntil:
+    visible: Magnesio, 2 compresse · Prima di dormire, Ogni giorno, sempre
+    timeout: 10000
+
+# Un nome che non è nell'elenco, al risveglio.
+- tapOn:
+    id: aggiungi-integratore
+- tapOn:
+    id: campo-ricerca
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: Zeta
+- hideKeyboard
+- tapOn:
+    id: usa-nome
+- runFlow:
+    file: subflows/etichetta.yaml
+    env:
+      CAMPO: integratore-dose
+      TESTO: '1'
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: quando-wake
+    centerElement: true
+- tapOn:
+    id: quando-wake
+- tapOn:
+    id: salva-integratore
+- extendedWaitUntil:
+    visible: Zeta, 1 capsula · Al risveglio, Ogni giorno, sempre
+    timeout: 10000
+- takeScreenshot: screenshots/integratori-elenco
+- tapOn:
+    id: integratori-indietro
+
+# In Oggi: una spunta per tutti, e Annulla la toglie.
+- tapOn:
+    id: tab-oggi
+    retryTapIfNoChange: true
+- scrollUntilVisible:
+    element:
+      id: integratori-tutti
+    centerElement: true
+- assertVisible: Integratori, 2 previsti
+- takeScreenshot: screenshots/oggi-integratori
+- tapOn:
+    id: integratori-tutti
+- extendedWaitUntil:
+    visible: Integratori, 2 di 2 presi
+    timeout: 10000
+- tapOn:
+    id: integratori-annulla
+- extendedWaitUntil:
+    visible: Integratori, 2 previsti
+    timeout: 10000
+# "Annulla" prende il posto del pulsante: il secondo tocco di un doppio tocco non conta.
+- doubleTapOn:
+    id: integratori-tutti
+    delay: 120
+- extendedWaitUntil:
+    visible: Integratori, 2 di 2 presi
+    timeout: 10000
+
+# L'eccezione: aprendo la riga, Zeta non è stato preso.
+- tapOn:
+    id: integratori-apri
+- runFlow:
+    file: subflows/tocca.yaml
+    env:
+      ELEMENTO: Zeta, 1 capsula, Al risveglio, preso
+- extendedWaitUntil:
+    visible: Zeta, 1 capsula, Al risveglio, non preso
+    timeout: 10000
+- takeScreenshot: screenshots/oggi-integratori-aperta
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Integratori, 1 di 2 presi
+
+# Oggi è segnato: la dose nuova vale da domani.
+- scrollUntilVisible:
+    element:
+      id: integratori-gestisci
+    centerElement: true
+- tapOn:
+    id: integratori-gestisci
+- tapOn:
+    id: voce-Magnesio
+- extendedWaitUntil:
+    visible:
+      id: vale-da-domani
+    timeout: 10000
+- tapOn:
+    id: integratore-dose
+- eraseText: 5
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: integratore-dose
+      TESTO: '3'
+- hideKeyboard
+- tapOn:
+    id: salva-integratore
+- extendedWaitUntil:
+    visible:
+      id: voce-Zeta
+    timeout: 10000
+
+# Zeta sospeso: domani resta solo il Magnesio, con la dose nuova, e non si segna.
+- tapOn:
+    id: voce-Zeta
+- scrollUntilVisible:
+    element:
+      id: sospendi
+    centerElement: true
+- tapOn:
+    id: sospendi
+# Oggi è segnato, quindi si ferma da domani, ma sta subito tra i sospesi.
+- extendedWaitUntil:
+    visible: Sospesi
+    timeout: 10000
+- takeScreenshot: screenshots/integratori-sospesi
+- tapOn:
+    id: integratori-indietro
+- tapOn: Giorno successivo
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Integratori, 1 previsto
+- assertNotVisible:
+    id: integratori-tutti
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Magnesio, 3 compresse, Prima di dormire
+- tapOn: Giorno precedente
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Magnesio, 2 compresse, Prima di dormire, preso
+
+# Salvato davvero: resta dopo il riavvio.
+- runFlow: subflows/riavvia.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+- runFlow:
+    file: subflows/vedi.yaml
+    env:
+      ELEMENTO: Integratori, 1 di 2 presi

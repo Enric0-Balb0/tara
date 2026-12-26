@@ -54,7 +54,7 @@ export default function MealSlotsScreen() {
 
   const [slots, setSlots] = useState<MealSlot[]>([]);
   const [archived, setArchived] = useState<MealSlot[]>([]);
-  // I pasti con voci di diario o di piano: non si eliminano, si archiviano.
+  // I pasti usati da diario, piano o integratori: non si eliminano, si archiviano.
   const [inUse, setInUse] = useState<ReadonlySet<string>>(new Set());
   // Ciò che si sta scrivendo e non è ancora salvato, per pasto.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -279,7 +279,7 @@ export default function MealSlotsScreen() {
                   accessibilityLabel={`Archivia ${slot.name}`}
                   accessibilityHint={
                     used
-                      ? 'Il pasto è usato nel diario o nel piano: non comparirà nei giorni futuri, quelli passati restano invariati.'
+                      ? 'Il pasto è usato nel diario, nel piano o negli integratori: non comparirà nei giorni futuri, quelli passati restano invariati.'
                       : undefined
                   }
                   testID={`pasto-archivia-${index}`}

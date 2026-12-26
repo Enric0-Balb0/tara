@@ -26,6 +26,7 @@ Tara aiuta un adulto che si allena a registrare quello che mangia e il proprio p
 | TDEE adattivo (RF-71) e suggerimenti di target (RF-56) | Basso | Stime e proposte su obiettivi sportivi | Mai finalità cliniche (obesità, diabete); l'utente conferma ogni cambio |
 | Micronutrienti rispetto ai LARN (RF-94) | Basso | Confronto con valori di riferimento per la popolazione | Presentarlo come confronto con un riferimento, non come valutazione di salute |
 | Avviso di possibile "carenza" o eccesso (RF-95) | **Medio** | "Carenza" richiama una condizione clinica | Testo neutro: "sotto il valore di riferimento LARN per la tua fascia", senza malattie né consigli terapeutici |
+| Integratori: programma e spunta (RF-80, RF-81, RF-82) | Basso | Registrazione di prodotti e dosi scritti dall'utente | Nessuna dose proposta, nessun consiglio sul prodotto e nessun effetto dichiarato; un giorno non segnato non è "non preso"; la pagina rimanda all'etichetta o a chi segue l'utente. Non è un promemoria per farmaci |
 | Peak week (RF-141) | Basso per l'MDR, **alto per la sicurezza** | Manipolazione di carboidrati, sodio e acqua | Avviso dei rischi e rimando a un professionista |
 | Funzioni AI (RF-13, RF-100, RF-101) | Basso | Riconoscono alimenti e stimano quantità; i valori vengono dal catalogo | L'utente conferma ogni stima |
 | Foto progressi (RF-73) | Nessuno | Confronto visivo scelto dall'utente | — |

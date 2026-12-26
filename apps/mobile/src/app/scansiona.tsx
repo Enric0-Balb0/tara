@@ -14,7 +14,7 @@ import { freshAccessToken } from '@/data/accountDeletion';
 import { resolveBarcode } from '@/data/barcodeChain';
 import { useDatabase } from '@/data/DatabaseProvider';
 import { setPendingBarcode } from '@/data/pendingBarcode';
-import { lookupProduct, MANUAL_ENTRY_AFTER_MS } from '@/data/productLookup';
+import { lookupProduct, MANUAL_ENTRY_AFTER_MS, type LookupResult } from '@/data/productLookup';
 import { useSession } from '@/data/SessionProvider';
 import { supabase } from '@/data/supabase';
 import { API_URL } from '@/config';
@@ -27,6 +27,15 @@ import { useTheme } from '@/theme/useTheme';
 const INVALID_CODE = 'Inserisci un codice a barre da 8 a 14 cifre.';
 const WAITING = 'Ricerca del prodotto in corso…';
 
+/** Per la scheda dell'integratore: nome e marca, o perché vanno scritti a mano. */
+function supplementParams(result: LookupResult): Record<string, string> {
+  if (result.kind === 'found' && result.product.name) {
+    return { nome: result.product.name, marca: result.product.brand ?? '' };
+  }
+  const answered = result.kind === 'found' || result.kind === 'not_found';
+  return { esito: answered ? 'vuoto' : 'errore' };
+}
+
 /**
  * Scanner del codice a barre (RF-10). Legge un codice (EAN-13, EAN-8, UPC-A, UPC-E) e segue la
  * catena di `resolveBarcode`: scheda dell'alimento personale con il foglio della quantità già
@@ -35,11 +44,16 @@ const WAITING = 'Ricerca del prodotto in corso…';
  * scrivere a mano, senza fotocamera. Con `collega` (dal form del nuovo alimento) non cerca niente:
  * restituisce il codice al form. La destinazione (`addTarget`) passa alla scheda e al form: il
  * giorno in vista in Oggi, il pasto da cui si è partiti, il piano, la ricetta o la Dispensa.
+ * Con `integratore` (RF-80) il prodotto trovato apre la scheda dell'integratore, solo con nome e
+ * marca: i valori per 100 g di una capsula non servono, e la dose la scrive chi usa l'app.
  * Unica schermata che importa expo-camera.
  */
 export default function ScanScreen() {
-  const params = useLocalSearchParams<AddTarget & { collega?: string }>();
+  const params = useLocalSearchParams<
+    AddTarget & { collega?: string; integratore?: string }
+  >();
   const collega = params.collega === '1';
+  const forSupplement = params.integratore === '1';
   const target = addTarget(params);
   const db = useDatabase();
   const router = useRouter();
@@ -107,14 +121,21 @@ export default function ScanScreen() {
     const running = new AbortController();
     search.current = running;
     setSearching(barcode);
+    const lookup = (code: string) =>
+      lookupProduct(code, {
+        apiUrl: API_URL,
+        getToken: () => freshAccessToken(() => supabase.auth.getSession()),
+        signal: running.signal,
+      });
     try {
-      const outcome = await resolveBarcode(db, userId, barcode, (b) =>
-        lookupProduct(b, {
-          apiUrl: API_URL,
-          getToken: () => freshAccessToken(() => supabase.auth.getSession()),
-          signal: running.signal,
-        }),
-      );
+      if (forSupplement) {
+        const result = await lookup(barcode);
+        if (running.signal.aborted) return;
+        search.current = null;
+        router.replace({ pathname: '/integratore', params: supplementParams(result) });
+        return;
+      }
+      const outcome = await resolveBarcode(db, userId, barcode, lookup);
       if (running.signal.aborted) return;
       // Da qui la schermata cambia da sola: "Compila a mano" non vale più.
       search.current = null;
@@ -167,6 +188,10 @@ export default function ScanScreen() {
     if (search.current === null || searching === null) return;
     search.current.abort();
     search.current = null;
+    if (forSupplement) {
+      router.replace('/integratore');
+      return;
+    }
     router.replace({
       pathname: '/nuovo-alimento',
       params: { from: 'scansiona', barcode: searching, ...target },
