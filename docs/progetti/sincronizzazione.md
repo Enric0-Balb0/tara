@@ -1,8 +1,8 @@
 # Sincronizzazione, backup e ruolo del database: design
 
-**Stato:** approvata il 5/12/2026. Enrico ha deciso D1–D4 (sezione 9, con le alternative scartate); le scelte segnate **[scelta]** sono state fatte nella stesura, con il loro motivo. Piano: `docs/superpowers/plans/2026-12-05-sync.md`.
+**Stato:** approvata il 5/12/2026. Enrico ha deciso D1–D4 (sezione 9, con le alternative scartate); le scelte segnate **[scelta]** sono state fatte nella stesura, con il loro motivo. Piano: `docs/storia/piani/2026-12-05-sync.md`.
 
-**Riferimenti:** `docs/handoff.md` passo 4; `docs/requisiti.md` (RNF-03, RNF-04, RNF-08, RNF-09a/b/c, modello dati, riga "Dati sul telefono" dell'architettura); `docs/superpowers/plans/2026-11-28-f1-ripresa.md` Task H; `docs/superpowers/plans/2026-11-28-privacy-by-design.md`, "Rinviati ad altri piani"; `docs/privacy/audit-2026-11-28.md` Task 1, 4, 6, 7, 8, 11 (lacune L3, L5, L6, L14); `docs/processo.md` "Delivery", "Segreti", "Accesso ai dati personali".
+**Riferimenti:** `docs/storia/handoff-f0-f1.md` passo 4; `docs/requisiti.md` (RNF-03, RNF-04, RNF-08, RNF-09a/b/c, modello dati, riga "Dati sul telefono" dell'architettura); `docs/storia/piani/2026-11-28-f1-ripresa.md` Task H; `docs/storia/piani/2026-11-28-privacy-by-design.md`, "Rinviati ad altri piani"; `docs/storia/audit-privacy-2026-11-28.md` Task 1, 4, 6, 7, 8, 11 (lacune L3, L5, L6, L14); `docs/processo.md` "Delivery", "Segreti", "Accesso ai dati personali".
 
 ## 1. Perché
 

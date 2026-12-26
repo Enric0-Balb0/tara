@@ -14,16 +14,16 @@
 
 ### Progetti delle funzioni complesse
 
-- [Sincronizzazione](superpowers/specs/2026-12-05-sync-design.md)
-- [Integratori](superpowers/specs/2026-12-25-integratori-design.md)
+- [Sincronizzazione](progetti/sincronizzazione.md)
+- [Integratori](progetti/integratori.md)
 
 ## Storici
 
 Raccontano com'era il progetto a una certa data. Non descrivono lo stato di oggi e non si aggiornano.
 
-- [strumenti.md](strumenti.md): ricerca su strumenti e librerie del 22/10/2026
-- [privacy/audit-2026-11-28.md](privacy/audit-2026-11-28.md): controllo sulla protezione dei dati da cui è partito il lavoro sulla privacy
-- [superpowers/plans/](superpowers/plans/): piani di lavoro, uno per blocco di funzioni
+- [storia/strumenti.md](storia/strumenti.md): ricerca su strumenti e librerie del 22/10/2026
+- [storia/audit-privacy-2026-11-28.md](storia/audit-privacy-2026-11-28.md): controllo sulla protezione dei dati da cui è partito il lavoro sulla privacy
+- [storia/piani/](storia/piani/): piani di lavoro, uno per blocco di funzioni
 
 ## Nei pacchetti
 

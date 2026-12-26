@@ -260,7 +260,7 @@ Alternativa: una funzione `SECURITY DEFINER` posseduta da `postgres` che cancell
    - conservazione definita.
 3. **Foto progressi:** solo sul telefono per default. È la risposta più conservativa alla questione aperta di `requisiti.md:453`.
 4. **Dati per i LARN (RF-94):** sesso ed età. Basta l'**anno di nascita**, non la data. Va chiesto solo quando la funzione entra (F3), con lo scopo dichiarato.
-5. **Crash reporting e osservabilità** (`docs/strumenti.md:38-39,88`: EAS Observe, Sentry, Logfire):
+5. **Crash reporting e osservabilità** (`docs/storia/strumenti.md:38-39,88`: EAS Observe, Sentry, Logfire):
    - scrubbing dei dati di salute negli eventi (nomi degli alimenti, valori);
    - nessuna email;
    - consenso ePrivacy (§10.2);
@@ -665,7 +665,7 @@ Legenda:
 | L5 | **Bloccante** | A | Nessun export strutturato | Artt. 15, 20; RNF-08 (`requisiti.md:266`) | Nessuna funzione di export in `src/data` | `exportPersonalData` in JSON condiviso dal telefono; poi `GET /v1/me/export` (Task 7) |
 | L6 | **Bloccante** (prima della sync) | A | Isolamento solo applicativo: l'API proprietaria scavalca la RLS | Art. 25, 32 | `tests/test_migrations.py:35-37`; `20261106_..._row_level_security.py:3-8` | Ruolo `tara_api`, `FORCE RLS`, policy per `app.user_id`, test cross-utente (Task 8) |
 | L7 | **Bloccante** (F5 e store) | D | Mancano informativa, registro, DPIA, procedura breach, testo del consenso | Artt. 13, 30, 33-35; Allegato 1 del Garante, punto 7 | `docs/` non ha una sezione privacy | `docs/privacy/*` (Task 15) |
-| L8 | **Bloccante** (per le funzioni AI) | A/D | Piano gratuito di Gemini non utilizzabile per gli utenti SEE; nessun criterio sui fornitori; EXIF e volti | Art. 28, 44 GDPR; termini Gemini API; art. 5.1.c | `requisiti.md:312-313`; `docs/strumenti.md:86` | Elenco dei fornitori ammessi in configurazione (a pagamento, DPA, nessun addestramento, UE); rimozione EXIF sul telefono; nessun identificativo nel payload (Task 12) |
+| L8 | **Bloccante** (per le funzioni AI) | A/D | Piano gratuito di Gemini non utilizzabile per gli utenti SEE; nessun criterio sui fornitori; EXIF e volti | Art. 28, 44 GDPR; termini Gemini API; art. 5.1.c | `requisiti.md:312-313`; `docs/storia/strumenti.md:86` | Elenco dei fornitori ammessi in configurazione (a pagamento, DPA, nessun addestramento, UE); rimozione EXIF sul telefono; nessun identificativo nel payload (Task 12) |
 | L9 | **Bloccante** (store) | D | Data safety, dichiarazione Health apps, avviso "non è un dispositivo medico", URL dell'informativa, link per la cancellazione | Policy di Google Play e Apple | Assenti | Task 16 |
 | L10 | Importante | A | Sessione in chiaro nel localStorage di SQLite e backup Android attivo | Art. 32 | `supabase.ts:8,27-36`; `app.json:13-22` senza `allowBackup` | SecureStore (chiave AES più testo cifrato, o suddivisione) e `allowBackup: false` (Task 2) |
 | L11 | Importante | A | Database SQLite in chiaro | Art. 32, 25 | `app.json:26-31`; `schema.ts:385-399` | SQLCipher con chiave in SecureStore e controllo di `cipher_version` (Task 3) |
@@ -676,7 +676,7 @@ Legenda:
 | L16 | Importante | A/D | Età minima non definita | Art. 8 GDPR; art. 2-quinquies Codice; termini Gemini (18+) | Nessun controllo | Autodichiarazione 18+ nel consenso (Task 4) |
 | L17 | Importante | A/D | Riuso delle foto delle etichette come set di valutazione | Art. 5.1.b, 9 | `requisiti.md:399` | Consenso separato `eval_dataset` o solo dati dello sviluppatore; conservazione definita |
 | L18 | Importante | D | Trasparenza AI Act sulle stime | Art. 50 AI Act (dal 2/8/2026) | RF-100, RF-101 | Etichetta "Stimato con l'AI" dalla provenienza `estimated`; avviso nel comando vocale |
-| L19 | Importante (quando arriverà) | A | Crash reporting e analytics senza consenso né scrubbing | Art. 5.3 ePrivacy; art. 122 Codice; art. 28 | `docs/strumenti.md:38-39,88` | Spento per default, consenso `diagnostics`, `beforeSend` che toglie i dati di salute, fornitore con DPA |
+| L19 | Importante (quando arriverà) | A | Crash reporting e analytics senza consenso né scrubbing | Art. 5.3 ePrivacy; art. 122 Codice; art. 28 | `docs/storia/strumenti.md:38-39,88` | Spento per default, consenso `diagnostics`, `beforeSend` che toglie i dati di salute, fornitore con DPA |
 | L20 | Importante (iOS) | A | Database su iCloud | Apple 5.1.3(ii) | Nessuna esclusione | Escludere la cartella dei database dal backup |
 | L21 | Consigliato | D | Formulazione "carenza" e peak week | MDR, considerando 19 e art. 2.1; policy Play Health | `requisiti.md:242,212` | Testi neutri, avvisi, nota di qualificazione MDR |
 | L22 | Consigliato | A | Limitazione del trattamento non modellata | Art. 18 | — | `app_user.restricted_at`, o procedura manuale documentata |

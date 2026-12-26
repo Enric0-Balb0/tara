@@ -18,7 +18,7 @@ Stato al 19/12/2026: i dati di salute stanno sul telefono, in un database cifrat
 | [data-breach.md](data-breach.md) | Procedura per le violazioni dei dati (artt. 33-34), modelli di notifica e registro | Titolare |
 | [qualificazione-mdr.md](qualificazione-mdr.md) | Perché Tara non è un dispositivo medico e quali parole evitare | Sviluppo, store |
 | [registro-accessi.md](registro-accessi.md) | Accessi amministrativi ai dati personali di produzione | Titolare |
-| [audit-2026-11-28.md](audit-2026-11-28.md) | Audit tecnico di partenza: analisi, lacune e piano | Riferimento |
+| [audit-privacy-2026-11-28.md](../storia/audit-privacy-2026-11-28.md) | Audit tecnico di partenza: analisi, lacune e piano | Riferimento |
 
 Le regole operative sull'accesso ai dati di produzione stanno in `docs/processo.md`, sezione "Accesso ai dati personali". I requisiti collegati sono RNF-09a (consenso), RNF-09b (cancellazione), RNF-09c (export), RNF-15 (cifratura sul telefono) e RNF-16 (log senza dati personali) in `docs/requisiti.md`.
 

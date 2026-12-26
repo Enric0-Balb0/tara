@@ -65,7 +65,7 @@ flowchart LR
   file -- "caricamento" --> pg
 ```
 
-- **Prima il telefono.** L'app legge e scrive su SQLite. Le modifiche entrano in una coda e partono in sottofondo; a parità di riga vince la modifica più recente ([progetto della sincronizzazione](docs/superpowers/specs/2026-12-05-sync-design.md)).
+- **Prima il telefono.** L'app legge e scrive su SQLite. Le modifiche entrano in una coda e partono in sottofondo; a parità di riga vince la modifica più recente ([progetto della sincronizzazione](docs/progetti/sincronizzazione.md)).
 - **Un solo passaggio verso l'esterno.** Il telefono parla con l'API di Tara e con l'accesso di Supabase. Open Food Facts lo interroga il server, senza dati dell'utente.
 - **Isolamento nel database.** L'API usa un ruolo soggetto alla sicurezza per riga (RLS): ogni utente vede solo le proprie righe. Le migrazioni usano un ruolo diverso.
 

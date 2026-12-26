@@ -3,7 +3,7 @@
 > Esecuzione: in una sessione sola, un task alla volta, test prima del codice, revisione indipendente alla fine.
 
 **Obiettivo:** pagina «Integratori» e spunta unica in Oggi.
-**Progetto:** `docs/superpowers/specs/2026-12-25-integratori-design.md`
+**Progetto:** `docs/progetti/integratori.md`
 **Stack:** quello del repository, nessuna dipendenza nuova.
 
 ## Vincoli

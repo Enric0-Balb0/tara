@@ -12,7 +12,7 @@
 
 **Tech Stack:** Expo SDK 58, expo-sqlite (STRICT, `user_version`), vitest + `node:sqlite`, Maestro; FastAPI, SQLAlchemy, Alembic, httpx2, pytest.
 
-**Spec:** `docs/privacy/audit-2026-11-28.md`: lacune L1–L26 e task 1–16 dell'audit. Contesto: `docs/requisiti.md` (RNF-08, RNF-09), `CLAUDE.md`, `docs/processo.md` ("Segreti"). **Non è un parere legale:** i testi dell'informativa vanno fatti rileggere a un professionista prima di aprire l'app ad altri.
+**Spec:** `docs/storia/audit-privacy-2026-11-28.md`: lacune L1–L26 e task 1–16 dell'audit. Contesto: `docs/requisiti.md` (RNF-08, RNF-09), `CLAUDE.md`, `docs/processo.md` ("Segreti"). **Non è un parere legale:** i testi dell'informativa vanno fatti rileggere a un professionista prima di aprire l'app ad altri.
 
 ## Global Constraints
 
