@@ -412,7 +412,7 @@ Prova di ripristino trimestrale sul Postgres del docker-compose, annotata.
 
 **Backup:** con il catalogo, il dump compresso è di qualche decina di MB; 30 copie restano sotto i 10 GB gratuiti delle destinazioni di D3.
 
-**GitHub Actions:** sul repository privato il backup pesa sulla quota mensile, circa 30–60 minuti. Se il repository è pubblico i minuti sono gratuiti, ma i workflow pianificati si sospendono dopo 60 giorni senza commit.
+**GitHub Actions:** minuti illimitati sul repository pubblico. Rischio: i workflow pianificati si sospendono dopo 60 giorni senza commit, come il keepalive.
 
 **`pg_cron`** non serve: la pulizia gira nell'API e nel workflow del backup.
 

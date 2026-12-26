@@ -2,7 +2,7 @@
 
 Accessi amministrativi ai dati personali di produzione: lettura, modifica o esportazione delle tabelle personali e di `auth.users`, e dei log di Supabase Auth. Le regole stanno in `docs/processo.md`, sezione "Accesso ai dati personali".
 
-**Questo file sta nel repository.** Nelle righe non vanno mai email, identificativi degli utenti, valori, risultati delle query né segreti: solo che cosa si è fatto e perché.
+**Questo file è pubblico.** Nelle righe non vanno mai email, identificativi degli utenti, valori, risultati delle query né segreti: solo che cosa si è fatto e perché.
 
 Non vanno registrati: le letture del solo catalogo, dello schema, degli advisor di Supabase, e i dati dello sviluppatore letti dall'app.
 

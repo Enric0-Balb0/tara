@@ -67,7 +67,7 @@ Per ogni fornitore: che ruolo ha rispetto ai dati degli utenti di Tara (responsa
 ### GitHub (Microsoft, Stati Uniti)
 
 - **Che cosa fa:** codice, CI e CD, registro delle immagini (GHCR, immagine privata).
-- **Dati degli utenti:** nessuno, e deve restare così. Per prudenza log e artefatti dei workflow si considerano leggibili da chiunque: lo sono se il repository è pubblico.
+- **Dati degli utenti:** nessuno, e deve restare così. Il repository è pubblico, quindi i log dei workflow sono pubblici. Visibilità degli artefatti dei repository pubblici **da verificare**: per prudenza si considerano scaricabili da chiunque.
 - **Regola:** mai dati degli utenti nel repository, nei log o negli artefatti; mai backup su GitHub.
 - **Note:** il repository contiene dati dello sviluppatore (per esempio gli alimenti della sua dieta in `pipelines/catalog/data/revisioni.csv`). È una scelta su dati propri, mai da estendere ai dati di altri.
 

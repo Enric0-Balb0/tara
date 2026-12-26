@@ -102,7 +102,7 @@ Modello:
 
 Ogni violazione va nel registro, anche quella non notificata (art. 33, paragrafo 5).
 
-Il registro **non sta nel repository**: descriverebbe falle forse non ancora chiuse e gli utenti coinvolti. Lo tiene Enrico in un file privato, fuori dal repository, con una copia di sicurezza. Formato:
+Il registro **non sta nel repository**, che è pubblico: descriverebbe falle forse non ancora chiuse e gli utenti coinvolti. Lo tiene Enrico in un file privato, fuori dal repository, con una copia di sicurezza. Formato:
 
 | Campo | Contenuto |
 | --- | --- |

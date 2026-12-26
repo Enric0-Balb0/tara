@@ -45,14 +45,14 @@ Scope ammessi: `mobile`, `api`, `catalog`, `infra`, `ci`, `deps`, `deps-dev`, `d
 | Mobile: TypeScript `strict` (`tsc --noEmit`) | | ✓ | ✓ |
 | Mobile: ESLint con zero warning | | ✓ | ✓ |
 | Mobile: Vitest con coverage ≥ 80% su `src/domain` | | ✓ | ✓ |
-| Mobile: `expo-doctor` (versioni compatibili con l'SDK) | | | ✓ solo se cambiano le dipendenze dell'app; ogni lunedì su `main` (`expo.yml`), che apre una issue invece di bloccare |
+| Mobile: `expo-doctor` (versioni compatibili con l'SDK) | | | ✓ solo se cambiano le dipendenze dell'app; ogni giorno su `main` (`expo.yml`), che apre una issue invece di bloccare |
 | Backend: build dell'immagine Docker e smoke test di `/health` | | | ✓ |
 
-La CI esegue solo i job dei pacchetti modificati: nelle PR rispetto a `main`, su `main` rispetto all'ultimo commit con la CI verde. Avviata a mano esegue tutto. Sul repository privato i minuti di GitHub Actions sono limitati e ogni job si arrotonda al minuto intero: per questo i controlli brevi stanno in un job solo. Il job **CI passata** riassume l'esito di tutti gli altri ed è l'unico controllo da rendere obbligatorio, insieme a **Titolo Conventional Commits**.
+Nelle PR la CI esegue solo i job dei pacchetti modificati; su `main` esegue sempre tutto. Il job **CI passata** riassume l'esito di tutti gli altri ed è l'unico controllo da rendere obbligatorio, insieme a **Titolo Conventional Commits**.
 
 Le soglie di coverage si alzano, non si abbassano: una PR che scende sotto soglia aggiunge test, non cambia il numero.
 
-`expo-doctor` confronta il lockfile con le ultime patch pubblicate da Expo, quindi può fallire senza che il nostro codice cambi. Per questo come gate gira solo quando una PR tocca le dipendenze dell'app; il controllo settimanale su `main` apre la issue "Dipendenze Expo da aggiornare" con il comando `npx expo install --fix`.
+`expo-doctor` confronta il lockfile con le ultime patch pubblicate da Expo, quindi può fallire senza che il nostro codice cambi. Per questo come gate gira solo quando una PR tocca le dipendenze dell'app; il controllo giornaliero su `main` apre la issue "Dipendenze Expo da aggiornare" con il comando `npx expo install --fix`.
 
 ### CI in locale con VS Code
 
@@ -89,7 +89,7 @@ Una modifica è finita quando:
 
 - **Lockfile sempre committati**: `apps/mobile/package-lock.json`, `services/api/uv.lock`, `pipelines/catalog/uv.lock`. La CI installa con `npm ci` e `uv sync --locked`, che falliscono se il lockfile non corrisponde al manifest.
 - **Aggiungere una dipendenza**: nell'app `npx expo install <pacchetto>` (sceglie la versione compatibile con l'SDK; per gli strumenti di sviluppo `npx expo install <pacchetto> -- --save-dev`); in Python `uv add <pacchetto>` o `uv add --dev <pacchetto>`. Mai `pip install` dentro i progetti.
-- **Aggiornamenti**: Dependabot apre ogni mese una PR raggruppata per ecosistema (npm, uv, Docker, GitHub Actions). Per l'app propone solo patch: le versioni dell'SDK Expo, di React e di React Native si cambiano con `npx expo install --fix` o con l'upgrade di SDK.
+- **Aggiornamenti**: Dependabot apre ogni lunedì una PR raggruppata per ecosistema (npm, uv, Docker, GitHub Actions). Per l'app propone solo patch: le versioni dell'SDK Expo, di React e di React Native si cambiano con `npx expo install --fix` o con l'upgrade di SDK.
 - **Vulnerabilità note accettate** (al 19/12/2026, dopo la #122): `npm audit` segnala solo vulnerabilità *moderate* in dipendenze transitive, `css-what` (tramite `react-native-svg`) e `minimatch` (tramite `@expo/fingerprint`). Le uniche correzioni proposte sono versioni vecchie e incompatibili di `react-native-svg` ed Expo, quindi non applicabili; per questo `npm audit` non è un gate. Da ricontrollare a ogni SDK.
 
 ## Versioni
@@ -109,7 +109,7 @@ L'API gira su Render Free a Francoforte, all'indirizzo https://tara-api-eu.onren
 
 Il deploy si rilancia da *Actions → CD → Re-run jobs* sull'ultimo run. Per distribuire a mano uno SHA precedente: pagina del servizio su Render → *Manual Deploy* → *Deploy an existing image*, con `ghcr.io/enric0-balb0/tara-api:<sha>`.
 
-`keepalive.yml` chiama `/ready` alle 5:41 e alle 17:41 UTC, con nuovi tentativi per il risveglio di Render: senza attività per 7 giorni Supabase Free mette in pausa il progetto. GitHub avvia i workflow pianificati anche con 7 ore di ritardo (dal 9 al 14/11: 11 ping su 11 riusciti, nessuno all'orario scritto). Il margine resta ampio, perché basta un ping a settimana. Se il repository è pubblico, GitHub sospende i workflow pianificati dopo 60 giorni senza commit: allora si riattiva da *Actions → Ping del backend → Enable workflow*. Un ping fallito arriva per email a chi ha modificato per ultimo il workflow.
+`keepalive.yml` chiama `/ready` alle 5:41 e alle 17:41 UTC, con nuovi tentativi per il risveglio di Render: senza attività per 7 giorni Supabase Free mette in pausa il progetto. GitHub avvia i workflow pianificati anche con 7 ore di ritardo (dal 9 al 14/11: 11 ping su 11 riusciti, nessuno all'orario scritto). Il margine resta ampio, perché basta un ping a settimana. Sul repository pubblico GitHub sospende i workflow pianificati dopo 60 giorni senza commit: allora si riattiva da *Actions → Ping del backend → Enable workflow*. Un ping fallito arriva per email a chi ha modificato per ultimo il workflow.
 
 Oltre che in questa pagina, l'indirizzo dell'API compare in quattro file: `cd.yml`, `keepalive.yml`, `apps/mobile/eas.json` (profili `preview` e `production`, imposto https da `src/config.test.ts`) e l'ambiente Postman di Render. Se il servizio viene ricreato, vanno cambiati tutti nello stesso commit.
 
@@ -257,11 +257,11 @@ Maestro richiede JDK 17+: lo script lo passa solo al processo di Maestro (il JDK
 
 Queste impostazioni non stanno nel repository e si fanno una volta dalla pagina *Settings*:
 
-- **Ruleset su `main`**: PR obbligatoria con solo squash merge, controlli obbligatori *CI passata* e *Titolo Conventional Commits* (app GitHub Actions, id 15368), branch aggiornato prima del merge, storia lineare, niente force push né cancellazione, nessuna eccezione nemmeno per gli amministratori. La regola è versionata in `.github/rulesets/main.json`. Per applicarla: *Settings → Rules → Rulesets → New ruleset → Import a ruleset*, scegliere il file e salvare. Per cambiarla si modifica il file con una PR e lo si reimporta. Al 26/12/2026 non è attiva: su un repository privato i ruleset richiedono GitHub Pro.
+- **Ruleset su `main`**: PR obbligatoria con solo squash merge, controlli obbligatori *CI passata* e *Titolo Conventional Commits* (app GitHub Actions, id 15368), branch aggiornato prima del merge, storia lineare, niente force push né cancellazione, nessuna eccezione nemmeno per gli amministratori. La regola è versionata in `.github/rulesets/main.json`. Per applicarla: *Settings → Rules → Rulesets → New ruleset → Import a ruleset*, scegliere il file e salvare. Per cambiarla si modifica il file con una PR e lo si reimporta. Il repository è pubblico, quindi i ruleset non richiedono GitHub Pro. Al 26/12/2026 la regola non è ancora importata.
   - Con "branch aggiornato" una PR rimasta indietro va riallineata prima del merge (`@dependabot rebase` per quelle di Dependabot, *Update branch* per le altre).
 - **Pull request**: solo *squash merge*, titolo della PR come messaggio predefinito, cancellazione automatica dei branch dopo il merge.
 - **Actions**: permessi del `GITHUB_TOKEN` in sola lettura per impostazione predefinita (i workflow chiedono solo ciò che serve).
-- **Sicurezza**: Dependabot alerts e security updates, gratuiti anche sul repository privato. Al 26/12/2026 sono spenti: si accendono da *Settings → Advanced Security*.
+- **Sicurezza**: Dependabot alerts e security updates, scansione dei segreti con blocco dei push e segnalazione privata delle vulnerabilità, gratuiti sul repository pubblico. Al 26/12/2026 sono spenti: si accendono da *Settings → Advanced Security*.
 - **Packages**: l'immagine su GHCR è privata ed eredita l'accesso dal repository.
 
 ## Segreti
@@ -306,7 +306,7 @@ Sono dati personali di produzione: le tabelle con `user_id` o legate a un utente
 
 - **Niente strumenti AI sui dati personali di produzione.** Nessuna interrogazione delle tabelle personali di produzione con assistenti di programmazione, server MCP o chat, nemmeno per un conteggio o un debug veloce. Una query fatta da un assistente manda il risultato al suo fornitore: per i dati di salute di altre persone è una comunicazione a un terzo senza base giuridica né DPA. Lo stesso vale per i log di Supabase Auth e di Render: si leggono nel pannello, non si incollano in chat.
 - **Server MCP di Supabase solo in sola lettura, oppure su un progetto di sviluppo.** Con il progetto di produzione l'MCP serve per schema, advisor e catalogo, in sola lettura; le scritture (migrazioni, `bootstrap.sql`, prove) passano dal CD, dall'SQL editor del pannello o da un progetto Supabase di sviluppo senza dati veri. Il server MCP ufficiale ha le opzioni `--read-only` e `--project-ref`; per il connettore di claude.ai la sola lettura è **da verificare**: finché non è chiaro, vale la regola sopra e l'MCP non tocca le tabelle personali.
-- **Un registro degli accessi.** Ogni accesso amministrativo ai dati personali di produzione (lettura, modifica, export, anche un conteggio) va in `docs/privacy/registro-accessi.md` prima di chiudere la sessione: data, strumento, tabelle, motivo, numero di utenti. Il file sta nel repository: niente email, id, valori o risultati.
+- **Un registro degli accessi.** Ogni accesso amministrativo ai dati personali di produzione (lettura, modifica, export, anche un conteggio) va in `docs/privacy/registro-accessi.md` prima di chiudere la sessione: data, strumento, tabelle, motivo, numero di utenti. Il file è pubblico: niente email, id, valori o risultati.
 - **Accesso minimo.** Quando serve davvero (una richiesta di un utente, la verifica di una cancellazione, un incidente) si usa l'SQL editor del pannello di Supabase o una finestra di PowerShell dedicata, con la query più stretta possibile: conteggi ed esistenza invece del contenuto.
 - **I dati restano dove sono.** Mai dati personali di produzione in issue, PR, commit, log dei workflow, fixture dei test o file locali fuori da una finestra dedicata. I test usano dati sintetici.
 
