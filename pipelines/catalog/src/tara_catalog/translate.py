@@ -7,9 +7,10 @@
     uv run python -m tara_catalog.translate revisione  CSV per Excel con le traduzioni da rivedere
     uv run python -m tara_catalog.translate applica    salva le correzioni in data/revisioni.csv
 
-Le traduzioni si scrivono in data/build/ciqual-2025/traduzioni.jsonl, l'uso del modello in
-data/build/uso-ai.jsonl, i risultati della valutazione in data/build/eval/, il file di
-revisione in data/build/ciqual-2025/revisione.csv.
+Le traduzioni si scrivono in data/traduzioni.jsonl, che è versionato: un modello non le rifà
+identiche, quindi senza quel file il catalogo non si ricostruisce. Il resto sta in data/build/,
+ignorata da git: l'uso del modello in uso-ai.jsonl, i risultati della valutazione in eval/, il
+file di revisione in ciqual-2025/revisione.csv.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from pydantic_ai.models import Model
 
 from tara_catalog import ai
 from tara_catalog.build import BUILD_DIR
+from tara_catalog.ciqual import DATA_DIR
 from tara_catalog.glossary import load_glossary
 from tara_catalog.review import (
     REVIEWED_PATH,
@@ -52,7 +54,7 @@ from tara_catalog.translation import (
 
 DESCRIPTION = "Traduzione dei nomi del catalogo con il modello configurato in TARA_AI_MODEL."
 SNAPSHOT = BUILD_DIR / "ciqual-2025" / "alimenti.jsonl"
-TRANSLATIONS = BUILD_DIR / "ciqual-2025" / "traduzioni.jsonl"
+TRANSLATIONS = DATA_DIR / "traduzioni.jsonl"
 REVIEW = BUILD_DIR / "ciqual-2025" / "revisione.csv"
 REVIEWED = REVIEWED_PATH
 USAGE_LOG = BUILD_DIR / "uso-ai.jsonl"

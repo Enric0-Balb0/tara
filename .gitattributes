@@ -9,3 +9,6 @@
 # Lockfile generati: diff compressi nelle PR
 apps/mobile/package-lock.json linguist-generated=true
 **/uv.lock linguist-generated=true
+
+# Traduzioni scritte dal modello: si leggono nel CSV di revisione, non nel diff
+pipelines/catalog/data/traduzioni.jsonl linguist-generated=true

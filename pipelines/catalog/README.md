@@ -8,19 +8,28 @@ Dalla cartella `pipelines/catalog`:
 
 ```powershell
 uv sync
-Copy-Item .env.example .env   # poi inserisci GOOGLE_API_KEY, oppure scegli un modello locale
+Copy-Item .env.example .env
 
 uv run python -m tara_catalog.fetch ciqual; uv run python -m tara_catalog.build ciqual
 uv run python -m tara_catalog.fetch bls;    uv run python -m tara_catalog.build bls
 uv run python -m tara_catalog.fetch usda;   uv run python -m tara_catalog.build usda
 
-uv run python -m tara_catalog.translate ciqual
 uv run python -m tara_catalog.export ciqual
 ```
 
 Il risultato è `data/build/ciqual-2025/catalogo.jsonl`, da caricare con [`tara_api.catalog_load`](../../services/api/README.md#avvio).
 
-La traduzione è l'unico passo che usa un modello AI: riguarda solo i nomi, mai i valori. Riprende da dove si era fermata. Le traduzioni restano in `data/build/`, che git ignora: chi parte da zero deve rifarle, e i nomi non corretti a mano possono risultare diversi.
+Non serve nessuna chiave: le traduzioni dei nomi sono già in `data/traduzioni.jsonl`.
+
+### Tradurre di nuovo
+
+Serve solo quando cambia la versione di CIQUAL, il modello o il prompt. È l'unico passo che usa un modello AI e riguarda i nomi, mai i valori. Dopo aver scritto `GOOGLE_API_KEY` in `.env`, o scelto un modello locale:
+
+```powershell
+uv run python -m tara_catalog.translate ciqual
+```
+
+Il comando riprende da dove si era fermato e aggiunge righe in fondo al file. Con un modello o un prompt nuovo, prima di salvare in git si tolgono le righe vecchie: lo controlla un test.
 
 ## Come funziona
 
@@ -31,12 +40,13 @@ La traduzione è l'unico passo che usa un modello AI: riguarda solo i nomi, mai 
 
 `tara_catalog.crosscheck` confronta CIQUAL con BLS e con la banca dati svizzera, da scaricare e costruire prima con il nome `svizzera`, e trova i valori da rileggere.
 
-## File da modificare a mano
+## File versionati
 
-Sono in `data/` e versionati. Dopo una modifica si rifanno `export` e caricamento.
+Sono in `data/` e, tranne le traduzioni, si modificano a mano. Dopo una modifica si rifanno `export` e caricamento.
 
 | File | Contenuto |
 | --- | --- |
+| `traduzioni.jsonl` | Traduzioni del modello, scritte da `translate`: non si correggono qui |
 | `revisioni.csv` | Nomi corretti a mano: prevalgono sulla traduzione |
 | `aggiunte.csv` | Alimenti presi da BLS o USDA perché CIQUAL non li ha |
 | `correzioni.csv` | Valori sostituiti perché smentiti da altre tabelle |
