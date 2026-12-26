@@ -491,7 +491,10 @@ Fasi in sequenza: ognuna parte solo quando la precedente supera il suo gate. Nes
    *Gate:* la ricerca di un generico restituisce valori corretti. Il backend va online prima del gate, così la prova si fa su un telefono vero senza il PC; l'autenticazione arriva dopo il gate.
 2. **F1 · MVP «disinstallo FatSecret»** — catalogo, barcode con Open Food Facts, lettura etichetta, inserimento manuale; ricette, pasti salvati, diario con copia, preferiti e recenti; piano alimentare per tipo di giornata; target per tipo di giornata, contatore acqua, peso con media mobile; sincronizzazione con il backend, ripristino su un telefono nuovo e backup giornaliero, prima della build per il telefono e del gate (decisione del 5/12/2026: i diari del gate devono avere una copia dal primo giorno).
    *Gate (vincolante):* due settimane di uso esclusivo, senza FatSecret.
+   **Chiusa il 26/12/2026 per decisione di Enrico** («gate f1 raggiunto»). Il primo APK firmato è del 19/12/2026 e le due settimane di uso esclusivo non sono state verificate.
+   Alla chiusura il backup giornaliero (RNF-08) non è ancora attivo: il database di produzione non ha nessun backup automatico. Manca anche la lettura dell'etichetta con la fotocamera (RF-13, RF-14). Le altre parti non fatte sono indicate nei singoli requisiti.
 3. **F2 · Routine del bodybuilder** — stack integratori con notifiche, cardio e passi, fasi della dieta e TDEE adattivo; misure, foto progressi, biofeedback e check-in settimanale; inserimento testuale rapido e pianificazione dei pasti.
+   **In corso dal 26/12/2026.** Gli integratori senza notifiche (RF-80, RF-81, RF-82) sono già nell'app. Il primo filone è quello delle notifiche, per ora solo studio e bozzetti; l'ordine degli altri è da decidere con Enrico.
    *Gate:* routine completa gestita senza altre app.
 4. **F3 · Micronutrienti e voce** — collegamento ai generici, micronutrienti ereditati, metrica di copertura; dashboard settimanale e avvisi rispetto ai LARN; comando vocale su pasti salvati e ricette; modalità gara.
    *Gate:* stima validata su prodotti con etichetta completa.
@@ -499,7 +502,7 @@ Fasi in sequenza: ognuna parte solo quando la precedente supera il suo gate. Nes
    *Gate:* errore su kcal e proteine misurato e accettato.
 6. **F5 · Amici** — account multipli, tetto di spesa AI per utente, adempimenti GDPR; distribuzione.
 
-La lettura etichette entra già nell'MVP perché è il modo base di inserire un prodotto nuovo, mentre voce, micronutrienti e stima da foto aspettano due settimane di uso reale.
+La lettura etichette era prevista già nell'MVP perché è il modo base di inserire un prodotto nuovo (F1 si è chiusa senza), mentre voce, micronutrienti e stima da foto aspettano due settimane di uso reale.
 
 ## Questioni aperte e rischi
 
@@ -516,7 +519,7 @@ L'hosting del backend va scelto entro la fine della fase F0, perché da lui dipe
   - Supabase concede ogni tabella nuova di `public` alla chiave pubblica tramite la Data API: tutte le tabelle hanno la sicurezza per riga attiva senza policy (lo impone un test) e la Data API è spenta, perché l'app parla solo con FastAPI.
   - Un progetto Supabase Free senza attività per 7 giorni va in pausa e non ha backup automatici: un ping a `/ready` lo tiene attivo; prima di salvare diari reali (F1) servono backup pianificati.
   - Gli alimenti condivisi hanno ID derivati da fonte e codice, uguali in ogni database: un database ricreato da zero non rompe i riferimenti.
-- [ ] Piano GitHub per proteggere `main` sul repository privato (GitHub Pro, anche tramite Student Developer Pack) oppure repository pubblico.
+- [ ] Protezione di `main`. Il repository è pubblico, quindi i ruleset non richiedono GitHub Pro, ma al 26/12/2026 `main` non ha nessuna regola di protezione: resta da importare `.github/rulesets/main.json` (`docs/processo.md`, "Configurazione di GitHub").
 - [x] Account Expo per attivare EAS Build, EAS Update e il server MCP di Expo: progetto `@enricobalbo/tara`, prima development build Android il 22/10/2026.
 - [ ] Acquisto della BDA dell'IEO per gli alimenti tipici italiani.
 - [ ] Tassonomia delle categorie: riuso di quella di Open Food Facts o una versione ridotta.

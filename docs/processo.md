@@ -5,7 +5,7 @@ Tara ha un solo sviluppatore ma segue il processo di un team: ogni modifica pass
 ## Flusso di una modifica
 
 1. **Requisito.** Si parte da un ID di `docs/requisiti.md` (RF-xx, RNF-xx) o da una issue aperta con il modello *Funzione*. Se la modifica cambia un requisito, `docs/requisiti.md` si aggiorna nella stessa PR.
-2. **Branch** da `main` aggiornato: `feat/<id-requisito>-<breve>` per le funzioni (es. `feat/rf-03-schema-catalogo`), `fix/<breve>`, `docs/<breve>`, `ci/<breve>`, `chore/<breve>`.
+2. **Branch** da `main` aggiornato: `feat/<id-requisito>-<breve>` per le funzioni (es. `feat/rf-03-schema-catalogo`), `fix/<breve>` (con l'ID del requisito se c'è), `hotfix/<breve>`, `docs/<breve>`, `ci/<breve>`, `build/<breve>`, `chore/<breve>`. Quale usare dipende dal [tipo di lavoro](#nomi-e-tipi-di-lavoro).
 3. **Commit piccoli** in Conventional Commits; gli hook locali controllano formato, segreti e messaggio prima del commit, type check e test prima del push.
 4. **Pull request** con il modello del repository: requisiti coinvolti, come è stata verificata, compromessi, Definition of Done.
 5. **Merge squash** su `main` solo con CI verde: il titolo della PR diventa il commit su `main`, la storia resta lineare e il branch si cancella.
@@ -314,47 +314,111 @@ Una violazione di queste regole che espone dati di altri è un data breach: si s
 
 ## Lavoro con agenti e chat
 
-Lo sviluppo con Claude Code segue queste regole fisse (decise il 19/12/2026). Servono a far avanzare il lavoro senza blocchi, a contenere il consumo di token e a non lavorare su un contesto stantio.
+Lo sviluppo con Claude Code segue queste regole fisse (del 19/12/2026, riviste il 26/12/2026 alla chiusura della F1). Servono a far avanzare il lavoro senza blocchi, a contenere il consumo di token e a non lavorare su un contesto stantio.
 
-### Ruoli
+### La coordinatrice
 
-- **Una sola chat coordinatrice alla volta**, sul checkout principale. Fa merge (solo con l'ok di Enrico), rebase, attesa della CI, e2e sull'emulatore, aggiornamento dello stato e domande a Enrico. Non scrive codice di funzione.
-- **Agenti in background**, lanciati dalla coordinatrice, uno per task, ciascuno in un worktree in `C:\Users\enric\tara-wt\`:
-  - *implementer*: brief, decisioni già prese, test prima del codice, gate, commit; report in un file;
-  - *reviewer*: sola lettura; review in un file e verdetto breve (Approved o Needs fixes, con Critical, Important e Minor).
-- **Nessuna chat parallela aperta a mano**, salvo un filone davvero separato (per esempio una fase nuova), con worktree e brief propri.
+Una sola alla volta. Lavora nella cartella di coordinamento `C:\Users\enric\tara-wt\coordinamento`, fuori dal repository.
 
-### Quanti agenti e con quale costo
+- **Fa:** ordina i lavori con Enrico, scrive i brief, apre le chat, le segue, controlla i risultati, sposta o divide il lavoro, raccoglie segnalazioni e domande, assegna emulatore e `C:\tb`, aggiorna `STATO.md`.
+- **Non fa:** codice, build, prove sull'emulatore, commit, PR, unioni, deploy, APK, bozzetti, studi, lettura di log o diff lunghi. Ognuna di queste cose va in una chat.
+- **Tiene leggero il contesto:**
+  - legge i resoconti brevi e `STATO.md`, non le trascrizioni; un file lungo solo se serve a decidere;
+  - lo stato vive nei file, non nella conversazione: ogni decisione di Enrico si scrive subito in `STATO.md`;
+  - i controlli che fa da sé sono di poche righe: stato della PR, CI, `/health`.
 
-- **Al massimo due agenti attivi**, mai due sullo stesso worktree o sugli stessi file. Di solito uno implementa e l'altro rivede il task precedente; il secondo parte solo se il primo aspetta.
-- **Review con un agente solo dove c'è rischio:** dati, sync, privacy, migrazioni, sicurezza. Per le correzioni piccole la coordinatrice legge il diff e rifà il gate.
-- **I giri di correzione vanno allo stesso implementer** con `SendMessage`: ha già il contesto e costa meno di un agente nuovo.
-- **Modello:** opus per implementer e reviewer dei task rischiosi; sonnet per i lavori meccanici (Dependabot, correzioni minori, documentazione).
-- **Report nei file, messaggi finali di poche righe.** La coordinatrice non legge le trascrizioni degli agenti.
-- **Senza agenti:** rebase, attesa della CI, push e merge li fa la coordinatrice con la shell.
+### Le altre chat
 
-### Durata delle chat
+- **Una chat, un obiettivo.** Finito l'obiettivo si ferma; un lavoro nuovo prende una chat nuova.
+- **Al massimo due chat o agenti al lavoro insieme**, mai sugli stessi file.
+- Il codice si scrive in un worktree proprio, da `origin/main`.
+- **Revisione indipendente** per dati, sync, privacy, migrazioni e sicurezza, fatta da una chat diversa da quella che ha scritto il codice. I rilievi li corregge chi ha scritto. Per il resto bastano i controlli della chat e la CI.
+- **Modello:** opus per i lavori rischiosi e le loro revisioni; sonnet per quelli meccanici (Dependabot, correzioni minori, documentazione).
+- **Lavoro troppo grande:** se supera una PR, tocca aree separate o il contesto è stato compattato una volta, la chat si ferma a un punto pulito, scrive a che punto è e propone come dividerlo. Le chat nuove le apre la coordinatrice.
+- `STATO.md` lo scrive solo la coordinatrice: le novità vanno nel resoconto.
+- Emulatore e `C:\tb` si chiedono alla coordinatrice prima di usarli.
+- Enrico può scrivere direttamente in ogni chat. Una decisione presa lì va riportata nel resoconto.
+- Una chat ferma per un limite d'uso o un errore si riprende con un messaggio; se non riparte, una chat nuova riparte dall'ultimo commit.
 
-- **Una chat coordinatrice dura un traguardo:** una catena di PR unita, una build, un gate. Poi si chiude.
-- **Si chiude prima** se il contesto è stato compattato più di due volte, se ripete letture già fatte o se cambia fase o filone.
-- **Passaggio di consegne prima di chiudere:**
-  1. `STATO.md` nella cartella di coordinamento (`C:\Users\enric\tara-wt\coordinamento`), sezione "RIPRENDERE QUI": stato, PR aperte, prossimo passo, blocchi;
-  2. il ledger del filone, con la riga "RESUME HERE";
-  3. `docs/handoff.md` solo ai traguardi, con una PR `docs:`.
-- **Prompt di apertura di una chat nuova:** "Riprendi Tara: leggi `C:\Users\enric\tara-wt\coordinamento\STATO.md` (RIPRENDERE QUI) e `docs/processo.md` (Lavoro con agenti e chat), poi continua dal prossimo passo."
-- **Un agente non sopravvive al suo task** (giri di correzione compresi): un task nuovo prende un agente nuovo con un brief nuovo.
+### Resoconto alla coordinatrice
+
+I dettagli vanno in un file `report-<breve>.md` nella cartella di coordinamento. Il messaggio finale ha al massimo 10 righe:
+
+1. esito: finito, fermo o da decidere;
+2. PR, branch o file prodotti;
+3. che cosa è stato provato, con i numeri, e che cosa no;
+4. domande per Enrico, ognuna con una proposta;
+5. che cosa viene dopo.
+
+### Ok di Enrico
+
+Unioni, deploy, APK, cancellazioni e scelte di prodotto richiedono il suo ok esplicito. Può darlo nella chat coordinatrice o in quella del lavoro. Se lo dà alla coordinatrice, lei lo inoltra citando le sue parole e che cosa riguardano (PR e commit). L'esecuzione tocca a una chat `Rilascio`.
+
+### Nomi e tipi di lavoro
+
+Ogni sessione si chiama `Tara <fase> · <Tipo> · <Obiettivo>`:
+
+- **fase:** quella in corso quando il lavoro si apre (F2, F3, F4, F5), anche se il requisito è di un'altra;
+- **tipo:** uno solo della tabella;
+- **obiettivo:** che cosa si ottiene, in 2–5 parole semplici, senza sigle. Gli ID dei requisiti vanno nel brief e nella PR; nei rilasci si aggiunge la data.
+
+La coordinatrice non ha obiettivo: `Tara F2 · Coordinatrice`. Quando passa le consegne diventa `Tara F2 · Coordinatrice (chiusa)`.
+
+| Tipo | Quando | Esempio | Branch | Finisce quando |
+| --- | --- | --- | --- | --- |
+| Coordinatrice | una alla volta | `Tara F2 · Coordinatrice` | nessuno | consegne passate |
+| Studio | ricerca, proposta o bozzetti, niente codice | `Tara F2 · Studio · Foto dell'etichetta` | nessuno | Enrico ha scelto |
+| Funzione | funzione nuova o modificata | `Tara F2 · Funzione · Promemoria integratori` | `feat/<ID>-<breve>` | PR unita e provata |
+| Correzione | errore non urgente, di solito a gruppi | `Tara F2 · Correzione · Segnalazioni 37–42` | `fix/<ID>-<breve>` | PR unita |
+| Revisione | controllo indipendente di una PR a rischio, sola lettura | `Tara F2 · Revisione · Notifiche` | nessuno | esito scritto |
+| Hotfix | errore grave sull'app o sul server in uso | `Tara F2 · Hotfix · Diario non si salva` | `hotfix/<breve>` | correzione in uso e verificata |
+| Infrastruttura | server, database, backup, CI, dipendenze | `Tara F2 · Infrastruttura · Backup notturno` | `ci/`, `build/` o `chore/<breve>` | in funzione e provata |
+| Rilascio | unione delle PR approvate, deploy, APK da installare | `Tara F2 · Rilascio · APK 2027-01-10` | nessuno | Enrico l'ha installato e provato |
+| Documenti | requisiti, processo, privacy | `Tara F2 · Documenti · Chiusura F1` | `docs/<breve>` | PR unita |
+| Pubblicazione | Play Store, scheda, adempimenti, primi amici | `Tara F5 · Pubblicazione · Prova chiusa Play Store` | secondo il lavoro | versione disponibile |
+
+I titoli di commit e PR seguono sempre [Conventional Commits](#conventional-commits). `hotfix` non è un tipo ammesso: la PR di un hotfix si intitola `fix(...)`.
+
+Nella barra laterale la coordinatrice in carica sta al primo livello, nella sezione «Tara», e le chat che apre le stanno sotto. Una chat non ne apre altre: lo chiede alla coordinatrice. Il worktree è `C:\Users\enric\tara-wt\<breve>`, con la stessa parola del branch. Finito il lavoro, la chat si archivia con l'ok di Enrico.
+
+### Percorsi
+
+**Funzione:** Studio (se ci sono scelte di prodotto) → ok di Enrico → Funzione → PR e CI → Revisione, se a rischio → ok di Enrico → Rilascio.
+
+**Correzione:** la coordinatrice registra la segnalazione in `segnalazioni-telefono.md` (cartella di coordinamento); le correzioni si fanno a gruppi ed entrano nel prossimo APK.
+
+**Hotfix:** solo per dati persi o sbagliati, app che si chiude o non si apre, accesso impossibile, server fermo, problema di privacy o sicurezza.
+
+1. Ha la precedenza: usa subito emulatore e `C:\tb`, gli altri lavori aspettano.
+2. Parte da `origin/main` e contiene solo quella correzione, con un test che riproduce l'errore.
+3. Unione e APK sempre con l'ok di Enrico. Il server si corregge in avanti, entro i limiti delle [regole per le migrazioni](#delivery).
+4. Alla fine la coordinatrice scrive in `STATO.md` che cosa è successo, perché e come si evita.
+
+**Rilascio:**
+
+- **Server:** ogni unione su `main` lo pubblica da sola quando la CI è verde. La chat di Rilascio unisce (squash, con `--match-head-commit`), aspetta CI e CD, controlla `/health` e fa i passi a mano, per esempio il caricamento del catalogo.
+- **APK:** uno per giro. La chat di Rilascio prepara `tara-prova-<data>.apk`; dopo la firma di Enrico diventa `tara-firmata-<data>.apk`. Un secondo APK nello stesso giorno prende `b`, poi `c`.
+- Se server e app cambiano insieme, prima il server.
+
+**Pubblicazione:** in F5, quando il gate di F4 è superato. Account, pagamenti, invio allo store e termini li fa Enrico.
+
+### Passaggio di consegne
+
+- La coordinatrice passa le consegne **solo** se il contesto è stato compattato più di due volte, se le risposte diventano lente o incoerenti, o se lo chiede Enrico.
+- Prima aggiorna `STATO.md`, sezione "RIPRENDERE QUI": stato, PR aperte, prossimo passo, blocchi.
+- La nuova chat la avvia la vecchia, poi la nuova si stacca e va al primo livello. Prompt di apertura: "Sei la coordinatrice di Tara: leggi `C:\Users\enric\tara-wt\coordinamento\STATO.md` (RIPRENDERE QUI) e `docs/processo.md` (Lavoro con agenti e chat), poi continua dal prossimo passo."
+- `docs/handoff.md` si aggiorna solo ai traguardi, con una chat `Documenti` e una PR `docs:`.
 
 ### Niente punti bloccanti
 
-- **Due code in `STATO.md`:** "Lavorabile ora" e "Bloccato su Enrico". Quando il lavoro in corso si blocca, la coordinatrice passa al primo lavorabile.
-- **Domande a Enrico raggruppate** in un solo messaggio, ognuna con un default proposto. Per le scelte reversibili, senza risposta vale il default.
-- **Sorveglianza:** se un agente non cambia file per più di 30 minuti, la coordinatrice guarda il worktree. Fermo per limite d'uso o errore: si riprende con `SendMessage`; se non riparte, un agente nuovo riparte dall'ultimo commit.
+- **Due code in `STATO.md`:** "Lavorabile ora" e "Bloccato su Enrico". Quando il lavoro in corso si blocca, si passa al primo lavorabile.
+- **Domande a Enrico raggruppate** in un solo messaggio, ognuna con un default proposto. Senza risposta il default vale solo per le scelte reversibili che non richiedono il suo ok (vedi "Ok di Enrico").
 
 ### Risorse condivise
 
 - **Emulatore e Metro:** una sola istanza, usata da chi ha il lock scritto in `STATO.md`. Si accendono per un giro di e2e e si spengono subito dopo; l'emulatore parte con `-memory 2048`, perché con poca RAM Claude Code chiude i processi in background.
 - **Copia corta per la build:** `C:\tb`, da non cancellare (vedi "Build nativa in locale" in "Test dell'interfaccia").
-- **Worktree:** uno per filone; quelli dei filoni chiusi si rimuovono a fine traguardo.
+- **Worktree:** uno per lavoro; quelli finiti si rimuovono con l'ok di Enrico.
 
 ## Preparare una nuova macchina
 
