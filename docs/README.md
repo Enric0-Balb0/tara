@@ -10,7 +10,7 @@
 | [testi.md](testi.md) | Come scrive l'app: tono, forme, glossario |
 | [valutazioni.md](valutazioni.md) | Prove che giustificano modello e prompt per le traduzioni |
 | [privacy/](privacy/README.md) | Informativa, consenso, registro, valutazione d'impatto, violazioni |
-| [handoff.md](handoff.md) | Stato del lavoro e decisioni; la parte finale è storica |
+| [handoff.md](handoff.md) | Stato del lavoro: che cosa c'è, che cosa resta aperto |
 
 ### Progetti delle funzioni complesse
 
@@ -21,6 +21,7 @@
 
 Raccontano com'era il progetto a una certa data. Non descrivono lo stato di oggi e non si aggiornano.
 
+- [storia/handoff-f0-f1.md](storia/handoff-f0-f1.md): decisioni di partenza e cronaca di F0 e F1. I piani e l'audit che citano un «passo» di `docs/handoff.md` si riferiscono a questo
 - [storia/strumenti.md](storia/strumenti.md): ricerca su strumenti e librerie del 22/10/2026
 - [storia/audit-privacy-2026-11-28.md](storia/audit-privacy-2026-11-28.md): controllo sulla protezione dei dati da cui è partito il lavoro sulla privacy
 - [storia/piani/](storia/piani/): piani di lavoro, uno per blocco di funzioni

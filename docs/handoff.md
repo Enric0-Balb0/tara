@@ -22,7 +22,7 @@ Da dove ripartire: che cosa c'è, che cosa resta aperto e che cosa è bloccato. 
 
 - **Backup: non esiste nessun backup automatico** del database di produzione, che contiene dati veri. RNF-08 lo voleva in F1. È il rischio più alto. Prima i passi di Enrico su Backblaze B2 (account, bucket, chiave) e la chiave `age`, poi il workflow del backup.
 - **Prova sul telefono vero:** fogli, menu e trascinamento, scanner e «solo in Dispensa», integratori.
-- **`main` non è protetto:** il repository è pubblico e il ruleset `.github/rulesets/main.json` non è importato.
+- **`main` non è protetto:** il ruleset `.github/rulesets/main.json` non è importato. Enrico ha scelto il repository privato (26/12), e lì il ruleset richiede GitHub Pro.
 - **Dependabot:** #132, #133 e #134 hanno la CI verde. La #135 è rossa: il nuovo mypy chiede tre annotazioni di tipo in `services/api/tests/test_sync_push.py`.
 - **Debiti piccoli:**
   - cancellare un alimento o una ricetta può chiudere le schermate sbagliate, e due scritture del Piano falliscono in silenzio;
@@ -64,4 +64,4 @@ Gli altri filoni, di cui scegliere l'ordine con Enrico:
 
 ### Come lavora Claude su questo progetto
 
-Regole in `docs/processo.md`, sezione "Lavoro con agenti e chat": una chat coordinatrice che non sviluppa e non rilascia, e una chat per ogni lavoro. Stato vivo e code di lavoro in `C:\Users\enric\tara-wt\coordinamento\STATO.md`, sezione "RIPRENDERE QUI". Restano le regole di sempre: Enrico unico autore di commit e PR; niente stringhe di connessione o chiavi in chat, nel repository o negli screenshot; le azioni nei pannelli di Render, Supabase e GitHub che creano, cancellano o pagano le fa Enrico; build solo in locale, niente EAS senza chiedere; non cancellare `C:\tb`.
+Regole in `docs/processo.md`, sezione "Lavoro con agenti e chat": una chat coordinatrice che non sviluppa e non rilascia, e una chat per ogni lavoro. Stato vivo e code di lavoro in `%USERPROFILE%\tara-wt\coordinamento\STATO.md`, sezione "RIPRENDERE QUI". Restano le regole di sempre: Enrico unico autore di commit e PR; niente stringhe di connessione o chiavi in chat, nel repository o negli screenshot; le azioni nei pannelli di Render, Supabase e GitHub che creano, cancellano o pagano le fa Enrico; build solo in locale, niente EAS senza chiedere; non cancellare `C:\tb`.

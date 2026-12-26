@@ -83,14 +83,6 @@ Enrico è un AI engineer e un appassionato di bodybuilding. Usa la versione grat
 | Notifiche | Locali, programmate dall'app | Funzionano offline, nessun server di push. |
 | MVP | Fase F1, senza AI oltre alla lettura etichette; gate: due settimane senza FatSecret | Se il logging base non è più veloce di FatSecret, l'AI non lo salva. |
 
-## Casi d'uso reali da tenere presenti
-
-- Carb cycling: tipi di giornata con target diversi (OFF, ON per sessione Upper/Lower, giorno High), con proteine costanti.
-- Sale arricchito di potassio pesato in bustine: va registrato come alimento con i suoi micronutrienti, altrimenti sodio e potassio risultano sbagliati.
-- Meal prep nei giorni di riposo, con 5–6 pasti pronti portati al lavoro: ricette in teglia con peso da cotto, pasti salvati, copia della giornata.
-- Integratori assunti a orari diversi e solo in certi giorni (es. solo nei giorni di allenamento, o esclusi in un tipo di sessione): servono regole sui tipi di giornata.
-- Fasi della dieta (cut, reverse, bulk) con tasso settimanale e aggiustamento del target dal trend del peso.
-
 ## Stato del repository
 
 Scheletro più processo di sviluppo completo; ancora nessuna funzione di prodotto.
@@ -156,13 +148,13 @@ Ordine approvato da Enrico il 31/10/2026 per chiudere la F0: prima il backend on
      - ETag che regge i proxy (`W/`, liste, `*`);
      - nell'app, attesa del risveglio di Render al primo download (90 s, poi nuovi tentativi per circa un minuto);
      - documenti e `infra/supabase/bootstrap.sql`.
-   - **Supabase, fatto e verificato il 07/11/2026.** Progetto `tara`, ref `fbwlepzrrvtngvbyktiv`, `eu-central-1`, piano Free.
+   - **Supabase, fatto e verificato il 07/11/2026.** Progetto `tara`, `eu-central-1`, piano Free.
      - Estensioni `unaccent` e `pg_trgm` nello schema `extensions`.
      - Schema alla revisione `3cf402a41280`.
      - Catalogo caricato: 3.484 alimenti, 13.438 nomi, 68.817 valori, tutti con ID stabile.
      - Data API spenta: nei log di PostgREST compare `db-schemas=pg_pgrst_no_exposed_schemas` e le richieste ricevono 503 `PGRST002`, che è l'effetto atteso.
      - Advisor di sicurezza: solo l'avviso informativo `rls_enabled_no_policy`, voluto.
-     - Connessione: *session pooler* `aws-1-eu-central-1.pooler.supabase.com:5432`, utente `tara.fbwlepzrrvtngvbyktiv`, database `postgres`, con `?sslmode=require`. L'host `aws-0-…` non conosce il progetto.
+     - Connessione: *session pooler* `aws-1-eu-central-1.pooler.supabase.com:5432`, utente `tara.<ref>`, database `postgres`, con `?sslmode=require`. L'host `aws-0-…` non conosce il progetto.
      - **Ruolo `tara`, dall'08/11.** Due reset della password di `postgres` dal pannello e un riavvio del progetto non hanno cambiato l'impronta in `pg_authid`, e l'editor SQL del pannello ha cominciato a dare 28P01. La causa: su Postgres 17 `postgres` è membro di `supabase_privileged_role`, e `ALTER ROLE postgres` dà «Only superusers can alter privileged roles». Da allora:
        - `tara` possiede le 7 tabelle e `tara_search_text` e ha USAGE su `extensions` (senza, la ricerca dava 500);
        - `postgres` ha i permessi su tabelle presenti e future;
@@ -172,7 +164,7 @@ Ordine approvato da Enrico il 31/10/2026 per chiudere la F0: prima il backend on
      - Il progetto riporta `release_channel: withdrawn` e una data di creazione anteriore alla creazione vera. Causa non trovata; finora nessun effetto.
    - **Render.**
      - Account creato, con la credenziale del registry `ghcr-tara`: token GitHub *classic* con solo `read:packages`, scadenza un anno. Render scarica l'immagine privata.
-     - **Servizio buono: `tara-api-eu`**, `srv-dbnsfkou01pc73dkc95g`, `https://tara-api-eu.onrender.com`, Frankfurt (EU Central), piano Free, progetto `tara-api` / Production. Creato da Claude l'08/11 con l'autorizzazione di Enrico, con `PORT=8000` e health check `/health`. Il primo deploy è andato online in 20 s; `/health` risponde in circa 90 ms contro i 250 ms del servizio in Oregon.
+     - **Servizio buono: `tara-api-eu`**, `https://tara-api-eu.onrender.com`, Frankfurt (EU Central), piano Free, progetto `tara-api` / Production. Creato da Claude l'08/11 con l'autorizzazione di Enrico, con `PORT=8000` e health check `/health`. Il primo deploy è andato online in 20 s; `/health` risponde in circa 90 ms contro i 250 ms del servizio in Oregon.
      - Il nome `tara-api` è ancora preso dal servizio in Oregon. Il modulo propone come nome il riferimento dell'immagine (`tara-api:latest`): da lì veniva l'URL `tara-api-latest`. Il *Pre-Deploy Command* è bloccato sul piano Free.
      - Il servizio `tara-api` in Oregon (`tara-api-latest.onrender.com`) è stato cancellato da Enrico l'08/11. Anche l'access token Supabase usato per creare `tara` è revocato.
      - Segreti GitHub: `RENDER_DEPLOY_HOOK_URL` con l'hook di `tara-api-eu` dall'08/11 alle 11:25 UTC; `TARA_DATABASE_URL` con il ruolo `tara` dalle 15:18 UTC, lo stesso valore impostato su Render.
@@ -190,18 +182,13 @@ Ordine approvato da Enrico il 31/10/2026 per chiudere la F0: prima il backend on
      - prova a freddo, l'08/11 alle 20:22 UTC dopo 22 minuti senza richieste: la prima `GET /v1/catalog` risponde 200 in 33,7 s, risveglio compreso, entro i 90 s che l'app concede al primo download; a caldo 9,7 s;
      - intestazione di `cd.yml` e `docs/processo.md` aggiornate.
    - Misure con 0,1 CPU e database locale, prima del deploy: snapshot in circa 10 s, 304 in meno di 0,05 s, picco di memoria intorno ai 220 MiB (390 MiB con quattro download insieme). Su Render l'08/11 lo snapshot (5,6 MB, circa 430 kB compressi) richiede 9,7 s a caldo e 33,7 s a freddo; la memoria si legge nelle metriche del servizio.
-9. ~~**Gate F0**~~: superato il 18/11/2026. la ricerca di un generico restituisce valori corretti. Percorso della demo: "cerco albume, vedo i valori giusti, inserisco i grammi, funziona offline", da provare dall'inizio su un telefono con una build preview che parla con il backend online, dopo almeno 20 minuti di inattività del server, e poi senza rete. Prima, Enrico rivede i nomi degli alimenti della sua dieta.
-   - **Nomi della dieta di Enrico: fatto il 16/11 (PR #41, `2f1c36c`).** Alimenti presi da due screenshot del suo diario.
-     - `pipelines/catalog/data/revisioni.csv` ha 88 alimenti rivisti (45 nuovi): alias per plurali e nomi comuni; un nome cambiato (15005 "Gherigli di noce, essiccati" → "Noci sgusciate"); tolti gli alias sbagliati del modello che facevano vincere l'alimento più grasso o sbagliato (petto e coscia di pollo con pelle, pane di tipo 2 per "pane integrale", latte a ridotto contenuto di lattosio, farina di riso, carne di pollo e di gallina con o senza pelle).
-     - Ricerca offline dell'app (`apps/mobile/src/data/catalogStore.ts`): un alimento con nome o alias uguale alla ricerca viene subito dopo il criterio del crudo. Prima, sul telefono, 10 ricerche della dieta su 32 davano l'alimento sbagliato (vinceva il nome canonico più corto); dopo, 32 su 32.
-     - Verifica: tre agenti di revisione; Newman 22/22 in locale e in produzione; i flussi Maestro reggono; nessun alimento uguale a un altro. Catalogo di produzione ricaricato da Enrico il 16/11 (3.484 aggiornati): 23 ricerche della dieta su 23 corrette sull'API online.
+9. ~~**Gate F0**~~: superato il 18/11/2026. la ricerca di un generico restituisce valori corretti. Percorso della demo: "cerco albume, vedo i valori giusti, inserisco i grammi, funziona offline", da provare dall'inizio su un telefono con una build preview che parla con il backend online, dopo almeno 20 minuti di inattività del server, e poi senza rete. Prima, Enrico rivede i nomi degli alimenti che usa di più.
+   - **Nomi degli alimenti più usati: fatto il 16/11 (PR #41, `2f1c36c`).**
+     - `pipelines/catalog/data/revisioni.csv` ha 88 alimenti rivisti (45 nuovi): alias per plurali e nomi comuni, un nome cambiato, tolti gli alias sbagliati del modello che facevano vincere l'alimento sbagliato.
+     - Ricerca offline dell'app (`apps/mobile/src/data/catalogStore.ts`): un alimento con nome o alias uguale alla ricerca viene subito dopo il criterio del crudo. Su 32 ricerche di prova, prima 10 davano l'alimento sbagliato; dopo, nessuna.
+     - Verifica: tre agenti di revisione; Newman 22/22 in locale e in produzione; i flussi Maestro reggono; nessun alimento uguale a un altro. Catalogo di produzione ricaricato da Enrico il 16/11.
      - Un test della pipeline (`tests/test_translate_cli.py`) leggeva il `revisioni.csv` versionato: ora è isolato.
-     - Non coperti da CIQUAL:
-       - whey protein, maltodestrine, crema di riso, EAA: prodotti confezionati, da etichetta o barcode in F1;
-       - skyr e fiocchi di latte;
-       - lo "yogurt alla greca" di CIQUAL è quello francese cremoso (3 g di proteine);
-       - 143 alimenti senza energia;
-       - "latte" mostra ancora per primo il latte di capra crudo, perché il crudo viene prima del nome esatto.
+     - Non coperti da CIQUAL: i prodotti confezionati (da etichetta o barcode in F1) e 143 alimenti senza energia. "Latte" mostra ancora per primo un latte crudo, perché il crudo viene prima del nome esatto.
     - **Prova sul telefono: superata il 18/11/2026.** APK preview contro Render, dopo più di 20 minuti di inattività del server e poi in modalità aereo: ricerca, valori, grammi e uso offline senza problemi.
       - Prima, PR #45: `/ready` scrive nel log perché il database non risponde, senza la password.
       - Prima, PR #46: `npm run e2e` esegue i flussi `api` sulla build preview contro Render.
