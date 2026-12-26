@@ -68,6 +68,8 @@ describe('initDatabase', () => {
       'recipe_item',
       'saved_meal',
       'saved_meal_item',
+      'supplement',
+      'supplement_intake',
       'sync_outbox',
       'sync_row_origin',
       'sync_state',
@@ -77,7 +79,7 @@ describe('initDatabase', () => {
     ]);
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(21);
+    expect(SCHEMA_VERSION).toBe(22);
   });
 
   it('chi trova il database occupato aspetta invece di fallire subito', async () => {
@@ -438,13 +440,15 @@ describe('migrazione alla versione 17', () => {
 
 describe('migrazione alla versione 19', () => {
   const PIECE_TABLES = ['plan_item', 'diary_entry', 'recipe_item', 'saved_meal_item'];
+  // Gli integratori nascono con la versione 22.
+  const TABLES_18 = contract.order.filter((table) => !table.startsWith('supplement'));
 
   /** Un database pieno della versione 18: una riga per tabella del contratto, coda svuotata. */
   async function fullVersion18(): Promise<SqlDatabase> {
     const old = openTestDatabase();
     for (const migration of MIGRATIONS.slice(0, 18)) await old.execAsync(migration);
     await old.execAsync('PRAGMA user_version = 18; PRAGMA foreign_keys = OFF;');
-    for (const table of contract.order) {
+    for (const table of TABLES_18) {
       const { columns, example } = contract.tables[table]!;
       const names = Object.keys(columns).filter((c) => c !== 'pieces' && c !== 'piece_name');
       const values = names.map((name): SqlValue => {
@@ -469,7 +473,7 @@ describe('migrazione alla versione 19', () => {
     const old = await fullVersion18();
     const rows = async () => {
       const found: Record<string, unknown[]> = {};
-      for (const table of contract.order) {
+      for (const table of TABLES_18) {
         found[table] = await old.getAllAsync(`SELECT * FROM ${table}`);
       }
       return found;
@@ -482,7 +486,7 @@ describe('migrazione alla versione 19', () => {
     const version = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
     const after = await rows();
-    for (const table of contract.order) {
+    for (const table of TABLES_18) {
       const added = PIECE_TABLES.includes(table) ? { pieces: null, piece_name: null }
         : // Aggiunta dalla migrazione 21.
           table === 'food'
@@ -532,6 +536,95 @@ describe('migrazione alla versione 19', () => {
   });
 });
 
+describe('migrazione alla versione 22', () => {
+  async function version21(): Promise<SqlDatabase> {
+    const old = openTestDatabase();
+    for (const migration of MIGRATIONS.slice(0, 21)) await old.execAsync(migration);
+    await old.execAsync('PRAGMA user_version = 21');
+    return old;
+  }
+
+  it('chiede un pull completo a chi ha già fatto il primo, senza toccare cursore e dati', async () => {
+    const old = await version21();
+    await old.execAsync(`
+      INSERT INTO water_entry (id, user_id, date, ml, created_at, updated_at)
+        VALUES ('w1', 'u1', '2026-12-25', 500, '2026-12-25T08:00:00.000Z', '2026-12-25T08:00:00.000Z');
+      DELETE FROM sync_outbox;
+      INSERT INTO sync_state (key, value) VALUES
+        ('initial_pull_done:u1', '1'), ('cursor:u1', '42'), ('cursor:u2', '7');
+    `);
+
+    await initDatabase(old);
+
+    expect(
+      await old.getAllAsync("SELECT key, value FROM sync_state WHERE key LIKE '%:u%' ORDER BY key"),
+    ).toEqual([
+      { key: 'cursor:u1', value: '42' },
+      { key: 'cursor:u2', value: '7' },
+      { key: 'initial_pull_done:u1', value: '1' },
+      { key: 'resync:u1', value: 'supplements' },
+    ]);
+    expect(await old.getAllAsync('SELECT id, ml FROM water_entry')).toEqual([
+      { id: 'w1', ml: 500 },
+    ]);
+    expect(await old.getAllAsync('SELECT * FROM sync_outbox')).toEqual([]);
+  });
+
+  it('tiene una richiesta di pull completo che c’era già', async () => {
+    const old = await version21();
+    await old.execAsync(`INSERT INTO sync_state (key, value) VALUES
+      ('initial_pull_done:u1', '1'), ('resync:u1', 'scarto')`);
+    await initDatabase(old);
+    expect(await old.getAllAsync("SELECT value FROM sync_state WHERE key = 'resync:u1'")).toEqual([
+      { value: 'scarto' },
+    ]);
+  });
+
+  const intake = (id: string, extra: Record<string, SqlValue> = {}) => {
+    const row: Record<string, SqlValue> = {
+      ...(contract.tables.supplement_intake!.example as Record<string, SqlValue>),
+      id,
+      ...extra,
+    };
+    return db.runAsync(
+      `INSERT INTO supplement_intake (${Object.keys(row).join(', ')})
+       VALUES (${Object.keys(row)
+         .map(() => '?')
+         .join(', ')})`,
+      ...Object.values(row),
+    );
+  };
+
+  it('una dose si segna una volta al giorno, e ogni scrittura va in coda', async () => {
+    await intake('i1');
+    await expect(intake('i2')).rejects.toThrow('UNIQUE');
+    await db.runAsync("UPDATE supplement_intake SET deleted_at = 'x' WHERE id = 'i1'");
+    await intake('i2');
+    expect(
+      await db.getAllAsync('SELECT table_name, row_key FROM sync_outbox ORDER BY row_key'),
+    ).toEqual([
+      { table_name: 'supplement_intake', row_key: '["i1"]' },
+      { table_name: 'supplement_intake', row_key: '["i2"]' },
+    ]);
+  });
+
+  it('rifiuta stati, dosi e programmi non validi', async () => {
+    await expect(intake('i1', { status: 'forse' })).rejects.toThrow(
+      'supplement_intake_status_valid',
+    );
+    await expect(intake('i1', { dose: 0 })).rejects.toThrow('supplement_intake_dose_positive');
+    const supplement = (name: string, schedule: string) =>
+      db.runAsync(
+        `INSERT INTO supplement (id, user_id, name, schedule, created_at, updated_at)
+         VALUES ('s1', 'u1', ?, ?, 'x', 'x')`,
+        name,
+        schedule,
+      );
+    await expect(supplement(' ', '{}')).rejects.toThrow('supplement_name_not_blank');
+    await expect(supplement('Zinco', '{')).rejects.toThrow('supplement_schedule_json');
+  });
+});
+
 describe('PERSONAL_TABLES', () => {
   it("comprende i consensi, che sono dati dell'utente", () => {
     expect(PERSONAL_TABLES).toContain('consent_record');
@@ -576,7 +669,8 @@ describe('migrazione alla versione 20', () => {
 
   const triggers = (database: SqlDatabase) =>
     database.getAllAsync<{ name: string; sql: string }>(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name",
+      `SELECT name, sql FROM sqlite_master
+       WHERE type = 'trigger' AND name NOT LIKE 'supplement%' ORDER BY name`,
     );
 
   it('conserva alimenti, valori e trigger, senza riaccodare niente', async () => {

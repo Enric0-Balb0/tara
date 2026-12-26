@@ -51,6 +51,8 @@ TOMBSTONE_TABLES = [
     "saved_meal_item",
     "water_entry",
     "weight_entry",
+    "supplement",
+    "supplement_intake",
     "consent_record",
 ]
 """Le tabelle del contratto con `deleted_at`: tutte tranne `recipe` e `user_setting`."""

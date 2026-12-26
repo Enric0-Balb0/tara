@@ -82,6 +82,8 @@ const TABLES: Readonly<Record<string, string>> = {
   saved_meal_item: 'Alimento di un pasto salvato',
   water_entry: 'Acqua',
   weight_entry: 'Pesata',
+  supplement: 'Integratore',
+  supplement_intake: 'Assunzione di un integratore',
   user_setting: 'Impostazione',
   consent_record: 'Consenso',
 };

@@ -687,6 +687,66 @@ class WeightEntry(SyncColumns, Base):
     deleted_at: Mapped[datetime | None] = instant()
 
 
+class Supplement(SyncColumns, Base):
+    """Integratore in uso (RF-80, RF-81). `schedule` porta tutta la sua storia: versioni con
+    dal/al, dose, unità, momenti e giorni. In una riga sola, così vince l'ultima scrittura per
+    intero e due telefoni senza rete non creano due programmi dello stesso integratore."""
+
+    __tablename__ = "supplement"
+    __table_args__ = (
+        phone_check("length(btrim(name)) > 0", "supplement_name_not_blank"),
+        phone_check("jsonb_typeof(schedule) = 'object'", "supplement_schedule_object"),
+        phone_check("jsonb_typeof(label_values) = 'object'", "supplement_label_values_object"),
+        sync_index("supplement"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    brand: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    schedule: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    label_values: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    """Valori copiati dall'etichetta, per `per` unità di dose; NULL se non inseriti."""
+    created_at: Mapped[datetime] = instant()
+    updated_at: Mapped[datetime] = instant()
+    deleted_at: Mapped[datetime | None] = instant()
+
+
+class SupplementIntake(SyncColumns, Base):
+    """Dose segnata in un giorno, presa o non presa (RF-82); senza riga non è segnata. Nome,
+    posto e dose sono una copia del momento (principio 7), quindi niente chiave esterna."""
+
+    __tablename__ = "supplement_intake"
+    __table_args__ = (
+        phone_check("status IN ('taken', 'skipped')", "supplement_intake_status_valid"),
+        phone_check("dose > 0", "supplement_intake_dose_positive"),
+        Index(
+            "supplement_intake_once",
+            "user_id",
+            "date",
+            "dose_id",
+            unique=True,
+            postgresql_where=LIVE,
+        ),
+        sync_index("supplement_intake"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    date: Mapped[dt.date] = mapped_column(Date)
+    supplement_id: Mapped[uuid.UUID]
+    dose_id: Mapped[uuid.UUID]
+    """Il momento dentro `supplement.schedule` ("a colazione"), uguale su tutti i telefoni."""
+    status: Mapped[str] = mapped_column(Text)
+    supplement_name: Mapped[str] = mapped_column(Text)
+    place: Mapped[str] = mapped_column(Text)
+    dose: Mapped[Decimal] = mapped_column(Numeric)
+    unit: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = instant()
+    updated_at: Mapped[datetime] = instant()
+    deleted_at: Mapped[datetime | None] = instant()
+
+
 class UserSetting(SyncColumns, Base):
     """Impostazione dell'utente per chiave; vince l'ultima scrittura, niente `deleted_at`."""
 

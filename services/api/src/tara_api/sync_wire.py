@@ -308,6 +308,32 @@ class WeightEntryRow(WireRow):
     deleted_at: Instant | None
 
 
+class SupplementRow(WireRow):
+    id: uuid.UUID
+    name: Text
+    brand: Text | None
+    kind: Text | None
+    note: Text | None
+    schedule: JsonObject
+    label_values: JsonObject | None
+    created_at: Instant
+    deleted_at: Instant | None
+
+
+class SupplementIntakeRow(WireRow):
+    id: uuid.UUID
+    date: Day
+    supplement_id: uuid.UUID
+    dose_id: uuid.UUID
+    status: Text
+    supplement_name: Text
+    place: Text
+    dose: Number
+    unit: Text
+    created_at: Instant
+    deleted_at: Instant | None
+
+
 class UserSettingRow(WireRow):
     key: Text
     value: Text
@@ -341,6 +367,8 @@ WIRE_MODELS: dict[str, type[WireRow]] = {
     "saved_meal_item": SavedMealItemRow,
     "water_entry": WaterEntryRow,
     "weight_entry": WeightEntryRow,
+    "supplement": SupplementRow,
+    "supplement_intake": SupplementIntakeRow,
     "user_setting": UserSettingRow,
     "consent_record": ConsentRecordRow,
 }
@@ -366,6 +394,8 @@ TABLES: dict[str, Table] = {
         "saved_meal_item": models.SavedMealItem,
         "water_entry": models.WaterEntry,
         "weight_entry": models.WeightEntry,
+        "supplement": models.Supplement,
+        "supplement_intake": models.SupplementIntake,
         "user_setting": models.UserSetting,
         "consent_record": models.ConsentRecord,
     }.items()

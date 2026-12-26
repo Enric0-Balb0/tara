@@ -27,6 +27,7 @@ export const NATURAL_KEYS: Readonly<Record<string, readonly string[]>> = {
   favorite_food: ['food_id'],
   weight_entry: ['date'],
   diary_entry: ['date', 'plan_item_id'],
+  supplement_intake: ['date', 'dose_id'],
 };
 
 const RECIPE_TABLES = new Set(['food', 'recipe', 'recipe_item']);

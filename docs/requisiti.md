@@ -208,11 +208,11 @@ Nota su RF-61 *(scelta MVP)*: il target dell'acqua per tipo di giornata non ha s
 
 | ID | Requisito | Priorità | Fase |
 | --- | --- | --- | --- |
-| RF-80 | Integratori come prodotti con dose, unità (capsule, g, ml, misurini) e micronutrienti, incluso il sale arricchito di potassio. | M | F2 |
-| RF-81 | Stack integratori: per ciascuno momento della giornata (risveglio, con un pasto, pre-workout, post-workout, prima di dormire) e regola sui giorni (tutti, solo ON, esclusi tipi di giornata specifici). | M | F2 |
-| RF-82 | Voci proposte in automatico dallo stack e confermate con un tap, anche direttamente dalla notifica. | M | F2 |
+| RF-80 | Integratori con nome (da un elenco di tipi, da un codice a barre o libero), marca, dose, unità (capsule, compresse, misurini, g, ml…), nota e, se si vuole, i valori copiati dall’etichetta. Tara non propone mai una dose. Non contano in calorie e macro: ciò che ha calorie da contare, come le proteine in polvere, resta un alimento del diario (deciso da Enrico il 25/12/2026). | M | F2 |
+| RF-81 | Pagina «Integratori», dal Piano e da Oggi: per ciascuno uno o più pasti o momenti (risveglio, prima e dopo l’allenamento, prima di dormire), i giorni (tutti, della settimana, per tipo di giornata) e la durata (sempre o per un periodo). Si sospende e si riprende. Una modifica vale da oggi, o da domani se oggi è già segnato: i giorni passati non cambiano (deciso da Enrico il 25/12/2026). | M | F2 |
+| RF-82 | In Oggi una riga sola con «Tutti presi» per tutta la giornata; aprendola si vede l’elenco per pasto e si toglie la spunta a chi non è stato preso. Un giorno senza spunta è «non segnato», mai «non preso» (deciso da Enrico il 25/12/2026, al posto delle voci singole da confermare). La conferma dalla notifica arriva con RF-150. | M | F2 |
 | RF-83 | Inventario delle confezioni con consumo calcolato dallo stack e data stimata di esaurimento. | C | F2 |
-| RF-84 | Storico dello stack: cosa era in uso in un dato periodo. | C | F2 |
+| RF-84 | Storico dello stack: cosa era in uso in un dato periodo. I dati ci sono da RF-81 (ogni integratore conserva le sue versioni); manca la schermata. | C | F2 |
 
 ## Fisico, attività e check-in
 
@@ -437,8 +437,11 @@ consent_record       id, user_id, purpose, policy_version, app_version, age_conf
 -- deleted_at e serving_name. Sul telefono: sync_outbox (coda delle modifiche).
 
 -- Integratori
-supplement_stack_item  id, user_id, food_id, dose, unit, moment, day_rule, valid_from, valid_to
-supplement_stock       id, user_id, food_id, units_left, purchased_at
+supplement             id, user_id, name, brand, kind, note, schedule (versioni con dal/al, dose, unità,
+                       momenti e giorni), label_values (dall'etichetta), created_at, updated_at, deleted_at
+supplement_intake      id, user_id, date, supplement_id, dose_id, status (taken|skipped), supplement_name,
+                       place, dose, unit, created_at, updated_at, deleted_at  (una viva per giorno e dose)
+supplement_stock       id, user_id, supplement_id, units_left, purchased_at  (con RF-83)
 
 -- Fisico e attività
 weight_entry         id, user_id, date, kg, source (manual|health)

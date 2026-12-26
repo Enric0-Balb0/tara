@@ -569,6 +569,44 @@ describe('cursor of the first round', () => {
   });
 });
 
+describe('after the update that adds the supplements', () => {
+  const supplement = {
+    id: '0195f1a2-0000-7000-8000-00000000a001',
+    user_id: USER,
+    name: 'Magnesio',
+    brand: null,
+    kind: 'magnesium',
+    note: null,
+    schedule: { versions: [] },
+    label_values: null,
+    created_at: T1,
+    updated_at: T1,
+    deleted_at: null,
+  };
+
+  it('receives what the old version had skipped, and only once asks for everything', async () => {
+    const server = fakeServer();
+    server.put('supplement', supplement);
+    server.put('weight_entry', weight('w-1', '2026-12-01', 81));
+    // L'app vecchia è già oltre l'integratore; la migrazione 22 ha chiesto il pull completo.
+    await db.runAsync("INSERT INTO sync_state (key, value) VALUES (?, '2')", `cursor:${USER}`);
+    await db.runAsync(
+      "INSERT INTO sync_state (key, value) VALUES (?, 'supplements')",
+      resyncKey(USER),
+    );
+
+    expect(await runSync(db, context(server))).toMatchObject({ kind: 'ok' });
+    expect(server.pulls()[0]?.query.get('since')).toBe('0');
+    expect(await db.getAllAsync('SELECT name, schedule, label_values FROM supplement')).toEqual([
+      { name: 'Magnesio', schedule: '{"versions":[]}', label_values: null },
+    ]);
+    expect(await state(resyncKey(USER))).toBeNull();
+
+    await runSync(db, context(server));
+    expect(server.pulls().at(-1)?.query.get('since')).not.toBe('0');
+  });
+});
+
 describe('syncWithConsent', () => {
   const tables = (server: Server) =>
     server.pushes().map((push) => push.body!.changes.map((change) => change.table));

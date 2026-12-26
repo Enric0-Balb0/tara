@@ -238,8 +238,16 @@ export async function moveMealSlot(
 }
 
 /**
+ * I pasti scritti nei programmi degli integratori vivi, in tutta la storia (RF-81): stanno in un
+ * JSON, `m.value` è l'id. Un programma illeggibile non c'è: il vincolo vuole JSON valido.
+ */
+const SUPPLEMENT_MEALS = `(SELECT user_id, schedule FROM supplement WHERE deleted_at IS NULL) AS u,
+  json_tree(u.schedule, '$.versions') AS m
+  ON m.key = 'meal'`;
+
+/**
  * Elimina il pasto (cancellazione logica). Si rifiuta se ha voci di diario o di piano non
- * eliminate, e se è l'ultimo rimasto.
+ * eliminate, se un integratore si prende o si è preso lì, e se è l'ultimo rimasto.
  */
 export async function deleteMealSlot(
   db: SqlDatabase,
@@ -248,7 +256,11 @@ export async function deleteMealSlot(
   now: Date,
 ): Promise<void> {
   await db.withTransactionAsync(async (txn) => {
-    const counts = await txn.getFirstAsync<{ mine: number; others: number; used: number }>(
+    const counts = await txn.getFirstAsync<{
+      mine: number;
+      others: number;
+      used: number;
+    }>(
       `SELECT
          (SELECT count(*) FROM meal_slot WHERE id = ? AND user_id = ? AND deleted_at IS NULL) AS mine,
          (SELECT count(*) FROM meal_slot
@@ -256,7 +268,10 @@ export async function deleteMealSlot(
          (SELECT count(*) FROM diary_entry WHERE meal_slot_id = ? AND user_id = ? AND deleted_at IS NULL)
          + (SELECT count(*) FROM plan_item AS p
             JOIN day_type AS t ON t.id = p.day_type_id AND t.deleted_at IS NULL
-            WHERE p.meal_slot_id = ? AND p.user_id = ? AND p.deleted_at IS NULL) AS used`,
+            WHERE p.meal_slot_id = ? AND p.user_id = ? AND p.deleted_at IS NULL)
+         + (SELECT count(*) FROM ${SUPPLEMENT_MEALS} WHERE m.value = ? AND u.user_id = ?) AS used`,
+      id,
+      userId,
       id,
       userId,
       id,
@@ -272,7 +287,7 @@ export async function deleteMealSlot(
     if (counts.used > 0) {
       throw new MealSlotError(
         'in_use',
-        'Il pasto contiene alimenti nel diario o nel piano e non può essere eliminato.',
+        'Il pasto è usato nel diario, nel piano o negli integratori e non può essere eliminato.',
       );
     }
     if (counts.others === 0) {
@@ -288,7 +303,7 @@ export async function deleteMealSlot(
   });
 }
 
-/** I pasti con voci di diario o di piano vive: questi non si eliminano, si archiviano. */
+/** I pasti usati da diario, piano o integratori: questi non si eliminano, si archiviano. */
 export async function slotsInUse(db: SqlDatabase, userId: string): Promise<Set<string>> {
   const rows = await db.getAllAsync<{ id: string }>(
     `SELECT s.id FROM meal_slot AS s
@@ -298,7 +313,9 @@ export async function slotsInUse(db: SqlDatabase, userId: string): Promise<Set<s
          OR EXISTS (SELECT 1 FROM plan_item AS p
                     JOIN day_type AS t ON t.id = p.day_type_id AND t.user_id = p.user_id
                          AND t.deleted_at IS NULL
-                    WHERE p.meal_slot_id = s.id AND p.user_id = s.user_id AND p.deleted_at IS NULL))`,
+                    WHERE p.meal_slot_id = s.id AND p.user_id = s.user_id AND p.deleted_at IS NULL)
+         OR EXISTS (SELECT 1 FROM ${SUPPLEMENT_MEALS}
+                    WHERE m.value = s.id AND u.user_id = s.user_id))`,
     userId,
   );
   return new Set(rows.map((row) => row.id));
