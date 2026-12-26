@@ -24,8 +24,9 @@ env:
 jobs:
   ready:
     name: /ready su Render
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-slim
+    # 15 minuti è il massimo di ubuntu-slim, che costa un terzo.
+    timeout-minutes: 15
     steps:
       - name: Database raggiungibile
         run: |

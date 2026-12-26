@@ -1,5 +1,5 @@
 # Configurazione di gitleaks: le regole predefinite più un'eccezione stretta.
-# Letta sia dall'hook di pre-commit sia dal job "Scansione segreti" in CI.
+# Letta sia dall'hook di pre-commit sia dal job "Igiene e segreti" in CI.
 title = "Tara"
 
 [extend]

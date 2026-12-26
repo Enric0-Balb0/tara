@@ -1,4 +1,5 @@
-# Aggiornamenti delle dipendenze: una PR raggruppata per ecosistema ogni lunedì.
+# Aggiornamenti delle dipendenze: una PR raggruppata per ecosistema ogni mese. Quelli di
+# sicurezza non aspettano il mese, se sono attivi nelle impostazioni di GitHub.
 # I titoli seguono Conventional Commits, così passano il controllo sul titolo della PR.
 version: 2
 
@@ -16,8 +17,7 @@ updates:
   - package-ecosystem: npm
     directory: /apps/mobile
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Europe/Rome
     commit-message:
       prefix: chore
@@ -53,8 +53,7 @@ updates:
   - package-ecosystem: uv
     directory: /services/api
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Europe/Rome
     commit-message:
       prefix: chore
@@ -66,8 +65,7 @@ updates:
   - package-ecosystem: uv
     directory: /pipelines/catalog
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Europe/Rome
     commit-message:
       prefix: chore
@@ -80,8 +78,7 @@ updates:
   - package-ecosystem: docker
     directory: /services/api
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Europe/Rome
     commit-message:
       prefix: chore
@@ -93,8 +90,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Europe/Rome
     commit-message:
       prefix: ci

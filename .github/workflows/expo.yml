@@ -1,4 +1,4 @@
-# Compatibilità con l'SDK Expo, ogni giorno su main.
+# Compatibilità con l'SDK Expo, ogni lunedì su main.
 # expo-doctor confronta il lockfile con le ultime patch pubblicate da Expo: quando Expo ne
 # rilascia di nuove il controllo fallisce senza che il nostro codice sia cambiato. Per questo
 # non blocca le PR (in ci.yml gira solo quando cambiano le dipendenze dell'app): qui apre o
@@ -10,7 +10,7 @@ name: Compatibilità Expo
 
 on:
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "17 6 * * 1"
   workflow_dispatch:
 
 permissions: {}
@@ -59,7 +59,7 @@ jobs:
   issue:
     name: Issue sulle dipendenze Expo
     needs: doctor
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       issues: write
