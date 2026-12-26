@@ -96,7 +96,7 @@ Una modifica è finita quando:
 
 - SemVer `0.x` per pacchetto finché non c'è un rilascio stabile: app (`app.json` e `package.json`), backend e pipeline (`pyproject.toml`).
 - L'immagine del backend è identificata dallo SHA del commit; `latest` punta all'ultima build verde di `main`.
-- Il changelog si genera dai Conventional Commits al primo rilascio reale (F1), con release-please.
+- Non c'è ancora un changelog, né tag o release: la storia è nei titoli dei commit su `main`.
 
 ## Delivery
 
@@ -249,7 +249,7 @@ I flussi con il tag `api` girano solo se il backend risponde a `/health`, altrim
 
 Maestro richiede JDK 17+: lo script lo passa solo al processo di Maestro (il JDK di Android Studio, o `TARA_JAVA_HOME`), quindi un `JAVA_HOME` globale diverso resta intatto. Lo script disattiva anche la telemetria anonima di Maestro.
 
-**Verifiche visive di Claude.** Con l'emulatore acceso Claude cattura lo schermo con `adb exec-out screencap -p` e lo guarda, e interagisce con `adb shell input` o con Maestro: ogni modifica all'interfaccia si controlla sullo schermo vero, non solo nel codice. La prima verifica ha trovato subito due difetti invisibili nel codice: le icone delle tab mancano (un `?` al posto del glifo) e quel `?` finisce nell'etichetta letta dallo screen reader.
+**Verifiche visive di Claude.** Con l'emulatore acceso Claude cattura lo schermo con `adb exec-out screencap -p` e lo guarda, e interagisce con `adb shell input` o con Maestro: ogni modifica all'interfaccia si controlla sullo schermo vero, non solo nel codice. La prima verifica trovò subito due difetti invisibili nel codice, poi corretti: le icone delle tab mancavano (un `?` al posto del glifo) e quel `?` finiva nell'etichetta letta dallo screen reader.
 
 **iOS.** Su Windows non c'è il simulatore iOS. Finché non c'è un utente iPhone il codice resta multipiattaforma ma si prova solo su Android; poi servono l'Apple Developer Program, le build iOS di EAS e TestFlight.
 
@@ -257,11 +257,11 @@ Maestro richiede JDK 17+: lo script lo passa solo al processo di Maestro (il JDK
 
 Queste impostazioni non stanno nel repository e si fanno una volta dalla pagina *Settings*:
 
-- **Ruleset su `main`**: PR obbligatoria con solo squash merge, controlli obbligatori *CI passata* e *Titolo Conventional Commits* (app GitHub Actions, id 15368), branch aggiornato prima del merge, storia lineare, niente force push né cancellazione, nessuna eccezione nemmeno per gli amministratori. La regola è versionata in `.github/rulesets/main.json`. Per applicarla: *Settings → Rules → Rulesets → New ruleset → Import a ruleset*, scegliere il file e salvare. Per cambiarla si modifica il file con una PR e lo si reimporta. Il repository è pubblico, quindi i ruleset non richiedono GitHub Pro.
+- **Ruleset su `main`**: PR obbligatoria con solo squash merge, controlli obbligatori *CI passata* e *Titolo Conventional Commits* (app GitHub Actions, id 15368), branch aggiornato prima del merge, storia lineare, niente force push né cancellazione, nessuna eccezione nemmeno per gli amministratori. La regola è versionata in `.github/rulesets/main.json`. Per applicarla: *Settings → Rules → Rulesets → New ruleset → Import a ruleset*, scegliere il file e salvare. Per cambiarla si modifica il file con una PR e lo si reimporta. Il repository è pubblico, quindi i ruleset non richiedono GitHub Pro. Al 26/12/2026 la regola non è ancora importata.
   - Con "branch aggiornato" una PR rimasta indietro va riallineata prima del merge (`@dependabot rebase` per quelle di Dependabot, *Update branch* per le altre).
 - **Pull request**: solo *squash merge*, titolo della PR come messaggio predefinito, cancellazione automatica dei branch dopo il merge.
 - **Actions**: permessi del `GITHUB_TOKEN` in sola lettura per impostazione predefinita (i workflow chiedono solo ciò che serve).
-- **Sicurezza**: Dependabot alerts e security updates attivi.
+- **Sicurezza**: Dependabot alerts e security updates, scansione dei segreti con blocco dei push e segnalazione privata delle vulnerabilità, gratuiti sul repository pubblico. Al 26/12/2026 sono spenti: si accendono da *Settings → Advanced Security*.
 - **Packages**: l'immagine su GHCR è privata ed eredita l'accesso dal repository.
 
 ## Segreti
@@ -318,7 +318,7 @@ Lo sviluppo con Claude Code segue queste regole fisse (del 19/12/2026, riviste i
 
 ### La coordinatrice
 
-Una sola alla volta. Lavora nella cartella di coordinamento `C:\Users\enric\tara-wt\coordinamento`, fuori dal repository.
+Una sola alla volta. Lavora nella cartella di coordinamento `%USERPROFILE%\tara-wt\coordinamento`, fuori dal repository.
 
 - **Fa:** ordina i lavori con Enrico, scrive i brief, apre le chat, le segue, controlla i risultati, sposta o divide il lavoro, raccoglie segnalazioni e domande, assegna emulatore e `C:\tb`, aggiorna `STATO.md`.
 - **Non fa:** codice, build, prove sull'emulatore, commit, PR, unioni, deploy, APK, bozzetti, studi, lettura di log o diff lunghi. Ognuna di queste cose va in una chat.
@@ -379,7 +379,7 @@ La coordinatrice non ha obiettivo: `Tara F2 · Coordinatrice`. Quando passa le c
 
 I titoli di commit e PR seguono sempre [Conventional Commits](#conventional-commits). `hotfix` non è un tipo ammesso: la PR di un hotfix si intitola `fix(...)`.
 
-Nella barra laterale la coordinatrice in carica sta al primo livello, nella sezione «Tara», e le chat che apre le stanno sotto. Una chat non ne apre altre: lo chiede alla coordinatrice. Il worktree è `C:\Users\enric\tara-wt\<breve>`, con la stessa parola del branch. Finito il lavoro, la chat si archivia con l'ok di Enrico.
+Nella barra laterale la coordinatrice in carica sta al primo livello, nella sezione «Tara», e le chat che apre le stanno sotto. Una chat non ne apre altre: lo chiede alla coordinatrice. Il worktree è `%USERPROFILE%\tara-wt\<breve>`, con la stessa parola del branch. Finito il lavoro, la chat si archivia con l'ok di Enrico.
 
 ### Percorsi
 
@@ -406,7 +406,7 @@ Nella barra laterale la coordinatrice in carica sta al primo livello, nella sezi
 
 - La coordinatrice passa le consegne **solo** se il contesto è stato compattato più di due volte, se le risposte diventano lente o incoerenti, o se lo chiede Enrico.
 - Prima aggiorna `STATO.md`, sezione "RIPRENDERE QUI": stato, PR aperte, prossimo passo, blocchi.
-- La nuova chat la avvia la vecchia, poi la nuova si stacca e va al primo livello. Prompt di apertura: "Sei la coordinatrice di Tara: leggi `C:\Users\enric\tara-wt\coordinamento\STATO.md` (RIPRENDERE QUI) e `docs/processo.md` (Lavoro con agenti e chat), poi continua dal prossimo passo."
+- La nuova chat la avvia la vecchia, poi la nuova si stacca e va al primo livello. Prompt di apertura: "Sei la coordinatrice di Tara: leggi `%USERPROFILE%\tara-wt\coordinamento\STATO.md` (RIPRENDERE QUI) e `docs/processo.md` (Lavoro con agenti e chat), poi continua dal prossimo passo."
 - `docs/handoff.md` si aggiorna solo ai traguardi, con una chat `Documenti` e una PR `docs:`.
 
 ### Niente punti bloccanti

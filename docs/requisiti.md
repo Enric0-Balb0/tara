@@ -1,6 +1,6 @@
 # Tara — Documento dei requisiti
 
-Bozza v0.2 · 22 ottobre 2026 · Enrico
+Nato il 22 ottobre 2026, aggiornato con ogni PR che cambia un requisito · Enrico
 
 > Copia nel repository del documento vivo su Claude Docs:
 > https://claude.ai/artifact/Ks8ELqYdsPiqUY8gtM2tGg
@@ -309,7 +309,7 @@ I valori di tempo sono obiettivi proposti, da confermare dopo i primi test sul d
 | --- | --- | --- | --- |
 | RNF-01 | Interfaccia e nomi degli alimenti interamente in italiano. | M | F0 |
 | RNF-02 | Alimento noto registrato in ≤ 3 tap; ricerca nel catalogo < 200 ms; barcode già in catalogo → form in < 1 s; estrazione etichetta < 10 s. | M | F1 |
-| RNF-03 | Consultazione del catalogo personale e registrazione nel diario anche senza rete (es. sui mezzi), con sincronizzazione al ritorno della connessione: ogni modifica personale entra in una coda sul telefono e parte in sottofondo, senza mai bloccare l'interfaccia; un telefono nuovo o reinstallato ripristina i dati dal server prima di creare pasti e tipi di giornata predefiniti, e unisce per nome quelli che aveva già; "Esci e cancella i dati" avvisa se ci sono modifiche non ancora inviate. Design: `docs/superpowers/specs/2026-12-05-sync-design.md`. | M | F1 |
+| RNF-03 | Consultazione del catalogo personale e registrazione nel diario anche senza rete (es. sui mezzi), con sincronizzazione al ritorno della connessione: ogni modifica personale entra in una coda sul telefono e parte in sottofondo, senza mai bloccare l'interfaccia; un telefono nuovo o reinstallato ripristina i dati dal server prima di creare pasti e tipi di giornata predefiniti, e unisce per nome quelli che aveva già; "Esci e cancella i dati" avvisa se ci sono modifiche non ancora inviate. Design: `docs/progetti/sincronizzazione.md`. | M | F1 |
 | RNF-04 | `user_id` su ogni entità personale e autenticazione attiva anche con un solo utente: tutta l'app richiede l'accesso con un codice di 6 cifre via email, mentre gli endpoint del catalogo dei generici restano pubblici. Iscrizioni chiuse fino agli amici (F5). | M | F0 |
 | RNF-05 | Layer AI indipendente dal provider: output strutturati validati da schema, prompt versionati nel repository. | M | F1 |
 | RNF-06 | Costo registrato per ogni chiamata AI; tetto di spesa mensile configurabile per utente. | S | F1 |
@@ -344,6 +344,8 @@ App Expo (telefono)  ── sync ──▶  API FastAPI  ◀──▶  Postgres 
         │ passi, peso, sonno
 Health Connect · HealthKit (sul telefono)
 ```
+
+Lo schema è l'architettura d'arrivo. Al 26/12/2026 mancano il gateway AI, le foto in object storage, l'uso di pgvector, le notifiche e la lettura di Health Connect.
 
 Il telefono non chiama mai direttamente i provider AI né Open Food Facts: passa sempre dal backend, che tiene le chiavi e mette in cache i prodotti. Lo snapshot del catalogo arriva sul telefono con la sincronizzazione.
 
@@ -478,7 +480,7 @@ Per la fase personale bastano fonti gratuite; la BDA dell'IEO ha condizioni da r
 | [CIQUAL 2025](https://doi.org/10.57745/RDMHWY) (Anses, 19/11/2025) | Generici con micronutrienti: 3.484 alimenti, 74 componenti, codice di affidabilità per ogni valore | Download gratuito in XML ed Excel da recherche.data.gouv.fr; `tara_catalog.fetch` verifica l'MD5 | Licence Ouverte / Etalab 2.0: citare "Anses. 2025. Table de composition nutritionnelle des aliments Ciqual" con la versione, senza alterarne il senso; nomi in francese e inglese da tradurre |
 | [BLS 4.0](https://www.blsdb.de/download) (Max Rubner-Institut, 16/12/2025) | Alimenti che CIQUAL non ha e correzioni di valori: 7.140 alimenti con l'origine di ogni valore | Download gratuito in Excel; `tara_catalog.fetch bls` verifica l'MD5 | CC BY 4.0: citare il Max Rubner-Institut; nomi in tedesco e inglese da tradurre |
 | [Banca dati svizzera 7.1](https://valorinutritivi.ch/it/downloads/) (USAV, 7/2026) | Solo confronto con CIQUAL: nessun suo valore entra nel catalogo | Download gratuito in Excel, nomi in italiano | Uso libero, anche commerciale e in un diario alimentare, citando la fonte |
-| USDA FoodData Central (SR Legacy) | Singoli alimenti che mancano anche al BLS (proteine del siero) | Download gratuito | Pubblico dominio; nomi in inglese da tradurre |
+| USDA FoodData Central (SR Legacy) | Singoli alimenti che mancano anche al BLS (proteine del siero) | Download gratuito | CC0 1.0; nomi in inglese da tradurre |
 | [BDA dell'IEO](https://www.fondazioneieomonzino.it/?p=31728) | Alimenti tipici italiani | Consultazione online gratuita; Excel completo con donazione minima di 50 € | Uso commerciale solo con [autorizzazione scritta](https://bda.ieo.it/?p=53); citazione obbligatoria |
 | [Tabelle CREA](https://qds.it/un-portale-per-fare-scelte-consapevoli-nellaquisto-di-prodotti-agroalimentari/) | Riscontro sugli alimenti italiani | Consultazione online, dati aggiornati al 2019 | Nessun download ufficiale in blocco trovato |
 | [LARN, V revisione](https://sinu.it/larn/) (SINU, 2024) | Valori di riferimento per dashboard e avvisi | Pubblicazione SINU | Valori da trascrivere con citazione |

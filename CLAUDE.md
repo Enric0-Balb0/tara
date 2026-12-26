@@ -4,9 +4,8 @@ App personale di tracciamento della dieta per bodybuilder, interamente in italia
 
 Leggi prima:
 - `docs/requisiti.md`: requisiti con ID (RF-xx, RNF-xx), architettura, modello dati, roadmap a fasi F0–F5.
-- `docs/handoff.md`: decisioni prese finora, perché, e prossimi passi concreti. La sezione "Riprendere il lavoro" dice da dove ripartire.
+- `docs/handoff.md`: stato del lavoro, che cosa resta aperto e da dove ripartire.
 - `docs/processo.md`: flusso di sviluppo, quality gate, Definition of Done, CI/CD.
-- `docs/strumenti.md`: plugin, skill, MCP e librerie raccomandati per fase.
 - `docs/valutazioni.md`: valutazioni che giustificano modelli e prompt AI.
 - `docs/design.md`: design system e stile dell'app (identità, token, componenti, linguaggio).
 
@@ -28,7 +27,7 @@ services/api/       Backend FastAPI: sync, gateway AI, proxy Open Food Facts
 pipelines/catalog/  Import, traduzione e validazione del catalogo dei generici
 infra/              docker-compose per Postgres + pgvector (e il backend in container) in locale;
                     supabase/bootstrap.sql per un progetto Supabase nuovo
-docs/               Requisiti, handoff, processo e strumenti
+docs/               Requisiti, processo, design e stato del lavoro (indice in docs/README.md)
 .github/            CI, CD, Dependabot, modelli di PR e issue
 ```
 
@@ -98,12 +97,14 @@ In produzione l'API gira su Render Free e il database su Supabase Free (`eu-cent
 
 Muoviti come un software engineer: chiarisci il requisito (ID in `docs/requisiti.md`), proponi un piano breve, scrivi i test insieme al codice, fai commit piccoli e spiega i compromessi. Non aggiungere funzioni di fasi successive prima che la fase corrente superi il suo gate.
 
+Il progetto di una funzione complessa va in `docs/progetti/<tema>.md` e si tiene aggiornato; un piano di lavoro va in `docs/storia/piani/AAAA-MM-GG-<tema>.md` e non si aggiorna più a lavoro finito. Vale anche per le skill che propongono `docs/superpowers/`. `docs/storia/` racconta il passato: non è una fonte su come funziona Tara oggi.
+
 ### Agenti e chat
 
 Regole fisse, complete in `docs/processo.md`, sezione "Lavoro con agenti e chat", con nomi, tipi di lavoro e percorsi:
 - **Una chat coordinatrice alla volta.** Coordina soltanto: non sviluppa, non fa commit, non unisce e non rilascia.
 - **Ogni lavoro in una chat propria**, con nome `Tara <fase> · <Tipo> · <Obiettivo>` e, per il codice, un worktree da `origin/main`. Al massimo due al lavoro insieme, mai sugli stessi file.
 - **Revisione indipendente** per dati, sync, privacy, migrazioni e sicurezza.
-- **Resoconto breve** (al massimo 10 righe, i dettagli in un file). `STATO.md`, nella cartella di coordinamento `C:\Users\enric\tara-wt\coordinamento`, lo scrive solo la coordinatrice.
+- **Resoconto breve** (al massimo 10 righe, i dettagli in un file). `STATO.md`, nella cartella di coordinamento `%USERPROFILE%\tara-wt\coordinamento`, lo scrive solo la coordinatrice.
 - **Ok esplicito di Enrico** per unioni, deploy, APK, cancellazioni e scelte di prodotto.
 - **Consegne:** la coordinatrice le passa solo se il contesto è stato compattato più di due volte, se le risposte diventano lente o incoerenti, o se lo chiede Enrico.
