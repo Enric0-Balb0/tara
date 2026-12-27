@@ -6,7 +6,7 @@
  */
 
 import { newId } from '@/domain/ids';
-import { placeByTime } from '@/domain/mealTime';
+import { isTimeOfDay, placeByTime } from '@/domain/mealTime';
 
 import { ensureMealSlots, type MealSlot } from './diaryStore';
 import type { SqlDatabase } from './database/sql';
@@ -24,8 +24,6 @@ export class MealSlotError extends Error {
   }
 }
 
-const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
-
 function cleanName(name: string): string {
   const clean = name.trim();
   if (clean === '') throw new MealSlotError('name', 'Inserisci il nome del pasto.');
@@ -33,7 +31,7 @@ function cleanName(name: string): string {
 }
 
 function checkTime(time: string | null): string | null {
-  if (time !== null && !TIME.test(time)) {
+  if (time !== null && !isTimeOfDay(time)) {
     throw new MealSlotError('time', 'Orario non valido. Esempi: 13:30 oppure 22.');
   }
   return time;

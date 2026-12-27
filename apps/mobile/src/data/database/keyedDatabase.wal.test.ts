@@ -266,3 +266,34 @@ describe('transazioni su un file in WAL, ogni connessione nel suo thread', () =>
     expect(await counter()).toBe(24);
   });
 });
+
+describe('avvio con il file occupato da un’altra connessione', () => {
+  // Chiave finta: node:sqlite non ha SQLCipher e la ignora, ma le letture dell'avvio sono le stesse.
+  it.each([
+    ['con la chiave', 'ab12'.repeat(16)],
+    ['in chiaro', null],
+  ])('%s aspetta che si liberi invece di fallire', async (_, key) => {
+    const dir = mkdtempSync(join(tmpdir(), 'tara-boot-'));
+    const path = join(dir, 'tara.db');
+    const other = openThreadConnection(path);
+    const main = openThreadConnection(path);
+    try {
+      await other.execAsync('BEGIN EXCLUSIVE');
+      const boot = initDatabase(
+        keyedDatabase(main, { keyPragma: null, openConnection: async () => openThreadConnection(path) }),
+        { key },
+      );
+      const outcome = boot.then(
+        () => 'aperto',
+        (error: Error) => error.message,
+      );
+      await pause(HOLD_MS);
+      await other.execAsync('COMMIT');
+      expect(await outcome).toBe('aperto');
+    } finally {
+      await other.closeAsync();
+      await main.closeAsync();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -2,6 +2,12 @@
  * Orari dei pasti (RF-40): come si leggono da ciò che si scrive e dove va un pasto nell'elenco.
  */
 
+const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+/** Se è un orario salvato valido, "HH:MM". */
+export const isTimeOfDay = (value: unknown): value is string =>
+  typeof value === 'string' && TIME.test(value);
+
 /**
  * L'orario scritto a mano come "HH:MM": bastano le ore ("22" è 22:00) e i due punti si possono
  * saltare ("2230", "730") o sostituire con un punto. Vuoto è null, cioè nessun orario;

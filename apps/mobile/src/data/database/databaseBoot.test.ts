@@ -177,7 +177,7 @@ describe('initAppDatabase', () => {
     const log: string[] = [];
     await initAppDatabase(fakeSource(log, '4.6.1 community'), KEY, async () => fakeConnection([]));
     expect(log[0]).toBe(keyPragma(KEY));
-    expect(log[1]).toBe('PRAGMA cipher_version');
+    expect(log.slice(1, 3)).toEqual(['PRAGMA busy_timeout = 5000', 'PRAGMA cipher_version']);
   });
 
   it('con la chiave ma senza SQLCipher nella build si ferma, invece di scrivere in chiaro', async () => {
