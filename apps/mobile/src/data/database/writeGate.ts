@@ -29,6 +29,12 @@ export interface WriteGate {
   closeWhile<T>(task: () => Promise<T>): Promise<T>;
   /** Un evento di `onAuthStateChange`, da passare prima di aggiornare le schermate. */
   authChanged(event: AuthChangeEvent, signedIn: boolean): void;
+  /**
+   * Avvisa dopo ogni scrittura riuscita di `db`, da una schermata o dalla sincronizzazione: chi
+   * dipende da molti dati (i promemoria) non deve sapere chi li cambia. Torna la funzione che
+   * smette.
+   */
+  onWrite(listener: () => void): () => void;
 }
 
 export function writeGate(direct: SqlDatabase): WriteGate {
@@ -42,8 +48,14 @@ export function writeGate(direct: SqlDatabase): WriteGate {
    */
   let epoch = 0;
 
-  const check = () => {
+  const listeners = new Set<() => void>();
+
+  /** Rifiuta a cancello chiuso; a scrittura riuscita avvisa. */
+  const write = async <T>(task: () => Promise<T>): Promise<T> => {
     if (closed) throw new WritesClosedError();
+    const result = await task();
+    for (const listener of listeners) listener();
+    return result;
   };
 
   return {
@@ -51,22 +63,11 @@ export function writeGate(direct: SqlDatabase): WriteGate {
     // Asincrone: il rifiuto è una promessa respinta, come ogni altro errore di scrittura.
     db: {
       ...direct,
-      async execAsync(source) {
-        check();
-        return direct.execAsync(source);
-      },
-      async runAsync(source, ...params) {
-        check();
-        return direct.runAsync(source, ...params);
-      },
-      async withTransactionAsync(task) {
-        check();
-        return direct.withTransactionAsync(task);
-      },
-      async withExclusiveTransactionAsync(task) {
-        check();
-        return direct.withExclusiveTransactionAsync(task);
-      },
+      execAsync: (source) => write(() => direct.execAsync(source)),
+      runAsync: (source, ...params) => write(() => direct.runAsync(source, ...params)),
+      withTransactionAsync: (task) => write(() => direct.withTransactionAsync(task)),
+      withExclusiveTransactionAsync: (task) =>
+        write(() => direct.withExclusiveTransactionAsync(task)),
     },
     async closeWhile(task) {
       const started = epoch;
@@ -90,6 +91,10 @@ export function writeGate(direct: SqlDatabase): WriteGate {
         left = false;
         closed = false;
       }
+    },
+    onWrite(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
     },
   };
 }

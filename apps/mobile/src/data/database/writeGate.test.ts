@@ -244,3 +244,34 @@ describe('uscita senza cancellazione', () => {
     expect(await left()).toMatchObject({ ml: 500 });
   });
 });
+
+describe('avviso delle scritture', () => {
+  it('avvisa dopo ogni scrittura riuscita delle schermate, non per letture, errori e catalogo', async () => {
+    let written = 0;
+    const stop = gate.onWrite(() => {
+      written += 1;
+    });
+    await water();
+    expect(written).toBe(1);
+    await weight();
+    expect(written).toBe(2);
+    await left();
+    await gate.direct.runAsync('UPDATE meal_slot SET position = position');
+    await expect(gate.db.runAsync('UPDATE che_non_esiste SET x = 1')).rejects.toThrow();
+    expect(written).toBe(2);
+    stop();
+    await water();
+    expect(written).toBe(2);
+  });
+
+  it('una scrittura rifiutata non avvisa', async () => {
+    let written = 0;
+    gate.onWrite(() => {
+      written += 1;
+    });
+    await gate.closeWhile(async () => {
+      await expect(water()).rejects.toThrow(WritesClosedError);
+    });
+    expect(written).toBe(0);
+  });
+});

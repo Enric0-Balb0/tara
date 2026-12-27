@@ -66,8 +66,11 @@ export interface ReminderDay extends DayInput {
 export interface ReminderItem {
   /** Il pasto o il momento, come in Oggi. */
   place: string;
-  /** Le dosi ancora senza segno. Mai la quantità: Android conserva il testo in chiaro. */
-  doses: { doseId: string; name: string }[];
+  /**
+   * Le dosi ancora senza segno, con l'orario di ognuna ("HH:MM"): nel gruppo possono arrivare
+   * prima. Mai la quantità: Android conserva il testo in chiaro.
+   */
+  doses: { doseId: string; name: string; time: string }[];
 }
 
 export interface Reminder {
@@ -86,16 +89,19 @@ export const REMINDER_DAYS = 14;
 /** Promemoria a questa distanza dal primo arrivano insieme a lui. */
 const GROUP_MS = 15 * 60_000;
 
-/** Quando arriva il promemoria di una dose; null se il suo momento non ha un orario. */
-function arrival(
-  date: string,
+/** L'orario di una dose ("HH:MM"); null se il suo momento non ne ha uno. */
+function clockTime(
   { moment, meal }: DoseTime,
   meals: ReminderDay['meals'],
   settings: ReminderSettings,
-): Date | null {
+): string | null {
   const time =
     moment === 'meal' ? meals.find(({ id }) => id === meal)?.expectedTime : settings[moment];
-  if (!isTimeOfDay(time)) return null;
+  return isTimeOfDay(time) ? time : null;
+}
+
+/** L'istante di un orario in quel giorno. */
+function arrival(date: string, moment: Moment, time: string, settings: ReminderSettings): Date {
   // Chi va a dormire dopo mezzanotte lo fa la notte dopo: un sonno prima del risveglio è quello.
   const wake = settings.wake ?? DEFAULT_REMINDER_SETTINGS.wake!;
   const [year = 1970, month = 1, day = 1] = (
@@ -112,30 +118,42 @@ function isQuiet(at: Date, { quiet_from, quiet_to }: ReminderSettings): boolean 
   return from <= to ? from <= minutes && minutes < to : from <= minutes || minutes < to;
 }
 
-/**
- * I promemoria di un giorno, in ordine di arrivo e già raggruppati, anche quelli passati.
- *
- * I gruppi si fanno con tutte le dosi previste, anche quelle già segnate, e solo dopo si tolgono
- * queste: così segnare una dose non sposta il promemoria delle altre, che altrimenti potrebbe
- * arrivare due volte.
- */
-export function dayReminders(day: ReminderDay, settings: ReminderSettings): Reminder[] {
-  const { date, meals, supplements, marks } = day;
+interface PlannedDose {
+  at: Date;
+  silent: boolean;
+  place: string;
+  doseId: string;
+  name: string;
+  time: string;
+}
+
+/** Le dosi previste quel giorno che hanno un orario, segnate o no, in ordine di orario. */
+function plannedDoses(day: ReminderDay, settings: ReminderSettings): PlannedDose[] {
+  const { date, meals, supplements } = day;
   const times = new Map(
     supplements
       .flatMap(({ schedule }) => versionOn(schedule, date)?.times ?? [])
       .map((time) => [time.id, time]),
   );
-  const planned = dayDoses({ ...day, marks: [] })
+  return dayDoses({ ...day, marks: [] })
     .flatMap(({ doses }) => doses)
     .flatMap(({ doseId, name, place }) => {
-      const time = times.get(doseId);
-      const at = time ? arrival(date, time, meals, settings) : null;
-      return at ? [{ at, silent: isQuiet(at, settings), place, doseId, name }] : [];
-    });
+      const dose = times.get(doseId);
+      const time = dose ? clockTime(dose, meals, settings) : null;
+      if (!dose || time === null) return [];
+      const at = arrival(date, dose.moment, time, settings);
+      return [{ at, silent: isQuiet(at, settings), place, doseId, name, time }];
+    })
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+}
 
-  const groups: (typeof planned)[] = [];
-  for (const next of planned.sort((a, b) => a.at.getTime() - b.at.getTime())) {
+/**
+ * I gruppi si fanno anche con le dosi già segnate, e solo dopo si tolgono queste: così segnare
+ * una dose non sposta il promemoria delle altre.
+ */
+function grouped({ date, marks }: ReminderDay, planned: readonly PlannedDose[]): Reminder[] {
+  const groups: PlannedDose[][] = [];
+  for (const next of planned) {
     const group = groups.at(-1);
     const first = group?.[0];
     const near = first && next.at.getTime() - first.at.getTime() <= GROUP_MS;
@@ -147,16 +165,28 @@ export function dayReminders(day: ReminderDay, settings: ReminderSettings): Remi
   const marked = new Set(marks.map(({ doseId }) => doseId));
   return groups.flatMap((group) => {
     const items: ReminderItem[] = [];
-    for (const { place, doseId, name } of group) {
+    for (const { place, doseId, name, time } of group) {
       if (marked.has(doseId)) continue;
       const item = items.find((one) => one.place === place);
-      if (item) item.doses.push({ doseId, name });
-      else items.push({ place, doses: [{ doseId, name }] });
+      if (item) item.doses.push({ doseId, name, time });
+      else items.push({ place, doses: [{ doseId, name, time }] });
     }
     const { at, silent } = group[0]!;
     return items.length > 0 ? [{ date, at, silent, items }] : [];
   });
 }
+
+/** I promemoria di un giorno, in ordine di arrivo e già raggruppati, anche quelli passati. */
+export function dayReminders(day: ReminderDay, settings: ReminderSettings): Reminder[] {
+  return grouped(day, plannedDoses(day, settings));
+}
+
+/**
+ * Una dose ricordata, in quel giorno e per quell'orario. Conta l'ora dell'orologio, non
+ * l'istante: spostando l'orario il promemoria torna, cambiando fuso no.
+ */
+export const arrivalKey = (date: string, doseId: string, time: string): string =>
+  `${date} ${doseId} ${time}`;
 
 /**
  * I giorni da leggere per i prossimi promemoria. Si parte da ieri: chi va a dormire dopo
@@ -167,14 +197,25 @@ export function reminderDates(now: Date): string[] {
   return Array.from({ length: REMINDER_DAYS + 1 }, (_, index) => addDays(today, index - 1));
 }
 
-/** I promemoria che devono ancora arrivare, in ordine. */
+/**
+ * I promemoria che devono ancora arrivare, in ordine. `arrived` sono le dosi (`arrivalKey`) dei
+ * promemoria già arrivati davvero: in un gruppo una dose può arrivare prima del suo orario, e poi
+ * non torna. Le altre con l'orario ancora davanti ci sono sempre, anche vicino a uno passato.
+ */
 export function upcomingReminders(
   days: readonly ReminderDay[],
   settings: ReminderSettings,
   now: Date,
+  arrived: ReadonlySet<string> = new Set(),
 ): Reminder[] {
   return days
-    .flatMap((day) => dayReminders(day, settings))
-    .filter(({ at }) => at > now)
+    .flatMap((day) =>
+      grouped(
+        day,
+        plannedDoses(day, settings).filter(
+          ({ at, doseId, time }) => at > now && !arrived.has(arrivalKey(day.date, doseId, time)),
+        ),
+      ),
+    )
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 }

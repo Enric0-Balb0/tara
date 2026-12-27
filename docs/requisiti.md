@@ -278,14 +278,16 @@ Le notifiche sono locali e programmate, attivabili una per una, con una fascia d
 | RF-156 | Riordino integratori | Alcuni giorni prima dell'esaurimento stimato (RF-83) | C | F2 |
 | RF-157 | Fascia di silenzio e raggruppamento | Notifiche ravvicinate raccolte in una sola | M | F2 |
 
-Regole dei promemoria degli integratori (RF-150, RF-157), confermate da Enrico il 26/12/2026 salvo dove indicato. Nell'app c'è il calcolo; notifiche e pagina «Promemoria» arrivano dopo.
+Regole dei promemoria degli integratori (RF-150, RF-157), confermate da Enrico il 26/12/2026 salvo dove indicato. Si regolano da Profilo → «Promemoria»; le azioni «Preso» e «Posticipa» arrivano dopo.
 
 - **Dosi:** le stesse di Oggi ancora senza segno, un promemoria per pasto o momento, per 14 giorni.
 - **Orari:** quello di «Pasti della giornata»; risveglio 07:00 e prima di dormire 22:30, proposti; prima e dopo l'allenamento li sceglie l'utente. Senza orario non c'è promemoria.
-- **Silenzio**, dalle 23:00 alle 07:00: il promemoria arriva alla sua ora, senza suono né vibrazione.
-- **Raggruppamento:** quelli entro 15 minuti dal primo arrivano con lui. Uno che deve suonare non si unisce a uno muto, perché non si sentirebbe (proposta tecnica, da confermare).
-- **Dopo mezzanotte:** un orario di «Prima di dormire» che viene prima del risveglio è della notte dopo; il promemoria resta del giorno della dose (proposta tecnica, da confermare).
-- **Dove stanno:** orari, silenzio e nomi in `user_setting`, chiave `reminders`; «accesi su questo telefono» solo in locale, in `sync_state`, così due telefoni non suonano insieme senza volerlo.
+- **Silenzio**, dalle 23:00 alle 07:00: il promemoria arriva alla sua ora, senza suono né vibrazione. Inizio e fine uguali vogliono dire nessun silenzio.
+- **Raggruppamento:** quelli entro 15 minuti dal primo arrivano con lui. Uno che deve suonare non si unisce a uno muto, perché non si sentirebbe (proposta tecnica, da confermare). Le dosi già segnate restano nel conto del gruppo, così segnarne una non sposta le altre. Una dose già arrivata con il suo gruppo non torna al suo orario; una che non era in un promemoria arrivato invece sì, anche se è vicina a uno passato.
+- **Ritardi:** Android può consegnare anche un'ora dopo. Una notifica scaduta e non ancora arrivata resta in programma finché le rimane una dose da prendere. «Orario preciso», facoltativo, usa il permesso «Sveglie e promemoria».
+- **Notifica:** momenti e numero di dosi; i nomi solo se scelti, le quantità mai. Il tocco apre Oggi. Niente promemoria senza accesso, senza un consenso valido o senza il permesso di Android.
+- **Dopo mezzanotte:** un orario di «Prima di dormire» che viene prima del risveglio è della notte dopo; il promemoria resta del giorno della dose (proposta tecnica, da confermare). Pasti e allenamento dopo mezzanotte seguono invece la data, come il diario.
+- **Dove stanno:** orari, silenzio e nomi in `user_setting`, chiave `reminders`; «accesi su questo telefono» e l'elenco di ciò che è stato programmato solo in locale, in `sync_state`, così due telefoni non suonano insieme senza volerlo.
 
 ## Micronutrienti e funzioni AI
 
@@ -355,7 +357,7 @@ App Expo (telefono)  ── sync ──▶  API FastAPI  ◀──▶  Postgres 
 Health Connect · HealthKit (sul telefono)
 ```
 
-Lo schema è l'architettura d'arrivo. Al 26/12/2026 mancano il gateway AI, le foto in object storage, l'uso di pgvector, le notifiche e la lettura di Health Connect.
+Lo schema è l'architettura d'arrivo. Al 26/12/2026 mancano il gateway AI, le foto in object storage, l'uso di pgvector e la lettura di Health Connect.
 
 Il telefono non chiama mai direttamente i provider AI né Open Food Facts: passa sempre dal backend, che tiene le chiavi e mette in cache i prodotti. Lo snapshot del catalogo arriva sul telefono con la sincronizzazione.
 
@@ -504,7 +506,7 @@ Fasi in sequenza: ognuna parte solo quando la precedente supera il suo gate. Nes
    **Chiusa il 26/12/2026 per decisione di Enrico** («gate f1 raggiunto»). Il primo APK firmato è del 19/12/2026 e le due settimane di uso esclusivo non sono state verificate.
    Alla chiusura il backup giornaliero (RNF-08) non è ancora attivo: il database di produzione non ha nessun backup automatico. Manca anche la lettura dell'etichetta con la fotocamera (RF-13, RF-14). Le altre parti non fatte sono indicate nei singoli requisiti.
 3. **F2 · Routine del bodybuilder** — stack integratori con notifiche, cardio e passi, fasi della dieta e TDEE adattivo; misure, foto progressi, biofeedback e check-in settimanale; inserimento testuale rapido e pianificazione dei pasti.
-   **In corso dal 26/12/2026.** Gli integratori senza notifiche (RF-80, RF-81, RF-82) sono già nell'app. Il primo filone è quello delle notifiche, per ora solo studio e bozzetti; l'ordine degli altri è da decidere con Enrico.
+   **In corso dal 26/12/2026.** Gli integratori (RF-80, RF-81, RF-82) sono già nell'app. Il primo filone è quello delle notifiche, partito dai promemoria degli integratori; l'ordine degli altri è da decidere con Enrico.
    *Gate:* routine completa gestita senza altre app.
 4. **F3 · Micronutrienti e voce** — collegamento ai generici, micronutrienti ereditati, metrica di copertura; dashboard settimanale e avvisi rispetto ai LARN; comando vocale su pasti salvati e ricette; modalità gara.
    *Gate:* stima validata su prodotti con etichetta completa.

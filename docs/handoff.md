@@ -32,7 +32,7 @@ Da dove ripartire: che cosa c'è, che cosa resta aperto e che cosa è bloccato. 
 
 ### F2
 
-Il primo filone è quello delle **notifiche** (RF-150…RF-157, RNF-11), con l'ok di Enrico del 26/12 per **solo studio e bozzetti**: lo sviluppo parte dopo la sua scelta. Servirà `expo-notifications`, quindi una build nativa.
+Il primo filone è quello delle **notifiche** (RF-150…RF-157, RNF-11). Studio e bozzetti sono approvati da Enrico (26/12). Ci sono i promemoria degli integratori con la pagina «Promemoria»; mancano i pulsanti «Preso» e «Posticipa» nella notifica e la pesata (RF-152). `expo-notifications` è un pacchetto nativo: serve una build nuova.
 
 Gli altri filoni, di cui scegliere l'ordine con Enrico:
 

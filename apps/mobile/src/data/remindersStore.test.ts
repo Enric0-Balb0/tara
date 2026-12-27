@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_REMINDER_SETTINGS, type Reminder, reminderDates } from '@/domain/reminders';
+import {
+  DEFAULT_REMINDER_SETTINGS,
+  type Reminder,
+  reminderDates,
+  upcomingReminders,
+} from '@/domain/reminders';
 import type { DayRule } from '@/domain/supplements';
 
-import { grantConsent } from './account/consentStore';
+import { grantConsent, revokeConsent } from './account/consentStore';
 import { exportPersonalData, wipePersonalData } from './account/privacyStore';
 import { initDatabase } from './database/schema';
 import type { SqlDatabase } from './database/sql';
@@ -11,8 +16,8 @@ import { ensureMealSlots } from './diaryStore';
 import { archiveMealSlot, setMealSlotTime } from './mealSlotsStore';
 import { IMPLICIT_AT } from './planFoodsStore';
 import {
+  activeReminders,
   changeReminderSettings,
-  plannedReminders,
   REMINDERS_KEY,
   reminderSettings,
   setSupplementReminders,
@@ -78,6 +83,21 @@ describe('scelte dei promemoria', () => {
     await changeReminderSettings(db, USER, { pre_workout: null, wake: '06:30' }, NOW);
     expect(await reminderSettings(db, USER)).toMatchObject({ pre_workout: null, wake: '06:30' });
     expect(await reminderSettings(db, OTHER)).toEqual(DEFAULT_REMINDER_SETTINGS);
+  });
+
+  it('un campo senza valore resta com’era: solo null toglie l’orario', async () => {
+    await changeReminderSettings(db, USER, { wake: '06:00' }, NOW);
+    await changeReminderSettings(db, USER, { wake: undefined, bedtime: '22:00' }, NOW);
+    expect(await reminderSettings(db, USER)).toMatchObject({ wake: '06:00', bedtime: '22:00' });
+  });
+
+  it('un orario non valido si rifiuta e non scrive niente', async () => {
+    for (const change of [{ bedtime: '25:99' }, { wake: '7' }, { quiet_from: '' }]) {
+      await expect(
+        changeReminderSettings(db, USER, { names: true, ...change }, NOW),
+      ).rejects.toThrow('Orario non valido');
+    }
+    expect(await stored()).toBeNull();
   });
 
   it('i campi di una versione più recente restano', async () => {
@@ -146,7 +166,7 @@ describe('accesi su questo telefono', () => {
   });
 });
 
-describe('plannedReminders', () => {
+describe('activeReminders', () => {
   const BREAKFAST = 'Colazione';
   const meal = async (name: string) =>
     (await ensureMealSlots(db, USER, NOW)).find((slot) => slot.name === name)!.id;
@@ -182,26 +202,41 @@ describe('plannedReminders', () => {
         return `${time} ${items.map((item) => item.place).join(' e ')}: ${doses.join(', ')}`;
       });
 
+  const plannedReminders = async (now: Date) => {
+    const active = await activeReminders(db, USER, now);
+    return upcomingReminders(active!.days, active!.settings, now);
+  };
+
   beforeEach(() => setSupplementReminders(db, USER, true));
 
-  it('spenti su questo telefono: nessuno, anche con integratori e scelte', async () => {
-    await add('Omega 3');
+  it('spenti su questo telefono: niente da programmare', async () => {
+    expect(await activeReminders(db, USER, NOW)).not.toBeNull();
     await setSupplementReminders(db, USER, false);
-    expect(await plannedReminders(db, USER, NOW)).toEqual([]);
+    expect(await activeReminders(db, USER, NOW)).toBeNull();
+    expect(await activeReminders(db, OTHER, NOW)).toBeNull();
+  });
+
+  it('senza un consenso valido niente da programmare, anche se sono accesi', async () => {
+    await revokeConsent(db, USER, NOW);
+    expect(await activeReminders(db, USER, NOW)).toBeNull();
+    await grantConsent(db, USER, NOW, null);
+    expect(await activeReminders(db, USER, NOW)).not.toBeNull();
+    // Dato per un'informativa di prima: l'app lo chiede di nuovo, e intanto non ricorda niente.
+    await db.runAsync("UPDATE consent_record SET policy_version = '2026-01-01'");
+    expect(await activeReminders(db, USER, NOW)).toBeNull();
   });
 
   it('quattordici giorni, con gli orari dei pasti e quelli scelti', async () => {
     await add('Omega 3');
     await changeReminderSettings(db, USER, { bedtime: '22:00' }, NOW);
     await setMealSlotTime(db, USER, await meal(BREAKFAST), '08:15', NOW);
-    const reminders = await plannedReminders(db, USER, NOW);
+    const reminders = await plannedReminders(NOW);
     expect(reminders).toHaveLength(28);
     expect(on(reminders, TODAY)).toEqual([
       '8:15 Colazione: Omega 3',
       '22:00 Prima di dormire: Omega 3',
     ]);
     expect(reminders.at(-1)?.date).toBe('2027-01-10');
-    expect(await plannedReminders(db, OTHER, NOW)).toEqual([]);
   });
 
   it('segue i segni di ogni giorno, le sospensioni e i pasti archiviati', async () => {
@@ -210,7 +245,7 @@ describe('plannedReminders', () => {
     const { groups } = await supplementDay(db, USER, TODAY);
     await setIntake(db, USER, TODAY, groups[0]!.doses[0]!, 'skipped', NOW);
     await takeAll(db, USER, TOMORROW, NOW);
-    let reminders = await plannedReminders(db, USER, NOW);
+    let reminders = await plannedReminders(NOW);
     expect(on(reminders, TODAY)).toEqual([
       '7:30 Colazione: Zinco',
       '22:30 Prima di dormire: Omega 3, Zinco',
@@ -218,7 +253,7 @@ describe('plannedReminders', () => {
     expect(on(reminders, TOMORROW)).toEqual([]);
     await suspendSupplement(db, USER, zinc, TODAY, NOW);
     await archiveMealSlot(db, USER, await meal(BREAKFAST), NOW);
-    reminders = await plannedReminders(db, USER, NOW);
+    reminders = await plannedReminders(NOW);
     expect(on(reminders, TODAY)).toEqual(['22:30 Prima di dormire: Omega 3']);
   });
 
@@ -230,7 +265,7 @@ describe('plannedReminders', () => {
     await setWeekEnabled(db, USER, true, NOW);
     for (const weekday of [1, 3, 6]) await setWeekDay(db, USER, weekday, rest!.id, NOW);
     await setDayType(db, USER, '2027-01-01', rest!.id, NOW);
-    const reminders = await plannedReminders(db, USER, NOW);
+    const reminders = await plannedReminders(NOW);
     const seen = new Set<string>();
     for (const date of reminderDates(NOW).slice(1)) {
       const { groups } = await supplementDay(db, USER, date);
