@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeVersion } from '@/components/profilo/appVersion';
 import { Avatar } from '@/components/ui/Avatar';
@@ -38,6 +39,7 @@ const version = describeVersion(
 
 export default function ProfileScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const catalog = useCatalog();
   const db = useDatabase();
@@ -123,7 +125,7 @@ export default function ProfileScreen() {
     // Scorre: con le voci di sviluppo il profilo non sta più in uno schermo piccolo.
     <ScrollView
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.screen}
+      contentContainerStyle={[styles.screen, { paddingBottom: space.l + insets.bottom }]}
     >
       <PressableScale
         testID="avatar-profilo"
