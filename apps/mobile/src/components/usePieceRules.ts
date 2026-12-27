@@ -2,9 +2,9 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import { pieceRules, savePieceWeight } from '@/data/piecesStore';
-import { useSession } from '@/data/SessionProvider';
+import { useSession } from '@/providers/SessionProvider';
 import { type PieceRule, pieceToRemember, type PieceWeight } from '@/domain/pieces';
 
 /**

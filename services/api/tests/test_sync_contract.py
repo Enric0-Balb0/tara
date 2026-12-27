@@ -1,7 +1,7 @@
 """Il contratto sul filo (`fixtures/sync/contract.json`), condiviso con il telefono.
 
 Qui si verifica che sia ben formato e che le tabelle del server lo rispettino; il confronto
-con lo schema del telefono sta in `apps/mobile/src/data/syncContract.test.ts`.
+con lo schema del telefono sta in `apps/mobile/src/data/sync/syncContract.test.ts`.
 """
 
 import json

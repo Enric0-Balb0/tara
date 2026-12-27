@@ -63,7 +63,7 @@ jobs:
               # I test del backend verificano che i nutrienti seminati coincidano con questa tabella.
               - 'pipelines/catalog/data/nutrienti.csv'
               # E che lo schema del server coincida con quello del telefono.
-              - 'apps/mobile/src/data/schema.ts'
+              - 'apps/mobile/src/data/database/schema.ts'
             catalog:
               - *workflow
               - 'pipelines/catalog/**'

@@ -15,8 +15,8 @@ import { DEFAULT_DAY_TYPES, type MacroTargets, targetFor } from '@/domain/target
 import { resolveWeek, weekDaysOn, weekdayOf, type WeekPlan } from '@/domain/weekPlan';
 
 import { keepPlanFoods } from './planFoodsStore';
-import type { SqlDatabase } from './sql';
-import { defaultsAllowed } from './syncRestore';
+import type { SqlDatabase } from './database/sql';
+import { defaultsAllowed } from './sync/syncRestore';
 import { setWaterTarget, waterTarget } from './waterStore';
 import { readWeekPlan } from './weekPlanSetting';
 

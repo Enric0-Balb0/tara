@@ -1,6 +1,6 @@
 import { Modal, StyleSheet, View } from 'react-native';
 
-import { useCatalog } from '@/data/CatalogProvider';
+import { useCatalog } from '@/providers/CatalogProvider';
 import { addSpoken, addTitle, menuAddedNotice, undoAddedLabel } from '@/domain/foodMenu';
 import { lastAmountFor } from '@/domain/lastAmount';
 import { recipeShortcuts } from '@/domain/recipe';

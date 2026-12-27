@@ -4,10 +4,10 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { schemeFor } from '@/domain/appearance';
 
-import { ThemeChoiceContext } from './AppearanceProvider';
+import { ThemeChoiceContext } from '@/providers/AppearanceProvider';
 import type { ColorToken, Scheme } from './colors';
 import { themeColors } from './macroColors';
-import { MacroColorsContext } from './MacroColorsProvider';
+import { MacroColorsContext } from '@/providers/MacroColorsProvider';
 
 export interface Theme {
   scheme: Scheme;

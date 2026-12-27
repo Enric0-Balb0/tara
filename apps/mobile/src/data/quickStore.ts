@@ -7,7 +7,7 @@ import type { BaseUnit, FoodState } from '@/domain/food';
 import { newId } from '@/domain/ids';
 import { type Amount, piecesOf } from '@/domain/pieces';
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 export interface QuickFood {
   foodId: string;

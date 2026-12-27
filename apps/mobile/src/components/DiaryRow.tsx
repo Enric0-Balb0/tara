@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { FoodState } from '@/domain/food';
 import { formatAmount } from '@/domain/format';
 import { type Amount, amountText, spokenAmount } from '@/domain/pieces';
-import { useFoodColumn } from '@/theme/AppearanceProvider';
+import { useFoodColumn } from '@/providers/AppearanceProvider';
 import { columns, space, touch } from '@/theme/layout';
 import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
 

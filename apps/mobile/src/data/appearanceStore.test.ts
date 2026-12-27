@@ -11,16 +11,16 @@ import {
   rereadPersonalization,
   savedPersonalization,
 } from './appearanceStore';
-import { grantConsent, revokeConsent } from './consentStore';
+import { grantConsent, revokeConsent } from './account/consentStore';
 import { firstAccessNeeded } from './firstAccess';
 import { IMPLICIT_AT } from './planFoodsStore';
-import { exportPersonalData, wipePersonalData } from './privacyStore';
+import { exportPersonalData, wipePersonalData } from './account/privacyStore';
 import { savedProfile, skipSetup } from './profileStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
-import { applyRows, withApplying } from './syncApply';
-import { runSync } from './syncEngine';
-import { ackQueued, deviceId } from './syncOutbox';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
+import { applyRows, withApplying } from './sync/syncApply';
+import { runSync } from './sync/syncEngine';
+import { ackQueued, deviceId } from './sync/syncOutbox';
 import { fakeServer } from './testing/fakeSyncServer';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';

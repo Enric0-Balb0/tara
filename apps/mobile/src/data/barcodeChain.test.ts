@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyFormNotice, resolveBarcode } from './barcodeChain';
 import { createFood, type PersonalFoodInput } from './foodsStore';
 import type { LookupResult } from './productLookup';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import { openTestDatabase } from './testing/nodeDatabase';
 
 const USER = '0195f1a2-0000-7000-8000-000000000001';

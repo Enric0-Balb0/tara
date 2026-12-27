@@ -9,7 +9,7 @@ import type { OffProduct } from '@/domain/offProduct';
 
 import { foodByBarcode } from './foodsStore';
 import type { LookupResult } from './productLookup';
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 export type EmptyReason = 'not_found' | 'unavailable' | 'unauthorized';
 

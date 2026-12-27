@@ -20,7 +20,7 @@ import {
   THEMES,
   withRow,
 } from '@/domain/appearance';
-import { useAppearance } from '@/theme/AppearanceProvider';
+import { useAppearance } from '@/providers/AppearanceProvider';
 import { MACRO_TOKENS } from '@/theme/colors';
 import { avatarSize, radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';

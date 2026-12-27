@@ -12,7 +12,7 @@ import { type Amount, type Pieces, piecesOf } from '@/domain/pieces';
 
 import { getFood } from './catalogStore';
 import { addEntry, entriesForDay } from './diaryStore';
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 export interface SavedMealSummary extends SavedMealContent {
   id: string;

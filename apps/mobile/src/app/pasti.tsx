@@ -8,7 +8,7 @@ import { Icon } from '@/components/Icon';
 import { PressableScale } from '@/components/PressableScale';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import { archivedMealSlots, ensureMealSlots, type MealSlot } from '@/data/diaryStore';
 import {
   addMealSlot,
@@ -21,7 +21,7 @@ import {
   setMealSlotTime,
   slotsInUse,
 } from '@/data/mealSlotsStore';
-import { useSession } from '@/data/SessionProvider';
+import { useSession } from '@/providers/SessionProvider';
 import { parseMealTime } from '@/domain/mealTime';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';

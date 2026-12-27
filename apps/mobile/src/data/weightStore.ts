@@ -6,7 +6,7 @@
 import { newId } from '@/domain/ids';
 import type { WeightPoint } from '@/domain/weight';
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 /** Imposta la pesata del giorno: se c'è già la aggiorna, altrimenti la crea. */
 export async function setWeight(

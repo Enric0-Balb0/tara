@@ -1,6 +1,6 @@
-import type { SqlDatabase, SqlValue } from '../sql';
-import type { Change } from '../syncApi';
-import { applyRows, withApplying } from '../syncApply';
+import type { SqlDatabase, SqlValue } from '../database/sql';
+import type { Change } from '../sync/syncApi';
+import { applyRows, withApplying } from '../sync/syncApply';
 
 /**
  * Lo stesso database, con un pull che porta `rows` subito dopo la lettura numero `nth` tra quelle

@@ -17,8 +17,8 @@ import {
   planFor,
   updatePlanQuantity,
 } from "./planStore";
-import { initDatabase } from "./schema";
-import type { SqlDatabase } from "./sql";
+import { initDatabase } from "./database/schema";
+import type { SqlDatabase } from "./database/sql";
 import { trainingAndRest } from "./testing/dayTypes";
 import { openTestDatabase } from "./testing/nodeDatabase";
 import { markRestored } from "./testing/restored";

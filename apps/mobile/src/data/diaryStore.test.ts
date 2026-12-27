@@ -10,9 +10,9 @@ import {
   moveEntry,
   updateEntryQuantity,
 } from './diaryStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
-import { queuedKeys } from './syncOutbox';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
+import { queuedKeys } from './sync/syncOutbox';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
 import { snapshotText } from './testing/snapshot';

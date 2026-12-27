@@ -7,8 +7,8 @@
 
 import { type EntryUndo, undoDecision, type UndoRefusal } from '@/domain/undoNotice';
 
-import type { SqlDatabase } from './sql';
-import { stampAbove } from './syncApply';
+import type { SqlDatabase } from './database/sql';
+import { stampAbove } from './sync/syncApply';
 
 /** Tutto annullato, oppure perché no: allora non è cambiato niente. */
 export type UndoOutcome = 'done' | UndoRefusal;

@@ -16,8 +16,8 @@ import { Icon } from '@/components/Icon';
 import { StepRuler } from '@/components/StepRuler';
 import { TaraText } from '@/components/TaraText';
 import { TextField } from '@/components/TextField';
-import { announceSignIn } from '@/data/SessionProvider';
-import { supabase } from '@/data/supabase';
+import { announceSignIn } from '@/providers/SessionProvider';
+import { supabase } from '@/data/account/supabase';
 import {
   authErrorMessage,
   isCompleteCode,

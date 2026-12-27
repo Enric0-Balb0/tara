@@ -3,8 +3,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { DatabaseSync } from 'node:sqlite';
 
-import { keyedDatabase, type KeyedConnection } from '../keyedDatabase';
-import type { SqlDatabase, SqlValue } from '../sql';
+import { keyedDatabase, type KeyedConnection } from '../database/keyedDatabase';
+import type { SqlDatabase, SqlValue } from '../database/sql';
 
 const OUTSIDE_TXN = 'Query sul database principale con una transazione aperta: va fatta su txn';
 

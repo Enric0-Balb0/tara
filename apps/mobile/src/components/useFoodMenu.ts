@@ -3,14 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, AppState, Keyboard } from 'react-native';
 
 import { type FoodDetail, getFood } from '@/data/catalogStore';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import { addEntry, ensureMealSlots, lastAmounts, type MealSlot } from '@/data/diaryStore';
 import { undoEntries } from '@/data/entryUndo';
 import { lastUse, pieceRules } from '@/data/piecesStore';
 import { addPlanItem, deletePlanItems } from '@/data/planStore';
 import { type RecipeDetail, recipeDetail } from '@/data/recipesStore';
-import { useSession } from '@/data/SessionProvider';
-import type { SqlDatabase } from '@/data/sql';
+import { useSession } from '@/providers/SessionProvider';
+import type { SqlDatabase } from '@/data/database/sql';
 import { minutesOfDay, slotForTime, toLocalDate } from '@/domain/diary';
 import { type MenuAdded, menuAmounts } from '@/domain/foodMenu';
 import { formatTime } from '@/domain/format';

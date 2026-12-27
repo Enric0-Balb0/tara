@@ -168,7 +168,8 @@ def test_absent_fields_have_no_key_and_missing_macros_are_listed(api: TestClient
 
 
 def test_the_value_codes_are_the_ones_of_the_app_nutrient_table(api: TestClient) -> None:
-    # Fonte: tabella `nutrient` in apps/mobile/src/data/schema.ts. Se cambia lì, cambia qui.
+    # Fonte: tabella `nutrient` in apps/mobile/src/data/database/schema.ts. Se cambia lì,
+    # cambia qui.
     allowed = {
         "energy_kcal",
         "energy_kj",

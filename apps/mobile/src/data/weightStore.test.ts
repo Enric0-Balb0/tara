@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { movingAverage } from '@/domain/weight';
 
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { deleteWeight, latestWeights, setWeight, weights } from './weightStore';
 

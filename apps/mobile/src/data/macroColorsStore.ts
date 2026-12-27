@@ -6,7 +6,7 @@
 import { MACRO_TOKENS } from '@/theme/colors';
 import { type MacroColorChoice, parseMacroColorChoice } from '@/theme/macroColors';
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 const KEY = 'macro_colors';
 

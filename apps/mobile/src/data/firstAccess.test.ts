@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { grantConsent } from './consentStore';
+import { grantConsent } from './account/consentStore';
 import { firstAccessNeeded, syncFirstAccess } from './firstAccess';
-import { wipePersonalData } from './privacyStore';
+import { wipePersonalData } from './account/privacyStore';
 import { savedProfile, skipSetup } from './profileStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
-import { runSync } from './syncEngine';
-import { restoreThenDefaults } from './syncRestore';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
+import { runSync } from './sync/syncEngine';
+import { restoreThenDefaults } from './sync/syncRestore';
 import { deleteDayType, ensureDayTypes, setTarget } from './targetsStore';
 import { trainingAndRest } from './testing/dayTypes';
 import { type FakeServer, fakeServer } from './testing/fakeSyncServer';

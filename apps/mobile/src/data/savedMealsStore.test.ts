@@ -17,8 +17,8 @@ import {
   unavailableFoodIds,
   updateSavedMealItem,
 } from './savedMealsStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import { snapshotText } from './testing/snapshot';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';

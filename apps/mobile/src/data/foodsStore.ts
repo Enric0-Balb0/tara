@@ -11,7 +11,7 @@ import { newId } from '@/domain/ids';
 import { searchKey } from '@/domain/search';
 
 import { refreshRecipesUsing } from './recipesStore';
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 export interface PersonalFoodInput {
   name: string;

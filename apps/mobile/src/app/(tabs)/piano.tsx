@@ -34,7 +34,7 @@ import { TaraText } from '@/components/TaraText';
 import { usePieceRules } from '@/components/usePieceRules';
 import { useRowMenu } from '@/components/useRowMenu';
 import { WeekDaysCard } from '@/components/WeekDaysCard';
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import { ensureMealSlots, type MealSlot } from '@/data/diaryStore';
 import { type PlanFoods, planFoods, setPlanFoods } from '@/data/planFoodsStore';
 import {
@@ -44,8 +44,8 @@ import {
   planFor,
   updatePlanQuantity,
 } from '@/data/planStore';
-import { useSession } from '@/data/SessionProvider';
-import { useSync } from '@/data/SyncProvider';
+import { useSession } from '@/providers/SessionProvider';
+import { useSync } from '@/providers/SyncProvider';
 import {
   addDayType,
   type DayTarget,
@@ -71,7 +71,7 @@ import { deleteDayTypeText } from '@/domain/weekPlan';
 import { successHaptic } from '@/theme/haptics';
 import { radius, space, touch } from '@/theme/layout';
 import { STEP_REREAD_MS } from '@/theme/motion';
-import { useFoodColumn } from '@/theme/AppearanceProvider';
+import { useFoodColumn } from '@/providers/AppearanceProvider';
 import { useTheme } from '@/theme/useTheme';
 
 interface Loaded {

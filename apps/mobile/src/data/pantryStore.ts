@@ -8,7 +8,7 @@
 import type { BaseUnit, FoodState } from '@/domain/food';
 import { type FoodGroup, guessFoodGroup, isFoodGroup } from '@/domain/foodGroup';
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 export interface PantryFood {
   id: string;

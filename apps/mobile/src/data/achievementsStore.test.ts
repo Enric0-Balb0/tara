@@ -6,7 +6,7 @@ import { type GoalText, macroGoal, waterGoal } from '@/domain/goalDisplay';
 
 import { achievementDates, newMilestones, stillReached } from './achievementsStore';
 import { changeAppearance, savedPersonalization } from './appearanceStore';
-import { grantConsent } from './consentStore';
+import { grantConsent } from './account/consentStore';
 import {
   addEntry,
   deleteEntry,
@@ -17,14 +17,14 @@ import {
   updateEntryQuantity,
 } from './diaryStore';
 import { addMealSlot } from './mealSlotsStore';
-import { exportPersonalData, wipePersonalData } from './privacyStore';
+import { exportPersonalData, wipePersonalData } from './account/privacyStore';
 import { skipSetup } from './profileStore';
 import { createRecipe, deleteRecipe } from './recipesStore';
 import { createSavedMeal, deleteSavedMeal, renameSavedMeal } from './savedMealsStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
-import { applyRows, withApplying } from './syncApply';
-import { deviceId } from './syncOutbox';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
+import { applyRows, withApplying } from './sync/syncApply';
+import { deviceId } from './sync/syncOutbox';
 import {
   type DayType,
   dayTypeFor,

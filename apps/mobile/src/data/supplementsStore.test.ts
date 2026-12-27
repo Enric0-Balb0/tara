@@ -4,8 +4,8 @@ import type { DayDose } from '@/domain/supplements';
 
 import { ensureMealSlots } from './diaryStore';
 import { archiveMealSlot, renameMealSlot } from './mealSlotsStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import {
   deleteSupplement,
   effectiveDay,

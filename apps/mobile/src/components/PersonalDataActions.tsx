@@ -10,12 +10,12 @@ import {
   freshAccessToken,
   isDeletionConfirmed,
   runAccountDeletion,
-} from '@/data/accountDeletion';
-import { useDatabase } from '@/data/DatabaseProvider';
-import { SharingUnavailableError, sharePersonalExport } from '@/data/personalExport';
-import { useSession } from '@/data/SessionProvider';
+} from '@/data/account/accountDeletion';
+import { useDatabase } from '@/providers/DatabaseProvider';
+import { SharingUnavailableError, sharePersonalExport } from '@/data/account/personalExport';
+import { useSession } from '@/providers/SessionProvider';
 import { clearSharedDirectory, sharedFile } from '@/data/sharedFilesPorts';
-import { supabase } from '@/data/supabase';
+import { supabase } from '@/data/account/supabase';
 import { DELETE_ACCOUNT_PROMPT } from '@/domain/privacyPrompts';
 import { radius, space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useDatabase } from '@/data/DatabaseProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import {
   loadSetup,
   sameDayType,
@@ -11,8 +11,8 @@ import {
   type SetupData,
   skipSetup,
 } from '@/data/profileStore';
-import { useSession } from '@/data/SessionProvider';
-import { useSync } from '@/data/SyncProvider';
+import { useSession } from '@/providers/SessionProvider';
+import { useSync } from '@/providers/SyncProvider';
 import {
   type ProfileForm,
   profileFromForm,

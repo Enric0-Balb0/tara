@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import { ensureDayTypes } from './targetsStore';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';

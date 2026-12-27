@@ -11,8 +11,8 @@ import {
 import { pantryFoods } from './pantryStore';
 import { addEntry, ensureMealSlots, entriesForDay } from './diaryStore';
 import { favorites, recentFoods, setFavorite } from './quickStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import { snapshotText } from './testing/snapshot';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';

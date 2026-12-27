@@ -9,8 +9,8 @@ import { cleanName, parseProfile } from '@/domain/profile';
 
 import { IMPLICIT_AT } from './planFoodsStore';
 import { PROFILE_KEY } from './profileStore';
-import type { SqlDatabase, SqlSyncReader } from './sql';
-import { initialPullKey } from './syncRestore';
+import type { SqlDatabase, SqlSyncReader } from './database/sql';
+import { initialPullKey } from './sync/syncRestore';
 
 export const APPEARANCE_KEY = 'appearance';
 

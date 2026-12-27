@@ -15,7 +15,7 @@ import type { CatalogProgress } from '@/domain/searchStatus';
 
 import { catalogInfo, markChecked, replaceCatalog } from './catalogStore';
 import { markRecipesStale, refreshStaleRecipes } from './recipesStore';
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 export type SyncResult =
   | { kind: 'updated'; version: string; foodCount: number }

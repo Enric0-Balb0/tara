@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { getFood, replaceCatalog, searchFoods } from './catalogStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { snapshotText, TEST_FOODS, type TestFood } from './testing/snapshot';
 

@@ -7,7 +7,7 @@ import { toLocalDate } from '@/domain/diary';
 import { changeWeek, resolveWeek, type WeekDays, weekDaysOn } from '@/domain/weekPlan';
 
 import { entriesForDay } from './diaryStore';
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 import { activeDayTypes, assignedDayType, writeKeptDayType, usualDayType } from './targetsStore';
 import { readWeekPlan, writeWeekPlan } from './weekPlanSetting';
 

@@ -11,7 +11,7 @@ import { type Pieces, piecesOf } from '@/domain/pieces';
 import { recipeValues, type RecipeYield } from '@/domain/recipe';
 import { searchKey } from '@/domain/search';
 
-import type { SqlDatabase } from './sql';
+import type { SqlDatabase } from './database/sql';
 
 export interface RecipeInput {
   name: string;

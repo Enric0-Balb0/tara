@@ -298,9 +298,10 @@ class NutrientValue(Base):
 
 # --- Tabelle personali sincronizzate (RNF-03, spec 6.5) -------------------------------------
 #
-# Same columns and constraint names as the phone (`apps/mobile/src/data/schema.ts`), with real
-# types. Phone CHECK names are kept verbatim with `conv()`; composite and user foreign keys use
-# the naming convention. `food_ref_allowed` (a constraint trigger) lives in the migration only.
+# Same columns and constraint names as the phone (`apps/mobile/src/data/database/schema.ts`),
+# with real types. Phone CHECK names are kept verbatim with `conv()`; composite and user foreign
+# keys use the naming convention. `food_ref_allowed` (a constraint trigger) lives in the
+# migration only.
 
 FOOD_STATES = "('raw', 'cooked', 'not_applicable')"
 UNITS = "('g', 'ml')"

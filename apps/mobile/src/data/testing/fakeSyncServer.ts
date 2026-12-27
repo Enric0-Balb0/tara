@@ -1,4 +1,4 @@
-import type { PushBody, PushResult } from '../syncApi';
+import type { PushBody, PushResult } from '../sync/syncApi';
 
 /** Il dispositivo delle righe messe sul server finto dai test: un altro telefono. */
 export const OTHER_PHONE = '0195f1a2-0000-7000-8000-0000000000ff';

@@ -21,8 +21,8 @@ import { BACKFILL_DAYS, type WeightPoint } from '@/domain/weight';
 import { archivedMealSlots, ensureMealSlots } from './diaryStore';
 import { insertMealSlot, setAsideMealSlot, slotsInUse } from './mealSlotsStore';
 import { IMPLICIT_AT } from './planFoodsStore';
-import type { SqlDatabase } from './sql';
-import { stampAbove } from './syncApply';
+import type { SqlDatabase } from './database/sql';
+import { stampAbove } from './sync/syncApply';
 import { ensureDayTypes, setTarget, targetOn } from './targetsStore';
 import { weights, writeWeight } from './weightStore';
 

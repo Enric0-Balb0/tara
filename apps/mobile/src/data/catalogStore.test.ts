@@ -7,8 +7,8 @@ import {
   replaceCatalog,
   SnapshotError,
 } from './catalogStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { snapshotText, TEST_FOODS } from './testing/snapshot';
 

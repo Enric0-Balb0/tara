@@ -15,7 +15,7 @@ import {
 import { createFood, deleteFood, type PersonalFoodInput } from './foodsStore';
 import { lastUse, pieceRules, savePieceWeight } from './piecesStore';
 import { addPlanItem, confirmPlanItem, pendingPlan, planFor, updatePlanQuantity } from './planStore';
-import { exportPersonalData } from './privacyStore';
+import { exportPersonalData } from './account/privacyStore';
 import { copyEntries, recentFoods } from './quickStore';
 import {
   createRecipe,
@@ -31,9 +31,9 @@ import {
   savedMealItems,
   updateSavedMealItem,
 } from './savedMealsStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
-import { queuedKeys } from './syncOutbox';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
+import { queuedKeys } from './sync/syncOutbox';
 import { openTestDatabase } from './testing/nodeDatabase';
 import { markRestored } from './testing/restored';
 import { snapshotText } from './testing/snapshot';

@@ -2,7 +2,7 @@
 
 import { Worker } from 'node:worker_threads';
 
-import type { KeyedConnection } from '../keyedDatabase';
+import type { KeyedConnection } from '../database/keyedDatabase';
 
 /** Il thread della connessione: esegue una richiesta alla volta, nell'ordine in cui arrivano. */
 const WORKER = `

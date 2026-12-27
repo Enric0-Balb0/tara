@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { foodColumn, isShown } from '@/domain/appearance';
 import { formatAmount } from '@/domain/format';
 import { macroGoal, waterGoal } from '@/domain/goalDisplay';
-import { useAppearance } from '@/theme/AppearanceProvider';
+import { useAppearance } from '@/providers/AppearanceProvider';
 import { avatarSize, radius, space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 

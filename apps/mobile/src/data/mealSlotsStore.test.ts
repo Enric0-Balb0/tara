@@ -21,8 +21,8 @@ import {
 import { addPlanItem, deletePlanItem, pendingPlan, planFor } from './planStore';
 import { copyEntries } from './quickStore';
 import { logSavedMeal, saveMealFromDiary } from './savedMealsStore';
-import { initDatabase } from './schema';
-import type { SqlDatabase } from './sql';
+import { initDatabase } from './database/schema';
+import type { SqlDatabase } from './database/sql';
 import { deleteSupplement, saveSupplement } from './supplementsStore';
 import { deleteDayType } from './targetsStore';
 import { trainingAndRest } from './testing/dayTypes';

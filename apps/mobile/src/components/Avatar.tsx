@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 
 import { type AvatarColorId, type AvatarId, initials } from '@/domain/appearance';
-import { useAppearance } from '@/theme/AppearanceProvider';
+import { useAppearance } from '@/providers/AppearanceProvider';
 import { AVATAR_COLORS, AVATAR_DRAWINGS, AVATAR_GRID, AVATAR_INK } from '@/theme/avatars';
 import { textStyles } from '@/theme/typography';
 

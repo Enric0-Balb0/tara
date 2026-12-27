@@ -4,10 +4,10 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { TaraText } from '@/components/TaraText';
-import { useDatabase } from '@/data/DatabaseProvider';
-import { useSession } from '@/data/SessionProvider';
-import { discardRejected, type RejectedEntry, rejectedEntries } from '@/data/syncOutbox';
-import { useSync } from '@/data/SyncProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
+import { useSession } from '@/providers/SessionProvider';
+import { discardRejected, type RejectedEntry, rejectedEntries } from '@/data/sync/syncOutbox';
+import { useSync } from '@/providers/SyncProvider';
 import { formatDate, formatTime } from '@/domain/format';
 import { describeSync, failureDetail, rejectionReason, tableLabel } from '@/domain/syncText';
 import { radius, space } from '@/theme/layout';
