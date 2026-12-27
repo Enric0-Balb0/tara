@@ -1,7 +1,9 @@
+import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
+import { describeVersion } from '@/components/profilo/appVersion';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -27,6 +29,12 @@ import { describeSync } from '@/domain/syncText';
 import { useAppearance } from '@/providers/AppearanceProvider';
 import { avatarSize, radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
+
+// Fissa finché l'app è aperta: sta nella configurazione dentro l'APK.
+const version = describeVersion(
+  Constants.expoConfig?.version,
+  Constants.expoConfig?.extra?.build,
+);
 
 export default function ProfileScreen() {
   const { colors } = useTheme();
@@ -304,6 +312,18 @@ export default function ProfileScreen() {
           </PressableScale>
         </View>
       ) : null}
+
+      {version === null ? null : (
+        <TaraText
+          testID="versione-app"
+          variant="caption"
+          color="textSecondary"
+          accessibilityLabel={version.spoken}
+          style={styles.version}
+        >
+          {version.text}
+        </TaraText>
+      )}
     </ScrollView>
   );
 }
@@ -321,6 +341,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.m,
     gap: space.xs,
   },
+  version: { marginTop: space.l },
   row: {
     minHeight: touch.primary,
     borderRadius: radius.button,

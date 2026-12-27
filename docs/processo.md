@@ -94,7 +94,17 @@ Una modifica è finita quando:
 
 ## Versioni
 
-- SemVer `0.x` per pacchetto finché non c'è un rilascio stabile: app (`app.json` e `package.json`), backend e pipeline (`pyproject.toml`).
+**App** (decisione di Enrico del 27/12/2026, «Per fase»):
+
+- La versione è `0.<fase>.<APK>`: `0.2.1` è il primo APK della F2 con questa regola. L'ultimo numero sale a ogni APK dato a Enrico; con la F3 si riparte da `0.3.1`; alla pubblicazione è `1.0.0`. Gli APK fino al 27/12/2026 sono tutti `0.1.0`.
+- **Chi e quando:** il numero lo alza l'ultima PR prima di un APK, mai un commit diretto su `main`. Se nessuna PR in coda lo ha fatto, la chat di Rilascio apre una PR `build(mobile): bump the app to 0.2.2`.
+- **Dove:** in `app.json`; `package.json` e `package-lock.json` lo ripetono (`npm version 0.2.2 --no-git-tag-version` in `apps/mobile`). Un test fallisce se non sono uguali.
+- Il `versionCode` di Android non si scrive: lo ricava `plugins/withAppVersion.js` (`0.2.1` → 201, `1.0.0` → 10000). Cresce sempre, quindi un APK vecchio non si installa più sopra uno nuovo. Gli ultimi due numeri arrivano al massimo a 99.
+- In fondo al Profilo c'è «Versione 0.2.1 · 27/12/2026 · 9257f50»: versione, giorno della build e commit. «con modifiche» dopo il commit vuol dire che il codice non era tutto salvato in git: un APK così non si dà a Enrico. Giorno e commit li passano gli script di build con `TARA_BUILD_DATE` e `TARA_BUILD_COMMIT`; senza, resta solo la versione.
+
+**Backend e pipeline:**
+
+- SemVer `0.x` finché non c'è un rilascio stabile, in `pyproject.toml`. Non seguono il numero dell'app.
 - L'immagine del backend è identificata dallo SHA del commit; `latest` punta all'ultima build verde di `main`.
 - Non c'è ancora un changelog, né tag o release: la storia è nei titoli dei commit su `main`.
 
@@ -397,7 +407,7 @@ Nella barra laterale la coordinatrice in carica sta al primo livello, nella sezi
 **Rilascio:**
 
 - **Server:** ogni unione su `main` lo pubblica da sola quando la CI è verde. La chat di Rilascio unisce (squash, con `--match-head-commit`), aspetta CI e CD, controlla `/health` e fa i passi a mano, per esempio il caricamento del catalogo.
-- **APK:** uno per giro. La chat di Rilascio prepara `tara-prova-<data>.apk`; dopo la firma di Enrico diventa `tara-firmata-<data>.apk`. Un secondo APK nello stesso giorno prende `b`, poi `c`.
+- **APK:** uno per giro. La chat di Rilascio controlla che la versione sia nuova (vedi [Versioni](#versioni)) e prepara `tara-<versione>-prova.apk`; dopo la firma di Enrico diventa `tara-<versione>-firmata.apk`. Un secondo APK, anche nello stesso giorno, prende il numero dopo.
 - Se server e app cambiano insieme, prima il server.
 
 **Pubblicazione:** in F5, quando il gate di F4 è superato. Account, pagamenti, invio allo store e termini li fa Enrico.
