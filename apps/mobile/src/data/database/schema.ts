@@ -5,6 +5,7 @@
  */
 
 import { keyPragma } from './dbKey';
+import { BUSY_TIMEOUT_PRAGMA } from './keyedDatabase';
 import type { SqlDatabase } from './sql';
 
 /**
@@ -696,16 +697,21 @@ export interface InitDatabaseOptions {
 /**
  * Pragma della connessione e migrazioni fino a `SCHEMA_VERSION`; da `onInit` di SQLiteProvider
  * (`initAppDatabase` in `databaseBoot.ts`).
- * Con la chiave, `PRAGMA key` è la prima istruzione sulla connessione; segue una lettura che
- * fa emergere subito una chiave sbagliata, prima di qualunque migrazione.
+ * Con la chiave, `PRAGMA key` è la prima istruzione sulla connessione. Subito dopo, e prima di
+ * ogni lettura, `busy_timeout`: un'altra connessione può avere il file in mano proprio adesso, e
+ * senza attesa Tara non si aprirebbe. Segue una lettura che fa emergere subito una chiave
+ * sbagliata, prima di qualunque migrazione.
  */
 export async function initDatabase(
   db: SqlDatabase,
   options: InitDatabaseOptions = {},
 ): Promise<void> {
   const { key = null, requireCipher = false } = options;
+  if (key !== null) await db.execAsync(keyPragma(key));
+  // Le scritture dell'app si aspettano già in coda (`keyedDatabase.ts`). busy_timeout serve per chi
+  // non passa dalla coda, un'altra connessione allo stesso file: aspetta invece di fallire (SQLITE_BUSY).
+  await db.execAsync(BUSY_TIMEOUT_PRAGMA);
   if (key !== null) {
-    await db.execAsync(keyPragma(key));
     if (requireCipher) {
       const cipher = await db.getFirstAsync<{ cipher_version?: string }>('PRAGMA cipher_version');
       if (!cipher?.cipher_version) {
@@ -716,11 +722,7 @@ export async function initDatabase(
     }
     await db.getFirstAsync('SELECT count(*) FROM sqlite_master');
   }
-  // Le scritture dell'app si aspettano già in coda (`keyedDatabase.ts`). busy_timeout serve per chi
-  // non passa dalla coda, un'altra connessione allo stesso file: aspetta invece di fallire (SQLITE_BUSY).
-  await db.execAsync(
-    'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;',
-  );
+  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   for (let version = row?.user_version ?? 0; version < SCHEMA_VERSION; version++) {
     const migration = MIGRATIONS[version] ?? '';

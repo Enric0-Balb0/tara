@@ -170,6 +170,7 @@ describe('initDatabase', () => {
 
 // Chiave finta a bassa entropia: valida per la forma, e gitleaks non la scambia per un segreto.
 const KEY = 'ab12'.repeat(16);
+const BUSY = 'PRAGMA busy_timeout = 5000';
 
 /**
  * Il database dei test con il registro di ogni istruzione eseguita, transazioni comprese.
@@ -223,7 +224,13 @@ describe('initDatabase con la chiave del database cifrato (RNF-15)', () => {
   it('con la chiave legge subito il database, così una chiave sbagliata emerge qui', async () => {
     const { db: keyed, statements } = recordingDatabase();
     await initDatabase(keyed, { key: KEY, requireCipher: false });
-    expect(statements[1]).toBe('SELECT count(*) FROM sqlite_master');
+    expect(statements.slice(1, 3)).toEqual([BUSY, 'SELECT count(*) FROM sqlite_master']);
+  });
+
+  it('senza chiave la prima istruzione è l’attesa: anche journal_mode legge il file', async () => {
+    const { db: plain, statements } = recordingDatabase();
+    await initDatabase(plain);
+    expect(statements[0]).toBe(BUSY);
   });
 
   it('senza chiave nessuna istruzione contiene PRAGMA key', async () => {
@@ -241,7 +248,7 @@ describe('initDatabase con la chiave del database cifrato (RNF-15)', () => {
     await expect(initDatabase(keyed, { key: KEY, requireCipher: true })).rejects.toThrow(
       /SQLCipher/,
     );
-    expect(statements).toEqual([keyPragma(KEY), 'PRAGMA cipher_version']);
+    expect(statements).toEqual([keyPragma(KEY), BUSY, 'PRAGMA cipher_version']);
     const version = await inner.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(0);
     const tables = await inner.getAllAsync("SELECT name FROM sqlite_master WHERE type = 'table'");
@@ -251,8 +258,9 @@ describe('initDatabase con la chiave del database cifrato (RNF-15)', () => {
   it('con SQLCipher presente controlla la versione e poi migra', async () => {
     const { db: keyed, statements } = recordingDatabase('4.10.0 community');
     await initDatabase(keyed, { key: KEY, requireCipher: true });
-    expect(statements.slice(0, 3)).toEqual([
+    expect(statements.slice(0, 4)).toEqual([
       keyPragma(KEY),
+      BUSY,
       'PRAGMA cipher_version',
       'SELECT count(*) FROM sqlite_master',
     ]);

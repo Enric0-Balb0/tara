@@ -32,8 +32,8 @@ export interface KeyedDatabaseOptions {
   openConnection: () => Promise<KeyedConnection>;
 }
 
-/** Lo stesso `busy_timeout` della connessione principale (`schema.ts`). */
-const BUSY_TIMEOUT_PRAGMA = 'PRAGMA busy_timeout = 5000';
+/** Quanto aspetta un blocco ogni connessione al file, questa e la principale (`schema.ts`). */
+export const BUSY_TIMEOUT_PRAGMA = 'PRAGMA busy_timeout = 5000';
 
 /** Dentro una transazione SQLite non ne apre un'altra. */
 function nestedTransaction(): Promise<never> {
