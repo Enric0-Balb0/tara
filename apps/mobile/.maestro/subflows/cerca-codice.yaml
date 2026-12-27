@@ -1,0 +1,25 @@
+# Dallo scanner aperto scrive CODICE a mano e lo cerca, con o senza la fotocamera.
+appId: com.enricobalbo.tara
+---
+- extendedWaitUntil:
+    visible:
+      id: campo-codice|codice-a-mano
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: codice-a-mano
+    commands:
+      - tapOn:
+          id: codice-a-mano
+# Il campo prende il fuoco da solo: mentre la tastiera si apre Maestro vede solo la tastiera.
+- hideKeyboard
+- tapOn:
+    id: campo-codice
+- inputText: ${CODICE}
+- hideKeyboard
+- copyTextFrom:
+    id: campo-codice
+- assertTrue: ${maestro.copiedText === CODICE}
+- tapOn:
+    id: cerca-codice
