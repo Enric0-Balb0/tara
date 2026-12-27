@@ -10,6 +10,7 @@ import { AccessibilityInfo, SectionList, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { CheckNotice } from '@/components/ui/CheckNotice';
+import { GroupHeading } from '@/components/ui/GroupHeading';
 import { FoodMenu, FoodMenuSheet } from '@/components/alimenti/FoodMenu';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { menuRowProps } from '@/components/ui/RowMenu';
@@ -235,11 +236,7 @@ export default function PantryScreen() {
           )
         }
         renderSectionHeader={({ section: { title } }) =>
-          title === null ? null : (
-            <TaraText variant="bodyStrong" accessibilityRole="header" style={styles.group}>
-              {title}
-            </TaraText>
-          )
+          title === null ? null : <GroupHeading title={title} style={styles.group} />
         }
         renderItem={({ item }) => {
           const id = idOf(item);
@@ -383,7 +380,8 @@ const styles = StyleSheet.create({
   intro: { paddingHorizontal: space.l, paddingBottom: space.m, gap: space.m },
   what: { gap: space.xs },
   empty: { paddingHorizontal: space.l },
-  group: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xs },
+  // Più dello spazio tra le righe: scorrendo in fretta si vede dove comincia un'altra categoria.
+  group: { paddingTop: space.xxl },
   row: {
     minHeight: touch.primary,
     flexDirection: 'row',
