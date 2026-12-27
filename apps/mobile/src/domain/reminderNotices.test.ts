@@ -244,6 +244,42 @@ describe('reminderChanges', () => {
     });
   });
 
+  describe('spenti i nomi', () => {
+    const named = () => changes({ settings: settings({ names: true }) }).planned;
+    const off = (input: Partial<ChangesInput>) =>
+      changes({ known: named(), now: clock('10:05'), ...input });
+
+    it('quella in ritardo si riscrive senza nomi, e poi resta com’è', () => {
+      const { schedule, remove, planned } = off({ waiting: ids(named()) });
+      expect(schedule).toEqual(ten());
+      expect(remove).toEqual([]);
+      expect(planned).toEqual(ten());
+      expect(off({ known: planned, waiting: ids(planned) }).schedule).toEqual([]);
+    });
+
+    it('in ritardo ma senza più dosi da prendere si toglie e basta', () => {
+      const { schedule, remove } = off({
+        waiting: ids(named()),
+        days: [day({ supplements: [] })],
+      });
+      expect([schedule, remove]).toEqual([[], ids(named())]);
+    });
+
+    it('quella arrivata si toglie, e conta ancora come arrivata', () => {
+      // Anche se non risulta sullo schermo: può essere arrivata proprio adesso.
+      for (const shown of [ids(named()), []]) {
+        expect(off({ shown })).toEqual({ schedule: [], remove: ids(named()), planned: ten() });
+      }
+      expect(off({ known: ten(), shown: ids(ten()) }).remove).toEqual([]);
+    });
+
+    it('sullo schermo si toglie anche un promemoria che non si ricorda', () => {
+      const shown = [...ids(named()), 'altro'];
+      expect(off({ known: [], shown }).remove).toEqual(ids(named()));
+      expect(off({ known: [], shown, settings: settings({ names: true }) }).remove).toEqual([]);
+    });
+  });
+
   describe('già arrivata', () => {
     const arrived = (input: Partial<ChangesInput> = {}) =>
       changes({ known: ten(), waiting: [], now: clock('10:05'), ...input });
@@ -286,7 +322,7 @@ describe('una mattina di modifiche a caso, con Android in ritardo', () => {
     `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
   const [START, END] = [9 * 60, 14 * 60];
 
-  /** Torna le dosi perse e quelle doppie, come "minuto: dose". */
+  /** Torna le dosi perse, quelle doppie e i nomi rimasti, come "minuto: dose". */
   function morning(seed: number): string[] {
     const next = random(seed);
     const pick = (max: number) => Math.floor(next() * max);
@@ -312,16 +348,18 @@ describe('una mattina di modifiche a caso, con Android in ritardo', () => {
       });
     let known: PlannedNotice[] = [];
     const waiting = new Map<string, { notice: PlannedNotice; delay: number }>();
-    const shown = new Set<string>();
+    const shown = new Map<string, PlannedNotice>();
     const arrived = new Map<string, number>();
+    let names = false;
     const wrong: string[] = [];
     const refresh = (minute: number, rearm: boolean) => {
       const result = changes({
         days: [today()],
+        settings: settings({ names }),
         now: clock(hour(minute)),
         known,
         waiting: [...waiting.keys()],
-        shown: [...shown],
+        shown: [...shown.keys()],
         rearm,
       });
       for (const id of result.remove) {
@@ -329,7 +367,13 @@ describe('una mattina di modifiche a caso, con Android in ritardo', () => {
         shown.delete(id);
       }
       for (const notice of result.schedule) {
-        waiting.set(notice.id, { notice, delay: pick(4) === 0 ? pick(60) : 0 });
+        // Riscritta già scaduta parte subito (`notificationPorts.ts`).
+        const late = notice.at <= clock(hour(minute)).getTime();
+        waiting.set(notice.id, { notice, delay: !late && pick(4) === 0 ? pick(60) : 0 });
+      }
+      const visible = [...waiting.values()].map(({ notice }) => notice).concat(...shown.values());
+      if (!names && visible.some(({ body }) => !/^\d+ previst[oi]$/.test(body))) {
+        wrong.push(`${seed}, ${hour(minute)}: nomi con la scelta spenta`);
       }
       // Come nel database.
       known = parseNotices(JSON.stringify(result.planned));
@@ -340,7 +384,7 @@ describe('una mattina di modifiche a caso, con Android in ritardo', () => {
       for (const [id, { notice, delay }] of waiting) {
         if (clock(hour(minute)).getTime() < notice.at + delay * 60_000) continue;
         waiting.delete(id);
-        shown.add(id);
+        shown.set(id, notice);
         for (const { doseId, time } of notice.doses) {
           const key = `${doseId} ${time}`;
           arrived.set(key, (arrived.get(key) ?? 0) + 1);
@@ -349,11 +393,12 @@ describe('una mattina di modifiche a caso, con Android in ritardo', () => {
       }
       if (minute < START + 150 && pick(6) === 0) {
         const dose = doses[pick(4)]!;
-        const what = pick(4);
+        const what = pick(5);
         if (what === 0) dose.planned = !dose.planned;
         if (what === 1) dose.marked = !dose.marked;
         if (what === 2) dose.minute = START + 5 + 5 * pick(24);
         if (what < 3) dose.since = minute;
+        if (what === 4) names = !names;
         refresh(minute, what === 3);
       }
     }
@@ -364,7 +409,7 @@ describe('una mattina di modifiche a caso, con Android in ritardo', () => {
     return wrong;
   }
 
-  it('nessuna dose si perde e nessuna suona due volte', () => {
+  it('nessuna dose si perde o suona due volte, e a nomi spenti non resta nessun nome', () => {
     expect(Array.from({ length: 300 }, (_, seed) => morning(seed + 1)).flat()).toEqual([]);
   });
 });

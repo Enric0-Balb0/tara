@@ -76,6 +76,9 @@ export async function askExactAlarms(): Promise<void> {
   await requestExactAlarmPermissionsAsync();
 }
 
+/** Quanto dista «subito»: una sveglia già scaduta Android la butta via. */
+const SOON_MS = 5_000;
+
 export const notificationPorts: NotificationPorts = {
   access,
   waiting: async () =>
@@ -91,7 +94,7 @@ export const notificationPorts: NotificationPorts = {
       content: { title, body, sound: !silent },
       trigger: {
         type: SchedulableTriggerInputTypes.DATE,
-        date: at,
+        date: Math.max(at, Date.now() + SOON_MS),
         channelId: silent ? CHANNELS.silent : CHANNELS.sound,
       },
     });

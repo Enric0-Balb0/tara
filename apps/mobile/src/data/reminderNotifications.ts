@@ -19,7 +19,7 @@ export interface NotificationPorts {
   waiting(): Promise<string[]>;
   /** Gli id sullo schermo. */
   shown(): Promise<string[]>;
-  /** Con un id già in programma lo sostituisce. */
+  /** Con un id già in programma lo sostituisce; con un istante già passato consegna subito. */
   schedule(notice: ReminderNotice): Promise<void>;
   /** Toglie una notifica, in programma o sullo schermo. */
   remove(id: string): Promise<void>;
@@ -31,7 +31,8 @@ const PLANNED = 'reminders_planned:';
 
 /**
  * Allinea Android alle dosi di adesso. Senza utente, consenso, interruttore o permesso toglie
- * tutto. `rearm` è il primo giro dopo l'avvio: non si fida di ciò che risulta programmato.
+ * tutto. `rearm` è il primo giro dopo l'avvio, un errore o una pulizia: non si fida di ciò che
+ * risulta programmato.
  */
 export async function refreshReminders(
   db: SqlDatabase,
@@ -89,6 +90,9 @@ export async function refreshReminders(
   );
 }
 
+/** Quanto si aspetta la pulizia: oltre vale come fallita, così «Esci» non resta in attesa. */
+export const CLEAR_LIMIT_MS = 10_000;
+
 /** Quanto si aspetta dopo l'ultima scrittura: un gesto ne fa spesso più d'una. */
 export const WRITE_WAIT_MS = 1_000;
 
@@ -99,7 +103,10 @@ export interface ReminderRunner {
   written(): void;
   /** L'app esce dal primo piano: ciò che aspettava parte subito. */
   leaving(): void;
-  /** Toglie tutto, dopo il ricalcolo in corso; se non riesce lo dice a chi chiama. */
+  /**
+   * Toglie tutto, dopo il ricalcolo in corso; se non riesce, o non finisce entro
+   * `CLEAR_LIMIT_MS`, lo dice a chi chiama.
+   */
   clear(): Promise<void>;
 }
 
@@ -108,6 +115,7 @@ export function createReminderRunner(deps: {
   refresh: (rearm: boolean) => Promise<void>;
   clear: () => Promise<void>;
 }): ReminderRunner {
+  /** All'avvio, dopo un errore e dopo una pulizia: Android può non avere ciò che risulta qui. */
   let rearm = true;
   let queue: Promise<void> = Promise.resolve();
   /** In coda e non ancora partito: chi chiede adesso si accontenta di quello. */
@@ -123,6 +131,7 @@ export function createReminderRunner(deps: {
         await deps.refresh(rearm);
         rearm = false;
       } catch (error) {
+        rearm = true;
         console.warn('Promemoria non aggiornati', error);
       }
     });
@@ -139,9 +148,17 @@ export function createReminderRunner(deps: {
       if (timer) void run();
     },
     clear() {
-      const cleared = queue.then(deps.clear);
+      const cleared = queue.then(() => {
+        rearm = true;
+        return deps.clear();
+      });
+      // Anche oltre il tempo massimo resta in coda: se Android poi risponde, si pulisce lo stesso.
       queue = cleared.catch(() => {});
-      return cleared;
+      let limit: ReturnType<typeof setTimeout>;
+      const late = new Promise<never>((_, reject) => {
+        limit = setTimeout(() => reject(new Error('Android non risponde')), CLEAR_LIMIT_MS);
+      });
+      return Promise.race([cleared, late]).finally(() => clearTimeout(limit));
     },
   };
 }

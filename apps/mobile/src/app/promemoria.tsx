@@ -121,20 +121,20 @@ export default function RemindersScreen() {
     return () => subscription.remove();
   }, [open, closeSheet]);
 
-  /** Una scrittura alla volta; poi la pagina si rilegge. */
+  /** Una scrittura alla volta; poi la pagina si rilegge, anche se è fallita a metà. */
   async function act(task: (owner: string) => Promise<void>, failure: string): Promise<boolean> {
     if (userId === undefined || locked.current) return false;
     locked.current = true;
     setBusy(true);
     try {
       await task(userId);
-      await load();
       return true;
     } catch (error: unknown) {
       console.error(failure, error);
       Alert.alert(failure, 'Riprova.');
       return false;
     } finally {
+      await load();
       locked.current = false;
       setBusy(false);
     }

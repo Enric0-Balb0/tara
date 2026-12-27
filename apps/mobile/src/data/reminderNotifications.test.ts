@@ -9,6 +9,7 @@ import type { SqlDatabase } from './database/sql';
 import { ensureMealSlots } from './diaryStore';
 import { setMealSlotTime } from './mealSlotsStore';
 import {
+  CLEAR_LIMIT_MS,
   createReminderRunner,
   type NotificationPorts,
   refreshReminders,
@@ -31,11 +32,15 @@ function fakeAndroid() {
   const shown = new Map<string, ReminderNotice>();
   const access = { granted: true, exact: false };
   const calls: string[] = [];
+  /** Quante programmazioni riescono prima dell'errore, e se la pulizia dà errore. */
+  const broken = { after: Infinity, clear: false };
   const ports: NotificationPorts = {
     access: async () => ({ ...access }),
     waiting: async () => [...waiting.keys()],
     shown: async () => [...shown.keys()],
     schedule: async (notice) => {
+      if (broken.after <= 0) throw new Error('Android non programma');
+      broken.after -= 1;
       calls.push(`programma ${notice.id}`);
       waiting.set(notice.id, notice);
     },
@@ -45,6 +50,7 @@ function fakeAndroid() {
       shown.delete(id);
     },
     clear: async () => {
+      if (broken.clear) throw new Error('Android non pulisce');
       calls.push('svuota');
       waiting.clear();
       shown.clear();
@@ -53,6 +59,7 @@ function fakeAndroid() {
   return {
     ports,
     access,
+    broken,
     waiting,
     shown,
     /** Le chiamate dall'ultima lettura. */
@@ -210,6 +217,41 @@ describe('refreshReminders', () => {
     });
   });
 
+  describe('spenti i nomi', () => {
+    beforeEach(async () => {
+      await mealAt('Colazione', '10:00');
+      await add('Litio', 'Colazione');
+      await changeReminderSettings(db, USER, { names: true }, NINE);
+      await refresh(NINE);
+    });
+    const namesOff = async (at: string) => {
+      await changeReminderSettings(db, USER, { names: false }, clock(at));
+      await refresh(clock(at));
+    };
+    const texts = () =>
+      JSON.stringify([...android.waiting.values(), ...android.shown.values()]);
+
+    it('quella in ritardo arriva senza nomi, una volta sola', async () => {
+      await namesOff('10:05');
+      expect(texts()).not.toContain('Litio');
+      expect(android.deliver(clock('10:06'))).toEqual(['Integratori · Colazione: 1 previsto']);
+      await refresh(clock('10:07'));
+      await refresh(clock('10:08'), true);
+      expect(android.deliver(clock('10:40'))).toEqual([]);
+      expect(android.shown.size).toBe(1);
+    });
+
+    it('quella sullo schermo si toglie, e non torna', async () => {
+      android.deliver(clock('10:01'));
+      expect(texts()).toContain('Litio');
+      await namesOff('10:05');
+      expect(android.shown.size).toBe(0);
+      expect(texts()).not.toContain('Litio');
+      await refresh(clock('10:06'), true);
+      expect(android.deliver(clock('10:40'))).toEqual([]);
+    });
+  });
+
   describe('quando non si deve ricordare niente toglie tutto', () => {
     beforeEach(async () => {
       await add('Omega 3', 'Colazione');
@@ -272,6 +314,52 @@ describe('refreshReminders', () => {
     );
     await wipePersonalData(db, USER);
     expect(await remembered()).toEqual([]);
+  });
+});
+
+describe('dopo un errore di Android', () => {
+  let runner: ReturnType<typeof createReminderRunner>;
+  beforeEach(async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    runner = createReminderRunner({
+      refresh: (rearm) => refresh(NINE, rearm),
+      clear: android.ports.clear,
+    });
+    await add('Omega 3', 'Colazione');
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('dati cancellati ma notifiche no: le toglie il ricalcolo dopo', async () => {
+    await runner.run();
+    const { size } = android.waiting;
+    expect(size).toBeGreaterThan(0);
+    await wipePersonalData(db, USER);
+    android.broken.clear = true;
+    await expect(runner.clear()).rejects.toThrow('Android non pulisce');
+    await runner.run();
+    expect(android.waiting.size).toBe(size);
+    android.broken.clear = false;
+    await runner.run();
+    expect(android.waiting.size).toBe(0);
+  });
+
+  it.each([
+    ['spenti', () => setSupplementReminders(db, USER, false)],
+    ['consenso revocato', () => revokeConsent(db, USER, NINE)],
+  ])('primo ricalcolo interrotto, poi %s: non resta niente', async (_, change) => {
+    await setSupplementReminders(db, USER, false);
+    // Il giro dell'avvio, con i promemoria ancora spenti.
+    await runner.run();
+    await setSupplementReminders(db, USER, true);
+    android.broken.after = 5;
+    await runner.run();
+    expect(android.waiting.size).toBe(5);
+    expect(await remembered()).toEqual([]);
+    await change();
+    await runner.run();
+    expect(android.waiting.size).toBe(0);
   });
 });
 
@@ -376,5 +464,28 @@ describe('createReminderRunner', () => {
     await expect(broken.clear()).rejects.toThrow('Android non risponde');
     // E la coda non resta ferma.
     await broken.run();
+  });
+
+  it('se Android non risponde la pulizia fallisce dopo un tempo massimo', async () => {
+    const { created, log, next } = runner();
+    void created.run();
+    await settle();
+    let failed = false;
+    created.clear().catch(() => (failed = true));
+    await vi.advanceTimersByTimeAsync(CLEAR_LIMIT_MS - 1);
+    expect(failed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failed).toBe(true);
+    // Se poi risponde, la pulizia si fa lo stesso e il ricalcolo dopo rimette tutto.
+    void created.run();
+    next();
+    await settle();
+    expect(log).toEqual(['avvio', 'svuota', 'avvio']);
+  });
+
+  it('finita la pulizia non resta nessun timer', async () => {
+    const { created } = runner();
+    await created.clear();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

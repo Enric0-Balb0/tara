@@ -48,6 +48,8 @@ export function parseNotices(text: string | null): PlannedNotice[] {
 const listed = (words: readonly string[]): string =>
   words.length < 2 ? words.join() : `${words.slice(0, -1).join(', ')} e ${words.at(-1)}`;
 
+const counted = (doses: number): string => `${doses} ${doses === 1 ? 'previsto' : 'previsti'}`;
+
 function noticeOf(
   { date, at, silent, items }: Reminder,
   names: boolean,
@@ -62,7 +64,7 @@ function noticeOf(
     title: `Integratori · ${listed(items.map(({ place }) => place))}`,
     body: names
       ? [...new Set(doses.map(({ name }) => name))].join(', ')
-      : `${doses.length} ${doses.length === 1 ? 'previsto' : 'previsti'}`,
+      : counted(doses.length),
     date,
     doses: doses.map(({ doseId, time }) => ({ doseId, time })),
   };
@@ -90,6 +92,7 @@ export interface ChangesInput {
 }
 
 export interface ReminderChanges {
+  /** Da programmare; una con l'istante già passato va consegnata subito. */
   schedule: PlannedNotice[];
   /** Da togliere, in programma o sullo schermo. */
   remove: string[];
@@ -104,6 +107,9 @@ const MINUTE = 60_000;
  *
  * Una notifica scaduta può non essere ancora arrivata: Android si prende anche un'ora. Riscriverla
  * la perderebbe, quindi resta com'è finché le rimane una dose da prendere a quell'orario.
+ *
+ * Spenti i nomi, una scaduta che li porta non aspetta: se deve ancora arrivare parte subito senza,
+ * se è già arrivata si toglie dallo schermo.
  */
 export function reminderChanges(input: ChangesInput): ReminderChanges {
   const { days, settings, now, exact, known, waiting, shown, rearm } = input;
@@ -125,6 +131,14 @@ export function reminderChanges(input: ChangesInput): ReminderChanges {
     ),
   );
 
+  const named = new Set(
+    settings.names
+      ? []
+      : past.filter(({ body, doses }) => body !== counted(doses.length)).map(({ id }) => id),
+  );
+  const unnamed = (notice: PlannedNotice): PlannedNotice =>
+    named.has(notice.id) ? { ...notice, body: counted(notice.doses.length) } : notice;
+
   const before = new Map(known.map((notice) => [notice.id, JSON.stringify(notice)]));
   const inPlace = (notice: PlannedNotice) =>
     waiting.includes(notice.id) &&
@@ -133,15 +147,23 @@ export function reminderChanges(input: ChangesInput): ReminderChanges {
     !(rearm && notice.at - now.getTime() > MINUTE);
   const keep = new Set([
     ...next.map(({ id }) => id),
-    ...past.filter((notice) => keys(notice).some((key) => open.has(key))).map(({ id }) => id),
+    ...past
+      .filter(({ id }) => waiting.includes(id) || !named.has(id))
+      .filter((notice) => keys(notice).some((key) => open.has(key)))
+      .map(({ id }) => id),
   ]);
   // Tolta prima dell'arrivo: le sue dosi non le ha ricordate nessuno.
   const undelivered = ({ id }: PlannedNotice) => waiting.includes(id) && !keep.has(id);
+  // Dopo un ricalcolo interrotto può essercene una che non si ricorda, e può avere i nomi.
+  const ours = (id: string) => before.has(id) || (!settings.names && reminderDay(id) !== null);
   return {
-    schedule: next.filter((notice) => !inPlace(notice)),
-    remove: [...new Set([...waiting, ...shown.filter((id) => before.has(id))])].filter(
+    schedule: [
+      ...past.filter(({ id }) => named.has(id) && keep.has(id)).map(unnamed),
+      ...next.filter((notice) => !inPlace(notice)),
+    ],
+    remove: [...new Set([...waiting, ...named, ...shown.filter(ours)])].filter(
       (id) => !keep.has(id),
     ),
-    planned: [...past.filter((notice) => !undelivered(notice)), ...next],
+    planned: [...past.filter((notice) => !undelivered(notice)).map(unnamed), ...next],
   };
 }
