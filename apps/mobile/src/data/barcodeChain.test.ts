@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { emptyFormNotice, resolveBarcode } from './barcodeChain';
+import {
+  canRetry,
+  emptyFormNotice,
+  parseEmptyReason,
+  replacePrompt,
+  resolveBarcode,
+  supplementNotice,
+  supplementParams,
+} from './barcodeChain';
 import { createFood, type PersonalFoodInput } from './foodsStore';
 import type { LookupResult } from './productLookup';
 import { initDatabase } from './database/schema';
@@ -83,9 +91,67 @@ describe('resolveBarcode: la catena di RF-10', () => {
 describe('emptyFormNotice', () => {
   it('dice perché il form è vuoto', () => {
     expect(emptyFormNotice('unavailable')).toBe(
-      'Open Food Facts non disponibile. Inserisci i valori dell’etichetta.',
+      'Ricerca del prodotto non riuscita. Riprova o inserisci i valori dell’etichetta.',
     );
     expect(emptyFormNotice('not_found')).toMatch(/non trovato/);
     expect(emptyFormNotice('unauthorized')).toMatch(/accedi/);
+  });
+});
+
+describe('ripetere la ricerca dal form', () => {
+  it('solo se non è riuscita: «non trovato» è già una risposta', () => {
+    expect(canRetry('unavailable')).toBe(true);
+    expect(canRetry('unauthorized')).toBe(true);
+    expect(canRetry('not_found')).toBe(false);
+  });
+
+  it("l'esito arriva dallo scanner: ciò che non è previsto non vale", () => {
+    expect(parseEmptyReason('unavailable')).toBe('unavailable');
+    expect(parseEmptyReason('unauthorized')).toBe('unauthorized');
+    expect(parseEmptyReason('not_found')).toBe('not_found');
+    expect(parseEmptyReason('altro')).toBeNull();
+    expect(parseEmptyReason(undefined)).toBeNull();
+  });
+
+  it('prima di sostituire ciò che è scritto dice che cosa ha trovato', () => {
+    expect(replacePrompt('Nutella', 'I dati inseriti')).toEqual({
+      title: 'Sostituire i dati inseriti?',
+      message: 'Prodotto trovato: Nutella. I dati inseriti verranno sostituiti.',
+    });
+    expect(replacePrompt(null, 'I dati inseriti').message).toBe(
+      'Prodotto trovato. I dati inseriti verranno sostituiti.',
+    );
+  });
+});
+
+describe('la scheda dell’integratore dallo scanner (RF-80)', () => {
+  const CODE = '3017620422003';
+
+  it('con un nome lo riceve già scritto, con la marca', () => {
+    expect(supplementParams(CODE, { kind: 'found', product: PRODUCT })).toEqual({
+      nome: 'Nutella',
+      marca: 'Ferrero',
+    });
+    const plain = { ...PRODUCT, brand: null };
+    expect(supplementParams(CODE, { kind: 'found', product: plain })).toEqual({
+      nome: 'Nutella',
+      marca: '',
+    });
+  });
+
+  it('senza un nome per quel codice lo dice, e non c’è da ritentare', () => {
+    const nameless = { ...PRODUCT, name: null };
+    expect(supplementParams(CODE, { kind: 'found', product: nameless })).toEqual({
+      esito: 'not_found',
+    });
+    expect(supplementParams(CODE, { kind: 'not_found' })).toEqual({ esito: 'not_found' });
+    expect(supplementNotice('not_found')).toMatch(/^Nessun nome per questo codice/);
+  });
+
+  it('se la ricerca non è riuscita porta il codice, per ripeterla', () => {
+    for (const kind of ['unavailable', 'unauthorized'] as const) {
+      expect(supplementParams(CODE, { kind })).toEqual({ esito: kind, codice: CODE });
+      expect(supplementNotice(kind)).toMatch(/^Ricerca del prodotto non riuscita. Riprova/);
+    }
   });
 });

@@ -3,6 +3,8 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ProductRetryNotice } from '@/components/alimenti/ProductRetryNotice';
+import { useProductRetry } from '@/components/alimenti/useProductRetry';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +20,7 @@ import { UnitField } from '@/components/ui/UnitField';
 import { useReadView } from '@/components/ui/useReadView';
 import { useUnsavedGuard } from '@/components/ui/useUnsavedGuard';
 import { useDatabase } from '@/providers/DatabaseProvider';
+import { parseEmptyReason, replacePrompt, supplementNotice } from '@/data/barcodeChain';
 import { ensureMealSlots } from '@/data/diaryStore';
 import { useSession } from '@/providers/SessionProvider';
 import {
@@ -88,8 +91,9 @@ export default function SupplementScreen() {
     tipo?: string;
     nome?: string;
     marca?: string;
-    /** Dallo scanner: "vuoto" senza un nome per quel codice, "errore" se la ricerca non è riuscita. */
+    /** Dallo scanner, senza un nome: il perché e, se la ricerca si può ripetere, il codice. */
     esito?: string;
+    codice?: string;
   }>();
   const { id, tipo, nome, marca } = params;
   const db = useDatabase();
@@ -163,10 +167,36 @@ export default function SupplementScreen() {
   const changed = loaded !== null && draft !== null && draftKey(draft) !== draftKey(loaded.initial);
   const release = useUnsavedGuard(changed, saving);
 
+  // Se la ricerca dello scanner non è riuscita si ripete da qui: cambiano solo nome e marca.
+  const [named, setNamed] = useState(false);
+  const search = useProductRetry(params.codice, parseEmptyReason(params.esito), {
+    // Senza un nome non c'è niente da scrivere: vale come non trovato, come dallo scanner.
+    accepts: (product) => product.name !== null,
+    onFound: (product) => {
+      const identity = { name: product.name ?? '', brand: product.brand ?? '' };
+      const fill = () => {
+        setDraft((current) => current && { ...current, ...identity });
+        setLoaded((current) => current && { ...current, initial: { ...current.initial, ...identity } });
+        setError(null);
+        setNamed(true);
+      };
+      if (draft === null || (draft.name.trim() === '' && draft.brand.trim() === '')) {
+        fill();
+        return;
+      }
+      const { title, message } = replacePrompt(product.name, 'Nome e marca inseriti');
+      Alert.alert(title, message, [
+        { text: 'Mantieni', style: 'cancel' },
+        { text: 'Sostituisci', onPress: fill },
+      ]);
+    },
+  });
+
   /** Una scrittura alla volta; riuscita, si torna all'elenco. */
   async function write(title: string, task: (owner: string, now: Date) => Promise<unknown>) {
     if (userId === undefined || writing.current) return;
     writing.current = true;
+    search.stop();
     setSaving(true);
     try {
       await task(userId, new Date());
@@ -296,13 +326,13 @@ export default function SupplementScreen() {
         keyboardShouldPersistTaps="handled"
         testID="integratore"
       >
-        {params.esito === undefined ? null : (
-          <TaraText accessibilityLiveRegion="polite" testID="integratore-esito">
-            {params.esito === 'errore'
-              ? 'Ricerca del codice non riuscita. Scrivi nome e marca dalla confezione.'
-              : 'Nessun nome per questo codice. Scrivi nome e marca dalla confezione.'}
-          </TaraText>
-        )}
+        <ProductRetryNotice
+          state={search.state}
+          text={supplementNotice}
+          onRetry={search.retry}
+          filled={named}
+          testID="integratore-esito"
+        />
         {isFoodInstead(draft.name) ? (
           <TaraText accessibilityLiveRegion="polite">{FOOD_INSTEAD}</TaraText>
         ) : null}

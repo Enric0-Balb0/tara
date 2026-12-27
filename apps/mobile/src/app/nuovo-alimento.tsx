@@ -6,12 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { LabelForm } from '@/components/alimenti/LabelForm';
+import { ProductRetryNotice } from '@/components/alimenti/ProductRetryNotice';
+import { useProductRetry } from '@/components/alimenti/useProductRetry';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Segmented } from '@/components/ui/Segmented';
 import { TaraText } from '@/components/ui/TaraText';
 import { TextField } from '@/components/ui/TextField';
 import { useUnsavedGuard } from '@/components/ui/useUnsavedGuard';
-import { type EmptyReason, emptyFormNotice } from '@/data/barcodeChain';
+import { emptyFormNotice, parseEmptyReason, replacePrompt } from '@/data/barcodeChain';
 import { getFood } from '@/data/catalogStore';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { BarcodeTakenError, createFood, deleteFood, updateFood } from '@/data/foodsStore';
@@ -32,7 +34,9 @@ import {
 } from '@/domain/foodForm';
 import {
   type FieldBaseline,
+  type OffProduct,
   parseProduct,
+  type Prefill,
   prefillFromProduct,
   provenancesOf,
 } from '@/domain/offProduct';
@@ -88,13 +92,6 @@ export default function NewFoodScreen() {
       return null;
     }
   }, [params.prodotto]);
-  const emptyReason: EmptyReason | null =
-    params.esito === 'not_found' ||
-    params.esito === 'unavailable' ||
-    params.esito === 'unauthorized'
-      ? params.esito
-      : null;
-  const notice = prefill?.notice ?? (emptyReason === null ? null : emptyFormNotice(emptyReason));
 
   // Dalla ricerca il nome arriva com'è scritto, di solito minuscolo: si alza la prima lettera.
   const [name, setName] = useState(() => {
@@ -127,7 +124,51 @@ export default function NewFoodScreen() {
   // Com'era all'apertura, o appena letto: uscendo si chiede solo se da allora è cambiato qualcosa.
   const current = { name, brand, unit, servingName, servingGrams, texts, barcode };
   const [opened, setOpened] = useState(current);
-  const allowLeaving = useUnsavedGuard(formChanged(opened, current), saving !== null);
+  const changed = formChanged(opened, current);
+  const allowLeaving = useUnsavedGuard(changed, saving !== null);
+
+  // Se la ricerca dello scanner non è riuscita si ripete da qui, con lo stesso codice.
+  const [refill, setRefill] = useState<Prefill | null>(null);
+  const notice = (prefill ?? refill)?.notice ?? null;
+  const search = useProductRetry(params.barcode, parseEmptyReason(params.esito), {
+    onFound: (product) => {
+      if (!changed) {
+        fill(product);
+        return;
+      }
+      const { title, message } = replacePrompt(product.name, 'I dati inseriti');
+      Alert.alert(title, message, [
+        { text: 'Mantieni', style: 'cancel' },
+        { text: 'Sostituisci', onPress: () => fill(product) },
+      ]);
+    },
+  });
+
+  function fill(product: OffProduct) {
+    const next = prefillFromProduct(product);
+    const code = params.barcode ?? product.barcode;
+    setName(next.name);
+    setBrand(next.brand);
+    setUnit(next.unit);
+    setServingName(next.servingName);
+    setServingGrams(next.servingGrams);
+    setTexts(next.texts);
+    setBaseline(next.baseline);
+    setBarcode(code);
+    setBarcodeError(null);
+    setTried(next.missing.length > 0);
+    // Come se lo scanner l'avesse trovato subito: uscendo conta ciò che si cambia da qui.
+    setOpened({
+      name: next.name,
+      brand: next.brand,
+      unit: next.unit,
+      servingName: next.servingName,
+      servingGrams: next.servingGrams,
+      texts: next.texts,
+      barcode: code,
+    });
+    setRefill(next);
+  }
 
   useEffect(() => {
     if (editing === undefined) return undefined;
@@ -232,6 +273,7 @@ export default function NewFoodScreen() {
       return;
     }
     busy.current = true;
+    search.stop();
     setSaving(then);
     const input = {
       name,
@@ -346,6 +388,13 @@ export default function NewFoodScreen() {
             keyboardShouldPersistTaps="handled"
             testID="nuovo-alimento"
           >
+            <ProductRetryNotice
+              state={search.state}
+              text={emptyFormNotice}
+              onRetry={search.retry}
+              filled={refill !== null && notice === null}
+              testID="esito-ricerca"
+            />
             {notice ? (
               <View style={styles.check} accessibilityLiveRegion="polite" testID="avviso-prodotto">
                 <Icon name="alert" color="review" size={20} />
