@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tara",
     "slug": "tara",
-    "version": "0.1.0",
+    "version": "0.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -56,6 +56,7 @@
         }
       ],
       "expo-sharing",
+      "./plugins/withAppVersion",
       "./plugins/withShortCmakeStaging"
     ],
     "scheme": "tara",

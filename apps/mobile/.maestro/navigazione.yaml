@@ -72,6 +72,12 @@ tags:
 - tapOn:
     id: personalizza-indietro
 - assertVisible: Connesso come.*
+# In fondo, quale versione è installata (RF-165).
+- scrollUntilVisible:
+    element:
+      id: versione-app
+- assertVisible: 'Versione \d+\.\d+\.\d+.*'
+- takeScreenshot: screenshots/profilo-versione
 - back
 - assertVisible:
     id: diario
