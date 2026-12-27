@@ -1,11 +1,11 @@
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BackHeader } from '@/components/BackHeader';
-import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
-import { PressableScale } from '@/components/PressableScale';
-import { TaraText } from '@/components/TaraText';
+import { BackHeader } from '@/components/ui/BackHeader';
+import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { TaraText } from '@/components/ui/TaraText';
 import { MACRO_TOKENS, type MacroToken } from '@/theme/colors';
 import { radius, space, touch } from '@/theme/layout';
 import { macroSwatches, type MacroSwatch } from '@/theme/macroColors';

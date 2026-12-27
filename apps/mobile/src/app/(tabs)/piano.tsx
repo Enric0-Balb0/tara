@@ -18,22 +18,22 @@ import {
   View,
 } from 'react-native';
 
-import { DayGoals } from '@/components/DayGoals';
-import { DayTypeCard } from '@/components/DayTypeCard';
-import { WaterIncrements } from '@/components/WaterIncrements';
-import { DiaryRow } from '@/components/DiaryRow';
-import { EntryMenu } from '@/components/EntryMenu';
-import { GramSheet } from '@/components/GramSheet';
-import { Icon } from '@/components/Icon';
-import { PlanFoodsCard } from '@/components/PlanFoodsCard';
-import { PlanMeal } from '@/components/PlanMeal';
-import { PressableScale } from '@/components/PressableScale';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { Segmented } from '@/components/Segmented';
-import { TaraText } from '@/components/TaraText';
-import { usePieceRules } from '@/components/usePieceRules';
-import { useRowMenu } from '@/components/useRowMenu';
-import { WeekDaysCard } from '@/components/WeekDaysCard';
+import { DayGoals } from '@/components/diario/DayGoals';
+import { DayTypeCard } from '@/components/piano/DayTypeCard';
+import { WaterIncrements } from '@/components/piano/WaterIncrements';
+import { DiaryRow } from '@/components/diario/DiaryRow';
+import { EntryMenu } from '@/components/diario/EntryMenu';
+import { GramSheet } from '@/components/alimenti/GramSheet';
+import { Icon } from '@/components/ui/Icon';
+import { PlanFoodsCard } from '@/components/piano/PlanFoodsCard';
+import { PlanMeal } from '@/components/piano/PlanMeal';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { Segmented } from '@/components/ui/Segmented';
+import { TaraText } from '@/components/ui/TaraText';
+import { usePieceRules } from '@/components/alimenti/usePieceRules';
+import { useRowMenu } from '@/components/ui/useRowMenu';
+import { WeekDaysCard } from '@/components/piano/WeekDaysCard';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { ensureMealSlots, type MealSlot } from '@/data/diaryStore';
 import { type PlanFoods, planFoods, setPlanFoods } from '@/data/planFoodsStore';

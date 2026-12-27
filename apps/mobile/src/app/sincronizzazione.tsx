@@ -2,8 +2,8 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { TaraText } from '@/components/TaraText';
+import { Button } from '@/components/ui/Button';
+import { TaraText } from '@/components/ui/TaraText';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { useSession } from '@/providers/SessionProvider';
 import { discardRejected, type RejectedEntry, rejectedEntries } from '@/data/sync/syncOutbox';

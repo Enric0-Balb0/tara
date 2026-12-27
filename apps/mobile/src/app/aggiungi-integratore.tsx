@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BackHeader } from '@/components/BackHeader';
-import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
-import { PressableScale } from '@/components/PressableScale';
-import { SearchField } from '@/components/SearchField';
-import { TaraText } from '@/components/TaraText';
+import { BackHeader } from '@/components/ui/BackHeader';
+import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { SearchField } from '@/components/alimenti/SearchField';
+import { TaraText } from '@/components/ui/TaraText';
 import {
   FOOD_INSTEAD,
   isFoodInstead,

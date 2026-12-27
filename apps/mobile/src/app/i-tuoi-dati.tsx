@@ -2,10 +2,10 @@ import { useCanGoBack, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
-import { KeyboardScreen } from '@/components/KeyboardScreen';
-import { PersonalDataActions } from '@/components/PersonalDataActions';
-import { TaraText } from '@/components/TaraText';
+import { Button } from '@/components/ui/Button';
+import { KeyboardScreen } from '@/components/ui/KeyboardScreen';
+import { PersonalDataActions } from '@/components/profilo/PersonalDataActions';
+import { TaraText } from '@/components/ui/TaraText';
 import { space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 

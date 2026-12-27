@@ -3,14 +3,14 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
-import { GramSheet } from '@/components/GramSheet';
-import { Icon } from '@/components/Icon';
-import { PressableScale } from '@/components/PressableScale';
-import { SavedMealItemName } from '@/components/SavedMealItemName';
-import { TaraText } from '@/components/TaraText';
-import { TextField } from '@/components/TextField';
-import { usePieceRules } from '@/components/usePieceRules';
+import { Button } from '@/components/ui/Button';
+import { GramSheet } from '@/components/alimenti/GramSheet';
+import { Icon } from '@/components/ui/Icon';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { SavedMealItemName } from '@/components/alimenti/SavedMealItemName';
+import { TaraText } from '@/components/ui/TaraText';
+import { TextField } from '@/components/ui/TextField';
+import { usePieceRules } from '@/components/alimenti/usePieceRules';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import {
   deleteSavedMeal,

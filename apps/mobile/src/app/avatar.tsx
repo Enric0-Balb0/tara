@@ -3,13 +3,13 @@ import { type ReactNode, useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar } from '@/components/Avatar';
-import { BackHeader } from '@/components/BackHeader';
-import { Icon } from '@/components/Icon';
-import { KeyboardScreen } from '@/components/KeyboardScreen';
-import { PressableScale } from '@/components/PressableScale';
-import { TaraText } from '@/components/TaraText';
-import { TextField } from '@/components/TextField';
+import { Avatar } from '@/components/ui/Avatar';
+import { BackHeader } from '@/components/ui/BackHeader';
+import { Icon } from '@/components/ui/Icon';
+import { KeyboardScreen } from '@/components/ui/KeyboardScreen';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { TaraText } from '@/components/ui/TaraText';
+import { TextField } from '@/components/ui/TextField';
 import {
   AVATAR_COLOR_NAMES,
   type AvatarColorId,

@@ -1,6 +1,6 @@
 /**
  * La riga di Oggi con i traguardi appena raggiunti (RF-163), senza React: quando compare, quando
- * si toglie e in che ordine si controlla. La disegna `components/AchievementNotice.tsx`.
+ * si toglie e in che ordine si controlla. La disegna `components/traguardi/AchievementNotice.tsx`.
  */
 
 import type { Milestone } from '@/domain/achievements';

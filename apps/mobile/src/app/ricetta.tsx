@@ -3,17 +3,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
-import { GramSheet } from '@/components/GramSheet';
-import { Icon } from '@/components/Icon';
-import { PressableScale } from '@/components/PressableScale';
-import { RecipeSummary } from '@/components/RecipeSummary';
-import { Segmented } from '@/components/Segmented';
-import { StateTag } from '@/components/StateTag';
-import { TaraText } from '@/components/TaraText';
-import { TextField } from '@/components/TextField';
-import { usePieceRules } from '@/components/usePieceRules';
-import { useUnsavedGuard } from '@/components/useUnsavedGuard';
+import { Button } from '@/components/ui/Button';
+import { GramSheet } from '@/components/alimenti/GramSheet';
+import { Icon } from '@/components/ui/Icon';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { RecipeSummary } from '@/components/alimenti/RecipeSummary';
+import { Segmented } from '@/components/ui/Segmented';
+import { StateTag } from '@/components/alimenti/StateTag';
+import { TaraText } from '@/components/ui/TaraText';
+import { TextField } from '@/components/ui/TextField';
+import { usePieceRules } from '@/components/alimenti/usePieceRules';
+import { useUnsavedGuard } from '@/components/ui/useUnsavedGuard';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import {
   clearDraft,

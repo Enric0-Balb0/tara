@@ -2,14 +2,14 @@ import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { GramSheet, type SheetFood } from '@/components/GramSheet';
-import { MacroRuler } from '@/components/MacroRuler';
-import { NutritionLabel } from '@/components/NutritionLabel';
-import { PressableScale } from '@/components/PressableScale';
-import { RecipeSummary } from '@/components/RecipeSummary';
-import { ResultRow } from '@/components/ResultRow';
-import { SearchDock } from '@/components/SearchDock';
-import { TaraText } from '@/components/TaraText';
+import { GramSheet, type SheetFood } from '@/components/alimenti/GramSheet';
+import { MacroRuler } from '@/components/ui/MacroRuler';
+import { NutritionLabel } from '@/components/alimenti/NutritionLabel';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { RecipeSummary } from '@/components/alimenti/RecipeSummary';
+import { ResultRow } from '@/components/alimenti/ResultRow';
+import { SearchDock } from '@/components/alimenti/SearchDock';
+import { TaraText } from '@/components/ui/TaraText';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 

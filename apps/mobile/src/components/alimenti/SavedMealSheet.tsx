@@ -1,0 +1,130 @@
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import type { SavedMealItem } from '@/data/savedMealsStore';
+import { contentOf, savedMealContentLabel, spokenItemName } from '@/domain/pantry';
+import { type Amount, fullAmountText, spokenAmount } from '@/domain/pieces';
+import { space, touch } from '@/theme/layout';
+import { ROW_PRESS_DELAY_MS } from '@/theme/motion';
+import { useTheme } from '@/theme/useTheme';
+
+import { BottomSheet } from '../ui/BottomSheet';
+import { Button } from '../ui/Button';
+import { PressableScale } from '../ui/PressableScale';
+import { SavedMealItemName } from './SavedMealItemName';
+import { TaraText } from '../ui/TaraText';
+
+interface Props {
+  name: string;
+  /** Nome del pasto di Oggi a cui si registra, es. "Pranzo". */
+  mealName: string;
+  items: readonly SavedMealItem[];
+  /** Quantità cambiate a mano, per id della voce; le altre restano come nel pasto salvato. */
+  amounts: Readonly<Record<string, Amount>>;
+  /** Id degli alimenti che non ci sono più: le loro voci non si registrano. */
+  missingFoodIds?: ReadonlySet<string>;
+  busy?: boolean;
+  onEditItem: (item: SavedMealItem) => void;
+  onConfirm: () => void;
+  onClose: () => void;
+}
+
+/**
+ * Registrare un pasto salvato con un tocco (RF-31): l'elenco delle voci con la quantità, che si
+ * correggono con un tocco, e il pulsante che le scrive nel pasto. Sta dentro un Modal.
+ */
+export function SavedMealSheet({
+  name,
+  mealName,
+  items,
+  amounts,
+  missingFoodIds,
+  busy = false,
+  onEditItem,
+  onConfirm,
+  onClose,
+}: Props) {
+  const { colors } = useTheme();
+  const isMissing = (item: SavedMealItem) => missingFoodIds?.has(item.foodId) ?? false;
+  const available = items.filter((item) => !isMissing(item)).length;
+  return (
+    <BottomSheet
+      onClose={onClose}
+      maxHeight="85%"
+      header={
+        <View>
+          <TaraText variant="section" accessibilityRole="header" numberOfLines={2}>
+            Registra «{name}»
+          </TaraText>
+          {items.length > 0 ? (
+            <TaraText variant="caption" color="textSecondary">
+              {savedMealContentLabel(contentOf(items))}
+            </TaraText>
+          ) : null}
+        </View>
+      }
+    >
+      <ScrollView style={styles.list}>
+        {items.length === 0 ? (
+          <TaraText color="textSecondary">Nessun alimento nel pasto salvato</TaraText>
+        ) : null}
+        {items.map((item) => {
+          const amount = amounts[item.id] ?? item;
+          if (isMissing(item)) {
+            // Senza alimento non si registra né si corregge: solo l'avviso.
+            return (
+              <View
+                key={item.id}
+                accessible
+                accessibilityLabel={`${spokenItemName(item)}, non disponibile: questo alimento non verrà registrato`}
+                style={[styles.item, { borderBottomColor: colors.border }]}
+              >
+                <SavedMealItemName item={item} missing />
+                <TaraText variant="caption" color="review">
+                  non disponibile
+                </TaraText>
+              </View>
+            );
+          }
+          return (
+            <PressableScale
+              key={item.id}
+              onPress={() => onEditItem(item)}
+              unstable_pressDelay={ROW_PRESS_DELAY_MS}
+              accessibilityLabel={`${spokenItemName(item)}, ${spokenAmount(amount, item.unit)}. Modifica`}
+              style={[styles.item, { borderBottomColor: colors.border }]}
+            >
+              <SavedMealItemName item={item} />
+              <TaraText variant="bodyStrong" style={styles.itemAmount}>
+                {fullAmountText(amount, item.unit)}
+              </TaraText>
+            </PressableScale>
+          );
+        })}
+      </ScrollView>
+      {items.length > 0 && available === 0 ? (
+        <TaraText color="review">Gli alimenti di questo pasto salvato non sono più disponibili.</TaraText>
+      ) : null}
+      <Button
+        label={`Registra a ${mealName}`}
+        onPress={onConfirm}
+        disabled={available === 0}
+        loading={busy}
+        testID="registra-pasto-salvato"
+      />
+      <Button label="Chiudi" kind="quiet" onPress={onClose} />
+    </BottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { flexGrow: 0 },
+  item: {
+    minHeight: touch.min,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.m,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  itemAmount: { flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
+});

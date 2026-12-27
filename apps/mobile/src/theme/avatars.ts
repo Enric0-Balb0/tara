@@ -1,7 +1,7 @@
 /**
  * Gli avatar di Tara (RF-161; docs/design.md, "Avatar"): soggetti della palestra e della cucina
  * disegnati con forme piene, chiari come il gesso su un disco di colore spento. Uguali nei due
- * temi. Solo dati, senza React: li disegna `components/Avatar.tsx`.
+ * temi. Solo dati, senza React: li disegna `components/ui/Avatar.tsx`.
  */
 
 import type { AvatarColorId, AvatarId } from '@/domain/appearance';

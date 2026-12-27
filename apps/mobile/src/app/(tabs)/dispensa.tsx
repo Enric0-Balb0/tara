@@ -8,16 +8,16 @@ import {
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, SectionList, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { CheckNotice } from '@/components/CheckNotice';
-import { FoodMenu, FoodMenuSheet } from '@/components/FoodMenu';
-import { PressableScale } from '@/components/PressableScale';
-import { menuRowProps } from '@/components/RowMenu';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { Segmented } from '@/components/Segmented';
-import { StateTag } from '@/components/StateTag';
-import { TaraText } from '@/components/TaraText';
-import { useFoodMenu } from '@/components/useFoodMenu';
+import { Button } from '@/components/ui/Button';
+import { CheckNotice } from '@/components/ui/CheckNotice';
+import { FoodMenu, FoodMenuSheet } from '@/components/alimenti/FoodMenu';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { menuRowProps } from '@/components/ui/RowMenu';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { Segmented } from '@/components/ui/Segmented';
+import { StateTag } from '@/components/alimenti/StateTag';
+import { TaraText } from '@/components/ui/TaraText';
+import { useFoodMenu } from '@/components/alimenti/useFoodMenu';
 import { useCatalog } from '@/providers/CatalogProvider';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { type PantryFood, pantryFoods } from '@/data/pantryStore';

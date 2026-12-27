@@ -3,9 +3,9 @@ import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AchievementCard } from '@/components/AchievementCard';
-import { BackHeader } from '@/components/BackHeader';
-import { TaraText } from '@/components/TaraText';
+import { AchievementCard } from '@/components/traguardi/AchievementCard';
+import { BackHeader } from '@/components/ui/BackHeader';
+import { TaraText } from '@/components/ui/TaraText';
 import { achievementDates } from '@/data/achievementsStore';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { useSession } from '@/providers/SessionProvider';

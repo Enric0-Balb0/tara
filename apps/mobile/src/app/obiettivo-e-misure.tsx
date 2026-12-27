@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 
-import { SetupFlow } from '@/components/SetupFlow';
+import { SetupFlow } from '@/components/profilo/SetupFlow';
 
 /**
  * "Obiettivo e dati personali" (RF-160), dal Profilo: le tre schermate del primo accesso con i dati
