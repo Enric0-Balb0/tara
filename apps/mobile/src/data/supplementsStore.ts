@@ -7,6 +7,7 @@
 
 import { addDays } from '@/domain/diary';
 import { newId } from '@/domain/ids';
+import type { ReminderDay } from '@/domain/reminders';
 import { type LabelValues, parseLabelValues } from '@/domain/supplementKinds';
 import {
   type DayDose,
@@ -29,7 +30,7 @@ import {
 
 import type { SqlDatabase } from './database/sql';
 import { stampAbove } from './sync/syncApply';
-import { dayTypeFor } from './targetsStore';
+import { dayTypesFor } from './targetsStore';
 
 export interface Supplement {
   id: string;
@@ -297,32 +298,49 @@ export interface SupplementDay {
   visible: boolean;
 }
 
+/** Ciò da cui `dayDoses` ricava le dosi, per più giorni con le stesse letture di uno solo. */
+export async function supplementInputs(
+  db: SqlDatabase,
+  userId: string,
+  dates: readonly string[],
+): Promise<ReminderDay[]> {
+  const [list, dayTypes, meals, marks] = await Promise.all([
+    supplements(db, userId),
+    dayTypesFor(db, userId, dates),
+    db.getAllAsync<ReminderDay['meals'][number]>(
+      `SELECT id, name, expected_time AS expectedTime FROM meal_slot
+       WHERE user_id = ? AND deleted_at IS NULL AND archived_at IS NULL ORDER BY position, id`,
+      userId,
+    ),
+    db.getAllAsync<Mark & { date: string }>(
+      `SELECT date, id, supplement_id AS supplementId, dose_id AS doseId, status,
+         supplement_name AS name, place, dose, unit
+       FROM supplement_intake
+       WHERE user_id = ? AND date IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL
+       ORDER BY created_at, id`,
+      userId,
+      JSON.stringify(dates),
+    ),
+  ]);
+  return dates.map((date) => ({
+    date,
+    dayTypeId: dayTypes[date],
+    meals,
+    supplements: list,
+    marks: marks.filter((mark) => mark.date === date),
+  }));
+}
+
 /** Le dosi di un giorno, con ciò che è già segnato. */
 export async function supplementDay(
   db: SqlDatabase,
   userId: string,
   date: string,
 ): Promise<SupplementDay> {
-  const [list, dayTypeId, meals, marks] = await Promise.all([
-    supplements(db, userId),
-    dayTypeFor(db, userId, date),
-    db.getAllAsync<{ id: string; name: string }>(
-      `SELECT id, name FROM meal_slot
-       WHERE user_id = ? AND deleted_at IS NULL AND archived_at IS NULL ORDER BY position, id`,
-      userId,
-    ),
-    db.getAllAsync<Mark>(
-      `SELECT id, supplement_id AS supplementId, dose_id AS doseId, status,
-         supplement_name AS name, place, dose, unit
-       FROM supplement_intake WHERE user_id = ? AND date = ? AND deleted_at IS NULL
-       ORDER BY created_at, id`,
-      userId,
-      date,
-    ),
-  ]);
+  const [day] = await supplementInputs(db, userId, [date]);
   return {
-    groups: dayDoses({ date, dayTypeId, meals, supplements: list, marks }),
-    visible: list.length > 0 || marks.length > 0,
+    groups: dayDoses(day!),
+    visible: day!.supplements.length > 0 || day!.marks.length > 0,
   };
 }
 

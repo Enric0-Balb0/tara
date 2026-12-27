@@ -277,6 +277,15 @@ Le notifiche sono locali e programmate, attivabili una per una, con una fascia d
 | RF-156 | Riordino integratori | Alcuni giorni prima dell'esaurimento stimato (RF-83) | C | F2 |
 | RF-157 | Fascia di silenzio e raggruppamento | Notifiche ravvicinate raccolte in una sola | M | F2 |
 
+Regole dei promemoria degli integratori (RF-150, RF-157), confermate da Enrico il 26/12/2026 salvo dove indicato. Nell'app c'è il calcolo; notifiche e pagina «Promemoria» arrivano dopo.
+
+- **Dosi:** le stesse di Oggi ancora senza segno, un promemoria per pasto o momento, per 14 giorni.
+- **Orari:** quello di «Pasti della giornata»; risveglio 07:00 e prima di dormire 22:30, proposti; prima e dopo l'allenamento li sceglie l'utente. Senza orario non c'è promemoria.
+- **Silenzio**, dalle 23:00 alle 07:00: il promemoria arriva alla sua ora, senza suono né vibrazione.
+- **Raggruppamento:** quelli entro 15 minuti dal primo arrivano con lui. Uno che deve suonare non si unisce a uno muto, perché non si sentirebbe (proposta tecnica, da confermare).
+- **Dopo mezzanotte:** un orario di «Prima di dormire» che viene prima del risveglio è della notte dopo; il promemoria resta del giorno della dose (proposta tecnica, da confermare).
+- **Dove stanno:** orari, silenzio e nomi in `user_setting`, chiave `reminders`; «accesi su questo telefono» solo in locale, in `sync_state`, così due telefoni non suonano insieme senza volerlo.
+
 ## Micronutrienti e funzioni AI
 
 Quando l'etichetta non li riporta, i micronutrienti arrivano dall'alimento generico collegato. L'AI resta confinata a trascrizione, comandi vocali e stima dei pasti senza etichetta.
@@ -429,6 +438,7 @@ water_entry          id, user_id, date, ml, created_at, updated_at, deleted_at
 day_type_water       id, user_id, day_type_id, ml, updated_at, deleted_at  (uno attivo per tipo)
 user_setting         user_id, key, value, updated_at  (es. water_increments, macro_colors, appearance, plan_foods,
                      week_plan con la storia dei giorni della settimana (RF-164),
+                     reminders con orari, silenzio e nomi dei promemoria (RF-150, RF-157),
                      piece:<food_id> con il peso di un pezzo di un generico,
                      food_group:<food_id> con la categoria scelta a mano)
 consent_record       id, user_id, purpose, policy_version, app_version, age_confirmed,
@@ -455,9 +465,6 @@ steps_entry          user_id, date, steps, source (manual|health)
 biofeedback_entry    user_id, date, hunger, energy, sleep_quality, sleep_hours,
                      digestion, pump, stress
 competition          id, user_id, date, goal_weight_kg
-
--- Notifiche
-notification_rule    id, user_id, kind, schedule_json, enabled, quiet_hours_json
 ```
 
 - `user_id` nullo indica il catalogo condiviso dei generici importati; valorizzato, il catalogo personale. Il catalogo condiviso accetta solo le tabelle di composizione (CIQUAL, BLS, USDA).
