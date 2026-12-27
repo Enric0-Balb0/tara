@@ -1,6 +1,6 @@
 /**
  * Le notifiche di Android per i promemoria: colla con expo-notifications, la logica sta in
- * `reminderts`. Solo notifiche locali: nessun token e nessun server (RNF-11).
+ * `reminderNotifications.ts`. Solo notifiche locali: nessun token e nessun server (RNF-11).
  */
 
 import {
@@ -32,6 +32,8 @@ async function createChannels(): Promise<void> {
   await setNotificationChannelAsync(CHANNELS.sound, {
     name: 'Promemoria',
     importance: AndroidImportance.HIGH,
+    // Di base expo crea il canale senza vibrazione.
+    enableVibrate: true,
   });
   await setNotificationChannelAsync(CHANNELS.silent, {
     name: 'Promemoria nella fascia di silenzio',
