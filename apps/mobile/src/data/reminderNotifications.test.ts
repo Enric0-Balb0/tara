@@ -483,6 +483,22 @@ describe('createReminderRunner', () => {
     expect(log).toEqual(['avvio', 'svuota', 'avvio']);
   });
 
+  it('chi entra dopo una pulizia in ritardo si ricalcola dopo di lei, non prima', async () => {
+    const { created, log, next } = runner();
+    void created.run();
+    await settle();
+    // Già in coda quando si esce.
+    void created.run();
+    created.clear().catch(() => {});
+    await vi.advanceTimersByTimeAsync(CLEAR_LIMIT_MS);
+    void created.run();
+    for (let step = 0; step < 3; step += 1) {
+      next();
+      await settle();
+    }
+    expect(log).toEqual(['avvio', 'ricalcolo', 'svuota', 'avvio']);
+  });
+
   it('finita la pulizia non resta nessun timer', async () => {
     const { created } = runner();
     await created.clear();

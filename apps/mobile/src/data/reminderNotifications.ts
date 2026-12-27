@@ -154,6 +154,8 @@ export function createReminderRunner(deps: {
       });
       // Anche oltre il tempo massimo resta in coda: se Android poi risponde, si pulisce lo stesso.
       queue = cleared.catch(() => {});
+      // Un ricalcolo già in coda viene prima: chi lo chiede da adesso ne vuole uno dopo.
+      next = null;
       let limit: ReturnType<typeof setTimeout>;
       const late = new Promise<never>((_, reject) => {
         limit = setTimeout(() => reject(new Error('Android non risponde')), CLEAR_LIMIT_MS);
