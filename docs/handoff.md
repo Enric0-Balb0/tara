@@ -22,7 +22,6 @@ Da dove ripartire: che cosa c'è, che cosa resta aperto e che cosa è bloccato. 
 
 - **Backup: non esiste nessun backup automatico** del database di produzione, che contiene dati veri. RNF-08 lo voleva in F1. È il rischio più alto. Prima i passi di Enrico su Backblaze B2 (account, bucket, chiave) e la chiave `age`, poi il workflow del backup.
 - **Prova sul telefono vero:** fogli, menu e trascinamento, scanner e «solo in Dispensa», integratori.
-- **`main` non è protetto:** il repository è pubblico e il ruleset `.github/rulesets/main.json` non è importato.
 - **Dependabot:** #132, #133 e #134 hanno la CI verde. La #135 è rossa: il nuovo mypy chiede tre annotazioni di tipo in `services/api/tests/test_sync_push.py`.
 - **Debiti piccoli:**
   - cancellare un alimento o una ricetta può chiudere le schermate sbagliate, e due scritture del Piano falliscono in silenzio;
@@ -50,7 +49,7 @@ Gli altri filoni, di cui scegliere l'ordine con Enrico:
 
 - Ordine dei filoni di F2 dopo le notifiche.
 - Backup: account, bucket e chiave su Backblaze B2, segreti su GitHub, chiave `age`.
-- Ruleset su `main` e registro delle violazioni in un posto privato.
+- Registro delle violazioni in un posto privato.
 - Scelte sui testi ancora aperte.
 - Conferma del minimo di calorie per il Cut (1200 o 1500 kcal) e dei 100 g di carboidrati.
 - Riga delle fibre in Oggi (facoltativa). Registrando da un'altra scheda mentre Oggi mostra ieri, deve saltare al giorno corrente?

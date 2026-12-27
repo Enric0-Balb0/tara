@@ -10,6 +10,10 @@ Apri una [issue](https://github.com/Enric0-Balb0/tara/issues/new/choose) con il 
 
 Se un alimento ha un valore sbagliato, indica il nome, il valore che vedi, quello che ti aspetti e da quale fonte viene.
 
+## Segnalare una vulnerabilità
+
+Non aprire una issue: segui [SECURITY.md](SECURITY.md), che usa un canale privato.
+
 ## Proporre una modifica
 
 Il codice non ha una licenza d'uso ([README](README.md#licenza)). Prima di scrivere codice apri una issue, così si decide insieme se e come procedere.

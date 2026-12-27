@@ -521,7 +521,7 @@ L'hosting del backend va scelto entro la fine della fase F0, perché da lui dipe
   - Supabase concede ogni tabella nuova di `public` alla chiave pubblica tramite la Data API: tutte le tabelle hanno la sicurezza per riga attiva senza policy (lo impone un test) e la Data API è spenta, perché l'app parla solo con FastAPI.
   - Un progetto Supabase Free senza attività per 7 giorni va in pausa e non ha backup automatici: un ping a `/ready` lo tiene attivo; prima di salvare diari reali (F1) servono backup pianificati.
   - Gli alimenti condivisi hanno ID derivati da fonte e codice, uguali in ogni database: un database ricreato da zero non rompe i riferimenti.
-- [ ] Protezione di `main`. Il repository è pubblico, quindi i ruleset non richiedono GitHub Pro, ma al 26/12/2026 `main` non ha nessuna regola di protezione: resta da importare `.github/rulesets/main.json` (`docs/processo.md`, "Configurazione di GitHub").
+- [x] Protezione di `main`: ruleset `.github/rulesets/main.json` attivo dal 26/12/2026 (`docs/processo.md`, "Configurazione di GitHub").
 - [x] Account Expo per attivare EAS Build, EAS Update e il server MCP di Expo: progetto `@enricobalbo/tara`, prima development build Android il 22/10/2026.
 - [ ] Acquisto della BDA dell'IEO per gli alimenti tipici italiani.
 - [ ] Tassonomia delle categorie: riuso di quella di Open Food Facts o una versione ridotta.

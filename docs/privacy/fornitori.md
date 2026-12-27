@@ -81,8 +81,8 @@ Per ogni fornitore: che ruolo ha rispetto ai dati degli utenti di Tara (responsa
 ### Open Food Facts (associazione, Francia)
 
 - **Ruolo:** nessuno. Tara riceve dati aperti e non comunica dati degli utenti.
-- **Che cosa riceve:** solo il codice a barre, dal server di Tara su Render, con lo User-Agent `Tara/0.1 (progetto personale)`. Vede l'IP di Render, non quello dell'utente.
-- **Note:** le condizioni d'uso dell'API chiedono uno User-Agent con un contatto. Va aggiunto un indirizzo del progetto, mai quello di un utente (lacuna L24 dell'audit). Licenza ODbL: attribuzione (RNF-10).
+- **Che cosa riceve:** solo il codice a barre, dal server di Tara su Render, con lo User-Agent `Tara/0.1 (+https://github.com/Enric0-Balb0/tara)`. Vede l'IP di Render, non quello dell'utente.
+- **Note:** le condizioni d'uso dell'API chiedono uno User-Agent con un'email di contatto. Tara indica l'indirizzo del repository, per non pubblicare un'email personale; mai quello di un utente (lacuna L24 dell'audit). Licenza ODbL: attribuzione (RNF-10).
 
 ### Google (ML Kit)
 
