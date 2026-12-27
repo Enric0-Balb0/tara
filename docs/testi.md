@@ -56,6 +56,8 @@ I limiti numerici vengono sempre dal codice, non da questi esempi.
 | **cancellare** | Solo i dati dal dispositivo e il testo di un campo | |
 | **non disponibile** | Elemento eliminato altrove | non c’è più |
 | **dispositivo** | Solo se conta dove sono i dati. Nel tema: «Sistema» | questo telefono |
+| **promemoria** | La notifica di Tara e la sua pagina. «Attiva i promemoria», «Non arrivano» | avviso, allarme, reminder |
+| **fascia di silenzio** | Le ore in cui i promemoria arrivano senza suono né vibrazione | non disturbare |
 | **sincronizzazione** | L’invio e la ricezione dei dati. «Nuovo tentativo automatico» | giro, riprovo da solo |
 | **inserire** | Compilare un campo | scrivere (tranne la parola di conferma ELIMINA) |
 | **spostare** | Passare un alimento da un pasto a un altro: «Sposta in Cena», «Alimento spostato a Cena» | cambiare pasto |

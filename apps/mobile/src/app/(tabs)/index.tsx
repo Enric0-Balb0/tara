@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -162,6 +162,17 @@ export default function TodayScreen() {
   } = useAchievementNotice(userId, appearance.achievements);
   const [today, setToday] = useState(() => toLocalDate(new Date()));
   const [date, setDate] = useState(today);
+  // Il tocco su un promemoria porta al giorno delle sue dosi (`useReminderTap`).
+  const { giorno, tocco } = useLocalSearchParams<{ giorno?: string; tocco?: string }>();
+  const [seenTap, setSeenTap] = useState<string>();
+  if (tocco !== seenTap) {
+    setSeenTap(tocco);
+    if (giorno) {
+      setDate(giorno);
+      // Insieme: altrimenti, con Tara aperta da ieri, ieri sarebbe ancora "oggi" e andrebbe avanti.
+      setToday(toLocalDate(new Date()));
+    }
+  }
   // Rimozione, "Conferma tutto" e copia si annullano da un avviso breve (RF-44).
   const {
     notice: undoable,

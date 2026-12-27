@@ -199,6 +199,11 @@ export function useDatabase(): SqlDatabase {
   return useWriteGate().db;
 }
 
+/** Per sapere quando qualcosa è stato scritto (`WriteGate.onWrite`), senza il cancello intero. */
+export function useOnWrite(): WriteGate['onWrite'] {
+  return useWriteGate().onWrite;
+}
+
 /** Il cancello delle scritture: solo per la sessione e il catalogo, il resto usa `useDatabase`. */
 export function useWriteGate(): WriteGate {
   const gate = useContext(WriteGateContext);

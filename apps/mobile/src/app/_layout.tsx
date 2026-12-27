@@ -10,6 +10,7 @@ import { ConsentProvider, useConsent } from '@/providers/ConsentProvider';
 import { consentGate } from '@/data/account/consentGate';
 import { DatabaseProvider } from '@/providers/DatabaseProvider';
 import { FirstAccessProvider, useFirstAccess } from '@/providers/FirstAccessProvider';
+import { RemindersProvider, useReminderTap } from '@/providers/RemindersProvider';
 import { SessionProvider, useSession } from '@/providers/SessionProvider';
 import { SyncProvider } from '@/providers/SyncProvider';
 import { FONT_FILES } from '@/theme/fonts';
@@ -42,21 +43,24 @@ function Providers() {
       <CatalogProvider>
         <SessionProvider>
           <ConsentProvider>
-            {/* Sincronizzazione dell'utente dentro sessione e consenso (RNF-03). */}
-            <SyncProvider>
-              {/* Tema, avatar e colori dei macro scelti dall'utente, per tutte le schermate
-                  (RF-59, RF-161, RF-162). */}
-              <AppearanceProvider>
-                <MacroColorsProvider>
-                  <ThemedStatusBar />
-                  <FirstAccessProvider>
-                    <View style={styles.fill} onLayout={firstScreenReady}>
-                      <Screens />
-                    </View>
-                  </FirstAccessProvider>
-                </MacroColorsProvider>
-              </AppearanceProvider>
-            </SyncProvider>
+            {/* Sincronizzazione dell'utente dentro sessione e consenso (RNF-03), e notifiche dei
+                promemoria che ne seguono le scritture (RF-150). */}
+            <RemindersProvider>
+              <SyncProvider>
+                {/* Tema, avatar e colori dei macro scelti dall'utente, per tutte le schermate
+                    (RF-59, RF-161, RF-162). */}
+                <AppearanceProvider>
+                  <MacroColorsProvider>
+                    <ThemedStatusBar />
+                    <FirstAccessProvider>
+                      <View style={styles.fill} onLayout={firstScreenReady}>
+                        <Screens />
+                      </View>
+                    </FirstAccessProvider>
+                  </MacroColorsProvider>
+                </AppearanceProvider>
+              </SyncProvider>
+            </RemindersProvider>
           </ConsentProvider>
         </SessionProvider>
       </CatalogProvider>
@@ -87,6 +91,7 @@ function Screens() {
   const { needed } = useConsent();
   const firstAccess = useFirstAccess();
   const gate = consentGate(session !== null, needed, firstAccess.needed);
+  useReminderTap(gate === 'app');
   return (
     <Stack
       screenOptions={{
@@ -107,6 +112,7 @@ function Screens() {
         <Stack.Screen name="integratori" options={{ headerShown: false }} />
         <Stack.Screen name="integratore" options={{ headerShown: false }} />
         <Stack.Screen name="aggiungi-integratore" options={{ headerShown: false }} />
+        <Stack.Screen name="promemoria" options={{ headerShown: false }} />
         <Stack.Screen name="avatar" options={{ headerShown: false }} />
         <Stack.Screen name="personalizza" options={{ headerShown: false }} />
         <Stack.Screen name="colori" options={{ headerShown: false }} />

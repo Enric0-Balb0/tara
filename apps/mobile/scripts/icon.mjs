@@ -48,6 +48,8 @@ const IMAGES = {
     1024,
   ],
   'android-icon-monochrome.png': [adaptive(silhouette), 1024],
+  // Android uses only its shape: the notification icon is always one colour.
+  'notification-icon.png': [swap(silhouette, '#000', '#FFF'), 96],
   'splash-icon.png': [mark, 1024],
   // `testo` and `proteine` of the dark theme (src/theme/colors.ts).
   'splash-icon-dark.png': [swap(swap(mark, INK, '#ECEFF1'), RED, '#FF6B70'), 1024],

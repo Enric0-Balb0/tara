@@ -30,6 +30,8 @@ interface Props {
   note?: string | null;
   on: boolean;
   disabled?: boolean;
+  /** Dentro una scheda che c'è già: senza bordo, fondo e spazi suoi. */
+  bare?: boolean;
   onChange: (on: boolean) => void;
   testID?: string;
 }
@@ -41,6 +43,7 @@ export function SwitchCard({
   note = null,
   on,
   disabled = false,
+  bare = false,
   onChange,
   testID,
 }: Props) {
@@ -54,7 +57,12 @@ export function SwitchCard({
       accessibilityState={{ checked: on, disabled }}
       disabled={disabled}
       onPress={() => onChange(!on)}
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      style={[
+        styles.row,
+        bare
+          ? null
+          : [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }],
+      ]}
     >
       <View style={styles.text}>
         <TaraText variant="bodyStrong">{title}</TaraText>
@@ -106,10 +114,8 @@ function Knob({ on }: { on: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.m,
     borderRadius: radius.panel,
     borderWidth: 1,
     paddingHorizontal: space.l,

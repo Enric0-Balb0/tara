@@ -31,6 +31,7 @@ La piccola scala non esenta. Questa bozza copre la F5 senza AI; la sezione 6 ele
 5. Con un consenso valido una copia dei dati di salute va nel database di Supabase a Francoforte, attraverso l'API su Render (sincronizzazione, su `main` dal 19/12/2026). Senza consenso il server accetta solo le righe del consenso. Il codice a barre degli alimenti personali resta sul telefono.
 6. Il server vede anche l'identificativo dell'account, le ricerche per codice a barre (inoltrate a Open Food Facts senza dati dell'utente) e la richiesta di eliminazione.
 7. Lo scanner usa Google ML Kit sul telefono: le immagini non escono, ma la libreria manda a Google metriche tecniche con un identificativo dell'installazione (`fornitori.md`).
+8. Se l'utente attiva i promemoria (RF-150), Tara affida ad Android le notifiche dei prossimi 14 giorni. Il testo sta in un file dell'app non cifrato e può comparire a schermo bloccato: momento e numero di integratori, i nomi solo se scelti, mai le dosi. Nessun server le invia.
 
 Questa revisione arriva dopo il rilascio della sincronizzazione, non prima come previsto. Finora l'unico utente è lo sviluppatore.
 
@@ -69,6 +70,7 @@ Probabilità e gravità: bassa, media, alta. "Residuo" è il rischio dopo le mis
 | R10 | Indisponibilità o perdita dei dati | Telefono perso con modifiche non inviate; nessun backup del server | Media | Media | Sincronizzazione con ripristino su un telefono nuovo; export | Backup cifrati | Medio |
 | R11 | Dati dello sviluppatore leggibili da chiunque, o dati di altri finiti nel repository o nei log della CI | Repository e log di GitHub Actions pubblici | Alta per i dati dello sviluppatore, già pubblici; bassa per quelli di altri | Bassa | Nel repository solo dati dello sviluppatore, per sua scelta: nome ed email nei commit, gli alimenti rivisti in `revisioni.csv`, qualche passaggio nella storia di git; mai dati di altri nel repository, nelle issue, nei log o negli artefatti (`fornitori.md`); la CI prova con dati inventati su database temporanei; gitleaks a ogni commit e in CI; log dell'API senza dati personali (R5) | Scansione dei segreti e blocco dei push di GitHub; prima della F5 ricontrollare test, issue e log | Basso |
 | R12 | Metriche tecniche inviate a Google dallo scanner (ML Kit) | Libreria dello scanner, con identificativo dell'installazione | Alta | Bassa | Immagini e codici elaborati sul telefono; codice scrivibile a mano; dichiarato nell'informativa | Prima della F5: verificare base giuridica e trasferimento, o spegnere l'invio o cambiare libreria | Basso |
+| R13 | Un'altra persona, o un'app con accesso alle notifiche, legge un promemoria | Notifica a schermo bloccato, orologio, cronologia di Android; testo conservato fuori dal database cifrato | Media | Bassa | Promemoria spenti all'inizio; nessun nome salvo scelta esplicita, mai le dosi né l'identificativo dell'utente; file privato dell'app e fuori dal backup; notifiche tolte all'uscita, alla cancellazione dei dati e alla revoca | — | Basso |
 
 ## 4. Misure (art. 35, paragrafo 7, lettera d)
 

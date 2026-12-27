@@ -5,6 +5,7 @@ import {
   parseNotices,
   type PlannedNotice,
   reminderChanges,
+  reminderDay,
 } from './reminderNotices';
 import {
   DEFAULT_REMINDER_SETTINGS,
@@ -229,6 +230,13 @@ describe('reminderChanges', () => {
       expect(late({ days: [day({ supplements: [] })] }).remove).toEqual(ids(ten()));
     });
 
+    it('tolta prima di arrivare non conta come arrivata: senza il segno la dose si ricorda', () => {
+      const marks = [mark('Omega 3@m1'), mark('Zinco@m2')];
+      const known = late({ days: [day({ marks })] }).planned;
+      const { schedule } = late({ known, waiting: [], days: [day({ marks: marks.slice(0, 1) })] });
+      expect(texts(schedule)).toEqual(['Integratori · Spuntino: 1 previsto']);
+    });
+
     it('spostando avanti tutti i suoi orari lascia il posto ai nuovi', () => {
       const { schedule, remove } = late({ days: [day({}, '11:00', '11:10')] });
       expect(remove).toEqual(ids(ten()));
@@ -265,6 +273,114 @@ describe('reminderChanges', () => {
       expect(planned).toEqual([]);
       expect(remove).toEqual(ids(known));
     });
+  });
+});
+
+describe('una mattina di modifiche a caso, con Android in ritardo', () => {
+  /** Numeri a caso ma sempre gli stessi: un caso che fallisce si ripete. */
+  const random = (seed: number) => () => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return seed / 2_147_483_648;
+  };
+  const hour = (minute: number) =>
+    `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+  const [START, END] = [9 * 60, 14 * 60];
+
+  /** Torna le dosi perse e quelle doppie, come "minuto: dose". */
+  function morning(seed: number): string[] {
+    const next = random(seed);
+    const pick = (max: number) => Math.floor(next() * max);
+    const doses = Array.from({ length: 4 }, (_, index) => ({
+      id: `S${index}`,
+      minute: START + 5 + 5 * pick(24),
+      planned: next() < 0.7,
+      marked: false,
+      /** Da quando è da prendere a quell'orario, senza interruzioni. */
+      since: 0,
+    }));
+    const today = () =>
+      day({
+        meals: doses.map(({ minute }, index) => ({
+          id: `m${index}`,
+          name: `Pasto ${index}`,
+          expectedTime: hour(minute),
+        })),
+        supplements: doses.flatMap(({ id, planned }, index) =>
+          planned ? [pill(id, `m${index}`)] : [],
+        ),
+        marks: doses.flatMap(({ id, marked }, index) => (marked ? [mark(`${id}@m${index}`)] : [])),
+      });
+    let known: PlannedNotice[] = [];
+    const waiting = new Map<string, { notice: PlannedNotice; delay: number }>();
+    const shown = new Set<string>();
+    const arrived = new Map<string, number>();
+    const wrong: string[] = [];
+    const refresh = (minute: number, rearm: boolean) => {
+      const result = changes({
+        days: [today()],
+        now: clock(hour(minute)),
+        known,
+        waiting: [...waiting.keys()],
+        shown: [...shown],
+        rearm,
+      });
+      for (const id of result.remove) {
+        waiting.delete(id);
+        shown.delete(id);
+      }
+      for (const notice of result.schedule) {
+        waiting.set(notice.id, { notice, delay: pick(4) === 0 ? pick(60) : 0 });
+      }
+      // Come nel database.
+      known = parseNotices(JSON.stringify(result.planned));
+    };
+
+    refresh(START, true);
+    for (let minute = START; minute < END; minute += 1) {
+      for (const [id, { notice, delay }] of waiting) {
+        if (clock(hour(minute)).getTime() < notice.at + delay * 60_000) continue;
+        waiting.delete(id);
+        shown.add(id);
+        for (const { doseId, time } of notice.doses) {
+          const key = `${doseId} ${time}`;
+          arrived.set(key, (arrived.get(key) ?? 0) + 1);
+          if (arrived.get(key)! > 1) wrong.push(`${seed}, ${hour(minute)}: ${key} doppia`);
+        }
+      }
+      if (minute < START + 150 && pick(6) === 0) {
+        const dose = doses[pick(4)]!;
+        const what = pick(4);
+        if (what === 0) dose.planned = !dose.planned;
+        if (what === 1) dose.marked = !dose.marked;
+        if (what === 2) dose.minute = START + 5 + 5 * pick(24);
+        if (what < 3) dose.since = minute;
+        refresh(minute, what === 3);
+      }
+    }
+    for (const [index, { id, minute, planned, marked, since }] of doses.entries()) {
+      const key = `${id}@m${index} ${hour(minute)}`;
+      if (planned && !marked && since < minute && !arrived.has(key)) wrong.push(`${seed}: ${key} persa`);
+    }
+    return wrong;
+  }
+
+  it('nessuna dose si perde e nessuna suona due volte', () => {
+    expect(Array.from({ length: 300 }, (_, seed) => morning(seed + 1)).flat()).toEqual([]);
+  });
+});
+
+describe('reminderDay', () => {
+  it('il giorno delle dosi, anche per una notifica arrivata dopo mezzanotte', () => {
+    const { planned } = changes({
+      days: [day({ supplements: [pill('Magnesio', 'bedtime')] })],
+      settings: settings({ bedtime: '00:30' }),
+    });
+    expect(new Date(planned[0]!.at).getDate()).toBe(29);
+    expect(reminderDay(planned[0]!.id)).toBe(DAY);
+  });
+
+  it('un id che non è di un promemoria non ha un giorno', () => {
+    expect(reminderDay('altro')).toBeNull();
   });
 });
 

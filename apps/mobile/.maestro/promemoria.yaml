@@ -1,0 +1,123 @@
+# Promemoria (RF-150, RF-157): con un integratore prima di dormire, dal Profilo si accendono i
+# promemoria (prima gli orari, poi la domanda di Android), si cambia un orario con il tastierino e
+# si spengono. Le notifiche vere si provano a mano: dipendono dall'orologio.
+appId: com.enricobalbo.tara
+name: Promemoria
+tags:
+  - api
+---
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+
+# Un integratore, prima di dormire.
+- tapOn:
+    id: tab-piano
+    retryTapIfNoChange: true
+- scrollUntilVisible:
+    element:
+      id: piano-integratori
+    centerElement: true
+- tapOn:
+    id: piano-integratori
+- tapOn:
+    id: aggiungi-integratore
+- tapOn:
+    id: campo-ricerca
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-ricerca
+      TESTO: magn
+- hideKeyboard
+- tapOn:
+    id: tipo-magnesium
+- runFlow:
+    file: subflows/etichetta.yaml
+    env:
+      CAMPO: integratore-dose
+      TESTO: '2'
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: quando-bedtime
+    centerElement: true
+- tapOn:
+    id: quando-bedtime
+- tapOn:
+    id: salva-integratore
+
+# Dalla pagina Integratori si arriva ai promemoria, spenti.
+- extendedWaitUntil:
+    visible:
+      id: integratori-promemoria
+    timeout: 10000
+- tapOn:
+    id: integratori-promemoria
+- extendedWaitUntil:
+    visible:
+      id: promemoria-integratori
+    timeout: 10000
+- assertNotVisible:
+    id: promemoria-giornata
+
+# Accendendo: prima gli orari, poi Android.
+- tapOn:
+    id: promemoria-integratori
+- extendedWaitUntil:
+    visible:
+      id: orari-promemoria
+    timeout: 10000
+- assertVisible: Prima di dormire, Orario proposto, 22:30
+- takeScreenshot: screenshots/promemoria-orari
+- tapOn:
+    id: attiva-promemoria
+- tapOn:
+    text: Consenti|Allow
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: promemoria-giornata
+    timeout: 10000
+- assertVisible: 'Oggi: 1 promemoria, alle 22:30. Silenzio 23:00–07:00.'
+- takeScreenshot: screenshots/promemoria
+
+# L'orario cambia dal tastierino, e resta.
+- tapOn:
+    id: momento-Prima di dormire
+- extendedWaitUntil:
+    visible:
+      id: foglio-orario
+    timeout: 10000
+- tapOn:
+    id: tasto-2
+- tapOn:
+    id: tasto-1
+- takeScreenshot: screenshots/promemoria-orario
+- tapOn: Salva 21:00
+- extendedWaitUntil:
+    visible: Prima di dormire, 21:00, 1 integratore
+    timeout: 10000
+
+# Dal Profilo si vede che sono attivi, e si spengono.
+- tapOn:
+    id: promemoria-indietro
+- tapOn:
+    id: integratori-indietro
+- tapOn: Profilo
+- scrollUntilVisible:
+    element:
+      id: promemoria
+    centerElement: true
+- assertVisible: 'Promemoria: Attivi per gli integratori'
+- tapOn:
+    id: promemoria
+- tapOn:
+    id: promemoria-integratori
+- extendedWaitUntil:
+    notVisible:
+      id: promemoria-giornata
+    timeout: 10000

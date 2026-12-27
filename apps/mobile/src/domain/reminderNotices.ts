@@ -68,6 +68,10 @@ function noticeOf(
   };
 }
 
+/** Il giorno delle dosi di una notifica, da mostrare quando la si tocca: anche ieri. */
+export const reminderDay = (id: string): string | null =>
+  /^integratori-(\d{4}-\d{2}-\d{2})-/.exec(id)?.[1] ?? null;
+
 export interface ChangesInput {
   /** Da ieri in avanti (`reminderDates`). */
   days: readonly ReminderDay[];
@@ -131,11 +135,13 @@ export function reminderChanges(input: ChangesInput): ReminderChanges {
     ...next.map(({ id }) => id),
     ...past.filter((notice) => keys(notice).some((key) => open.has(key))).map(({ id }) => id),
   ]);
+  // Tolta prima dell'arrivo: le sue dosi non le ha ricordate nessuno.
+  const undelivered = ({ id }: PlannedNotice) => waiting.includes(id) && !keep.has(id);
   return {
     schedule: next.filter((notice) => !inPlace(notice)),
     remove: [...new Set([...waiting, ...shown.filter((id) => before.has(id))])].filter(
       (id) => !keep.has(id),
     ),
-    planned: [...past, ...next],
+    planned: [...past.filter((notice) => !undelivered(notice)), ...next],
   };
 }
