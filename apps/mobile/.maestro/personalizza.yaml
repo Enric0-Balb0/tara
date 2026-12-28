@@ -227,10 +227,16 @@ tags:
 - assertVisible:
     id: mostra-acqua
     checked: true
-- runFlow:
-    file: subflows/tocca.yaml
-    env:
-      ELEMENTO: Proteine
+# "Proteine" è scritto anche nell'anteprima: vale quello sotto "Seconda colonna degli alimenti".
+- scrollUntilVisible:
+    element:
+      text: Proteine
+      below: Seconda colonna degli alimenti
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    text: Proteine
+    below: Seconda colonna degli alimenti
 - tapOn:
     id: oggi-e-piano-indietro
 - extendedWaitUntil:
