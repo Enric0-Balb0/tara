@@ -1,30 +1,23 @@
-import { Children, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Children, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { radius, space, touch } from "@/theme/layout";
-import { useTheme } from "@/theme/useTheme";
+import { radius, space, touch } from '@/theme/layout';
+import { useTheme } from '@/theme/useTheme';
 
-import { Icon } from "./Icon";
-import { PressableScale } from "./PressableScale";
-import { TaraText } from "./TaraText";
+import { Icon } from './Icon';
+import { PressableScale } from './PressableScale';
+import { TaraText } from './TaraText';
 
 /** Una scheda di righe, divise da una linea; una riga che manca non lascia il segno. */
 export function NavCard({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.border },
-      ]}
-    >
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       {/* `toArray` toglie null e false e dà a ogni riga la sua chiave. */}
       {Children.toArray(children).map((row, index) => (
         <View
           key={index}
-          style={
-            index > 0 ? [styles.divided, { borderColor: colors.border }] : null
-          }
+          style={index > 0 ? [styles.divided, { borderColor: colors.border }] : null}
         >
           {row}
         </View>
@@ -59,8 +52,7 @@ export function NavRow({
       testID={testID}
       onPress={onPress}
       accessibilityLabel={
-        accessibilityLabel ??
-        (detail === undefined ? title : `${title}: ${detail}`)
+        accessibilityLabel ?? (detail === undefined ? title : `${title}: ${detail}`)
       }
       style={styles.row}
     >
@@ -79,20 +71,10 @@ export function NavRow({
 }
 
 /** Un gruppo di schede con il suo titolo. */
-export function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <TaraText
-        variant="minimum"
-        color="textSecondary"
-        accessibilityRole="header"
-      >
+      <TaraText variant="minimum" color="textSecondary" accessibilityRole="header">
         {title}
       </TaraText>
       {children}
@@ -107,8 +89,8 @@ const styles = StyleSheet.create({
     minHeight: touch.primary,
     paddingHorizontal: space.l,
     paddingVertical: space.s,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.m,
   },
   text: { flex: 1, minWidth: 0, gap: 2 },
