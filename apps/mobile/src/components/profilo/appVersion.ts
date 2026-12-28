@@ -1,4 +1,4 @@
-import { dayAndMonth } from '@/domain/diary';
+import { ofDate } from '@/domain/diary';
 
 /** Giorno e commit della build, scritti da plugins/withAppVersion.js in `extra.build`. */
 interface BuildInfo {
@@ -31,17 +31,10 @@ export function describeVersion(
   const name = `Versione ${version}`;
   if (!isBuildInfo(build)) return { text: name, spoken: name };
   const [year, month, day] = build.date.split('-');
-  const spokenDay = dayAndMonth(build.date);
-  const of =
-    spokenDay.day === 1
-      ? 'del 1°'
-      : spokenDay.day === 8 || spokenDay.day === 11
-        ? `dell’${spokenDay.day}`
-        : `del ${spokenDay.day}`;
   const changes = build.dirty ? ' con modifiche' : '';
   return {
     text: `${name} · ${day}/${month}/${year} · ${build.commit}${changes}`,
     // Il commit una cifra alla volta: letto intero sembrerebbe un numero.
-    spoken: `${name}, ${of} ${spokenDay.month} ${year}, codice ${[...build.commit].join(' ')}${changes}`,
+    spoken: `${name}, ${ofDate(build.date)}, codice ${[...build.commit].join(' ')}${changes}`,
   };
 }

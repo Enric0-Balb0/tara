@@ -5,6 +5,7 @@ import {
   DEFAULT_MEAL_SLOTS,
   dayLabel,
   dayHeading,
+  ofDate,
   shortDayLabel,
   defaultSavedMealName,
   entryAmount,
@@ -25,6 +26,15 @@ const SLOTS = DEFAULT_MEAL_SLOTS.map((slot, position) => ({
   position,
   expectedTime: slot.time,
 }));
+
+describe('ofDate', () => {
+  it('usa la preposizione giusta davanti al giorno', () => {
+    expect(ofDate('2026-12-27')).toBe('del 27 dicembre 2026');
+    expect(ofDate('2027-01-01')).toBe('del 1° gennaio 2027');
+    expect(ofDate('2027-03-08')).toBe('dell’8 marzo 2027');
+    expect(ofDate('2027-04-11')).toBe('dell’11 aprile 2027');
+  });
+});
 
 describe('DEFAULT_MEAL_SLOTS', () => {
   it('sono i cinque pasti scelti da Enrico, in ordine di orario', () => {
