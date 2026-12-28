@@ -1,7 +1,7 @@
 # Traguardi (RF-163; serve il backend per l'accesso e il primo download): la prima voce del
 # diario, la prima pesata e la prima ricetta. Ogni volta Oggi lo dice in una riga sola, che si
 # chiude e non ritorna; la riga apre "Traguardi", dove il prossimo passo ha la sua barra. Poi li
-# spengo in "Personalizza" (spariscono dal Profilo) e li riaccendo, come li trovano gli altri flussi.
+# spengo in "Oggi e Piano" (spariscono dal Profilo) e li riaccendo, come li trovano gli altri flussi.
 appId: com.enricobalbo.tara
 name: Traguardi
 tags:
