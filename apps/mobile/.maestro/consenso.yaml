@@ -64,6 +64,36 @@ name: Consenso ai dati di salute
 - assertVisible:
     id: schermata-consenso
 
+# L'informativa si legge dentro Tara prima di decidere: le sezioni sono chiuse e si aprono con un
+# tocco. Tornando indietro la casella già spuntata resta com'era.
+- tapOn:
+    id: leggi-informativa
+- extendedWaitUntil:
+    visible:
+      id: schermata-informativa
+    timeout: 10000
+- assertVisible: 'Versione: 2026-12-27'
+- assertNotVisible:
+    id: tab-oggi
+- scrollUntilVisible:
+    element:
+      id: informativa-10
+    direction: DOWN
+    centerElement: true
+- assertNotVisible: .*www.garanteprivacy.it.*
+- tapOn:
+    id: informativa-10
+- assertVisible: .*www.garanteprivacy.it.*
+- takeScreenshot: screenshots/informativa
+- back
+- extendedWaitUntil:
+    visible:
+      id: schermata-consenso
+    timeout: 10000
+- assertVisible:
+    id: consenso-salute
+    checked: true
+
 # Con entrambe si entra: il primo accesso guidato, da saltare, poi Oggi.
 - tapOn:
     id: consenso-eta
@@ -93,6 +123,18 @@ name: Consenso ai dati di salute
 - assertVisible: Scarica i miei dati
 - assertVisible: 'Dati sul dispositivo: cifrati'
 - takeScreenshot: screenshots/privacy
+# La stessa informativa, anche con il consenso.
+- tapOn:
+    id: leggi-informativa
+- extendedWaitUntil:
+    visible:
+      id: schermata-informativa
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible:
+      id: stato-consenso
+    timeout: 10000
 - tapOn: Revoca il consenso
 - extendedWaitUntil:
     visible: "Revocare il consenso?"

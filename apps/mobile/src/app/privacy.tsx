@@ -1,6 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
@@ -8,7 +8,6 @@ import { KeyboardScreen } from '@/components/ui/KeyboardScreen';
 import { PersonalDataActions } from '@/components/profilo/PersonalDataActions';
 import { showPrompt } from '@/components/ui/showPrompt';
 import { TaraText } from '@/components/ui/TaraText';
-import { POLICY_URL } from '@/config';
 import { useConsent } from '@/providers/ConsentProvider';
 import { useDatabaseStatus } from '@/providers/DatabaseProvider';
 import { encryptionStatusLabel } from '@/data/database/databaseStatus';
@@ -29,6 +28,7 @@ import { useTheme } from '@/theme/useTheme';
 export default function PrivacyScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { elimina } = useLocalSearchParams<{ elimina?: string }>();
   const { latest, revoke } = useConsent();
   const revoking = useRef(false);
@@ -83,7 +83,8 @@ export default function PrivacyScreen() {
           <Button
             kind="quiet"
             label="Leggi l’informativa"
-            onPress={() => void Linking.openURL(POLICY_URL)}
+            testID="leggi-informativa"
+            onPress={() => router.push('/informativa')}
           />
         </View>
 

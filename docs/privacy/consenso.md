@@ -4,7 +4,7 @@ Versione dell'informativa: 2026-12-27 (`CURRENT_POLICY_VERSION` in `apps/mobile/
 
 ## Quando compare
 
-Dopo l'accesso, prima di qualsiasi altra schermata, se l'utente non ha un consenso valido: nessun consenso, consenso revocato o dato a una versione diversa dell'informativa (`needsConsent`). Finché manca, nessuna tab è raggiungibile: dalla schermata del consenso si può solo acconsentire, uscire o aprire "Scarica o elimina i tuoi dati".
+Dopo l'accesso, prima di qualsiasi altra schermata, se l'utente non ha un consenso valido: nessun consenso, consenso revocato o dato a una versione diversa dell'informativa (`needsConsent`). Finché manca, nessuna tab è raggiungibile: dalla schermata del consenso si può solo acconsentire, uscire, leggere l'informativa o aprire "Scarica o elimina i tuoi dati".
 
 Con più righe vale quella attiva per la versione corrente, in qualunque ordine siano arrivate (`latestConsent`): su un telefono nuovo i consensi vecchi arrivano dal server dopo quello appena dato, e non devono prenderne il posto. La revoca segna tutte le righe attive che il telefono conosce e vale anche per quelle date prima su un altro telefono e non ancora arrivate: una riga con una revoca successiva non conta. L'altro telefono si ferma quando riceve la revoca, non prima. Il confronto usa le ore dei telefoni; `created_at` di un consenso nuovo non viene mai prima dell'ultima revoca nota, `granted_at` resta l'ora letta sul telefono.
 
@@ -25,7 +25,7 @@ Testo:
 >
 > Sono conservati sul tuo dispositivo e, con la sincronizzazione, su server nell'Unione europea.
 
-Link "Leggi l'informativa": apre `docs/privacy/informativa.md` sul repository GitHub (branch `main`), finché non c'è un URL stabile.
+Link "Leggi l'informativa": apre l'informativa dentro Tara, una pagina con le 12 sezioni che si aprono (`leggi-informativa.tsx`; con il consenso la stessa pagina è in Profilo → Privacy e consensi, `informativa.tsx`). Il testo è una copia identica di `informativa.md` compresa nell'app (`src/domain/policyText.ts`): si legge senza rete ed è sempre la versione per cui si chiede il consenso, mentre un sito mostra l'ultima. Dopo una modifica al documento si lancia `npm run policy` in `apps/mobile`: un test fallisce se testo o versione non coincidono. Tornando indietro le caselle restano com'erano.
 
 Due caselle, entrambe obbligatorie e mai già selezionate:
 

@@ -18,6 +18,7 @@
     "doctor": "npx expo-doctor",
     "fonts": "node scripts/fonts.mjs",
     "icon": "node scripts/icon.mjs",
+    "policy": "node scripts/policy.mjs",
     "e2e": "node scripts/e2e.mjs",
     "e2e:dev": "node scripts/e2e.mjs --dev"
   },

@@ -10,7 +10,7 @@ Stato al 19/12/2026: i dati di salute stanno sul telefono, in un database cifrat
 
 | Documento | Che cosa contiene | Per chi |
 | --- | --- | --- |
-| [informativa.md](informativa.md) | L'informativa per gli utenti (artt. 13-14), con la versione nella prima riga | Utenti |
+| [informativa.md](informativa.md) | L'informativa per gli utenti (artt. 13-14), con la versione nella prima riga. L'app ne contiene una copia identica: dopo ogni modifica, `npm run policy` in `apps/mobile` | Utenti |
 | [consenso.md](consenso.md) | Testo della schermata del consenso e cosa si registra | Utenti, sviluppo |
 | [registro-trattamenti.md](registro-trattamenti.md) | Registro delle attività di trattamento (art. 30) | Titolare, Garante |
 | [fornitori.md](fornitori.md) | Fornitori, ruolo, dati, regione, DPA e trasferimenti, con lo stato della verifica | Titolare |
