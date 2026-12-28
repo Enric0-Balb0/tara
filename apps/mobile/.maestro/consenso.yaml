@@ -45,7 +45,26 @@ name: Consenso ai dati di salute
 - assertVisible: I tuoi dati
 - assertNotVisible:
     id: tab-oggi
+# Le caselle non sono mai già spuntate; rifiutare è in vista quanto continuare.
+- assertVisible:
+    id: consenso-salute
+    checked: false
+- assertVisible:
+    id: consenso-eta
+    checked: false
+- assertVisible: Rifiuto
+- assertVisible: Scarica o elimina i tuoi dati
 - takeScreenshot: screenshots/consenso
+
+# Un punto si apre sul posto con le sue frasi intere, e si richiude.
+- assertNotVisible: .*Francoforte.*
+- tapOn:
+    id: consenso-punto-3
+- assertVisible: .*Francoforte.*
+- takeScreenshot: screenshots/consenso-punto
+- tapOn:
+    id: consenso-punto-3
+- assertNotVisible: .*Francoforte.*
 
 # Senza le due caselle "Continua" è spento: il tocco non fa niente.
 - assertVisible:
@@ -144,7 +163,11 @@ name: Consenso ai dati di salute
     visible:
       id: schermata-consenso
     timeout: 10000
-# Le caselle ripartono vuote: "Continua" è di nuovo spento.
+# Le caselle ripartono vuote: "Continua" è di nuovo spento. La pagina dice quando si è revocato.
+- assertVisible: Consenso revocato il .*
+- assertVisible:
+    id: consenso-salute
+    checked: false
 - assertVisible:
     id: consenso-continua
     enabled: false

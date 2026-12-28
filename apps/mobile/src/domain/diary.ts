@@ -99,6 +99,13 @@ export function dayAndMonth(date: string): { day: number; month: string } {
   return { day: parsed.getUTCDate(), month: MONTHS[parsed.getUTCMonth()] ?? '' };
 }
 
+/** "del 27 dicembre 2026", con la preposizione giusta: "del 1°", "dell’8", "dell’11". */
+export function ofDate(date: string): string {
+  const { day, month } = dayAndMonth(date);
+  const of = day === 1 ? 'del 1°' : day === 8 || day === 11 ? `dell’${day}` : `del ${day}`;
+  return `${of} ${month} ${date.slice(0, 4)}`;
+}
+
 /** "30 ott": giorno e mese in tre lettere, per i riferimenti stretti come sotto un grafico. */
 export function shortDayLabel(date: string): string {
   const { day, month } = dayAndMonth(date);

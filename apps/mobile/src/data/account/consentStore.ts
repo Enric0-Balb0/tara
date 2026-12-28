@@ -55,6 +55,25 @@ export async function revokeConsent(db: SqlDatabase, userId: string, now: Date):
 }
 
 /**
+ * L'ultimo consenso ancora valido a qualunque versione, altrimenti l'ultimo revocato: è ciò che
+ * la schermata del consenso racconta ("L’ultimo è del…", "Consenso revocato il…"). Non decide se
+ * l'app si apre: quello è `latestConsent`, che va per ordine di inserimento. Qui l'ordine è quello
+ * delle date, perché su un telefono nuovo le righe vecchie arrivano dal server per ultime.
+ */
+export function lastConsent(db: SqlSyncReader, userId: string): ConsentRow | null {
+  return db.getFirstSync<ConsentRow>(
+    `SELECT * FROM consent_record AS given
+     WHERE user_id = ? AND purpose = 'health_data' AND deleted_at IS NULL
+       AND (revoked_at IS NOT NULL OR NOT EXISTS (
+         SELECT 1 FROM consent_record AS other
+         WHERE other.user_id = given.user_id AND other.purpose = given.purpose
+           AND other.revoked_at > given.created_at))
+     ORDER BY (revoked_at IS NULL) DESC, coalesce(revoked_at, created_at) DESC LIMIT 1`,
+    userId,
+  );
+}
+
+/**
  * Il consenso che conta per l'utente, o null: uno attivo per questa versione dell'informativa, se
  * c'è, altrimenti l'ultimo. Sincrona, come la sessione: la guardia di `_layout.tsx` decide al
  * primo render, senza mostrare Oggi per un istante a chi non ha ancora acconsentito.

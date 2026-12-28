@@ -17,13 +17,35 @@ Limiti noti con più telefoni:
 
 ## Schermata "I tuoi dati"
 
-Testo:
+I testi sono in `apps/mobile/src/domain/consentPage.ts`; un test controlla che siano tutti anche qui.
 
-> Tara conserva il tuo diario, il peso, l'acqua, gli integratori, i tuoi obiettivi e i dati che scegli di fornire: sesso, età, altezza e allenamenti.
+> Tara usa dati relativi alla tua salute, solo per il funzionamento dell’app.
+
+Sotto, quattro punti chiusi: titolo e riga breve sono sempre in vista, le frasi intere si aprono sul posto con un tocco.
+
+**Quali dati** · Diario, peso, integratori e dati personali
+
+> Tara conserva il tuo diario, il peso, l’acqua, gli integratori, i tuoi obiettivi e i dati che scegli di fornire: sesso, età, altezza e allenamenti.
+
+**A che cosa servono** · Solo al funzionamento dell’app
+
+> Registrare pasti, acqua, integratori e peso, mostrare totali e andamenti, proporre i target. Ricordare gli integratori, solo se attivi i promemoria.
 >
-> Sono dati relativi alla tua salute, usati solo per il funzionamento dell'app.
+> Niente pubblicità, e i dati non vengono venduti.
+
+**Dove stanno** · Sul dispositivo e su server nell’UE
+
+> Sul dispositivo stanno in un database cifrato. Dopo il consenso, con la sincronizzazione, una copia va su server nell’Unione europea, a Francoforte: serve a ritrovarli su un altro dispositivo.
 >
-> Sono conservati sul tuo dispositivo e, con la sincronizzazione, su server nell'Unione europea.
+> I promemoria, se li attivi, sono affidati ad Android, fuori dal database cifrato.
+>
+> I fornitori sono elencati nell’informativa.
+
+**Come cambiare idea** · Revoca ed eliminazione in ogni momento
+
+> In Profilo → Privacy e consensi si revoca il consenso, si scaricano i dati e si elimina l’account.
+>
+> Copia ed eliminazione sono disponibili anche senza consenso, da questa pagina.
 
 Link "Leggi l'informativa": apre l'informativa dentro Tara, una pagina con le 12 sezioni che si aprono (`leggi-informativa.tsx`; con il consenso la stessa pagina è in Profilo → Privacy e consensi, `informativa.tsx`). Il testo è una copia identica di `informativa.md` compresa nell'app (`src/domain/policyText.ts`): si legge senza rete ed è sempre la versione per cui si chiede il consenso, mentre un sito mostra l'ultima. Dopo una modifica al documento si lancia `npm run policy` in `apps/mobile`: un test fallisce se testo o versione non coincidono. Tornando indietro le caselle restano com'erano.
 
@@ -32,9 +54,30 @@ Due caselle, entrambe obbligatorie e mai già selezionate:
 1. "Acconsento al trattamento dei miei dati di salute per usare Tara"
 2. "Ho almeno 18 anni"
 
-"Continua" è attivo solo con entrambe le caselle. "Rifiuto" chiede conferma ("Il consenso è necessario per usare Tara") con tre pulsanti: "Annulla"; "Esci", che esce dall'account e lascia i dati sul telefono; "Esci e cancella i dati", che esce e cancella dal telefono tutti i dati dell'utente, consensi compresi. L'avviso dice che quelli non ancora sincronizzati si perdono e che gli altri restano nell'account finché non lo si elimina. Senza consenso il Profilo non è raggiungibile: la pulizia del telefono si offre qui.
+"Continua" è attivo solo con entrambe le caselle. "Rifiuto" gli sta accanto, con la stessa misura, e chiede conferma ("Il consenso è necessario per usare Tara") con tre pulsanti: "Annulla"; "Esci", che esce dall'account e lascia i dati sul telefono; "Esci e cancella i dati", che esce e cancella dal telefono tutti i dati dell'utente, consensi compresi. L'avviso dice che quelli non ancora sincronizzati si perdono e che gli altri restano nell'account finché non lo si elimina. Senza consenso il Profilo non è raggiungibile: la pulizia del telefono si offre qui.
 
-"Scarica o elimina i tuoi dati", sotto "Rifiuto", apre la schermata descritta qui sotto. C'è sempre, anche prima del primo consenso: l'account esiste già dal primo accesso.
+"Scarica o elimina i tuoi dati", sotto i due pulsanti, apre la schermata descritta più avanti. C'è sempre, anche prima del primo consenso: l'account esiste già dal primo accesso.
+
+### Se l'informativa è cambiata
+
+Chi aveva accettato una versione precedente legge "L’informativa è cambiata. Per continuare serve di nuovo il consenso.", con la data dell'ultimo consenso, e poi "Che cosa è cambiato": tutte le modifiche arrivate dopo la versione accettata, anche di più versioni, dalla più recente. I quattro punti stanno in una riga che si apre, "Il resto in breve", con le stesse frasi intere. Le due caselle restano entrambe da spuntare, perché ogni riga del consenso registra anche i 18 anni.
+
+| Versione | Che cosa è cambiato | Testo |
+|---|---|---|
+| 2026-12-27 | Promemoria degli integratori | Un uso in più dei dati, disattivato finché non lo attivi. |
+| 2026-12-27 | Dove stanno i promemoria | Quelli dei prossimi 14 giorni sono affidati ad Android, fuori dal database cifrato di Tara. |
+| 2026-12-27 | Chi può leggerli | Chi vede lo schermo, anche bloccato, e le app o gli orologi con accesso alle notifiche. I nomi degli integratori compaiono solo se li attivi. |
+| 2026-12-25 | Integratori | Dati in più, solo se li inserisci: nome, marca, dose, periodo, nota, valori dell’etichetta e, giorno per giorno, se li hai presi. |
+| 2026-12-22 | Nome | Può comparire in tutta l’app, non solo nel Profilo. Mai nell’immagine della giornata condivisa. |
+| 2026-12-20 | Obiettivo e dati personali | Dati in più, solo se scegli di fornirli: obiettivo, sesso, età, altezza, allenamenti a settimana e nome. |
+| 2026-12-20 | Target proposti | Un uso in più dei dati: il calcolo di calorie e macronutrienti, fatto sul dispositivo. |
+| 2026-12-19 | Copia sul server | Dopo il consenso i dati si sincronizzano: una copia va su server nell’Unione europea, a Francoforte. |
+| 2026-12-19 | Lettore di codici a barre | Le immagini restano sul dispositivo. La libreria di Google che le legge invia a Google metriche tecniche. |
+| 2026-12-19 | Codice di accesso | Lo invia Brevo, che riceve l’indirizzo email e il codice. |
+
+Una versione nuova dell'informativa aggiunge le sue righe in cima a `POLICY_CHANGES`: un test fallisce se mancano. Prima del 19/12/2026 c'è solo la versione iniziale, del 28/11/2026.
+
+Dopo una revoca si vede la pagina normale, con "Consenso revocato il …". La forma si sceglie quando la schermata si apre: se intanto la sincronizzazione porta un consenso vecchio, la pagina non cambia mentre si legge.
 
 ## Dopo il consenso: obiettivo e misure
 

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { CURRENT_POLICY_VERSION, needsConsent } from '@/domain/consent';
 
-import { grantConsent, latestConsent, revokeConsent } from './consentStore';
+import { grantConsent, lastConsent, latestConsent, revokeConsent } from './consentStore';
 import { initDatabase } from '../database/schema';
 import type { SqlDatabase } from '../database/sql';
 import { openTestDatabase } from '../testing/nodeDatabase';
@@ -153,6 +153,44 @@ describe('consenso ai dati di salute', () => {
       await revokeConsent(db, USER, later(5));
       expect(valid()).toBe(false);
       expect(latestConsent(db, USER)?.revoked_at).toBe(later(5).toISOString());
+    });
+  });
+
+  describe('lastConsent: che cosa si è accettato o revocato per ultimo', () => {
+    const add = (id: string, version: string, given: number, revoked: number | null = null) =>
+      db.runAsync(
+        `INSERT INTO consent_record (id, user_id, purpose, policy_version, age_confirmed,
+           granted_at, revoked_at, created_at, updated_at)
+         VALUES (?, ?, 'health_data', ?, 1, ?, ?, ?, ?)`,
+        id,
+        USER,
+        version,
+        later(given).toISOString(),
+        revoked === null ? null : later(revoked).toISOString(),
+        later(given).toISOString(),
+        later(revoked ?? given).toISOString(),
+      );
+
+    it('le righe vecchie arrivate dopo dal server non coprono il consenso ancora valido', async () => {
+      await add('dato-qui', '2026-12-25', 0);
+      await add('revocato', '2026-12-20', -90, -60);
+      await add('vecchio', '2026-12-22', -30);
+      expect(lastConsent(db, USER)?.id).toBe('dato-qui');
+    });
+
+    it('dopo una revoca dà la più recente, in qualunque ordine arrivino', async () => {
+      await add('seconda', '2026-12-25', -30, -10);
+      await add('prima', '2026-12-22', -90, -60);
+      // Attivo ma dato prima della revoca: la revoca vale anche per lui.
+      await add('superato', '2026-12-22', -20);
+      expect(lastConsent(db, USER)?.id).toBe('seconda');
+    });
+
+    it('non guarda gli altri utenti né le righe eliminate', async () => {
+      await grantConsent(db, OTHER, NOW, null);
+      await add('eliminato', '2026-12-25', 0);
+      await db.runAsync("UPDATE consent_record SET deleted_at = 'x' WHERE id = 'eliminato'");
+      expect(lastConsent(db, USER)).toBeNull();
     });
   });
 
