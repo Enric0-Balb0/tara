@@ -11,6 +11,7 @@ import {
   isShown,
   parseAppearance,
   schemeFor,
+  todaySummary,
   withRow,
 } from './appearance';
 
@@ -60,6 +61,15 @@ describe('righe di Oggi', () => {
     expect(hidden).toEqual(['water']);
     expect(isShown(hidden, 'water')).toBe(false);
     expect(isShown(withRow(hidden, 'water', true), 'water')).toBe(true);
+  });
+});
+
+describe('todaySummary', () => {
+  it('dice le scelte di Oggi e Piano', () => {
+    expect(todaySummary(DEFAULT_APPEARANCE)).toBe('Target registrato, acqua visibile, proteine');
+    expect(
+      todaySummary({ ...DEFAULT_APPEARANCE, goals: 'remaining', hidden: ['water'], column: 'fat' }),
+    ).toBe('Target rimanente, acqua nascosta, grassi');
   });
 });
 

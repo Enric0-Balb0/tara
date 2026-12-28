@@ -14,7 +14,7 @@ import { radius, space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 /**
- * Sincronizzazione (RNF-03, spec 6.13), dalla riga del Profilo: lo stato, "Sincronizza ora" e
+ * Sincronizzazione (RNF-03, spec 6.13), dalla riga in Impostazioni: lo stato, "Sincronizza ora" e
  * le modifiche che il server non ha accettato, con il motivo. "Scarta la modifica" toglie la
  * voce dalla coda; il giro dopo riscarica tutto e riporta la riga com'è sul server.
  */

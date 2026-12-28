@@ -35,7 +35,7 @@ interface Props {
   onSetTargets?: () => void;
   /** Media mobile del peso alla data mostrata, per le proteine in g/kg (RF-57); null senza pesate. */
   averageKg?: number | null;
-  /** "Registrato" (di base) o "Rimanente", scelto in "Personalizza" per Oggi (RF-162). */
+  /** "Registrato" (di base) o "Rimanente", scelto in "Oggi e Piano" (RF-162). */
   display?: GoalDisplay;
   /** Righe in fondo alla scheda, dopo un separatore: in Oggi l'acqua. */
   children?: ReactNode;

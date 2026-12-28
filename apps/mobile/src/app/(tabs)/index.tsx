@@ -146,7 +146,7 @@ export default function TodayScreen() {
   const { check: checkFirstAccess } = useFirstAccess();
   const router = useRouter();
   const { colors } = useTheme();
-  // "Personalizza" (RF-162): registrato o rimanente, righe in vista, macro accanto alle kcal.
+  // "Oggi e Piano" (RF-162): registrato o rimanente, righe in vista, macro accanto alle kcal.
   const { appearance, refresh: refreshAppearance } = useAppearance();
   const column = useFoodColumn();
   // Il menù di "Aggiungi", sotto il pasto, e quello di una voce (RF-44): uno aperto alla volta.

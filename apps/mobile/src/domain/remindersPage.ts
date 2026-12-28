@@ -136,7 +136,7 @@ export function dayRuler(
   };
 }
 
-/** La riga «Promemoria» nel Profilo. */
+/** La riga «Promemoria» in Impostazioni. */
 export function remindersStatus(on: boolean, granted: boolean): string {
   if (!on) return 'Disattivati';
   return granted ? 'Attivi per gli integratori' : 'Non arrivano: notifiche disattivate';

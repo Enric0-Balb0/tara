@@ -33,7 +33,7 @@ import { TextField } from '../ui/TextField';
  * passa al foglio di condivisione; il file resta in cache fino al prossimo export o
  * all'uscita. L'eliminazione dell'account (RNF-09b) chiede due conferme, la seconda scrivendo
  * ELIMINA; dopo, la guardia di `_layout.tsx` porta all'accesso. Con `askDelete` la prima
- * conferma si apre da sola: chi arriva da "Elimina l'account" nel Profilo l'ha già chiesta.
+ * conferma si apre da sola: chi arriva da "Elimina l'account" in Account l'ha già chiesta.
  */
 export function PersonalDataActions({ askDelete = false }: { askDelete?: boolean }) {
   const { colors } = useTheme();

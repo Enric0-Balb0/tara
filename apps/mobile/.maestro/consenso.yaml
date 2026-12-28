@@ -4,7 +4,7 @@
 # Dal Profilo, Privacy e consensi, la revoca riporta alla schermata del consenso; da lì si
 # possono ancora scaricare i dati o eliminare l'account (il flusso si ferma alla prima
 # conferma: non elimina mai l'account), "Rifiuto" offre anche di cancellare i dati, e "Esci e
-# cancella" dal Profilo riporta all'accesso.
+# cancella" da Account riporta all'accesso.
 # Si entra senza subflows/accedi.yaml, che accetterebbe il consenso da solo: stessi passi, a
 # mano, fino al codice (EMAIL, OTP da scripts/e2e.mjs).
 appId: com.enricobalbo.tara
@@ -219,7 +219,7 @@ name: Consenso ai dati di salute
 - assertVisible:
     id: schermata-consenso
 
-# Di nuovo il consenso, poi "Esci e cancella" dal Profilo: si torna all'accesso. Il rientro
+# Di nuovo il consenso, poi "Esci e cancella" da Account: si torna all'accesso. Il rientro
 # con il consenso richiesto di nuovo non si prova qui (il codice di scripts/e2e.mjs vale una
 # volta sola): lo copre il test di consentGate.
 - tapOn:
@@ -232,8 +232,18 @@ name: Consenso ai dati di salute
     visible:
       id: diario
     timeout: 10000
-- tapOn: Profilo
-# "Elimina l'account" si trova già nel Profilo: apre la prima conferma, poi il campo ELIMINA con
+- runFlow: subflows/impostazioni.yaml
+- scrollUntilVisible:
+    element:
+      id: account
+    centerElement: true
+- tapOn:
+    id: account
+- extendedWaitUntil:
+    visible:
+      id: schermata-account
+    timeout: 10000
+# "Elimina l'account" si trova in Account: apre la prima conferma, poi il campo ELIMINA con
 # il suo pulsante. Qui ci si ferma: l'account serve agli altri flussi.
 - runFlow:
     file: subflows/tocca.yaml

@@ -22,7 +22,7 @@ onFlowComplete:
     visible:
       id: diario
     timeout: 30000
-- tapOn: Profilo
+- runFlow: subflows/impostazioni.yaml
 - scrollUntilVisible:
     element: Svuota e riscarica il catalogo
 # Il pulsante è spento finché il download dell'avvio non finisce. Si cerca per id: il
@@ -35,10 +35,15 @@ onFlowComplete:
 - setAirplaneMode: enabled
 - tapOn:
     id: svuota-catalogo
-# Senza rete i tentativi finiscono in circa un minuto: il profilo lo dice.
+# Senza rete i tentativi finiscono in circa un minuto: la pagina lo dice.
 - extendedWaitUntil:
     visible: 'Server non raggiungibile: controlla la connessione e riprova'
     timeout: 180000
+- back
+- extendedWaitUntil:
+    visible:
+      id: impostazioni
+    timeout: 10000
 - back
 # Senza alimenti la ricerca riprova da sola: si aspetta l'ultimo tentativo e la sua fine,
 # così si scrive a schermo fermo. Nel frattempo la barra si muove: i tocchi che la fanno

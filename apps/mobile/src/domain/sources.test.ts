@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { BLS_ATTRIBUTION, CIQUAL_ATTRIBUTION, sourceLabel } from './sources';
+import {
+  BLS_ATTRIBUTION,
+  CIQUAL_ATTRIBUTION,
+  DATA_SOURCES,
+  sourceLabel,
+  SOURCES_SUMMARY,
+} from './sources';
 
 describe('sourceLabel', () => {
   it('dà il nome di ogni fonte', () => {
@@ -29,5 +35,25 @@ describe('CIQUAL_ATTRIBUTION', () => {
 describe('BLS_ATTRIBUTION', () => {
   it('cita editore, opera e licenza come chiede la CC BY', () => {
     expect(BLS_ATTRIBUTION).toMatch(/Max Rubner-Institut.*BLS.*CC BY 4\.0/);
+  });
+});
+
+describe('DATA_SOURCES', () => {
+  it('cita ogni banca dati esterna, una volta sola', () => {
+    // Le altre provenienze (etichetta, inserito a mano, ricetta) sono dell'utente.
+    expect(DATA_SOURCES.map(({ source }) => source)).toEqual([
+      'ciqual',
+      'bls',
+      'usda',
+      'open_food_facts',
+    ]);
+    expect(SOURCES_SUMMARY).toBe('CIQUAL, BLS, USDA, Open Food Facts');
+  });
+
+  it('per Open Food Facts dà nome, licenze e link, come chiedono le sue condizioni', () => {
+    const off = DATA_SOURCES.find(({ source }) => source === 'open_food_facts');
+    expect(off?.citation).toContain('© Open Food Facts contributors');
+    expect(off?.citation).toContain('Open Database License (ODbL)');
+    expect(off?.link?.url).toMatch(/^https:\/\/world\.openfoodfacts\.org/);
   });
 });

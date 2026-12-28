@@ -168,7 +168,7 @@ Migrazione nuova (primo numero libero al momento, sezione 3):
 **Quando** (`useSync`, un solo giro alla volta):
 - all'avvio, dopo l'accesso e ogni volta che l'app torna in primo piano;
 - 10 secondi dopo l'ultima scrittura locale;
-- con "Sincronizza ora" nel Profilo;
+- con "Sincronizza ora" in Impostazioni > Sincronizzazione;
 - dopo un errore riprova dopo 30 s, 2, 10 e poi ogni 30 minuti, solo in primo piano.
 - La prima richiesta concede 90 s, come il primo download del catalogo, per il risveglio di Render.
 - Un giro è: invio di tutta la coda, poi pull fino a `has_more = false`, poi la pulizia dei tombstone locali (6.7).
@@ -347,7 +347,7 @@ Prova di ripristino trimestrale sul Postgres del docker-compose, annotata.
 ### 6.13 Uscire, offline, stato visibile
 
 - **"Esci e cancella i dati da questo telefono" con modifiche in coda:** prima prova un giro di sync. Se la coda resta piena: "3 modifiche non sono ancora sul server. Se esci adesso le perdi." con "Riprova" ed "Esci lo stesso". "Esci" senza cancellare tiene coda e dati.
-- **Profilo, riga "Sincronizzazione"** **[scelta, forma da `docs/design.md`]**, con i testi:
+- **Impostazioni, riga "Sincronizzazione"** **[scelta, forma da `docs/design.md`]**, con i testi:
   - "Tutto salvato · 10:42";
   - "3 modifiche da inviare";
   - "Non riuscita, riprovo tra poco";

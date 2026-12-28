@@ -1,0 +1,14 @@
+# Da una tab apre Impostazioni, passando dal Profilo (RF-162).
+appId: com.enricobalbo.tara
+---
+- tapOn: Profilo
+- extendedWaitUntil:
+    visible:
+      id: impostazioni
+    timeout: 10000
+- tapOn:
+    id: impostazioni
+- extendedWaitUntil:
+    visible:
+      id: schermata-impostazioni
+    timeout: 10000

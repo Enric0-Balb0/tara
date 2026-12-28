@@ -100,7 +100,7 @@ Una modifica è finita quando:
 - **Chi e quando:** il numero lo alza l'ultima PR prima di un APK, mai un commit diretto su `main`. Se nessuna PR in coda lo ha fatto, la chat di Rilascio apre una PR `build(mobile): bump the app to 0.2.2`.
 - **Dove:** in `app.json`; `package.json` e `package-lock.json` lo ripetono (`npm version 0.2.2 --no-git-tag-version` in `apps/mobile`). Un test fallisce se non sono uguali.
 - Il `versionCode` di Android non si scrive: lo ricava `plugins/withAppVersion.js` (`0.2.1` → 201, `1.0.0` → 10000). Cresce sempre, quindi un APK vecchio non si installa più sopra uno nuovo. Gli ultimi due numeri arrivano al massimo a 99.
-- In fondo al Profilo c'è «Versione 0.2.1 · 27/12/2026 · 9257f50»: versione, giorno della build e commit. «con modifiche» dopo il commit vuol dire che il codice non era tutto salvato in git: un APK così non si dà a Enrico. Giorno e commit li passano gli script di build con `TARA_BUILD_DATE` e `TARA_BUILD_COMMIT`; senza, resta solo la versione.
+- In fondo a Impostazioni c'è «Versione 0.2.1» con «27/12/2026 · 9257f50» sotto: versione, giorno della build e commit. «con modifiche» dopo il commit vuol dire che il codice non era tutto salvato in git: un APK così non si dà a Enrico. Giorno e commit li passano gli script di build con `TARA_BUILD_DATE` e `TARA_BUILD_COMMIT`; senza, resta solo la versione.
 
 **Backend e pipeline:**
 
@@ -131,7 +131,7 @@ Regole per le migrazioni:
 - **Eccezione, quantità a pezzi (RF-41).** Con l'app nuova (schema 19) sul telefono non si torna a un'immagine del backend precedente alla migrazione `7e4b19c3a6d2`: si corregge solo in avanti.
   - L'immagine vecchia rifiuta come `invalid` ogni riga di diario, piano, pasti salvati e ingredienti inviata dall'app nuova, anche in grammi.
   - Le righe rifiutate non ripartono da sole quando il server torna aggiornato: si rimandano solo se si modificano.
-  - Finché non sono ripartite non si tocca "Scarta la modifica" in Profilo > Sincronizzazione: toglierebbe dal telefono voci che il server non ha mai avuto.
+  - Finché non sono ripartite non si tocca "Scarta la modifica" in Profilo > Impostazioni > Sincronizzazione: toglierebbe dal telefono voci che il server non ha mai avuto.
 - **Eccezione, alimenti del BLS (RF-01).** Dopo aver caricato in produzione un catalogo con alimenti del BLS non si torna a un'immagine del backend precedente alla migrazione `2f6d0a9b7c14`: si corregge solo in avanti. L'immagine vecchia non conosce quella fonte e risponde 500 al download del catalogo e alle ricerche che trovano uno di quegli alimenti. Per lo stesso motivo `catalog_load` si lancia a deploy finito, non solo a migrazione applicata.
 - Ogni tabella nuova attiva la sicurezza per riga: lo controlla un test.
 - Le migrazioni girano come `tara` (segreto `TARA_MIGRATIONS_DATABASE_URL`), che non può creare estensioni: un'estensione nuova va prima in `infra/supabase/bootstrap.sql`, eseguito come `postgres`.
@@ -222,7 +222,7 @@ npx expo start --dev-client                                 # dev server; "a" ap
 - **Build per il telefono:** `gradlew assembleRelease "-PreactNativeArchitectures=arm64-v8a,x86_64"`, APK in `C:\tb\android\app\build\outputs\apk\release\app-release.apk`.
   - Contiene il bundle JavaScript, quindi funziona senza PC e senza Metro. Gli indirizzi vengono da `C:\tb\.env.local`, con gli stessi valori del profilo `preview` di `eas.json`.
   - Con le due architetture lo stesso APK si prova sull'emulatore (`npm run e2e`) prima di metterlo sul telefono.
-  - È firmato con la chiave di debug del modello di React Native, diversa da quella di EAS: va bene solo per le prove. Sopra un'app firmata da EAS non si installa, e disinstallarla cancella i dati sul telefono. Prima va controllato che siano sincronizzati (Profilo > Sincronizzazione). I codici a barre degli alimenti personali si perdono comunque, perché restano solo sul telefono: vanno reinseriti nell'alimento.
+  - È firmato con la chiave di debug del modello di React Native, diversa da quella di EAS: va bene solo per le prove. Sopra un'app firmata da EAS non si installa, e disinstallarla cancella i dati sul telefono. Prima va controllato che siano sincronizzati (Profilo > Impostazioni > Sincronizzazione). I codici a barre degli alimenti personali si perdono comunque, perché restano solo sul telefono: vanno reinseriti nell'alimento.
 - **Metro:** gira sulla porta 8083 da `C:\tb` (`npx expo start --port 8083 --dev-client`), con `adb reverse tcp:8083 tcp:8083`. Per gli e2e servono `TARA_DEV_PORT=8083` e `TARA_API_URL` (Render, oppure il backend locale).
 
 **Emulatore dopo una sospensione del PC.** Dopo una sospensione l'emulatore resta offline o fermo al boot: qemu è bloccato e crashpad gira in loop su un allegato mancante. Per farlo ripartire:

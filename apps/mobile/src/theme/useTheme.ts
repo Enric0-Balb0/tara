@@ -20,7 +20,7 @@ export interface Theme {
 export const SchemeContext = createContext<Scheme | null>(null);
 
 /**
- * Tema corrente: quello scelto in "Personalizza" (RF-162), o come il telefono, che dà il chiaro
+ * Tema corrente: quello scelto in Impostazioni (RF-162), o come il telefono, che dà il chiaro
  * solo se il telefono lo chiede. I colori dei macro sono quelli scelti dall'utente (RF-59), già corretti per la leggibilità: è l'unico
  * punto in cui si applicano.
  */

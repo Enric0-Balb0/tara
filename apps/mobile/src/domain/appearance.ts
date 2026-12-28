@@ -110,6 +110,15 @@ export function withRow(hidden: readonly string[], row: HideableRow, shown: bool
   return shown ? others : [...others, row];
 }
 
+/** La riga "Oggi e Piano" in Impostazioni: "Target registrato, acqua visibile, proteine". */
+export function todaySummary({ goals, hidden, column }: Appearance): string {
+  return [
+    goals === 'logged' ? 'Target registrato' : 'Target rimanente',
+    isShown(hidden, 'water') ? 'acqua visibile' : 'acqua nascosta',
+    foodColumn(column).spoken,
+  ].join(', ');
+}
+
 export function foodColumn(key: FoodColumn['key']): FoodColumn {
   return FOOD_COLUMNS.find((column) => column.key === key) ?? FOOD_COLUMNS[0];
 }

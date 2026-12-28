@@ -19,21 +19,22 @@ function isBuildInfo(value: unknown): value is BuildInfo {
 }
 
 /**
- * La riga in fondo al Profilo che dice quale APK è installato (RF-165):
- * "Versione 0.2.1 · 27/12/2026 · 9257f50". Data e commit ci sono solo nelle build fatte con gli
- * script; in sviluppo resta "Versione 0.2.1". Null se la versione non si conosce.
+ * La riga in fondo a Impostazioni che dice quale APK è installato (RF-165): "Versione 0.2.1" e
+ * sotto "27/12/2026 · 9257f50". Data e commit ci sono solo nelle build fatte con gli script; in
+ * sviluppo resta la versione. Null se la versione non si conosce.
  */
 export function describeVersion(
   version: string | undefined,
   build: unknown,
-): { text: string; spoken: string } | null {
+): { title: string; detail: string | null; spoken: string } | null {
   if (version === undefined) return null;
   const name = `Versione ${version}`;
-  if (!isBuildInfo(build)) return { text: name, spoken: name };
+  if (!isBuildInfo(build)) return { title: name, detail: null, spoken: name };
   const [year, month, day] = build.date.split('-');
   const changes = build.dirty ? ' con modifiche' : '';
   return {
-    text: `${name} · ${day}/${month}/${year} · ${build.commit}${changes}`,
+    title: name,
+    detail: `${day}/${month}/${year} · ${build.commit}${changes}`,
     // Il commit una cifra alla volta: letto intero sembrerebbe un numero.
     spoken: `${name}, ${ofDate(build.date)}, codice ${[...build.commit].join(' ')}${changes}`,
   };
