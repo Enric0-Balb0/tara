@@ -112,6 +112,7 @@ describe('i testi della schermata', () => {
       'che scegli di fornire: sesso, età, altezza e allenamenti',
       'integratori',
       'database cifrato',
+      'promemoria, se li attivi, sono affidati ad Android, fuori dal database cifrato',
       'Unione europea',
       'Francoforte',
       'Niente pubblicità',

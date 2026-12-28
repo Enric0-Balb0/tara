@@ -158,6 +158,7 @@ export const CONSENT_POINTS = [
     detail: 'Sul dispositivo e su server nell’UE',
     paragraphs: [
       'Sul dispositivo stanno in un database cifrato. Dopo il consenso, con la sincronizzazione, una copia va su server nell’Unione europea, a Francoforte: serve a ritrovarli su un altro dispositivo.',
+      'I promemoria, se li attivi, sono affidati ad Android, fuori dal database cifrato.',
       'I fornitori sono elencati nell’informativa.',
     ],
   },
