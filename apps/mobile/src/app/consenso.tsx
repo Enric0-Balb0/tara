@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
@@ -8,7 +8,6 @@ import { Icon } from '@/components/ui/Icon';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { showPrompt } from '@/components/ui/showPrompt';
 import { TaraText } from '@/components/ui/TaraText';
-import { POLICY_URL } from '@/config';
 import { useConsent } from '@/providers/ConsentProvider';
 import { signOutFailure } from '@/data/account/session';
 import { useSession } from '@/providers/SessionProvider';
@@ -91,7 +90,8 @@ export default function ConsentScreen() {
           <Button
             kind="quiet"
             label="Leggi l’informativa"
-            onPress={() => void Linking.openURL(POLICY_URL)}
+            testID="leggi-informativa"
+            onPress={() => router.push('/leggi-informativa')}
           />
         </View>
       </View>

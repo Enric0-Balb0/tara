@@ -64,11 +64,14 @@ describe('prima schermata di ogni gruppo di _layout.tsx', () => {
     expect(routes.sort(sortRoutes)[0]?.route).toBe(first);
   });
 
-  it('senza consenso si raggiungono solo il consenso e "I tuoi dati"', () => {
-    expect(screensOf('consenso')).toEqual(['consenso', 'i-tuoi-dati']);
+  it('senza consenso si raggiungono solo il consenso, "I tuoi dati" e l’informativa', () => {
+    expect(screensOf('consenso')).toEqual(['consenso', 'i-tuoi-dati', 'leggi-informativa']);
     expect(screensOf('app')).not.toContain('i-tuoi-dati');
     expect(screensOf('primo-accesso')).toEqual(['primo-accesso']);
     expect(screensOf('accesso')).toEqual(['accesso']);
+    // Con il consenso l'informativa è un'altra route: due gruppi non possono averne una uguale.
+    expect(screensOf('app')).toContain('informativa');
+    expect(screensOf('app')).not.toContain('leggi-informativa');
   });
 });
 

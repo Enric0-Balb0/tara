@@ -77,7 +77,7 @@ function ThemedStatusBar() {
 /**
  * Tutta l'app è chiusa finché non si accede (RNF-04); da fuori si vede solo l'accesso. Dopo
  * l'accesso, senza un consenso valido ai dati di salute (RNF-09a) si vede solo il consenso,
- * e da lì "Scarica o elimina i dati": nessuna tab è raggiungibile. Poi, una volta sola e per
+ * e da lì l'informativa e "Scarica o elimina i dati": nessuna tab è raggiungibile. Poi, una volta sola e per
  * chi non ha un target, il primo accesso guidato (RF-160). Sessione, consenso e primo accesso si
  * leggono in modo sincrono, quindi la prima schermata è già quella giusta.
  *
@@ -107,6 +107,7 @@ function Screens() {
         <Stack.Screen name="profilo" options={{ title: 'Profilo' }} />
         <Stack.Screen name="obiettivo-e-misure" options={{ headerShown: false }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy e consensi' }} />
+        <Stack.Screen name="informativa" options={{ title: 'Informativa' }} />
         <Stack.Screen name="sincronizzazione" options={{ title: 'Sincronizzazione' }} />
         <Stack.Screen name="pasti" options={{ headerShown: false }} />
         <Stack.Screen name="integratori" options={{ headerShown: false }} />
@@ -135,6 +136,7 @@ function Screens() {
       <Stack.Protected guard={gate === 'consenso'}>
         <Stack.Screen name="consenso" options={{ headerShown: false }} />
         <Stack.Screen name="i-tuoi-dati" options={{ title: 'Scarica o elimina i tuoi dati' }} />
+        <Stack.Screen name="leggi-informativa" options={{ title: 'Informativa' }} />
       </Stack.Protected>
       <Stack.Protected guard={gate === 'accesso'}>
         <Stack.Screen name="accesso" options={{ headerShown: false }} />
