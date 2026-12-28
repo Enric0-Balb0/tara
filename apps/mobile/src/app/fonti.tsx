@@ -34,7 +34,11 @@ export default function SourcesScreen() {
               testID={`fonte-${source}`}
               accessibilityRole="link"
               accessibilityLabel={`Apri ${link.label}`}
-              onPress={() => void Linking.openURL(link.url)}
+              onPress={() => {
+                Linking.openURL(link.url).catch((error: unknown) =>
+                  console.error('Sito della fonte non aperto', error),
+                );
+              }}
               style={styles.link}
             >
               <TaraText variant="bodyStrong" style={styles.underlined}>

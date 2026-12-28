@@ -17,8 +17,8 @@ import { radius, space } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 /**
- * Privacy e consensi (RNF-09a), dal Profilo e da Impostazioni: lo stato del consenso ai dati di salute e la
- * revoca. Dopo la revoca la guardia di `_layout.tsx` riporta alla schermata del consenso; i
+ * Privacy e consensi (RNF-09a), dal Profilo e da Impostazioni: lo stato del consenso ai dati di
+ * salute e la revoca. Dopo la revoca la guardia di `_layout.tsx` riporta alla schermata del consenso; i
  * dati restano sul telefono e sul server, e da lì si scaricano o si eliminano
  * (`i-tuoi-dati.tsx`). Export ed eliminazione dell'account sono in `PersonalDataActions`. La
  * riga "Dati sul telefono" dice se il database è cifrato (RNF-15) o se, per questo avvio, è
