@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/Icon';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { showPrompt } from '@/components/ui/showPrompt';
 import { TaraText } from '@/components/ui/TaraText';
+import { lastConsent } from '@/data/account/consentStore';
 import { signOutFailure } from '@/data/account/session';
 import {
   CHECKS,
@@ -19,6 +20,7 @@ import {
 } from '@/domain/consentPage';
 import { REFUSE_PROMPT } from '@/domain/privacyPrompts';
 import { useConsent } from '@/providers/ConsentProvider';
+import { useDatabase } from '@/providers/DatabaseProvider';
 import { useSession } from '@/providers/SessionProvider';
 import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
@@ -38,11 +40,15 @@ export default function ConsentScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const router = useRouter();
-  const { grant, latest } = useConsent();
-  const { signOut } = useSession();
+  const db = useDatabase();
+  const { grant } = useConsent();
+  const { session, signOut } = useSession();
+  const userId = session?.user.id;
   // La forma si sceglie all'apertura: se la sincronizzazione porta un consenso vecchio mentre si
   // legge, la pagina non cambia sotto le dita.
-  const [page] = useState(() => consentPage(latest));
+  const [page] = useState(() =>
+    consentPage(userId === undefined ? null : lastConsent(db, userId)),
+  );
   const [health, setHealth] = useState(false);
   const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);

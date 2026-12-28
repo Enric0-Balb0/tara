@@ -105,21 +105,21 @@ export type ConsentPage =
   /** L'informativa è cambiata: prima le modifiche, il resto in una riga che si apre. */
   | { kind: 'changed'; notice: string; changes: PolicyChange[] };
 
-/** La forma della schermata per l'ultimo consenso dell'utente (`latestConsent`), o null. */
-export function consentPage(latest: ConsentRow | null): ConsentPage {
-  if (latest?.revoked_at != null) {
+/** La forma della schermata per l'ultimo consenso dell'utente (`lastConsent`), o null. */
+export function consentPage(last: ConsentRow | null): ConsentPage {
+  if (last?.revoked_at != null) {
     return {
       kind: 'first',
-      notice: `Consenso revocato il ${formatDate(new Date(latest.revoked_at))}.`,
+      notice: `Consenso revocato il ${formatDate(new Date(last.revoked_at))}.`,
     };
   }
-  if (latest === null || latest.deleted_at !== null || latest.age_confirmed !== 1) {
+  if (last === null || last.deleted_at !== null || last.age_confirmed !== 1) {
     return { kind: 'first', notice: null };
   }
-  const changes = policyChangesSince(latest.policy_version);
+  const changes = policyChangesSince(last.policy_version);
   // Nessuna modifica: il consenso è per una versione più nuova, data su un telefono aggiornato.
   if (changes.length === 0) return { kind: 'first', notice: null };
-  const given = ofDate(toLocalDate(new Date(latest.granted_at)));
+  const given = ofDate(toLocalDate(new Date(last.granted_at)));
   return {
     kind: 'changed',
     notice: `L’informativa è cambiata. Per continuare serve di nuovo il consenso. L’ultimo è ${given}.`,
