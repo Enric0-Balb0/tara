@@ -1,5 +1,5 @@
 # Colori dei macro (RF-59; serve il backend per l'accesso): da Profilo,
-# "Personalizza", apro "Colori dei macro"; una tinta che non si legge nel tema viene corretta e
+# Impostazioni, apro "Colori dei macro"; una tinta che non si legge nel tema viene corretta e
 # la schermata lo dice; scelgo il fucsia per le proteine, torno indietro e riapro, poi riavvio
 # l'app senza cancellarne lo stato: il fucsia resta selezionato, quindi è salvato nel database e
 # non solo in memoria.
@@ -16,13 +16,7 @@ tags:
       id: diario
     timeout: 30000
 
-- tapOn: Profilo
-- tapOn:
-    id: personalizza
-- extendedWaitUntil:
-    visible:
-      id: personalizza-indietro
-    timeout: 10000
+- runFlow: subflows/impostazioni.yaml
 - scrollUntilVisible:
     element:
       id: colori-macro
@@ -101,13 +95,7 @@ tags:
     visible:
       id: diario
     timeout: 30000
-- tapOn: Profilo
-- tapOn:
-    id: personalizza
-- extendedWaitUntil:
-    visible:
-      id: personalizza-indietro
-    timeout: 10000
+- runFlow: subflows/impostazioni.yaml
 - scrollUntilVisible:
     element:
       id: colori-macro

@@ -27,7 +27,7 @@ const FOOD = {
 };
 
 /**
- * Anteprima di Oggi in "Personalizza" (RF-162), con i componenti veri: intestazione con
+ * Anteprima di Oggi in "Oggi e Piano" (RF-162), con i componenti veri: intestazione con
  * l'avatar, una riga degli obiettivi, l'acqua se è in vista e un alimento. Non si tocca, e il
  * lettore dello schermo la legge come una cosa sola.
  */

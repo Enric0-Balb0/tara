@@ -8,7 +8,7 @@ import { TaraText } from '../ui/TaraText';
 import { useEntryColumns } from './useEntryColumns';
 
 /**
- * "quantità · kcal · prot." sopra le colonne delle voci, con il macro scelto in "Personalizza"
+ * "quantità · kcal · prot." sopra le colonne delle voci, con il macro scelto in "Oggi e Piano"
  * (RF-162); le righe si leggono già per intero.
  */
 export function MealLegend() {

@@ -115,7 +115,10 @@ function Screens() {
         <Stack.Screen name="aggiungi-integratore" options={{ headerShown: false }} />
         <Stack.Screen name="promemoria" options={{ headerShown: false }} />
         <Stack.Screen name="avatar" options={{ headerShown: false }} />
-        <Stack.Screen name="personalizza" options={{ headerShown: false }} />
+        <Stack.Screen name="impostazioni" options={{ title: 'Impostazioni' }} />
+        <Stack.Screen name="account" options={{ title: 'Account' }} />
+        <Stack.Screen name="fonti" options={{ title: 'Fonti dei dati' }} />
+        <Stack.Screen name="oggi-e-piano" options={{ headerShown: false }} />
         <Stack.Screen name="colori" options={{ headerShown: false }} />
         <Stack.Screen name="traguardi" options={{ headerShown: false }} />
         <Stack.Screen name="cerca" options={{ title: 'Cerca un alimento' }} />

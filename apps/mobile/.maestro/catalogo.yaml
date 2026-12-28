@@ -13,8 +13,8 @@ tags:
     visible:
       id: diario
     timeout: 30000
-- tapOn: Profilo
-# Il profilo scorre: gli strumenti di sviluppo stanno in fondo.
+- runFlow: subflows/impostazioni.yaml
+# Impostazioni scorre: gli strumenti di sviluppo stanno in fondo.
 - scrollUntilVisible:
     element:
       id: svuota-catalogo

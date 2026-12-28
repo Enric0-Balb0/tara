@@ -102,12 +102,12 @@ tags:
     visible: Prima di dormire, 21:00, 1 integratore
     timeout: 10000
 
-# Dal Profilo si vede che sono attivi, e si spengono.
+# Da Impostazioni si vede che sono attivi, e si spengono.
 - tapOn:
     id: promemoria-indietro
 - tapOn:
     id: integratori-indietro
-- tapOn: Profilo
+- runFlow: subflows/impostazioni.yaml
 - scrollUntilVisible:
     element:
       id: promemoria

@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { TaraText } from './TaraText';
 
-/** Freccia indietro e titolo, per le schermate del Profilo senza intestazione nativa. */
+/** Freccia indietro e titolo, per le schermate senza intestazione nativa. */
 export function BackHeader({ title, testID }: { title: string; testID: string }) {
   const router = useRouter();
   return (

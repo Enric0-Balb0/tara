@@ -146,5 +146,8 @@ describe('i testi della schermata', () => {
     const policy = JSON.stringify(parsePolicy(POLICY_TEXT));
     expect(policy).toContain('Profilo → Privacy e consensi');
     expect(CONSENT_POINTS[3]?.paragraphs[0]).toContain('Profilo → Privacy e consensi');
+    // Il percorso esiste: la riga sta nel Profilo, e non solo in Impostazioni.
+    const profile = readFileSync(new URL('../app/profilo.tsx', import.meta.url), 'utf8');
+    expect(profile).toMatch(/title="Privacy e consensi"\s+onPress=\{\(\) => router\.push\('\/privacy'\)\}/);
   });
 });

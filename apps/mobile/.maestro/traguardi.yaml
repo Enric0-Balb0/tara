@@ -183,10 +183,16 @@ tags:
 
 # Spenti: la riga del Profilo non c'è più. Riaccesi, i conteggi sono quelli di prima.
 - tapOn:
-    id: personalizza
+    id: impostazioni
 - extendedWaitUntil:
     visible:
-      id: personalizza-indietro
+      id: schermata-impostazioni
+    timeout: 10000
+- tapOn:
+    id: oggi-e-piano
+- extendedWaitUntil:
+    visible:
+      id: oggi-e-piano-indietro
     timeout: 10000
 - scrollUntilVisible:
     element:
@@ -202,18 +208,29 @@ tags:
     id: mostra-traguardi
     checked: false
 - tapOn:
-    id: personalizza-indietro
+    id: oggi-e-piano-indietro
 - extendedWaitUntil:
     visible:
-      id: personalizza
+      id: schermata-impostazioni
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible:
+      id: impostazioni
     timeout: 10000
 - assertNotVisible:
     id: traguardi
 - tapOn:
-    id: personalizza
+    id: impostazioni
 - extendedWaitUntil:
     visible:
-      id: personalizza-indietro
+      id: schermata-impostazioni
+    timeout: 10000
+- tapOn:
+    id: oggi-e-piano
+- extendedWaitUntil:
+    visible:
+      id: oggi-e-piano-indietro
     timeout: 10000
 - scrollUntilVisible:
     element:
@@ -226,7 +243,12 @@ tags:
     id: mostra-traguardi
     checked: true
 - tapOn:
-    id: personalizza-indietro
+    id: oggi-e-piano-indietro
+- extendedWaitUntil:
+    visible:
+      id: schermata-impostazioni
+    timeout: 10000
+- back
 - extendedWaitUntil:
     visible: 'Traguardi: 3 di 20 raggiunti'
     timeout: 10000

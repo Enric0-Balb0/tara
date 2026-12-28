@@ -12,9 +12,9 @@ tags:
     visible:
       id: diario
     timeout: 30000
-# Dal menu di sviluppo del profilo, come lo apre una persona.
-- tapOn: Profilo
-# Il profilo scorre: la voce può stare sotto il bordo.
+# Dal menu di sviluppo in Impostazioni, come lo apre una persona.
+- runFlow: subflows/impostazioni.yaml
+# La pagina scorre: la voce può stare sotto il bordo.
 - runFlow:
     file: subflows/tocca.yaml
     env:

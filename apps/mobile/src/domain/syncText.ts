@@ -1,5 +1,5 @@
 /**
- * Testi della sincronizzazione (RNF-03, spec 6.13): la riga "Sincronizzazione" del Profilo,
+ * Testi della sincronizzazione (RNF-03, spec 6.13): la riga "Sincronizzazione" di Impostazioni,
  * il dettaglio, le modifiche rifiutate e l'avviso all'uscita. Brevi, come in `docs/design.md`.
  */
 
@@ -31,7 +31,7 @@ const STOPS: Readonly<Record<string, string>> = {
 };
 
 /**
- * La riga del Profilo. Prima un giro fallito (una fermata, o "riprovo tra poco" se si
+ * La riga di Impostazioni. Prima un giro fallito (una fermata, o "riprovo tra poco" se si
  * riprova da solo), poi le modifiche rifiutate (vogliono l'utente), poi quelle da inviare,
  * poi l'ultimo giro riuscito.
  */

@@ -6,7 +6,10 @@ const build = { date: '2026-12-27', commit: '9257f50', dirty: false };
 
 describe('describeVersion', () => {
   it('dice versione, data e commit', () => {
-    expect(describeVersion('0.2.1', build)?.text).toBe('Versione 0.2.1 · 27/12/2026 · 9257f50');
+    expect(describeVersion('0.2.1', build)).toMatchObject({
+      title: 'Versione 0.2.1',
+      detail: '27/12/2026 · 9257f50',
+    });
   });
 
   it('per il lettore dello schermo scrive la data per esteso e separa le cifre del commit', () => {
@@ -23,14 +26,15 @@ describe('describeVersion', () => {
 
   it('avvisa se il codice aveva modifiche non salvate', () => {
     const line = describeVersion('0.2.1', { ...build, dirty: true });
-    expect(line?.text).toBe('Versione 0.2.1 · 27/12/2026 · 9257f50 con modifiche');
+    expect(line?.detail).toBe('27/12/2026 · 9257f50 con modifiche');
     expect(line?.spoken).toMatch(/ f 5 0 con modifiche$/);
   });
 
   it('in sviluppo, senza data e commit, resta la versione', () => {
     for (const missing of [undefined, null, {}, { date: '2026-12-27' }, { ...build, date: 'ieri' }]) {
       expect(describeVersion('0.2.1', missing)).toEqual({
-        text: 'Versione 0.2.1',
+        title: 'Versione 0.2.1',
+        detail: null,
         spoken: 'Versione 0.2.1',
       });
     }

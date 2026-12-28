@@ -53,7 +53,7 @@ const READ = 'promemoria';
 type Sheet = { kind: 'times' } | { kind: 'quiet' } | { kind: 'slot'; key: string; first: boolean };
 
 /**
- * Promemoria (RF-150, RF-157), dal Profilo e da Integratori: la giornata su un righello, gli
+ * Promemoria (RF-150, RF-157), da Impostazioni e da Integratori: la giornata su un righello, gli
  * integratori con i loro orari e come arrivano. Accendendoli si vedono prima gli orari, poi la
  * domanda di Android; se il permesso manca le scelte restano e la pagina lo dice.
  */

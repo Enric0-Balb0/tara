@@ -60,24 +60,68 @@ tags:
 # In cima avatar e nome, o l'invito a sceglierli.
 - assertVisible: '.*avatar e nome'
 - assertVisible: Obiettivo e dati personali.*
-- assertVisible: Connesso come.*
-# "Personalizza" con la sua intestazione, e ritorno.
+# "Profilo → Privacy e consensi" è il percorso scritto nell'informativa.
+- assertVisible:
+    id: privacy-consensi
+- takeScreenshot: screenshots/profilo
+
+# Impostazioni (RF-162): ogni voce apre la sua pagina, e Indietro torna qui.
 - tapOn:
-    id: personalizza
+    id: impostazioni
 - extendedWaitUntil:
     visible:
-      id: personalizza-indietro
+      id: schermata-impostazioni
     timeout: 10000
-- takeScreenshot: screenshots/personalizza
+- takeScreenshot: screenshots/impostazioni
 - tapOn:
-    id: personalizza-indietro
+    id: oggi-e-piano
+- extendedWaitUntil:
+    visible:
+      id: oggi-e-piano-indietro
+    timeout: 10000
+- takeScreenshot: screenshots/oggi-e-piano
+- tapOn:
+    id: oggi-e-piano-indietro
+- tapOn:
+    id: account
+- extendedWaitUntil:
+    visible:
+      id: schermata-account
+    timeout: 10000
 - assertVisible: Connesso come.*
+- assertVisible: Esci
+- assertVisible: Esci e cancella i dati dal dispositivo
+- assertVisible: Elimina l’account
+- takeScreenshot: screenshots/account
+- back
+- scrollUntilVisible:
+    element:
+      id: fonti
+    centerElement: true
+- tapOn:
+    id: fonti
+- extendedWaitUntil:
+    visible:
+      id: schermata-fonti
+    timeout: 10000
+- scrollUntilVisible:
+    element: .*Open Database License \(ODbL\).*
+- assertVisible: .*© Open Food Facts contributors.*
+- assertVisible:
+    id: fonte-open_food_facts
+- takeScreenshot: screenshots/fonti
+- back
 # In fondo, quale versione è installata (RF-165).
 - scrollUntilVisible:
     element:
       id: versione-app
 - assertVisible: 'Versione \d+\.\d+\.\d+.*'
-- takeScreenshot: screenshots/profilo-versione
+- takeScreenshot: screenshots/impostazioni-versione
+- back
+- extendedWaitUntil:
+    visible:
+      id: impostazioni
+    timeout: 10000
 - back
 - assertVisible:
     id: diario
