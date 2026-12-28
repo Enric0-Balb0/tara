@@ -89,11 +89,9 @@ export default function ConsentScreen() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + space.xxl, paddingBottom: insets.bottom + space.l },
-      ]}
+      // Il margine sta fuori da ciò che scorre: con il testo grande passerebbe sotto l'orologio.
+      style={{ backgroundColor: colors.background, marginTop: insets.top }}
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.l }]}
       testID="schermata-consenso"
     >
       <View style={styles.intro}>
@@ -264,7 +262,7 @@ function Checkbox({ label, checked, onChange, disabled, testID }: CheckboxProps)
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, paddingHorizontal: space.l, gap: space.l },
+  content: { flexGrow: 1, paddingTop: space.xxl, paddingHorizontal: space.l, gap: space.l },
   intro: { gap: space.s },
   group: { gap: space.s },
   card: { borderRadius: radius.panel, borderWidth: 1 },
