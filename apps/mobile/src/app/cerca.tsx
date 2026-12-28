@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckNotice } from '@/components/ui/CheckNotice';
 import { FoodMenu, FoodMenuSheet } from '@/components/alimenti/FoodMenu';
 import { GramSheet } from '@/components/alimenti/GramSheet';
+import { GroupHeading } from '@/components/ui/GroupHeading';
 import { Icon } from '@/components/ui/Icon';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ProgressTrack } from '@/components/ui/ProgressTrack';
@@ -435,9 +436,7 @@ export default function SearchScreen() {
       <View style={styles.quick}>
         {canLogMeals && savedMeals.length > 0 ? (
           <View>
-            <TaraText variant="bodyStrong" accessibilityRole="header" style={styles.quickTitle}>
-              Pasti salvati
-            </TaraText>
+            <GroupHeading title="Pasti salvati" />
             {savedMeals.map((meal) => (
               <PressableScale
                 key={`m-${meal.id}`}
@@ -459,9 +458,7 @@ export default function SearchScreen() {
         ) : null}
         {quick.favorites.length > 0 && !dispensa ? (
           <View>
-            <TaraText variant="bodyStrong" accessibilityRole="header" style={styles.quickTitle}>
-              Accesso rapido
-            </TaraText>
+            <GroupHeading title="Accesso rapido" />
             {quick.favorites
               .filter((food) => !excluded.has(food.foodId))
               .map((food) => (
@@ -478,9 +475,7 @@ export default function SearchScreen() {
         ) : null}
         {recent.length > 0 ? (
           <View>
-            <TaraText variant="bodyStrong" accessibilityRole="header" style={styles.quickTitle}>
-              Recenti
-            </TaraText>
+            <GroupHeading title="Recenti" />
             {recent.map((food) => (
               <View key={`r-${food.foodId}`}>
                 <QuickRow
@@ -712,7 +707,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
   },
   createText: { flexShrink: 1 },
-  quick: { gap: space.l, paddingBottom: space.xl },
+  quick: { gap: space.xxl, paddingBottom: space.xl },
   mealRow: {
     minHeight: touch.min,
     flexDirection: 'row',
@@ -722,7 +717,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
   },
   mealText: { flex: 1 },
-  quickTitle: { paddingHorizontal: space.l, paddingBottom: space.xs },
   retry: {
     minHeight: touch.min,
     borderRadius: radius.button,

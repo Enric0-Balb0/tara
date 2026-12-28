@@ -20,6 +20,7 @@ const deps = (fetch: typeof globalThis.fetch, token: string | null = 'tok') => (
   apiUrl: 'https://api.example.test/',
   getToken: () => Promise.resolve(token),
   fetch,
+  retryAfterMs: 0,
 });
 
 afterEach(() => vi.useRealTimers());
@@ -74,9 +75,62 @@ describe('lookupProduct (RF-10)', () => {
     expect(await lookupProduct('3017620422003', deps(fetch))).toEqual({ kind: 'unauthorized' });
   });
 
-  it('dopo 20 secondi smette di aspettare', async () => {
+  it('un errore del server o della rete si ritenta una volta da solo', async () => {
+    const failures = [
+      () => Promise.resolve(json(503, {})),
+      () => Promise.reject(new TypeError('offline')),
+    ];
+    for (const failure of failures) {
+      const fetch = vi
+        .fn<() => Promise<Response>>()
+        .mockImplementationOnce(failure)
+        .mockImplementationOnce(() => Promise.resolve(json(200, BODY)));
+      expect(await lookupProduct('3017620422003', deps(fetch))).toMatchObject({ kind: 'found' });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    }
+    const down = vi.fn(() => Promise.resolve(json(503, {})));
+    expect(await lookupProduct('3017620422003', deps(down))).toEqual({ kind: 'unavailable' });
+    expect(down).toHaveBeenCalledTimes(2);
+  });
+
+  it('una risposta vera non si ritenta', async () => {
+    for (const status of [404, 401, 422]) {
+      const fetch = vi.fn(() => Promise.resolve(json(status, {})));
+      await lookupProduct('3017620422003', deps(fetch));
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('interrotta durante la pausa non ritenta', async () => {
     vi.useFakeTimers();
-    expect(LOOKUP_TIMEOUT_MS).toBe(20_000);
+    const fetch = vi.fn(() => Promise.resolve(json(503, {})));
+    const search = new AbortController();
+    const pending = lookupProduct('3017620422003', {
+      ...deps(fetch),
+      retryAfterMs: 1_000,
+      signal: search.signal,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    search.abort();
+    expect(await pending).toEqual({ kind: 'unavailable' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('un server fermo che si risveglia in un minuto risponde al primo tentativo', async () => {
+    vi.useFakeTimers();
+    const waking = (_url: string, init?: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        setTimeout(() => resolve(json(200, BODY)), 60_000);
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    const pending = lookupProduct('3017620422003', deps(waking as unknown as typeof fetch));
+    await vi.advanceTimersByTimeAsync(60_001);
+    expect(await pending).toMatchObject({ kind: 'found', product: { name: 'Nutella' } });
+  });
+
+  it('dopo 75 secondi smette di aspettare', async () => {
+    vi.useFakeTimers();
+    expect(LOOKUP_TIMEOUT_MS).toBe(75_000);
     const never = (_url: string, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));

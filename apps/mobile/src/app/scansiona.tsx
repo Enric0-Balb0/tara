@@ -4,20 +4,19 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, StyleSheet, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PRODUCT_WAITING, PRODUCT_WAITING_LONG } from '@/components/alimenti/ProductRetryNotice';
+import { findProduct } from '@/components/alimenti/useProductRetry';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ProgressTrack } from '@/components/ui/ProgressTrack';
 import { TaraText } from '@/components/ui/TaraText';
 import { TextField } from '@/components/ui/TextField';
-import { freshAccessToken } from '@/data/account/accountDeletion';
-import { resolveBarcode } from '@/data/barcodeChain';
+import { resolveBarcode, supplementParams } from '@/data/barcodeChain';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { setPendingBarcode } from '@/data/pendingBarcode';
-import { lookupProduct, MANUAL_ENTRY_AFTER_MS, type LookupResult } from '@/data/productLookup';
+import { MANUAL_ENTRY_AFTER_MS } from '@/data/productLookup';
 import { useSession } from '@/providers/SessionProvider';
-import { supabase } from '@/data/account/supabase';
-import { API_URL } from '@/config';
 import { type AddTarget, addTarget } from '@/domain/addTarget';
 import { normalizeBarcode } from '@/domain/barcode';
 import { serializeProduct } from '@/domain/offProduct';
@@ -25,22 +24,13 @@ import { radius, space, touch } from '@/theme/layout';
 import { useTheme } from '@/theme/useTheme';
 
 const INVALID_CODE = 'Inserisci un codice a barre da 8 a 14 cifre.';
-const WAITING = 'Ricerca del prodotto in corso…';
-
-/** Per la scheda dell'integratore: nome e marca, o perché vanno scritti a mano. */
-function supplementParams(result: LookupResult): Record<string, string> {
-  if (result.kind === 'found' && result.product.name) {
-    return { nome: result.product.name, marca: result.product.brand ?? '' };
-  }
-  const answered = result.kind === 'found' || result.kind === 'not_found';
-  return { esito: answered ? 'vuoto' : 'errore' };
-}
 
 /**
  * Scanner del codice a barre (RF-10). Legge un codice (EAN-13, EAN-8, UPC-A, UPC-E) e segue la
  * catena di `resolveBarcode`: scheda dell'alimento personale con il foglio della quantità già
  * aperto (tranne scegliendo per la Dispensa), form precompilato da Open Food Facts, oppure form vuoto con il codice già scritto. Se la
- * ricerca si fa aspettare, il form vuoto si apre anche con "Compila a mano". Il codice si può anche
+ * ricerca si fa aspettare, il form vuoto si apre anche con "Compila a mano"; se non riesce, il form
+ * ha "Riprova" (`useProductRetry`). Il codice si può anche
  * scrivere a mano, senza fotocamera. Con `collega` (dal form del nuovo alimento) non cerca niente:
  * restituisce il codice al form. La destinazione (`addTarget`) passa alla scheda e al form: il
  * giorno in vista in Oggi, il pasto da cui si è partiti, il piano, la ricetta o la Dispensa.
@@ -121,18 +111,13 @@ export default function ScanScreen() {
     const running = new AbortController();
     search.current = running;
     setSearching(barcode);
-    const lookup = (code: string) =>
-      lookupProduct(code, {
-        apiUrl: API_URL,
-        getToken: () => freshAccessToken(() => supabase.auth.getSession()),
-        signal: running.signal,
-      });
+    const lookup = (code: string) => findProduct(code, running.signal);
     try {
       if (forSupplement) {
         const result = await lookup(barcode);
         if (running.signal.aborted) return;
         search.current = null;
-        router.replace({ pathname: '/integratore', params: supplementParams(result) });
+        router.replace({ pathname: '/integratore', params: supplementParams(barcode, result) });
         return;
       }
       const outcome = await resolveBarcode(db, userId, barcode, lookup);
@@ -268,17 +253,22 @@ export default function ScanScreen() {
       >
         {searching !== null ? (
           <View style={styles.searching} accessibilityLiveRegion="polite" testID="cerco-prodotto">
-            <ProgressTrack fraction={null} accessibilityLabel={WAITING} />
+            <ProgressTrack fraction={null} accessibilityLabel={PRODUCT_WAITING} />
             <TaraText variant="bodyStrong" style={styles.center}>
-              {WAITING}
+              {PRODUCT_WAITING}
             </TaraText>
             {slow ? (
-              <Button
-                label="Compila a mano"
-                kind="secondary"
-                onPress={compileByHand}
-                testID="compila-a-mano"
-              />
+              <>
+                <TaraText variant="caption" color="textSecondary" style={styles.center}>
+                  {PRODUCT_WAITING_LONG}
+                </TaraText>
+                <Button
+                  label="Compila a mano"
+                  kind="secondary"
+                  onPress={compileByHand}
+                  testID="compila-a-mano"
+                />
+              </>
             ) : null}
           </View>
         ) : manualVisible ? (

@@ -57,11 +57,11 @@ tags:
 - assertTrue: ${maestro.copiedText === '3017620422003'}
 - tapOn:
     id: cerca-codice
-# Il backend su Render Free può svegliarsi in una cinquantina di secondi (timeout dell'app: 20 s).
+# Il backend su Render Free può svegliarsi in circa un minuto (timeout dell'app: 75 s).
 - extendedWaitUntil:
     visible:
       id: nuovo-alimento
-    timeout: 60000
+    timeout: 90000
 - copyTextFrom:
     id: campo-nome
 - assertTrue: ${maestro.copiedText.length > 0}
@@ -167,7 +167,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: nuovo-alimento
-    timeout: 60000
+    timeout: 90000
 - hideKeyboard
 - takeScreenshot: screenshots/barcode-due-pulsanti
 - tapOn: Salva nella Dispensa
@@ -216,7 +216,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: nuovo-alimento
-    timeout: 60000
+    timeout: 90000
 - hideKeyboard
 - assertVisible: Salva e continua
 - assertNotVisible: Salva nella Dispensa

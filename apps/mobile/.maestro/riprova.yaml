@@ -1,0 +1,138 @@
+# «Riprova» dopo la scansione (RF-10): senza rete il form si apre vuoto con il codice già scritto;
+# tornata la rete, «Riprova» cerca lo stesso codice. Ciò che è scritto si sostituisce solo dopo la
+# domanda. Un prodotto che non esiste non ha il pulsante. Lo stesso nella scheda dell'integratore.
+# Il tempo scaduto con il server fermo non si può provare qui: lo coprono i test di lookupProduct.
+appId: com.enricobalbo.tara
+name: Riprova dopo la scansione
+tags:
+  - api
+---
+# Se un giro precedente si è fermato a metà la rete può essere ancora spenta.
+- setAirplaneMode: disabled
+- runFlow: subflows/avvio.yaml
+- runFlow: subflows/accedi.yaml
+- extendedWaitUntil:
+    visible:
+      id: diario
+    timeout: 30000
+
+# Senza rete: il form si apre vuoto, con il motivo e «Riprova».
+- tapOn: Scansiona un codice a barre
+- extendedWaitUntil:
+    visible: "While using the app|Mentre usi l.app|Inquadra il codice a barre del prodotto"
+    timeout: 15000
+- tapOn:
+    text: "While using the app|Mentre usi l.app"
+    optional: true
+- setAirplaneMode: enabled
+- runFlow:
+    file: subflows/cerca-codice.yaml
+    env:
+      CODICE: '3017620422003'
+- extendedWaitUntil:
+    visible:
+      id: nuovo-alimento
+    timeout: 30000
+- hideKeyboard
+- assertVisible: Ricerca del prodotto non riuscita.*
+- assertVisible:
+    id: riprova-prodotto
+- takeScreenshot: screenshots/riprova-form
+# Ancora senza rete: il pulsante resta.
+- tapOn:
+    id: riprova-prodotto
+- extendedWaitUntil:
+    visible:
+      id: riprova-prodotto
+    timeout: 30000
+
+# Tornata la rete, con un nome già scritto: prima di sostituirlo lo chiede.
+- tapOn:
+    id: campo-nome
+- runFlow:
+    file: subflows/scrivi.yaml
+    env:
+      CAMPO: campo-nome
+      TESTO: Prova
+- hideKeyboard
+- setAirplaneMode: disabled
+# La rete torna dopo qualche secondo: intanto «Riprova» può non riuscire ancora.
+- repeat:
+    times: 8
+    while:
+      notVisible: Sostituire i dati inseriti\?
+    commands:
+      - tapOn:
+          id: riprova-prodotto
+          optional: true
+- assertVisible: Sostituire i dati inseriti\?
+- takeScreenshot: screenshots/riprova-domanda
+- tapOn: (?i)sostituisci
+- extendedWaitUntil:
+    visible: Prodotto trovato
+    timeout: 10000
+- copyTextFrom:
+    id: campo-nome
+- assertTrue: ${maestro.copiedText.length > 0 && maestro.copiedText !== 'Prova'}
+- assertNotVisible:
+    id: riprova-prodotto
+- takeScreenshot: screenshots/riprova-trovato
+# La destinazione è quella di prima: dalla barra di Oggi si sceglie tra Dispensa e pasto.
+- tapOn: Salva nella Dispensa
+- extendedWaitUntil:
+    visible: 'Alimento aggiunto alla Dispensa: .+'
+    timeout: 10000
+
+# Un codice che Open Food Facts non ha: è una risposta, non c'è da riprovare.
+- tapOn: Scansiona un codice a barre
+- runFlow:
+    file: subflows/cerca-codice.yaml
+    env:
+      CODICE: '2718281828459'
+- extendedWaitUntil:
+    visible:
+      id: nuovo-alimento
+    timeout: 90000
+- hideKeyboard
+- assertVisible: Prodotto non trovato.*
+- assertNotVisible:
+    id: riprova-prodotto
+- takeScreenshot: screenshots/riprova-non-trovato
+- tapOn: Indietro
+
+# La scheda dell'integratore: «Riprova» scrive nome e marca.
+- tapOn:
+    id: tab-piano
+    retryTapIfNoChange: true
+- scrollUntilVisible:
+    element:
+      id: piano-integratori
+    centerElement: true
+- tapOn:
+    id: piano-integratori
+- tapOn:
+    id: aggiungi-integratore
+- tapOn: Scansiona un codice a barre
+- setAirplaneMode: enabled
+- runFlow:
+    file: subflows/cerca-codice.yaml
+    env:
+      CODICE: '3017620422003'
+- extendedWaitUntil:
+    visible:
+      id: riprova-prodotto
+    timeout: 30000
+- takeScreenshot: screenshots/riprova-integratore
+- setAirplaneMode: disabled
+- repeat:
+    times: 8
+    while:
+      notVisible: Prodotto trovato
+    commands:
+      - tapOn:
+          id: riprova-prodotto
+          optional: true
+- assertVisible: Prodotto trovato
+- copyTextFrom:
+    id: integratore-nome
+- assertTrue: ${maestro.copiedText.length > 0}
