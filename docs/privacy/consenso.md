@@ -1,6 +1,6 @@
 # Testo del consenso
 
-Versione dell'informativa: 2026-12-25 (`CURRENT_POLICY_VERSION` in `apps/mobile/src/domain/consent.ts`).
+Versione dell'informativa: 2026-12-27 (`CURRENT_POLICY_VERSION` in `apps/mobile/src/domain/consent.ts`).
 
 ## Quando compare
 
@@ -43,6 +43,10 @@ Al primo accesso, dopo il consenso, Tara chiede obiettivo, sesso, età, altezza,
 ## Integratori
 
 Dal 25/12/2026 l'informativa comprende gli integratori (RF-80, RF-81, RF-82): sono dati di salute con la stessa finalità, far funzionare l'app, quindi non c'è un consenso separato, ma la versione è nuova e il consenso si chiede una volta a tutti. Un telefono non aggiornato non conosce la versione nuova e continua a chiedere la sua: i telefoni della stessa persona vanno aggiornati insieme.
+
+## Promemoria
+
+Dal 27/12/2026 l'informativa comprende i promemoria degli integratori (RF-150, RF-157): una finalità in più, ricordare, e una parte dei dati che Android conserva fuori dal database cifrato e mostra sullo schermo. Non c'è un consenso separato, perché i promemoria sono spenti finché l'utente non li attiva e chiedono il permesso di Android; la versione però è nuova e il consenso si chiede una volta a tutti. Senza un consenso valido non si programma niente, e ciò che era programmato si cancella.
 
 ## Schermata "Scarica o elimina i tuoi dati"
 

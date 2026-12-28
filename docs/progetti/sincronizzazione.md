@@ -147,7 +147,7 @@ Tutte le tabelle di `PERSONAL_TABLES`, con queste regole. Il formato sul filo us
 
 Migrazione nuova (primo numero libero al momento, sezione 3):
 - `sync_outbox(user_id, table_name, row_key, queued_at, attempts, last_error)`, chiave `(table_name, row_key)`;
-- in `sync_state`: `device_id`, `cursor`, `epoch`, `last_success_at`, `applying`, `recipes_stale`, `initial_pull_done:<user_id>`; dalla F2 anche `reminders_supplements:<user_id>`, i promemoria accesi su questo telefono (RF-150);
+- in `sync_state`: `device_id`, `cursor`, `epoch`, `last_success_at`, `applying`, `recipes_stale`, `initial_pull_done:<user_id>`; dalla F2 anche `reminders_supplements:<user_id>`, i promemoria accesi su questo telefono, e `reminders_planned:<user_id>`, le notifiche programmate (RF-150);
 - trigger `AFTER INSERT` e `AFTER UPDATE` su ogni tabella di `PERSONAL_TABLES` che scrivono in `sync_outbox` (`INSERT … ON CONFLICT DO UPDATE SET queued_at = …`), con `WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE key = 'applying')`;
 - su `nutrient_value` i trigger accodano il `food` padre, solo se è personale e non è una ricetta;
 - riempimento iniziale: la migrazione accoda tutte le righe personali già presenti, così i diari scritti prima della sync partono al primo invio.

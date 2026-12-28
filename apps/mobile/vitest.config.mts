@@ -26,7 +26,8 @@ export default defineConfig({
       // secureStore.ts lega expo-secure-store alle sue opzioni (la logica sta in dbKey.ts);
       // dbEncryptionPorts.ts lega file, SQLite e chiavi native (la logica in dbEncryption.ts);
       // sessionCipher.ts lega l'AES di expo-crypto (la logica in secureSessionStorage.ts);
-      // sharedFilesPorts.ts lega la cache di expo-file-system (la logica in sharedFiles.ts).
+      // sharedFilesPorts.ts lega la cache di expo-file-system (la logica in sharedFiles.ts);
+      // notificationPorts.ts lega expo-notifications (la logica in reminderNotifications.ts).
       exclude: [
         'src/**/*.test.ts',
         'src/theme/useTheme.ts',
@@ -38,6 +39,7 @@ export default defineConfig({
         'src/data/database/dbEncryptionPorts.ts',
         'src/data/account/sessionCipher.ts',
         'src/data/sharedFilesPorts.ts',
+        'src/data/notificationPorts.ts',
         'src/data/database/cipherBenchmarkPorts.ts',
       ],
       reporter: ['text', 'json-summary'],

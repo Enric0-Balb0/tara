@@ -17,10 +17,13 @@ import { describeCatalog } from '@/data/catalogStatus';
 import { measureSqlcipher } from '@/data/database/cipherBenchmarkPorts';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { savedProfile } from '@/data/profileStore';
+import { supplementRemindersOn } from '@/data/remindersStore';
 import { signOutFailure } from '@/data/account/session';
+import { useReminders } from '@/providers/RemindersProvider';
 import { useSession } from '@/providers/SessionProvider';
 import { useSync } from '@/providers/SyncProvider';
 import { reachedSummary } from '@/domain/achievements';
+import { remindersStatus } from '@/domain/remindersPage';
 import { toLocalDate } from '@/domain/diary';
 import { WIPE_PROMPT } from '@/domain/privacyPrompts';
 import { MISSING } from '@/domain/format';
@@ -50,6 +53,11 @@ export default function ProfileScreen() {
   // "7 di 20 raggiunti"; null finché non si è letto.
   const [achievements, setAchievements] = useState<string | null>(null);
   const showAchievements = appearance.achievements;
+  // null finché non si è letto se sono accesi su questo telefono.
+  const [remindersOn, setRemindersOn] = useState<boolean | null>(null);
+  const { access } = useReminders();
+  const reminders =
+    remindersOn === null || access === null ? null : remindersStatus(remindersOn, access.granted);
   const sync = useSync();
   const syncText = describeSync(sync.state, new Date());
   const [measuring, setMeasuring] = useState(false);
@@ -68,6 +76,9 @@ export default function ProfileScreen() {
       savedProfile(db, userId)
         .then((saved) => active && setProfile(saved))
         .catch((error: unknown) => console.error('Profilo non letto', error));
+      supplementRemindersOn(db, userId)
+        .then((on) => active && setRemindersOn(on))
+        .catch((error: unknown) => console.error('Promemoria non letti', error));
       if (showAchievements) {
         achievementDates(db, userId, toLocalDate(new Date()))
           .then((dates) => active && setAchievements(reachedSummary(dates)))
@@ -187,6 +198,20 @@ export default function ProfileScreen() {
             <TaraText>Personalizza</TaraText>
             <TaraText variant="caption" color="textSecondary" numberOfLines={1}>
               Tema, colori e contenuti di Oggi
+            </TaraText>
+          </View>
+          <Icon name="chevronRight" color="textSecondary" />
+        </PressableScale>
+        <PressableScale
+          testID="promemoria"
+          onPress={() => router.push('/promemoria')}
+          accessibilityLabel={`Promemoria: ${reminders ?? 'caricamento in corso'}`}
+          style={rowStyle}
+        >
+          <View style={styles.rowText}>
+            <TaraText>Promemoria</TaraText>
+            <TaraText variant="caption" color="textSecondary" numberOfLines={1}>
+              {reminders ?? MISSING}
             </TaraText>
           </View>
           <Icon name="chevronRight" color="textSecondary" />

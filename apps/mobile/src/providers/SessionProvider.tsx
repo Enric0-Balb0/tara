@@ -36,6 +36,11 @@ interface SessionState {
    * e non ne lascia partire altri finché non è uscita. null toglie la guardia.
    */
   setWipeGuard: (guard: Exclusive | null) => void;
+  /**
+   * I promemoria (`RemindersProvider`) si registrano qui: a ogni uscita le notifiche programmate e
+   * quelle sullo schermo si tolgono. null toglie la registrazione.
+   */
+  setClearReminders: (clear: (() => Promise<void>) | null) => void;
 }
 
 /**
@@ -79,6 +84,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const setWipeGuard = useCallback((guard: Exclusive | null) => {
     wipeGuard.current = guard;
   }, []);
+  const clearReminders = useRef<(() => Promise<void>) | null>(null);
+  const setClearReminders = useCallback((clear: (() => Promise<void>) | null) => {
+    clearReminders.current = clear;
+  }, []);
   const signOut = useCallback(
     ({ wipe }: { wipe: boolean }) =>
       runSignOut({
@@ -91,8 +100,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           // Anche i database messi da parte dalla cifratura (RNF-15): possono avere dati.
           await clearAsideDatabases(asideDatabasesPorts);
         },
-        // Export e immagini della giornata lasciati in cache (RNF-15).
-        clearFiles: () => clearSharedFiles(sharedFilesPorts),
+        // Ciò che sta fuori dal database: export e immagini della giornata in cache (RNF-15), e le
+        // notifiche, che Android conserva in chiaro.
+        clearFiles: async () => {
+          await Promise.all([clearSharedFiles(sharedFilesPorts), clearReminders.current?.()]);
+        },
         // scope local: supabase-js toglie la sessione da questo telefono prima della richiesta,
         // anche offline; l'errore restituito riguarda solo la revoca del token sul server, che
         // è un tentativo in più. Conta solo un'eccezione.
@@ -104,8 +116,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ session, signOut, setWipeGuard }),
-    [session, signOut, setWipeGuard],
+    () => ({ session, signOut, setWipeGuard, setClearReminders }),
+    [session, signOut, setWipeGuard, setClearReminders],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

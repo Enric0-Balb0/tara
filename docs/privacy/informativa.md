@@ -1,4 +1,4 @@
-Versione: 2026-12-25
+Versione: 2026-12-27
 
 > Bozza scritta per un'app personale, non un parere legale: va riletta da un professionista prima di aprire Tara a persone diverse dallo sviluppatore o di pubblicarla sugli store.
 
@@ -23,7 +23,7 @@ Per qualsiasi domanda sui tuoi dati, o per esercitare i tuoi diritti, scrivi al 
 - l'obiettivo (Cut, Mantenimento o Bulk) e le misure che scegli di dare: sesso usato per il calcolo, anno di nascita (ricavato dall'età che scrivi), altezza e allenamenti a settimana;
 - i tipi di giornata (per esempio Allenamento e Riposo), i target di calorie e macronutrienti e il piano alimentare;
 - le ricette, i pasti salvati, gli alimenti personali e i preferiti, che possono rivelare abitudini o scelte alimentari legate alla salute o alle convinzioni;
-- le impostazioni dell'app (per esempio gli incrementi dell'acqua e i pasti della giornata).
+- le impostazioni dell'app (per esempio gli incrementi dell'acqua, i pasti della giornata, gli orari dei promemoria e la fascia di silenzio).
 
 **Il nome.** Puoi dire a Tara come ti chiami: è facoltativo, compare solo nell'app, mai nell'immagine della giornata che condividi, e si conserva come le altre impostazioni.
 
@@ -41,6 +41,7 @@ Tara **non** usa i tuoi dati per pubblicità o marketing, non li vende e non pre
 
 - Far funzionare l'app: registrare quello che mangi e bevi, gli integratori, il peso e gli obiettivi, e mostrarti totali, andamenti e progressi.
 - Proporti calorie e macronutrienti da cui partire, a partire dall'obiettivo e dalle misure. Il calcolo usa una formula pubblica (Mifflin-St Jeor) e si fa sul telefono: per farlo non inviamo dati a nessuno. È una stima, non una prescrizione, e vale solo se la confermi. Le domande si possono saltare, e dal Profilo si possono rifare.
+- Ricordarti gli integratori agli orari che scegli, se attivi i promemoria. Sono spenti finché non li attivi, e si attivano su ogni telefono a parte.
 - Gestire l'accesso al tuo account, con un codice via email.
 - Proteggere il servizio e correggere i malfunzionamenti, senza leggere il contenuto dei tuoi dati di salute.
 
@@ -56,7 +57,12 @@ Senza il consenso ai dati di salute Tara non può funzionare: puoi rifiutarlo, m
 
 - **Sul tuo telefono.** Tutti i dati che inserisci stanno nel database dell'app sul telefono. Il database è cifrato (SQLCipher) con una chiave tenuta nel portachiavi del telefono (Android Keystore, iOS Keychain), e la sessione di accesso è cifrata con AES-256-GCM, con una chiave nello stesso portachiavi. Se hai usato una versione di Tara senza cifratura e il passaggio al database cifrato non riesce, Tara usa per quella volta il database in chiaro e riprova a ogni avvio: in Profilo → Privacy e consensi la riga "Dati sul telefono" ti dice se i dati sono cifrati. Se la chiave va persa, Tara ti avvisa, mette da parte il vecchio file (che senza la chiave non si legge) e riparte da vuoto; "Esci e cancella i dati dal dispositivo" cancella anche quel file.
 - **Sul server di Tara, nell'Unione europea.** Dopo il tuo consenso Tara sincronizza da sola: una copia dei tuoi dati, comprese le registrazioni del consenso, va nel database di Supabase nella regione `eu-central-1` (Francoforte, Germania), protetta in modo che ogni utente veda solo i propri dati. Serve a ritrovarli su un telefono nuovo. Il server dell'app (Render, Francoforte) li riceve solo in transito. Nello stesso database ci sono l'identificativo del tuo account con la data del primo accesso e, se elimini l'account, la traccia dell'eliminazione (sezione 7).
-- **Solo sul telefono** resta il codice a barre che associ a un alimento personale: non viene sincronizzato, quindi su un telefono nuovo va inserito di nuovo. Ci resta anche la nota di quali traguardi Tara ti ha già segnalato, che si ricava dagli altri dati e serve a non ripetersi.
+- **Solo sul telefono** resta il codice a barre che associ a un alimento personale: non viene sincronizzato, quindi su un telefono nuovo va inserito di nuovo. Ci restano anche la nota di quali traguardi Tara ti ha già segnalato, che si ricava dagli altri dati e serve a non ripetersi, se i promemoria sono attivi su questo telefono e quali sono stati programmati.
+- **Nelle notifiche del telefono, se attivi i promemoria.** I promemoria nascono sul telefono: nessun server li invia e non serve la connessione. Per mostrarli all'ora giusta, Tara affida ad Android quelli dei prossimi 14 giorni:
+  - **che cosa contengono:** il momento (per esempio "Colazione", con il nome che hai dato al pasto) e quanti integratori sono previsti. I nomi degli integratori compaiono solo se attivi "Nomi degli integratori". La scelta vale su tutti i telefoni con i promemoria attivi: se la cambi su un altro, qui si aggiorna quando Tara si apre e lo viene a sapere. Le dosi non compaiono mai;
+  - **dove stanno:** in un file dell'app fuori dal database cifrato. Le altre app non possono aprirlo e non entra nel backup Google;
+  - **chi può leggerli:** chi vede lo schermo, anche bloccato se le impostazioni di Android lo permettono, e le app o gli orologi a cui hai dato accesso alle notifiche. Se hai attivato la cronologia delle notifiche di Android, ne resta una copia anche lì, e Tara non può cancellarla;
+  - **quando si cancellano:** se disattivi i promemoria, esci dall'account, cancelli i dati, elimini l'account o revochi il consenso. Se la revoca o l'eliminazione avviene su un altro telefono, qui si cancellano quando Tara si apre e lo viene a sapere.
 - L'email dell'account sta in Supabase Auth, nella stessa regione.
 - **Backup automatico di Android.** Il backup automatico di Android è disattivato per i dati di Tara: il database e la sessione non entrano nel backup Google del tuo account. Se hai installato una versione precedente, una copia fatta allora può essere ancora nel tuo backup Google: "Esci e cancella i dati dal dispositivo" non la tocca, la puoi eliminare dalle impostazioni di backup del tuo account Google.
 
@@ -110,7 +116,7 @@ Se il secondo passo non riesce, i dati sul server restano cancellati e Tara ti c
 
 ## 9. Revoca del consenso
 
-Puoi revocare il consenso quando vuoi, con la stessa facilità con cui l'hai dato: Profilo → Privacy e consensi → Revoca il consenso. Dopo la revoca Tara si ferma e ti chiede di nuovo il consenso al prossimo uso; la sincronizzazione si ferma e il server riceve solo la revoca. I dati già inseriti restano sul telefono e sul server finché non li cancelli. Per scaricarli o cancellarli non devi dare di nuovo il consenso: dalla schermata del consenso, "Scarica o elimina i tuoi dati" ti dà "Scarica i miei dati", per quelli che stanno su questo telefono, ed "Elimina l'account", che li toglie dal server e dal telefono (sezione 8). Se vuoi toglierli solo dal telefono: "Rifiuto" → "Esci e cancella i dati"; la copia già sincronizzata resta sul server. La revoca non rende illecito quello che è stato fatto prima (art. 7, paragrafo 3, GDPR).
+Puoi revocare il consenso quando vuoi, con la stessa facilità con cui l'hai dato: Profilo → Privacy e consensi → Revoca il consenso. Dopo la revoca Tara si ferma e ti chiede di nuovo il consenso al prossimo uso; i promemoria programmati si cancellano, la sincronizzazione si ferma e il server riceve solo la revoca. I dati già inseriti restano sul telefono e sul server finché non li cancelli. Per scaricarli o cancellarli non devi dare di nuovo il consenso: dalla schermata del consenso, "Scarica o elimina i tuoi dati" ti dà "Scarica i miei dati", per quelli che stanno su questo telefono, ed "Elimina l'account", che li toglie dal server e dal telefono (sezione 8). Se vuoi toglierli solo dal telefono: "Rifiuto" → "Esci e cancella i dati"; la copia già sincronizzata resta sul server. La revoca non rende illecito quello che è stato fatto prima (art. 7, paragrafo 3, GDPR).
 
 ## 10. Reclamo al Garante
 

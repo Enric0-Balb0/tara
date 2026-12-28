@@ -128,6 +128,26 @@ export default function SupplementsScreen() {
             </View>
           ))
         )}
+        {items.length === 0 ? null : (
+          <PressableScale
+            testID="integratori-promemoria"
+            onPress={() => router.push('/promemoria')}
+            accessibilityLabel="Promemoria: orari e notifiche"
+            style={[
+              styles.card,
+              styles.reminders,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.text}>
+              <TaraText>Promemoria</TaraText>
+              <TaraText variant="caption" color="textSecondary">
+                Orari e notifiche
+              </TaraText>
+            </View>
+            <Icon name="chevronRight" color="textSecondary" />
+          </PressableScale>
+        )}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: space.l + insets.bottom }]}>
         <Button
@@ -178,6 +198,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: space.l, gap: space.m },
   card: { borderRadius: radius.panel, borderWidth: 1, paddingHorizontal: space.l },
+  reminders: {
+    minHeight: touch.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    paddingVertical: space.s,
+  },
   heading: { paddingVertical: space.m },
   item: {
     minHeight: touch.primary,

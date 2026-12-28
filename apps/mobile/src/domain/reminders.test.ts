@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  arrivalKey,
   dayReminders,
   DEFAULT_REMINDER_SETTINGS,
   parseReminderSettings,
@@ -117,10 +118,10 @@ describe('dayReminders', () => {
     expect(reminders.map(({ date }) => date)).toEqual([DAY, DAY, DAY]);
   });
 
-  it('di una dose porta solo identità e nome: mai la quantità, che finirebbe fuori dal database', () => {
+  it('di una dose porta identità, nome e orario: mai la quantità, che finirebbe fuori dal database', () => {
     const [reminder] = dayReminders(day({ supplements: [pill('Omega 3', ['m1'])] }), settings());
     expect(reminder?.items).toEqual([
-      { place: 'Colazione', doses: [{ doseId: 'Omega 3@m1', name: 'Omega 3' }] },
+      { place: 'Colazione', doses: [{ doseId: 'Omega 3@m1', name: 'Omega 3', time: '07:30' }] },
     ]);
   });
 
@@ -357,10 +358,47 @@ describe('upcomingReminders', () => {
     expect(upcomingReminders(marked, settings({ bedtime: '00:30' }), now)[0]?.date).toBe(NEXT);
   });
 
-  it('un gruppo già arrivato non si ripete per le dosi con un orario poco dopo', () => {
-    // Sono le 10:05: alle 10:00 è arrivato anche ciò che era previsto alle 10:10.
+  describe('vicino a un promemoria già passato', () => {
+    /** Le 10:05 del 28 a Roma. */
     const now = new Date('2026-12-28T09:05:00.000Z');
-    expect(upcomingReminders([day(at('10:00', '10:10'))], settings(), now)).toEqual([]);
+    const come = (input: Partial<ReminderDay>, ...arrived: string[]) =>
+      lines(upcomingReminders([day(input)], settings(), now, new Set(arrived)));
+
+    it('appena accesi: quello di fra poco arriva, anche se uno vicino era prima', () => {
+      expect(come(at('10:00', '10:10'))).toEqual(['28/12 10:10 Pasto 1: S1']);
+    });
+
+    it('una dose arrivata prima del suo orario, insieme a un’altra, non torna', () => {
+      const both = [arrivalKey(DAY, 'S0@m0', '10:00'), arrivalKey(DAY, 'S1@m1', '10:10')];
+      expect(come(at('10:00', '10:10'), ...both)).toEqual([]);
+      // Nemmeno se l'altra intanto si sospende.
+      const { meals, supplements: list } = at('10:00', '10:10');
+      expect(come({ meals, supplements: list.slice(1) }, ...both)).toEqual([]);
+    });
+
+    it('una dose aggiunta dopo l’arrivo del gruppo ha il suo promemoria', () => {
+      const first = arrivalKey(DAY, 'S0@m0', '10:00');
+      expect(come(at('10:00', '10:10'), first)).toEqual(['28/12 10:10 Pasto 1: S1']);
+      expect(come({ ...at('10:00', '10:10'), marks: [mark('S0@m0')] }, first)).toEqual([
+        '28/12 10:10 Pasto 1: S1',
+      ]);
+    });
+
+    it('un orario spostato più avanti suona al nuovo orario', () => {
+      const arrived = [arrivalKey(DAY, 'S0@m0', '10:00'), arrivalKey(DAY, 'S1@m1', '10:10')];
+      expect(come(at('10:00', '12:00'), ...arrived)).toEqual(['28/12 12:00 Pasto 1: S1']);
+    });
+
+    it('l’arrivo vale per quel giorno soltanto', () => {
+      const yesterday = arrivalKey('2026-12-27', 'S1@m1', '10:10');
+      expect(come(at('10:00', '10:10'), yesterday)).toEqual(['28/12 10:10 Pasto 1: S1']);
+    });
+
+    it('quelli che restano si raggruppano tra loro', () => {
+      expect(come(at('10:00', '10:10', '10:20'), arrivalKey(DAY, 'S0@m0', '10:00'))).toEqual([
+        '28/12 10:10 Pasto 1: S1 + Pasto 2: S2',
+      ]);
+    });
   });
 
   it('in ordine di arrivo anche tra un giorno e l’altro', () => {
