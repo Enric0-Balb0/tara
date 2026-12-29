@@ -76,7 +76,7 @@ Senza il consenso ai dati di salute Tara non può funzionare: puoi rifiutarlo, m
 
 **Google (ML Kit).** Il lettore di codici a barre usa una libreria di Google che lavora sul telefono. Secondo Google le immagini e i codici letti non vengono inviati, ma la libreria manda a Google metriche tecniche: modello del telefono e versione di Android, nome e versione dell'app, un identificativo dell'installazione non pensato per identificare te o il telefono, tempi ed errori. Il ruolo di Google e il luogo in cui tiene queste metriche sono da verificare. Se non usi lo scanner puoi scrivere il codice a mano.
 
-**Open Food Facts** non riceve dati personali: quando cerchi un codice a barre, il server di Tara chiede il prodotto inviando solo il codice a barre, senza la tua email, il tuo identificativo o il tuo IP.
+**Open Food Facts** non riceve dati personali: quando cerchi un codice a barre, o quando Tara aggiorna la categoria di un prodotto che hai già salvato, il server di Tara chiede il prodotto inviando solo il codice a barre, senza la tua email, il tuo identificativo o il tuo IP.
 
 Le funzioni con intelligenza artificiale non sono ancora attive. Prima di attivarle questa informativa verrà aggiornata e ti verrà chiesto un consenso separato.
 
