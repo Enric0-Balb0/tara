@@ -8,6 +8,7 @@
     "product_name_it": "  ",
     "brands": "Bevi Bene",
     "quantity": "1 l",
+    "categories_tags": ["en:beverages", "en:plant-based-milk-alternatives", "en:oat-based-drinks"],
     "serving_quantity": 250,
     "serving_quantity_unit": "ml",
     "nutriments": {
