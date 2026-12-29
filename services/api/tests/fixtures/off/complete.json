@@ -8,6 +8,7 @@
     "product_name_it": "Penne integrali",
     "brands": "Marca Prova,Altra Marca",
     "quantity": "500 g",
+    "categories_tags": ["en:plant-based-foods-and-beverages", "en:cereals-and-potatoes", "en:pastas", "en:whole-wheat-pastas"],
     "product_quantity_unit": "g",
     "serving_quantity": "80",
     "serving_quantity_unit": "g",

@@ -29,7 +29,7 @@ uv run python -m tara_api.catalog_load ../../pipelines/catalog/data/build/ciqual
 | `GET /health`, `GET /ready` | pubblico | Servizio attivo; database raggiungibile |
 | `GET /v1/catalog` | pubblico | Catalogo completo per l'uso senza rete |
 | `GET /v1/foods/search`, `GET /v1/foods/{food_id}` | pubblico | Ricerca e scheda di un alimento |
-| `GET /v1/products/{barcode}` | con token | Prodotto di Open Food Facts |
+| `GET /v1/products/{barcode}` | con token | Prodotto di Open Food Facts, con la categoria della Dispensa (`food_group`, `null` se non si sa) |
 | `POST /v1/sync/push`, `GET /v1/sync/pull` | con token | Sincronizzazione dei dati personali |
 | `GET /v1/me`, `DELETE /v1/me`, `GET /v1/me/export` | con token | Utente, eliminazione, esportazione |
 

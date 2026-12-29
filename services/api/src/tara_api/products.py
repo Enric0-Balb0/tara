@@ -25,6 +25,7 @@ from pydantic import BaseModel
 
 from tara_api.auth import CurrentUser
 from tara_api.config import Settings, get_settings
+from tara_api.food_groups import FoodGroup, food_group_of
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +34,7 @@ router = APIRouter(prefix="/v1", tags=["prodotti"])
 OFF_PATH: Final = "/api/v2/product/{barcode}.json"
 OFF_FIELDS: Final = (
     "code,product_name,product_name_it,brands,quantity,product_quantity_unit,"
-    "serving_quantity,serving_quantity_unit,nutriments"
+    "serving_quantity,serving_quantity_unit,nutriments,categories_tags"
 )
 OFF_TIMEOUT = httpx2.Timeout(4.0, connect=2.0)
 """Per fase (connessione, lettura, scrittura, pool), non per l'intera richiesta."""
@@ -86,6 +87,8 @@ class Product(BaseModel):
     serving_g: float | None
     """Porzione dichiarata sulla confezione, in g o ml secondo `base_unit`."""
     provenance: Literal["open_food_facts"] = "open_food_facts"
+    food_group: FoodGroup | None
+    """Categoria della Dispensa secondo Open Food Facts, `None` se non si ricava."""
     values: dict[str, float]
     """Solo i nutrienti presenti nella scheda, per 100 g o 100 ml."""
     missing_macros: list[str]
@@ -242,6 +245,7 @@ def map_product(barcode: str, product: dict[str, Any]) -> Product:
         brand=_text(brands.split(",")[0]) if brands else None,
         base_unit=base_unit,
         serving_g=_serving(product, base_unit),
+        food_group=food_group_of(product.get("categories_tags")),
         values=values,
         missing_macros=[code for code in MACROS if not _has_macro(values, code)],
     )

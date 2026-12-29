@@ -129,6 +129,7 @@ def test_a_complete_product_is_mapped_from_the_off_fields(api: TestClient) -> No
         "base_unit": "g",
         "serving_g": 80.0,
         "provenance": "open_food_facts",
+        "food_group": "grains",
         "values": {
             "energy_kcal": 352.0,
             "energy_kj": 1490.0,
@@ -154,7 +155,34 @@ def test_the_request_to_off_uses_the_v2_api_with_selected_fields(
     assert request.url.host == "world.openfoodfacts.org"
     assert request.url.path == f"/api/v2/product/{COMPLETE}.json"
     fields = request.url.params["fields"].split(",")
-    assert {"product_name_it", "nutriments", "serving_quantity"} <= set(fields)
+    assert {"product_name_it", "nutriments", "serving_quantity", "categories_tags"} <= set(fields)
+
+
+def test_the_food_group_comes_from_the_off_categories(api: TestClient) -> None:
+    assert fetch(api, LIQUID).json()["food_group"] == "drinks"
+
+
+def test_a_product_without_categories_has_a_null_food_group(api: TestClient) -> None:
+    assert fetch(api, PARTIAL).json()["food_group"] is None
+
+
+@pytest.mark.parametrize(
+    "tags", [None, "en:chocolates", 7, {"a": 1}, [None, 3], ["en:unknown"], ["x"] * 50_000]
+)
+def test_unexpected_categories_never_break_the_product(
+    api: TestClient, off: OffStub, tags: Any
+) -> None:
+    off.reply_product(categories_tags=tags, nutriments={"fat_100g": 1})
+
+    response = fetch(api, COMPLETE)
+
+    assert response.status_code == 200
+    assert response.json()["food_group"] is None
+    assert response.json()["values"] == {"fat_g": 1.0}
+
+
+def test_the_raw_categories_do_not_reach_the_app(api: TestClient) -> None:
+    assert "en:" not in fetch(api, COMPLETE).text
 
 
 def test_absent_fields_have_no_key_and_missing_macros_are_listed(api: TestClient) -> None:
