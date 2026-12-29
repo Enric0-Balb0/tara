@@ -65,7 +65,13 @@ const ANYWHERE: readonly (readonly [FoodGroup, readonly string[]])[] = [
 
 /** Espressioni di più parole: a parità di posizione valgono più della parola singola. */
 const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
-  meat: ['noce di vitello', 'carne in scatola', 'pasta di salsiccia', 'mousse di fegato'],
+  meat: [
+    'noce di vitello',
+    'carne in scatola',
+    'pasta di salsiccia',
+    'mousse di fegato',
+    'burger di tacchino',
+  ],
   fish: [
     'frutti di mare',
     'uova di lompo',
@@ -160,6 +166,7 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'frutta secca',
     'frutta a guscio',
     'noce di cocco',
+    'cocco rape',
     'mix di semi',
     'mix di frutta secca',
     'peanut butter',
@@ -319,7 +326,7 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     cheese cottage halloumi ricottine ricottina yogurth yoghurts joghurt fromages mozzarelline
     grattugiato activia actimel hipro fruttolo zymil jocca burratina scamorzine pecorini milk
     certosino caprino caprini tomino tomini babybel yakult danacol exquisa galbanone lait burrate
-    provolette provoletta formaggella stracchini caciocavalli latticello`,
+    provolette provoletta formaggella stracchini caciocavalli latticello yopro fage`,
   legumes: `borlotti cannellini ceci cicerchie edamame fagioli fagiolo fave fava hummus legumi
     lenticchia lenticchie lupini natto pisello seitan soia tempeh tofu beans soya soja cece`,
   grains: `musli pancakes pitas amaranto amido avena bagel basmati bretzel bulgur cereali corn

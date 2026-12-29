@@ -135,6 +135,8 @@ Tutte le tabelle di `PERSONAL_TABLES`, con queste regole. Il formato sul filo us
 - Un secondo dispositivo con l'app vecchia che rimanda tutto dopo un ripristino del server può azzerare i pezzi anche di righe non modificate, perché a parità di `updated_at` vince l'id del dispositivo più alto; i grammi restano giusti.
 - Un server tornato a un'immagine precedente a questa rifiuta le righe dell'app nuova come `invalid`: dopo la build per il telefono si corregge in avanti, non si torna indietro.
 
+**Categoria di Open Food Facts (RF-05, 29/12/2026).** È una riga di `user_setting` con chiave `product_group:<food_id>` e valore JSON: la categoria (`"sweets"`), o `null` se il codice a barre è cambiato e quella di prima non vale più. Si scrive quando si salva un prodotto trovato con il codice a barre. La scelta a mano ha un'altra chiave, `food_group:<food_id>`, e vince sempre. Il codice a barre non viaggia. Un'app precedente conserva la riga e la ignora.
+
 ### 6.2 Conflitti: vince l'ultima scrittura per riga
 
 - L'ordine di due versioni della stessa riga è la coppia `(updated_at, origin_device)`, confrontata prima sull'istante e poi sull'id del dispositivo come testo. Telefono e server usano la stessa regola, così anche due scritture nello stesso millisecondo convergono.

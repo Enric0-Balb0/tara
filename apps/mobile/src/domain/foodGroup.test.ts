@@ -126,6 +126,10 @@ describe('guessFoodGroup', () => {
       ['Thè al limone', 'drinks'],
       ['The Protein Deal', 'supplements'],
       ['Oro Saiwa', 'sweets'],
+      ['YoPro fragola', 'dairy'],
+      ['Total 0% Fage', 'dairy'],
+      ['Burger di tacchino', 'meat'],
+      ['Cocco rapè', 'nuts'],
     ])('riconosce i nomi usati sulle confezioni: "%s" va in %s', (name, group) =>
       expect(guessFoodGroup(name)).toBe(group),
     );

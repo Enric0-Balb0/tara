@@ -41,6 +41,19 @@ describe('parseProduct', () => {
   });
 });
 
+describe('categoria del prodotto (RF-05)', () => {
+  it('un server che non la manda è diverso da uno che non la sa', () => {
+    expect(parseProduct(NUTELLA)).not.toHaveProperty('group');
+    expect(parseProduct({ ...NUTELLA, food_group: null })?.group).toBeNull();
+  });
+
+  it('una categoria che l’app non conosce, o di un altro tipo, vale come non saputa', () => {
+    for (const bad of ['spazio', '', 3, ['sweets'], {}]) {
+      expect(parseProduct({ ...NUTELLA, food_group: bad })?.group).toBeNull();
+    }
+  });
+});
+
 describe('prefillFromProduct (RF-11, RF-12)', () => {
   it('riempie nome, marca, unità, porzione e i valori dell\'etichetta', () => {
     const product = parseProduct(NUTELLA);
@@ -142,6 +155,12 @@ describe('provenancesOf: per campo, da Open Food Facts o scritto a mano', () => 
 describe('serializeProduct: il prodotto passa tra le schermate come testo', () => {
   it('rilegge ciò che ha scritto', () => {
     const product = parseProduct(NUTELLA)!;
+    expect(parseProduct(JSON.parse(serializeProduct(product)))).toEqual(product);
+  });
+
+  it.each([['drinks'], [null]])('anche la categoria (%s)', (group) => {
+    const product = parseProduct({ ...NUTELLA, food_group: group })!;
+    expect(product.group).toBe(group);
     expect(parseProduct(JSON.parse(serializeProduct(product)))).toEqual(product);
   });
 });
