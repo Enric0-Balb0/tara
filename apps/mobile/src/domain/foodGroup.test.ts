@@ -26,6 +26,100 @@ describe('guessFoodGroup', () => {
     (name, group) => expect(guessFoodGroup(name ?? '')).toBe(group),
   );
 
+  describe('nomi commerciali, che non cominciano da ciò che l’alimento è', () => {
+    it.each<[string, FoodGroup]>([
+      ['Excellence 85% Cacao Fondente Deciso', 'sweets'],
+      ['85% Cacao FONDENTE', 'sweets'],
+      ['Fior di sale fondente', 'sweets'],
+      ["Scorze d'arancia candite fondente", 'sweets'],
+      ['Snack Friends Arachidi', 'nuts'],
+      ['avena drink Natural', 'drinks'],
+      ['Protein yogurt', 'dairy'],
+    ])('un gusto o un ingrediente cede a ciò che viene dopo: "%s" va in %s', (name, group) =>
+      expect(guessFoodGroup(name)).toBe(group),
+    );
+
+    it.each<[string, FoodGroup]>([
+      ['Bistecca di merluzzo grigliata', 'fish'],
+      ['Filetto di salmone', 'fish'],
+      ['Paté di olive', 'fats'],
+      ['Crema di ceci', 'legumes'],
+      ['Bistecca di manzo', 'meat'],
+    ])('un taglio o una forma cede all’alimento: "%s" va in %s', (name, group) =>
+      expect(guessFoodGroup(name)).toBe(group),
+    );
+
+    it.each<[string, FoodGroup]>([
+      ['Cacao amaro in polvere', 'drinks'],
+      ['Limone e zenzero', 'fruit'],
+      ['Mais dolce', 'vegetables'],
+      ['Mandorla', 'nuts'],
+      ['Crema alle nocciole e cacao', 'sweets'],
+      ['Bistecca', 'meat'],
+    ])('da sola, o tra parole deboli, decide la prima: "%s" va in %s', (name, group) =>
+      expect(guessFoodGroup(name)).toBe(group),
+    );
+
+    it.each<[string, FoodGroup]>([
+      ['Limone al miele', 'fruit'],
+      ['Crema al limone', 'sweets'],
+      ['Bistecca con patate', 'meat'],
+      ['Filetto al pepe verde', 'meat'],
+    ])('dopo «con» o «al» c’è un ingrediente, che non vince: "%s" va in %s', (name, group) =>
+      expect(guessFoodGroup(name)).toBe(group),
+    );
+
+    it.each<[string, FoodGroup]>([
+      ["Ananas in scatola, succo d'ananas, sgocciolato", 'fruit'],
+      ['Soia, semi interi', 'legumes'],
+      ['Preparato 3000, tonno', 'fish'],
+      ['Patatine fritte, surgelate', 'vegetables'],
+    ])('decide la prima parte del nome, fino alla virgola: "%s" va in %s', (name, group) =>
+      expect(guessFoodGroup(name)).toBe(group),
+    );
+
+    it.each<[string, FoodGroup]>([
+      ['Dolce di riso al caramello', 'sweets'],
+      ['Snack salati soffiati, gusto patata', 'sweets'],
+      ['Snack salati o cracker di riso', 'sweets'],
+      ['Wurstel cocktail', 'meat'],
+      ['Fish burger', 'ready'],
+      ['Crema di marroni', 'sweets'],
+    ])('le parole deboli non tolgono la categoria giusta: "%s" va in %s', (name, group) =>
+      expect(guessFoodGroup(name)).toBe(group),
+    );
+
+    it.each<[string, FoodGroup]>([
+      ['Excellence 78% Cacao', 'sweets'],
+      ['Noir cacao 70%', 'sweets'],
+      ['100% cacao in polvere', 'drinks'],
+      ['Bevanda di avena, 5% cacao', 'drinks'],
+      ['Biscotti con 20% di cacao', 'sweets'],
+    ])('una percentuale di cacao è cioccolato: "%s" va in %s', (name, group) =>
+      expect(guessFoodGroup(name)).toBe(group),
+    );
+
+    it.each<[string, FoodGroup]>([
+      ['Spaghettini n. 3', 'grains'],
+      ['Pan Bauletto Integrale', 'grains'],
+      ["Lasagne all'uovo", 'grains'],
+      ['American Sandwich bianco', 'grains'],
+      ['Orzo solubile biologico', 'drinks'],
+      ['Estathé limone', 'drinks'],
+      ['Pringles paprika', 'sweets'],
+      ['Peanut butter', 'nuts'],
+      ['Sauce soja', 'fats'],
+      ['Smoked Salmon', 'fish'],
+      ['Cottage Cheese', 'dairy'],
+      ['18 bastoncini', 'fish'],
+      ['Bastoncini di spinaci', 'vegetables'],
+      ['Melatonina e Magnesio', 'supplements'],
+      ['Protein bar', 'supplements'],
+    ])('riconosce i nomi usati sulle confezioni: "%s" va in %s', (name, group) =>
+      expect(guessFoodGroup(name)).toBe(group),
+    );
+  });
+
   it('non guarda accenti, maiuscole e punteggiatura', () => {
     expect(guessFoodGroup('  CAFFÈ (macinato)')).toBe('drinks');
     expect(guessFoodGroup('caffe')).toBe('drinks');
