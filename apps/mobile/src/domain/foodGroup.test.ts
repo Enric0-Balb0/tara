@@ -35,6 +35,7 @@ describe('guessFoodGroup', () => {
       ['Snack Friends Arachidi', 'nuts'],
       ['avena drink Natural', 'drinks'],
       ['Protein yogurt', 'dairy'],
+      ['I leggeri, acqua e farina', 'grains'],
     ])('un gusto o un ingrediente cede a ciò che viene dopo: "%s" va in %s', (name, group) =>
       expect(guessFoodGroup(name)).toBe(group),
     );
@@ -45,6 +46,8 @@ describe('guessFoodGroup', () => {
       ['Paté di olive', 'fats'],
       ['Crema di ceci', 'legumes'],
       ['Bistecca di manzo', 'meat'],
+      ['Straccetti di soia', 'legumes'],
+      ['Affettato vegetale', 'legumes'],
     ])('un taglio o una forma cede all’alimento: "%s" va in %s', (name, group) =>
       expect(guessFoodGroup(name)).toBe(group),
     );
@@ -115,6 +118,12 @@ describe('guessFoodGroup', () => {
       ['Bastoncini di spinaci', 'vegetables'],
       ['Melatonina e Magnesio', 'supplements'],
       ['Protein bar', 'supplements'],
+      ['Burro arachidi', 'nuts'],
+      ['Omega-3 Fish oil', 'supplements'],
+      ['Tè verde', 'drinks'],
+      ['Thè al limone', 'drinks'],
+      ['The Protein Deal', 'supplements'],
+      ['Oro Saiwa', 'sweets'],
     ])('riconosce i nomi usati sulle confezioni: "%s" va in %s', (name, group) =>
       expect(guessFoodGroup(name)).toBe(group),
     );

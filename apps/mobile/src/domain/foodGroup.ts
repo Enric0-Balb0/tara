@@ -83,7 +83,14 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'rio mare',
     'capitan findus',
   ],
-  dairy: ['fiocchi di latte', 'crema di formaggio', 'mousse di formaggio', 'greek yogurt'],
+  dairy: [
+    'fiocchi di latte',
+    'crema di formaggio',
+    'mousse di formaggio',
+    'greek yogurt',
+    'bel paese',
+    'caprice des dieux',
+  ],
   legumes: [
     'proteine di soia',
     'proteine della soia',
@@ -93,6 +100,9 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'burger di legumi',
     'soia edamame',
     'baked beans',
+    'affettato vegetale',
+    'affettati vegetali',
+    'tagliata vegetale',
   ],
   grains: [
     'crema di riso',
@@ -115,6 +125,8 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'sfoglie per lasagne',
     'corn flakes',
     'fiocchi di mais',
+    'galette di riso',
+    'special k',
   ],
   vegetables: [
     'macedonia di verdure',
@@ -137,7 +149,6 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     "fico d'india",
     "fichi d'india",
     'dessert di frutta',
-    "mela d'acqua",
   ],
   nuts: [
     'burro di arachidi',
@@ -154,6 +165,9 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'peanut butter',
     'almond butter',
     'trail mix',
+    'burro arachidi',
+    'burro mandorle',
+    'burro nocciole',
   ],
   fats: [
     'latte di cocco',
@@ -205,6 +219,10 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'salame di cioccolato',
     'semi di cacao',
     'fave di cacao',
+    'oro saiwa',
+    'fetta alla frutta',
+    'fette alla frutta',
+    'b ready',
   ],
   drinks: [
     'latte di mandorla',
@@ -231,6 +249,13 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'the freddo',
     'san pellegrino',
     "sant'anna",
+    'the pesca',
+    'the limone',
+    'the bianco',
+    'the matcha',
+    'lemon soda',
+    'soia drink',
+    'soja drink',
   ],
   ready: [
     'pasta ripiena',
@@ -249,7 +274,9 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'coq au vin',
     'salade nicoise',
     'quattro salti',
+    'dim sum',
   ],
+  supplements: ['fish oil', 'olio di pesce'],
 };
 
 /** Parole intere, già passate da `searchKey`; singolare e plurale si scrivono entrambi. */
@@ -266,7 +293,7 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     svizzera tacchino terrina testina tritato trippa ventriglio vitello vitellone wurstel zampone
     andouillette corned galantina muso beef chicken ham turkey simmenthal wuerstel wudy carpaccio
     salamini prosciuttino culatello tagliata hamburgers bocconcino wuberone galbanetto prosciutti
-    coppiette soppressata finocchiona cotechini hotdog salsiccette straccetti`,
+    coppiette soppressata finocchiona cotechini hotdog salsiccette straccetti poulet jambon`,
   fish: `abalone acciuga acciughe aguglia alici anguilla aragosta aringa aringhe astice baccala
     bonito bottarga branzino calamari calamaro canocchie capasanta capesante capone carpa caviale
     cefalo cernia corvina cozza cozze dentice eglefino gallinella gamberetti gamberetto gamberi
@@ -277,7 +304,7 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     sogliola spada spigola spratto squalo stoccafisso storione surimi sushi tarama tilapia
     tonnetto tonno totani totano triglia trota vongola vongole bulot gattuccio granceola lumachine
     pilchard pollack ippoglosso bastoncini bastoncino fish salmon tuna smoked trancetti sgombri
-    merluzzi gamberoni gamberone calamaretti polpetti salmoni`,
+    merluzzi gamberoni gamberone calamaretti polpetti salmoni croccole`,
   eggs: `albume albumi frittata omelette tuorlo tuorli uova uovo eggs`,
   dairy: `formaggiosa asiago brie bufala burrata caciocavallo caciotta camembert casatella certosa
     cheddar comte crescenza edam emmental emmenthal feta fiordilatte fontal fontina formaggino
@@ -308,7 +335,8 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     schiacciatina crackerbread wasa tuc ritz cheerios porridge oats muesly soffiato soffiati
     piadella piadelle pinsa frumento teff fregola freekeh sfoglia sfoglie bagels paninetti
     pagnottelle rustichelle grissinetti schiacciata crackerini mezzelune malloreddus busiate
-    reginette lasagnette chifferi tubetti basmatti carnaroli arborio parboiled risone`,
+    reginette lasagnette chifferi tubetti basmatti carnaroli arborio parboiled risone spuntinelle
+    spuntinella capelletti crispbread`,
   vegetables: `acetosa agar aglio alghe alga asparagi asparago avocado barbabietola barbabietole
     basilico bieta bietola bietole broccoli broccolo carciofi carciofo cardo carota carote
     cavolfiore cavolini cavolo cerfoglio cetriolo cetrioli champignon chlorella cicoria cipolla
@@ -322,7 +350,7 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     coste friarielli gombo maggiorana peperoncini salsifi santoreggia scorzonera spugnole edera
     germoglio contorno verdurine ortaggi pomodorino passatina pelati friggitelli zucchini
     cavoletti cavolfiori scarole spinacini lattughino misticanza giardiniera cimette erbetta
-    zucche melanzanine carciofini`,
+    zucche melanzanine carciofini gherkins`,
   fruit: `acerola albicocca albicocche amarena amarene ananas anguria anona arancia arance
     avellana bacche banana banane cachi cedro ciliegia ciliegie clementina clementine composta
     cranberry dattero datteri durian feijoa fichi fico fragola fragole frutta frutti goji guava
@@ -333,7 +361,8 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     mirabelle pruna rambutan albicocco frutto fragoline kaki susino datterino`,
   nuts: `anacardi anacardo arachide arachidi castagna castagne chia cocco lino mandorla mandorle
     marroni nocciola nocciole noci noce pecan pinoli pistacchi pistacchio semi sesamo tahin tahina
-    nuts cashew almonds almond peanuts peanut hazelnuts walnuts macadamia noccioline pinolo tahini`,
+    nuts cashew almonds almond peanuts peanut hazelnuts walnuts macadamia noccioline pinolo tahini
+    cashews`,
   fats: `aceto alloro besciamella bicarbonato brodo burro cannella capperi cardamomo chiodi
     concentrato coriandolo crusca cumino curcuma curry dado estratto ghee grasso guacamole harissa
     ketchup lecitina lievito maionese margarina materia miso olio oliva olive paprika pepe
@@ -361,20 +390,21 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     kekse truvia croccantino pandorino tegolino buondi girelle saccottino flauti nastrine camille
     grisbi bucaneve ritter mikado haribo mentos nachos doritos popcorns tavolette croccante
     canditi candite cialdine marzapane cornettini bomboloni bombolone zeppole castagnaccio
-    ciambella ciambelle ciambelline ciambellone cantuccio gallettine savoiardo ovomaltina`,
+    ciambella ciambelle ciambelline ciambellone cantuccio gallettine savoiardo ovomaltina palets
+    frisk coni choco oreos bonbons cruschelle saracene`,
   drinks: `acqua acquavite amaro aperitivo aranciata bevanda bibita birra brandy caffe camomilla
     champagne chinotto cocacola cocktail cola drink energy gatorade gin infuso isotonica kombucha
     limonata liquore nettare orzata prosecco rum sake sangria sidro smoothie spremuta spumante
     succo te tisana tonica vino vodka whisky alcol cacao marsala panache pastis bitter tonic
-    crodino estathe the birre beer beers wine juice water juices pepsi fanta sprite schweppes
-    powerade ginseng espresso cappuccino ginger monster succhi bevande bibite tisane infusi vini
-    spritz lager weiss limoncello grappa heineken peroni nescafe lavazza illy arabica levissima
+    crodino estathe birre beer beers wine juice water juices pepsi fanta sprite schweppes powerade
+    ginseng espresso cappuccino ginger monster succhi bevande bibite tisane infusi vini spritz
+    lager weiss limoncello grappa heineken peroni nescafe lavazza illy arabica levissima
     ferrarelle uliveto rocchetta lete cocoa lurisia recoaro vitasnella oransoda lemonsoda campari
     aperol oatly gassosa cedrata boisson jus eau frullato frullati milkshake decaffeinato chianti
-    barbera`,
+    barbera orzoro nesquik`,
   supplements: `creatina integratore integratori proteine caseina caseine protein proteins
     vitamina vitamine multivitaminico melatonina magnesio potassio collagene omega elettroliti
-    glutammina carnitina probiotici fermenti`,
+    glutammina carnitina probiotici fermenti multivitamin magnesium collagen zinco ferro`,
   ready: `arancini arancino burger burrito cannelloni cassoulet cheeseburger chili cotoletta
     cotolette crocchette croque falafel fajita gaspacho gazpacho falafels gratin gyros involtini
     involtino kebab lasagna lasagne minestra minestrone moussaka nuggets paella panino panzerotto
@@ -391,15 +421,14 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
  * taglio o una forma: cedono a una parola più precisa che viene dopo ("Bistecca di merluzzo").
  */
 const WEAK: ReadonlySet<string> = new Set(
-  `cacao cocoa limone lime limoni arancia fragola lampone mirtillo pesca albicocca mela pera banana
-    ciliegia amarena mango ananas melograno frutta frutti cocco nocciola mandorla almond pistacchio
-    vaniglia menta zenzero cannella curcuma sale pepe paprika peperoncino zafferano curry basilico
-    rosmarino origano erbe aglio
-    avena soia soja soya mais corn lino protein proteins milk lait
+  `cacao cocoa limone lime limoni arancia fragola lampone mirtillo pesca albicocca mela pera
+    banana ciliegia amarena mango ananas melograno frutta frutti cocco nocciola mandorla almond
+    pistacchio vaniglia menta zenzero cannella curcuma sale pepe paprika peperoncino zafferano
+    curry basilico rosmarino origano erbe aglio avena mais corn lino protein proteins milk lait
     ala ali bistecca carpaccio coda collo coppa coscia cosce cuore fegato fesa filetto hamburger
-    lingua lombo paté pate spalla tagliata terrina wurstel affettato
-    fetta fette bastoncini bastoncino crema creme snack dolce dolci amaro bitter contorno
-    condimento grattugiato smoked the ginger fish cocktail croccante canditi candite soffiato soffiati
+    lingua lombo pate spalla tagliata terrina wurstel affettato fetta fette bastoncini bastoncino
+    crema creme snack dolce dolci amaro bitter contorno condimento grattugiato smoked ginger acqua
+    straccetti rustici ferro zinco fish cocktail croccante canditi candite soffiato soffiati
     vitamina vitamine magnesio potassio collagene omega elettroliti probiotici fermenti`.split(/\s+/),
 );
 
