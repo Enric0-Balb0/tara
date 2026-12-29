@@ -172,7 +172,7 @@ export async function createFood(
     );
     await insertValues(txn, id, input);
     if (barcode !== null && input.productGroup !== undefined) {
-      await saveProductGroup(txn, userId, { id, barcode }, input.productGroup, now);
+      await saveProductGroup(txn, userId, id, input.productGroup, now);
     }
   });
   return id;

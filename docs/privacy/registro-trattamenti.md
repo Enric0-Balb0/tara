@@ -85,7 +85,7 @@ Valgono per tutti i trattamenti, salvo dove indicato.
 
 | Campo | Contenuto |
 | --- | --- |
-| Finalità | Trovare i valori nutrizionali e la categoria di un prodotto confezionato (RF-10, RF-05), anche in automatico per la categoria dei prodotti già salvati |
+| Finalità | Trovare i valori nutrizionali di un prodotto confezionato (RF-10) |
 | Base giuridica | Art. 6, paragrafo 1, lettera b. Il codice a barre, legato all'utente che lo cerca, può rivelare abitudini alimentari: si tratta come T2 |
 | Interessati | Utenti di Tara |
 | Dati | Codice a barre nella richiesta all'API, insieme al token dell'utente |
