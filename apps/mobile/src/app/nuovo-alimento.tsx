@@ -129,7 +129,8 @@ export default function NewFoodScreen() {
 
   // Se la ricerca dello scanner non è riuscita si ripete da qui, con lo stesso codice.
   const [refill, setRefill] = useState<Prefill | null>(null);
-  const notice = (prefill ?? refill)?.notice ?? null;
+  const filled = prefill ?? refill;
+  const notice = filled?.notice ?? null;
   const search = useProductRetry(params.barcode, parseEmptyReason(params.esito), {
     onFound: (product) => {
       if (!changed) {
@@ -286,6 +287,10 @@ export default function NewFoodScreen() {
       provenances: provenancesOf(texts, baseline),
       // In modifica `null` toglie il barcode; in creazione non c'è se non è scritto.
       ...(normalized !== null || editing !== undefined ? { barcode: normalized } : {}),
+      // La categoria è del prodotto trovato: con un altro codice non vale più.
+      ...(filled?.group !== undefined && normalized === filled.barcode
+        ? { productGroup: filled.group }
+        : {}),
     };
     try {
       if (editing !== undefined) {

@@ -16,6 +16,8 @@ import { UNSENT_PROMPT } from '@/domain/syncText';
 import { useConsent } from './ConsentProvider';
 import { useDatabase } from './DatabaseProvider';
 import { refreshStaleRecipes } from '@/data/recipesStore';
+import { refreshProductGroups } from '@/data/productGroups';
+import { lookupProduct } from '@/data/productLookup';
 import { signOutFailure } from '@/data/account/session';
 import { useSession } from './SessionProvider';
 import { supabase } from '@/data/account/supabase';
@@ -49,6 +51,9 @@ const IDLE: SyncState = {
   rejected: 0,
   lastFailure: null,
 };
+
+/** Dopo un giro riuscito il server è sveglio: chi non risponde presto si lascia a un altro giorno. */
+const PRODUCT_TIMEOUT_MS = 20_000;
 
 const SyncContext = createContext<SyncContextValue | null>(null);
 
@@ -118,18 +123,30 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         return null;
       }
     };
+    // Le categorie dei prodotti inseriti prima che il server le mandasse (RF-05): dopo il giro e
+    // senza farlo aspettare; uscendo o cambiando utente si ferma.
+    const products = new AbortController();
+    const refreshGroups = () =>
+      refreshProductGroups(db, userId, {
+        find: (barcode, signal) =>
+          lookupProduct(barcode, { apiUrl: API_URL, getToken, timeoutMs: PRODUCT_TIMEOUT_MS, signal }),
+        now: () => new Date(),
+        signal: products.signal,
+      }).catch((error: unknown) => console.error('Categorie dei prodotti non aggiornate', error));
     const created = createSyncScheduler({
       run: async () => {
         await startup.current;
         // Senza consenso su questo telefono solo le righe di consenso (spec 6.9): il consenso
         // si legge dal database a ogni giro, la stessa fonte di `ConsentProvider`.
         try {
-          return await syncWithConsent(db, {
+          const outcome = await syncWithConsent(db, {
             userId,
             getToken,
             apiUrl: API_URL,
             now: () => new Date(),
           });
+          if (outcome.kind === 'ok') void refreshGroups();
+          return outcome;
         } finally {
           // Una revoca fatta su un altro telefono riporta subito alla schermata del consenso.
           refreshConsent();
@@ -158,6 +175,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       subscription.remove();
+      products.abort();
       created.dispose();
       setWipeGuard(null);
       scheduler.current = null;

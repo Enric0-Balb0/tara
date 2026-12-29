@@ -7,9 +7,11 @@
 
 import { normalizeBarcode } from '@/domain/barcode';
 import type { BaseUnit, FoodState } from '@/domain/food';
+import type { FoodGroup } from '@/domain/foodGroup';
 import { newId } from '@/domain/ids';
 import { searchKey } from '@/domain/search';
 
+import { forgetProductGroup, saveProductGroup } from './productGroups';
 import { refreshRecipesUsing } from './recipesStore';
 import type { SqlDatabase } from './database/sql';
 
@@ -34,6 +36,11 @@ export interface PersonalFoodInput {
    * com'è e `null` lo toglie.
    */
   barcode?: string | null;
+  /**
+   * La categoria che Open Food Facts dà al prodotto con questo barcode (RF-05), null se non la sa.
+   * Solo in creazione; assente se il server non l'ha detto.
+   */
+  productGroup?: FoodGroup | null;
 }
 
 /** I valori di Open Food Facts li trascrive un'altra persona: confidenza più bassa dell'etichetta. */
@@ -164,6 +171,9 @@ export async function createFood(
       at,
     );
     await insertValues(txn, id, input);
+    if (barcode !== null && input.productGroup !== undefined) {
+      await saveProductGroup(txn, userId, { id, barcode }, input.productGroup, now);
+    }
   });
   return id;
 }
@@ -180,6 +190,7 @@ export async function updateFood(
   const barcode = barcodeOf(input);
   await db.withTransactionAsync(async (txn) => {
     if (barcode !== null) await assertBarcodeFree(txn, userId, barcode, id);
+    if (input.barcode !== undefined) await forgetProductGroup(txn, userId, id, barcode, now);
     const { changes } = await txn.runAsync(
       `UPDATE food SET name = ?, state = ?, base_unit = ?, search_text = ?, brand = ?,
          serving_g = ?, serving_name = ?, barcode = CASE WHEN ? THEN ? ELSE barcode END,
