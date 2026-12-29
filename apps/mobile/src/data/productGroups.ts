@@ -36,8 +36,10 @@ export async function saveProductGroup(
 }
 
 /**
- * Prima di cambiare il codice a barre di un alimento: la categoria era dell'altro prodotto. La riga
- * resta, con `null`, perché le impostazioni non si eliminano e la modifica deve sincronizzarsi.
+ * Prima di cambiare o togliere il codice a barre di un alimento: la categoria era dell'altro
+ * prodotto. Se qui il codice non c'era ancora non cambia niente: il codice non si sincronizza, e la
+ * categoria può venire dal telefono che lo ha. La riga resta, con `null`, perché le impostazioni non
+ * si eliminano e la modifica deve sincronizzarsi.
  */
 export async function forgetProductGroup(
   db: SqlDatabase,
@@ -49,7 +51,8 @@ export async function forgetProductGroup(
   await db.runAsync(
     `UPDATE user_setting SET value = 'null', updated_at = ?
      WHERE user_id = ? AND key = ? AND value IS NOT 'null'
-       AND EXISTS (SELECT 1 FROM food WHERE id = ? AND user_id = ? AND barcode IS NOT ?)`,
+       AND EXISTS (SELECT 1 FROM food
+                   WHERE id = ? AND user_id = ? AND barcode IS NOT NULL AND barcode IS NOT ?)`,
     now.toISOString(),
     userId,
     keyOf(foodId),

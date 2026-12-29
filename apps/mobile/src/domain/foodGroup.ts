@@ -71,7 +71,6 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'pasta di salsiccia',
     'mousse di fegato',
     'burger di tacchino',
-    'burger di pollo',
   ],
   fish: [
     'frutti di mare',

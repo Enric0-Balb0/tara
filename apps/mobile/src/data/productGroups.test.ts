@@ -81,15 +81,23 @@ describe('categoria di un prodotto letto con lo scanner', () => {
     }
   });
 
-  it('cambiare il codice a barre toglie la categoria del vecchio; cambiare altro no', async () => {
+  it('resta se si cambia altro, non il codice a barre', async () => {
     const id = await create('Mandorla', MANDORLA, 'drinks');
     await updateFood(db, USER, id, input('Mandorla bio', MANDORLA), later(1));
     expect(await groups()).toEqual({ 'Mandorla bio': 'drinks' });
     const { barcode: _barcode, ...withoutCode } = input('Mandorla', null);
     await updateFood(db, USER, id, withoutCode, later(1));
     expect(await groups()).toEqual({ Mandorla: 'drinks' });
-    await updateFood(db, USER, id, input('Mandorla', AVENA), later(2));
+  });
+
+  it.each([
+    ['sostituito', AVENA],
+    ['tolto', null],
+  ])('con il codice a barre %s la categoria del vecchio non vale più', async (_what, next) => {
+    const id = await create('Mandorla', MANDORLA, 'drinks');
+    await updateFood(db, USER, id, input('Mandorla', next), later(1));
     expect(await groups()).toEqual({ Mandorla: 'nuts' });
+    expect(await db.getAllAsync('SELECT value FROM user_setting')).toEqual([{ value: 'null' }]);
   });
 
   it('arriva sull’altro telefono, dove il codice a barre non c’è, e non tocca la scelta a mano', async () => {
@@ -116,6 +124,9 @@ describe('categoria di un prodotto letto con lo scanner', () => {
     expect(await groups()).toEqual({ Mandorla: 'drinks' });
     // Una modifica fatta qui, dove il codice manca, non toglie la categoria.
     await updateFood(db, USER, id, input('Mandorla', null), later(1));
+    expect(await groups()).toEqual({ Mandorla: 'drinks' });
+    // Nemmeno il codice aggiunto qui per la prima volta.
+    await updateFood(db, USER, id, input('Mandorla', MANDORLA), later(2));
     expect(await groups()).toEqual({ Mandorla: 'drinks' });
   });
 

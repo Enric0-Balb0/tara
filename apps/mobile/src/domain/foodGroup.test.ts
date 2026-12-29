@@ -129,7 +129,6 @@ describe('guessFoodGroup', () => {
       ['YoPro fragola', 'dairy'],
       ['Total 0% Fage', 'dairy'],
       ['Burger di tacchino', 'meat'],
-      ['Burger di pollo', 'meat'],
       ['Cocco rapè', 'nuts'],
     ])('riconosce i nomi usati sulle confezioni: "%s" va in %s', (name, group) =>
       expect(guessFoodGroup(name)).toBe(group),
