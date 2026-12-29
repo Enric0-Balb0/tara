@@ -35,6 +35,7 @@ describe('guessFoodGroup', () => {
       ['Snack Friends Arachidi', 'nuts'],
       ['avena drink Natural', 'drinks'],
       ['Protein yogurt', 'dairy'],
+      ['Chocolate Granola', 'grains'],
       ['I leggeri, acqua e farina', 'grains'],
     ])('un gusto o un ingrediente cede a ciò che viene dopo: "%s" va in %s', (name, group) =>
       expect(guessFoodGroup(name)).toBe(group),
@@ -119,6 +120,7 @@ describe('guessFoodGroup', () => {
       ['Melatonina e Magnesio', 'supplements'],
       ['Protein bar', 'supplements'],
       ['Burro arachidi', 'nuts'],
+      ['Latte avena', 'drinks'],
       ['Omega-3 Fish oil', 'supplements'],
       ['Tè verde', 'drinks'],
       ['Thè al limone', 'drinks'],

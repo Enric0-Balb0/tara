@@ -236,6 +236,9 @@ const PHRASES: Readonly<Partial<Record<FoodGroup, readonly string[]>>> = {
     'sciroppo da diluire',
     'orzo solubile',
     'latte mandorla',
+    'latte avena',
+    'latte soia',
+    'latte riso',
     'latte cocco e riso',
     "caffe d'orzo",
     'energy drink',
@@ -319,24 +322,24 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     provolette provoletta formaggella stracchini caciocavalli latticello`,
   legumes: `borlotti cannellini ceci cicerchie edamame fagioli fagiolo fave fava hummus legumi
     lenticchia lenticchie lupini natto pisello seitan soia tempeh tofu beans soya soja cece`,
-  grains: `amaranto amido avena bagel basmati bretzel bulgur cereali corn couscous cracker
-    crackers crostini cus cuscus farina farine farro fecola fetta fette fiocchi focaccia freselle
-    friselle frik fusilli gallette galletta gnocchi granola grano grissini impasto kamut
-    maccheroni miglio muesli noodles orzo pancarre pane panini piadina piadine polenta pangrattato
-    pasta penne pita quinoa ravioli rigatoni riso rosetta segale semola semolino sorgo spaghetti
-    tagliatelle taralli tortellini tortilla vermicelli weetabix wrap spaghettini spaghettoni
-    linguine bucatini farfalle elicoidali tortiglioni mezze maniche sedani paccheri conchiglie
-    conchigliette ditalini ditali tagliolini pappardelle fettuccine orecchiette trofie casarecce
-    cavatappi cavatelli stelline pennette mafalde candele capellini ziti lumaconi calamarata
-    gemelli strozzapreti garganelli pici scialatielli tagliatella tortelli tortelloni tortellino
-    raviolini agnolotti cappelletti anolini sfogliavelo pastina risoni filini noodle tortillas
-    wraps tarallini tarallucci tarallo grissino pagnotta filone ciabatta baguette toast toastbrot
-    bread bauletto sandwiches crostino crostoni bruschette bruschetta granetti schiacciatine
-    schiacciatina crackerbread wasa tuc ritz cheerios porridge oats muesly soffiato soffiati
-    piadella piadelle pinsa frumento teff fregola freekeh sfoglia sfoglie bagels paninetti
-    pagnottelle rustichelle grissinetti schiacciata crackerini mezzelune malloreddus busiate
-    reginette lasagnette chifferi tubetti basmatti carnaroli arborio parboiled risone spuntinelle
-    spuntinella capelletti crispbread`,
+  grains: `musli pancakes pitas amaranto amido avena bagel basmati bretzel bulgur cereali corn
+    couscous cracker crackers crostini cus cuscus farina farine farro fecola fetta fette fiocchi
+    focaccia freselle friselle frik fusilli gallette galletta gnocchi granola grano grissini
+    impasto kamut maccheroni miglio muesli noodles orzo pancarre pane panini piadina piadine
+    polenta pangrattato pasta penne pita quinoa ravioli rigatoni riso rosetta segale semola
+    semolino sorgo spaghetti tagliatelle taralli tortellini tortilla vermicelli weetabix wrap
+    spaghettini spaghettoni linguine bucatini farfalle elicoidali tortiglioni mezze maniche sedani
+    paccheri conchiglie conchigliette ditalini ditali tagliolini pappardelle fettuccine
+    orecchiette trofie casarecce cavatappi cavatelli stelline pennette mafalde candele capellini
+    ziti lumaconi calamarata gemelli strozzapreti garganelli pici scialatielli tagliatella
+    tortelli tortelloni tortellino raviolini agnolotti cappelletti anolini sfogliavelo pastina
+    risoni filini noodle tortillas wraps tarallini tarallucci tarallo grissino pagnotta filone
+    ciabatta baguette toast toastbrot bread bauletto sandwiches crostino crostoni bruschette
+    bruschetta granetti schiacciatine schiacciatina crackerbread wasa tuc ritz cheerios porridge
+    oats muesly soffiato soffiati piadella piadelle pinsa frumento teff fregola freekeh sfoglia
+    sfoglie bagels paninetti pagnottelle rustichelle grissinetti schiacciata crackerini mezzelune
+    malloreddus busiate reginette lasagnette chifferi tubetti basmatti carnaroli arborio parboiled
+    risone spuntinelle spuntinella capelletti crispbread`,
   vegetables: `acetosa agar aglio alghe alga asparagi asparago avocado barbabietola barbabietole
     basilico bieta bietola bietole broccoli broccolo carciofi carciofo cardo carota carote
     cavolfiore cavolini cavolo cerfoglio cetriolo cetrioli champignon chlorella cicoria cipolla
@@ -370,18 +373,18 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
     vaniglia zafferano zenzero cetriolini gelificante polline pappa mayonnaise mayo pesti ragout
     condimento condimenti salse sughi oil glassa dadi granulare sriracha worcester wasabi tamari
     tigullio`,
-  sweets: `baba barretta barrette bigne biscotti biscotto bonbon brioche brownie budino cantucci
-    caramella caramelle caramello cheesecake chewing chips cialda cialde cioccolata cioccolatini
-    cioccolatino cioccolato colomba confettura cono cornetto creme crema crepe crepes croissant
-    crostata crostatina dessert dolce dolcificante donut eritritolo flan fondente frollini
-    frollino fruttosio gelatina gelatine gelato ghiacciolo girella gomma granita kinder krapfen
-    macaron madeleine marmellata marshmallow merenda merendina merendine meringa miele mousse
-    muffin nutella pancake pandoro panettone panna-cotta pasticcino patatine plumcake popcorn
-    profiteroles rustici savoiardi sciroppo snack sorbetto stevia tarte tiramisu toblerone torrone
-    torta tortina wafer waffle zucchero biscuit canele cookie cookies chausson clafoutis financier
-    foresta pain praline tronchetto viennoiserie rocher galette biscoff oreo milka pringles
-    baiocchi gocciole macine abbracci digestive ringo loacker wafers bounty mars twix snickers
-    ferrero raffaello duplo lindor lindt gianduiotto gianduiotti gianduia fonzies cipster
+  sweets: `kitkat baba barretta barrette bigne biscotti biscotto bonbon brioche brownie budino
+    cantucci caramella caramelle caramello cheesecake chewing chips cialda cialde cioccolata
+    cioccolatini cioccolatino cioccolato colomba confettura cono cornetto creme crema crepe crepes
+    croissant crostata crostatina dessert dolce dolcificante donut eritritolo flan fondente
+    frollini frollino fruttosio gelatina gelatine gelato ghiacciolo girella gomma granita kinder
+    krapfen macaron madeleine marmellata marshmallow merenda merendina merendine meringa miele
+    mousse muffin nutella pancake pandoro panettone panna-cotta pasticcino patatine plumcake
+    popcorn profiteroles rustici savoiardi sciroppo snack sorbetto stevia tarte tiramisu toblerone
+    torrone torta tortina wafer waffle zucchero biscuit canele cookie cookies chausson clafoutis
+    financier foresta pain praline tronchetto viennoiserie rocher galette biscoff oreo milka
+    pringles baiocchi gocciole macine abbracci digestive ringo loacker wafers bounty mars twix
+    snickers ferrero raffaello duplo lindor lindt gianduiotto gianduiotti gianduia fonzies cipster
     ritornelli rigoli pavesini galletti nocciolata pangoccioli cremino cremini chocolate chocolat
     schokolade brownies cake cakes candy frolla pasticcini crostate crostatine plumcakes muffins
     cornetti croissants ghiaccioli gelati barattolino magnum tortine budini marmellate confetture
@@ -421,15 +424,16 @@ const WORDS: Readonly<Record<Exclude<FoodGroup, 'other'>, string>> = {
  * taglio o una forma: cedono a una parola più precisa che viene dopo ("Bistecca di merluzzo").
  */
 const WEAK: ReadonlySet<string> = new Set(
-  `cacao cocoa limone lime limoni arancia fragola lampone mirtillo pesca albicocca mela pera
-    banana ciliegia amarena mango ananas melograno frutta frutti cocco nocciola mandorla almond
-    pistacchio vaniglia menta zenzero cannella curcuma sale pepe paprika peperoncino zafferano
-    curry basilico rosmarino origano erbe aglio avena mais corn lino protein proteins milk lait
-    ala ali bistecca carpaccio coda collo coppa coscia cosce cuore fegato fesa filetto hamburger
-    lingua lombo pate spalla tagliata terrina wurstel affettato fetta fette bastoncini bastoncino
-    crema creme snack dolce dolci amaro bitter contorno condimento grattugiato smoked ginger acqua
-    straccetti rustici ferro zinco fish cocktail croccante canditi candite soffiato soffiati
-    vitamina vitamine magnesio potassio collagene omega elettroliti probiotici fermenti`.split(/\s+/),
+  `cacao cocoa chocolate chocolat choco limone lime limoni arancia fragola lampone mirtillo pesca
+    albicocca mela pera banana ciliegia amarena mango ananas melograno frutta frutti cocco
+    nocciola mandorla almond pistacchio vaniglia menta zenzero cannella curcuma sale pepe paprika
+    peperoncino zafferano curry basilico rosmarino origano erbe aglio avena mais corn lino protein
+    proteins milk lait ala ali bistecca carpaccio coda collo coppa coscia cosce cuore fegato fesa
+    filetto hamburger lingua lombo pate spalla tagliata terrina wurstel affettato fetta fette
+    bastoncini bastoncino crema creme snack dolce dolci amaro bitter contorno condimento
+    grattugiato smoked ginger acqua straccetti rustici ferro zinco fish cocktail croccante canditi
+    candite soffiato soffiati vitamina vitamine magnesio potassio collagene omega elettroliti
+    probiotici fermenti`.split(/\s+/),
 );
 
 /** Dopo queste parole il nome elenca gusti e ingredienti: "Macine con panna fresca". */
